@@ -1,0 +1,191 @@
+import json
+
+from django import forms
+from django.utils import timezone
+
+from .models import Complaint, Feedback, JudgeProfile, Tournament
+
+
+class JudgeMergeForm(forms.Form):
+    target_public_id = forms.UUIDField(label="Target judge profile UUID")
+
+    def __init__(self, *args, source_judge=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.source_judge = source_judge
+        self.fields["target_public_id"].widget.attrs.update(
+            {"placeholder": "Paste target judge UUID"}
+        )
+
+    def clean_target_public_id(self):
+        target_public_id = self.cleaned_data["target_public_id"]
+        try:
+            target = JudgeProfile.objects.get(public_id=target_public_id)
+        except JudgeProfile.DoesNotExist as exc:
+            raise forms.ValidationError("Target judge profile does not exist.") from exc
+        if self.source_judge and target.pk == self.source_judge.pk:
+            raise forms.ValidationError("Choose a different target profile.")
+        self.cleaned_data["target"] = target
+        return target_public_id
+
+
+class AccreditationActionForm(forms.Form):
+    note = forms.CharField(
+        label="Poznámka",
+        required=False,
+        widget=forms.Textarea(attrs={"rows": 3, "placeholder": "Interná poznámka"}),
+    )
+
+
+class ComplaintForm(forms.ModelForm):
+    class Meta:
+        model = Complaint
+        fields = ["club", "complaint_date", "description", "status"]
+        widgets = {
+            "club": forms.TextInput(attrs={"placeholder": "Klub / zdroj"}),
+            "complaint_date": forms.DateInput(attrs={"type": "date"}),
+            "description": forms.Textarea(
+                attrs={"rows": 3, "placeholder": "Stručný popis sťažnosti"}
+            ),
+        }
+
+
+class ManualFeedbackForm(forms.Form):
+    source_created_at = forms.DateTimeField(
+        label="Dátum feedbacku",
+        input_formats=["%Y-%m-%dT%H:%M", "%Y-%m-%d %H:%M:%S", "%Y-%m-%d"],
+        widget=forms.DateTimeInput(attrs={"type": "datetime-local"}),
+    )
+    tournament = forms.ModelChoiceField(
+        label="Turnaj",
+        queryset=Tournament.objects.none(),
+    )
+    round_abbreviation = forms.CharField(label="Kolo skratka", required=False)
+    round_name = forms.CharField(label="Kolo názov", required=False)
+    debate_id = forms.IntegerField(label="Debate ID", required=False)
+    target_judge_role = forms.CharField(label="Rola rozhodcu", required=False)
+    source_judge_profile = forms.ModelChoiceField(
+        label="Posudzovateľ",
+        queryset=JudgeProfile.objects.none(),
+        required=False,
+    )
+    source_display_name = forms.CharField(
+        label="Zdroj / tím",
+        required=False,
+        widget=forms.TextInput(attrs={"placeholder": "Napr. Gymnázium 1"}),
+    )
+    adjudicator_assessment = forms.ChoiceField(
+        label="Posudok",
+        choices=[("", "---------"), *Feedback.ASSESSMENT_CHOICES],
+        required=False,
+    )
+    confirmed = forms.BooleanField(label="Potvrdené", required=False, initial=True)
+    ignored = forms.BooleanField(label="Ignorované", required=False)
+    comment = forms.CharField(
+        label="Komentár",
+        required=False,
+        widget=forms.Textarea(attrs={"rows": 4}),
+    )
+    answers_json = forms.CharField(
+        label="Odpovede JSON",
+        required=False,
+        widget=forms.Textarea(attrs={"rows": 9, "class": "mono"}),
+        help_text="Voliteľné. Ak je vyplnené, uloží sa presne tento zoznam odpovedí.",
+    )
+
+    def __init__(self, *args, judge=None, source_type=Feedback.SOURCE_TEAM, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.judge = judge
+        self.source_type = source_type
+        self.fields["tournament"].queryset = Tournament.objects.order_by("-season", "name")
+        source_judges = JudgeProfile.objects.filter(active=True).order_by(
+            "name", "primary_email"
+        )
+        if judge:
+            source_judges = source_judges.exclude(pk=judge.pk)
+        self.fields["source_judge_profile"].queryset = source_judges
+
+        if source_type == Feedback.SOURCE_ADJUDICATOR:
+            self.fields["source_display_name"].required = False
+            self.fields["adjudicator_assessment"].required = True
+            self.fields["source_judge_profile"].required = True
+        else:
+            self.fields["source_display_name"].required = True
+            self.fields["source_judge_profile"].widget = forms.HiddenInput()
+            self.fields["adjudicator_assessment"].widget = forms.HiddenInput()
+
+    def clean_answers_json(self):
+        value = self.cleaned_data.get("answers_json", "").strip()
+        if not value:
+            return []
+        try:
+            parsed = json.loads(value)
+        except json.JSONDecodeError as exc:
+            raise forms.ValidationError("Odpovede musia byť platný JSON.") from exc
+        if not isinstance(parsed, list):
+            raise forms.ValidationError("Odpovede musia byť JSON zoznam.")
+        for item in parsed:
+            if not isinstance(item, dict):
+                raise forms.ValidationError("Každá odpoveď musí byť JSON objekt.")
+        return parsed
+
+    def clean(self):
+        cleaned = super().clean()
+        source_judge = cleaned.get("source_judge_profile")
+        if (
+            self.source_type == Feedback.SOURCE_ADJUDICATOR
+            and self.judge
+            and source_judge
+            and source_judge.pk == self.judge.pk
+        ):
+            self.add_error("source_judge_profile", "Posudzovateľ nemôže byť rovnaký ako cieľový rozhodca.")
+        if not cleaned.get("answers_json") and not cleaned.get("comment"):
+            self.add_error("comment", "Vyplň komentár alebo odpovede JSON.")
+        return cleaned
+
+
+def feedback_answers_initial(feedback):
+    return json.dumps(
+        [
+            {
+                "question_reference": answer.question_reference,
+                "question_text": answer.question_text,
+                "answer_type": answer.answer_type,
+                "raw_value": answer.raw_value,
+                "value": answer.normalized_value,
+            }
+            for answer in feedback.answers.all()
+        ],
+        ensure_ascii=False,
+        indent=2,
+    )
+
+
+def feedback_form_initial(feedback):
+    created_at = feedback.source_created_at or feedback.confirmed_at or timezone.now()
+    if timezone.is_aware(created_at):
+        created_at = timezone.localtime(created_at)
+    comment_answer = (
+        feedback.answers.filter(question_reference__in=["assessment_comment", "comment"])
+        .order_by("id")
+        .first()
+    )
+    comment_value = ""
+    if comment_answer:
+        comment_value = comment_answer.normalized_value
+        if not isinstance(comment_value, str):
+            comment_value = json.dumps(comment_value, ensure_ascii=False)
+    return {
+        "source_created_at": created_at.strftime("%Y-%m-%dT%H:%M"),
+        "tournament": feedback.tournament_id,
+        "round_abbreviation": feedback.round_abbreviation,
+        "round_name": feedback.round_name,
+        "debate_id": feedback.debate_id,
+        "target_judge_role": feedback.target_judge_role,
+        "source_judge_profile": feedback.source_judge_profile_id,
+        "source_display_name": feedback.source_display_name,
+        "adjudicator_assessment": feedback.adjudicator_assessment,
+        "confirmed": feedback.confirmed,
+        "ignored": feedback.ignored,
+        "comment": comment_value,
+        "answers_json": feedback_answers_initial(feedback),
+    }

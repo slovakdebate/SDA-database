@@ -1,0 +1,44 @@
+{% load static %}
+<!doctype html>
+<html lang="sk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}SDA rozhodcovská databáza{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'registry/css/app.css' %}">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="{% url 'dashboard' %}">
+      <img class="brand-logo" src="{% static 'registry/img/sda-logo.png' %}" alt="SDA">
+    </a>
+    {% if request.user.is_authenticated %}
+      <nav class="nav">
+        {% if perms.registry.view_dashboard %}<a href="{% url 'dashboard' %}" {% if request.resolver_match.url_name == "dashboard" %}aria-current="page"{% endif %}>Dashboard</a>{% endif %}
+        {% if perms.registry.view_judgeprofile %}<a href="{% url 'judge_list' %}" {% if request.resolver_match.url_name == "judge_list" or request.resolver_match.url_name == "judge_detail" %}aria-current="page"{% endif %}>Rozhodcovia</a>{% endif %}
+        {% if perms.registry.view_feedback %}<a href="{% url 'feedback_list' %}" {% if request.resolver_match.url_name == "feedback_list" or request.resolver_match.url_name == "feedback_edit" %}aria-current="page"{% endif %}>Feedbacky</a>{% endif %}
+        {% if perms.registry.view_importevent %}<a href="{% url 'import_log_list' %}" {% if request.resolver_match.url_name == "import_log_list" %}aria-current="page"{% endif %}>Import log</a>{% endif %}
+        {% if request.user.is_staff %}<a href="{% url 'admin:index' %}">Django admin</a>{% endif %}
+      </nav>
+      <form class="logout" method="post" action="{% url 'logout' %}">
+        {% csrf_token %}
+        <span>{{ request.user.get_username }}</span>
+        <button type="submit">Odhlásiť</button>
+      </form>
+    {% endif %}
+  </header>
+
+  <main class="page">
+    {% if messages %}
+      <div class="messages">
+        {% for message in messages %}
+          <div class="message {{ message.tags }}">{{ message }}</div>
+        {% endfor %}
+      </div>
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+  <script defer src="{% static 'registry/js/app.js' %}"></script>
+  {% block extra_scripts %}{% endblock %}
+</body>
+</html>

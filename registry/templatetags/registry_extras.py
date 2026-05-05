@@ -1,0 +1,98 @@
+import json
+
+from django import template
+
+register = template.Library()
+
+
+@register.filter
+def compact_json(value):
+    if value in ("", None):
+        return ""
+    return json.dumps(value, ensure_ascii=False)
+
+
+@register.filter
+def querystring_without_page(request):
+    params = request.GET.copy()
+    params.pop("page", None)
+    encoded = params.urlencode()
+    return f"&{encoded}" if encoded else ""
+
+
+@register.filter
+def accreditation_level_label(value):
+    if value in ("", None):
+        return "maximum"
+    try:
+        level = int(value)
+    except (TypeError, ValueError):
+        return value
+    return f"{level}. Stupeň"
+
+
+@register.simple_tag(takes_context=True)
+def sort_url(context, key):
+    request = context["request"]
+    default_directions = {
+        "name": "asc",
+        "email": "asc",
+        "accreditation": "desc",
+        "assessments": "desc",
+        "feedbacks": "desc",
+        "status": "desc",
+    }
+    params = request.GET.copy()
+    params.pop("page", None)
+    current_sort = request.GET.get("sort", "name")
+    current_direction = request.GET.get(
+        "dir", default_directions.get(current_sort, "asc")
+    )
+    if current_sort == key:
+        next_direction = "asc" if current_direction == "desc" else "desc"
+    else:
+        next_direction = default_directions.get(key, "asc")
+    params["sort"] = key
+    params["dir"] = next_direction
+    return f"?{params.urlencode()}"
+
+
+@register.simple_tag(takes_context=True)
+def sort_indicator(context, key):
+    request = context["request"]
+    default_directions = {
+        "name": "asc",
+        "email": "asc",
+        "accreditation": "desc",
+        "assessments": "desc",
+        "feedbacks": "desc",
+        "status": "desc",
+    }
+    current_sort = request.GET.get("sort", "name")
+    if current_sort != key:
+        return "↕"
+    direction = request.GET.get("dir", default_directions.get(key, "asc"))
+    return "↑" if direction == "asc" else "↓"
+
+
+@register.simple_tag(takes_context=True)
+def sort_aria_label(context, key, label):
+    request = context["request"]
+    default_directions = {
+        "name": "asc",
+        "email": "asc",
+        "accreditation": "desc",
+        "assessments": "desc",
+        "feedbacks": "desc",
+        "status": "desc",
+    }
+    current_sort = request.GET.get("sort", "name")
+    current_direction = request.GET.get(
+        "dir", default_directions.get(current_sort, "asc")
+    )
+    if current_sort == key:
+        next_direction = "asc" if current_direction == "desc" else "desc"
+    else:
+        next_direction = default_directions.get(key, "asc")
+    direction_label = "vzostupne" if next_direction == "asc" else "zostupne"
+    return f"Zoradiť {label} {direction_label}"

@@ -1,0 +1,20 @@
+{% extends "registry/base.html" %}
+
+{% block title %}Feedbacky | SDA Judges{% endblock %}
+
+{% block content %}
+<section class="page-header">
+  <div>
+    <h1>Feedbacky</h1>
+    <p>Importované a idempotentne udržiavané feedbacky z Tabbycatu.</p>
+  </div>
+</section>
+
+{% include "registry/feedback_filters.html" %}
+
+<section class="panel">
+  {% include "registry/feedback_table.html" %}
+</section>
+
+{% include "registry/pagination.html" %}
+{% endblock %}

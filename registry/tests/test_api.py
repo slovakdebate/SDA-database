@@ -1,0 +1,246 @@
+import copy
+import json
+
+from django.test import TestCase, override_settings
+from django.urls import reverse
+
+from registry.models import Feedback, FeedbackAnswer, ImportEvent, JudgeProfile, Tournament
+from registry.services import accreditation_summary
+
+
+def sample_payload():
+    return {
+        "source_system": "tabbycat-sda",
+        "feedback_id": 12345,
+        "idempotency_key": "tabbycat-sda:feedback:12345:v1",
+        "version": 1,
+        "created_at": "2026-05-05T12:00:00Z",
+        "updated_at": "2026-05-05T12:05:00Z",
+        "confirmed_at": "2026-05-05T12:05:00Z",
+        "confirmed": True,
+        "ignored": False,
+        "score": 4.5,
+        "tournament": {
+            "id": 262,
+            "slug": "SS-262",
+            "name": "Slovenská debatná liga",
+            "short_name": "SDL",
+        },
+        "round": {"seq": 3, "name": "Round 3", "abbreviation": "R3"},
+        "debate": {"id": 987},
+        "target": {
+            "judge_profile_id": "judge-42",
+            "local_adjudicator_id": 55,
+            "name": "Anna Nováková",
+            "email": "anna@example.com",
+            "role": "chair",
+        },
+        "source": {
+            "type": "team",
+            "local_id": 88,
+            "display_name": "Gymnázium 1",
+        },
+        "answers": [
+            {
+                "question_reference": "clarity",
+                "question_text": "How clear was the adjudicator?",
+                "answer_type": "integer",
+                "raw_value": 5,
+                "value": 5,
+            },
+            {
+                "question_reference": "comment",
+                "question_text": "Comment",
+                "answer_type": "text",
+                "raw_value": "Very useful oral adjudication.",
+                "value": "Very useful oral adjudication.",
+            },
+        ],
+    }
+
+
+@override_settings(TABBYCAT_FEEDBACK_API_TOKEN="secret-token")
+class TabbycatFeedbackApiTests(TestCase):
+    def post_payload(self, payload=None, token="secret-token", idempotency_key=None):
+        payload = payload or sample_payload()
+        idempotency_key = idempotency_key or payload["idempotency_key"]
+        return self.client.post(
+            reverse("tabbycat_feedback_api"),
+            data=json.dumps(payload),
+            content_type="application/json",
+            HTTP_AUTHORIZATION=f"Bearer {token}",
+            HTTP_IDEMPOTENCY_KEY=idempotency_key,
+        )
+
+    def test_valid_payload_is_saved(self):
+        response = self.post_payload()
+
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(JudgeProfile.objects.count(), 1)
+        self.assertEqual(Tournament.objects.count(), 1)
+        self.assertEqual(Feedback.objects.count(), 1)
+        self.assertEqual(ImportEvent.objects.count(), 1)
+
+        feedback = Feedback.objects.select_related("judge_profile", "tournament").get()
+        self.assertEqual(feedback.source_system, "tabbycat-sda")
+        self.assertEqual(feedback.source_feedback_id, "12345")
+        self.assertEqual(feedback.judge_profile.name, "Anna Nováková")
+        self.assertEqual(feedback.judge_profile.primary_email, "anna@example.com")
+        self.assertEqual(feedback.tournament.short_name, "SDL")
+        self.assertEqual(feedback.tournament.season, "2025/2026")
+        self.assertEqual(feedback.source_display_name, "Gymnázium 1")
+        self.assertFalse(hasattr(feedback, "score"))
+
+    def test_repeated_payload_does_not_create_duplicate_feedback(self):
+        first = self.post_payload()
+        second = self.post_payload()
+
+        self.assertEqual(first.status_code, 201)
+        self.assertEqual(second.status_code, 200)
+        self.assertEqual(Feedback.objects.count(), 1)
+        self.assertEqual(FeedbackAnswer.objects.count(), 2)
+        self.assertEqual(ImportEvent.objects.count(), 1)
+        self.assertEqual(ImportEvent.objects.get().status, ImportEvent.STATUS_REPLAYED)
+
+    def test_bad_token_returns_401_and_does_not_store_payload(self):
+        response = self.post_payload(token="wrong")
+
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(Feedback.objects.count(), 0)
+        self.assertEqual(ImportEvent.objects.count(), 0)
+
+    def test_ignored_feedback_is_saved_as_ignored(self):
+        payload = sample_payload()
+        payload["feedback_id"] = 222
+        payload["idempotency_key"] = "tabbycat-sda:feedback:222:v1"
+        payload["ignored"] = True
+
+        response = self.post_payload(payload)
+
+        self.assertEqual(response.status_code, 201)
+        self.assertTrue(Feedback.objects.get().ignored)
+
+    def test_answers_are_saved(self):
+        response = self.post_payload()
+
+        self.assertEqual(response.status_code, 201)
+        answers = {
+            answer.question_reference: answer.normalized_value
+            for answer in FeedbackAnswer.objects.all()
+        }
+        self.assertEqual(answers["clarity"], 5)
+        self.assertEqual(answers["comment"], "Very useful oral adjudication.")
+
+    def test_adjudicator_assessment_and_source_judge_are_saved(self):
+        JudgeProfile.objects.create(
+            name="Peter Kováč",
+            primary_email="peter@example.com",
+            external_id="judge-77",
+            accreditation_level=2,
+        )
+        payload = sample_payload()
+        payload["feedback_id"] = 333
+        payload["idempotency_key"] = "tabbycat-sda:feedback:333:v1"
+        payload["source"] = {
+            "type": "adjudicator",
+            "local_id": 77,
+            "display_name": "Peter Kováč",
+            "judge_profile_id": "judge-77",
+            "email": "peter@example.com",
+        }
+        payload["answers"] = [
+            {
+                "question_reference": "assessment",
+                "question_text": "Aký posudok dostal rozhodca?",
+                "answer_type": "choice",
+                "raw_value": "Pozitívny",
+                "value": "Pozitívny",
+            }
+        ]
+
+        response = self.post_payload(payload)
+
+        self.assertEqual(response.status_code, 201)
+        feedback = Feedback.objects.select_related("source_judge_profile").get()
+        self.assertEqual(feedback.source_type, Feedback.SOURCE_ADJUDICATOR)
+        self.assertEqual(feedback.adjudicator_assessment, Feedback.ASSESSMENT_POSITIVE)
+        self.assertIsNotNone(feedback.source_judge_profile)
+        self.assertEqual(feedback.source_judge_profile.name, "Peter Kováč")
+        self.assertEqual(feedback.assessor_accreditation_level, 2)
+        self.assertEqual(feedback.assessment_target_level, 1)
+        self.assertTrue(feedback.assessment_counts_toward_accreditation)
+        self.assertEqual(
+            feedback.assessment_expires_at.date().isoformat(), "2027-05-05"
+        )
+
+    def test_payload_is_sanitized_before_storage(self):
+        payload = sample_payload()
+        payload["ip_address"] = "203.0.113.9"
+        payload["private_url"] = "https://tabbycat.example/admin/private"
+        payload["target"]["admin_user"] = "internal-admin"
+        payload["source"]["private_url"] = "https://tabbycat.example/source/private"
+        payload["answers"][1]["value"] = "https://tabbycat.example/private/comment"
+        payload["answers"][1]["raw_value"] = "https://tabbycat.example/private/comment"
+
+        response = self.post_payload(payload)
+
+        self.assertEqual(response.status_code, 201)
+        stored_event = json.dumps(ImportEvent.objects.get().received_payload)
+        stored_answers = json.dumps(
+            list(FeedbackAnswer.objects.values_list("raw_value", "normalized_value"))
+        )
+        self.assertNotIn("203.0.113.9", stored_event)
+        self.assertNotIn("private_url", stored_event)
+        self.assertNotIn("internal-admin", stored_event)
+        self.assertNotIn("tabbycat.example", stored_event)
+        self.assertNotIn("tabbycat.example", stored_answers)
+
+    def test_same_source_feedback_id_with_new_idempotency_key_updates_feedback(self):
+        self.post_payload()
+        payload = copy.deepcopy(sample_payload())
+        payload["idempotency_key"] = "tabbycat-sda:feedback:12345:v2"
+        payload["updated_at"] = "2026-05-05T13:05:00Z"
+        payload["score"] = 5
+
+        response = self.post_payload(payload)
+
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(Feedback.objects.count(), 1)
+        self.assertFalse(hasattr(Feedback.objects.get(), "score"))
+        self.assertEqual(ImportEvent.objects.count(), 2)
+
+    def test_neutral_assessment_does_not_affect_positive_ratio(self):
+        JudgeProfile.objects.create(
+            name="Peter Kováč",
+            primary_email="peter@example.com",
+            external_id="judge-77",
+            accreditation_level=2,
+        )
+        payload = sample_payload()
+        payload["feedback_id"] = 444
+        payload["idempotency_key"] = "tabbycat-sda:feedback:444:v1"
+        payload["source"] = {
+            "type": "adjudicator",
+            "local_id": 77,
+            "display_name": "Peter Kováč",
+            "judge_profile_id": "judge-77",
+            "email": "peter@example.com",
+        }
+        payload["answers"] = [
+            {
+                "question_reference": "assessment",
+                "question_text": "Aký posudok dostal rozhodca?",
+                "answer_type": "choice",
+                "raw_value": "Neutrálny",
+                "value": "Neutrálny",
+            }
+        ]
+
+        self.post_payload(payload)
+
+        feedback = Feedback.objects.get()
+        self.assertFalse(feedback.assessment_counts_toward_accreditation)
+        self.assertEqual(feedback.assessment_ineligibility_reason, "neutral assessment")
+        summary = accreditation_summary(feedback.judge_profile)
+        self.assertEqual(summary["positive_count"], 0)
+        self.assertEqual(summary["ratio"], 0)

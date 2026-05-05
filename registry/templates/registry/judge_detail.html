@@ -1,0 +1,163 @@
+{% extends "registry/base.html" %}
+{% load static registry_extras %}
+
+{% block title %}{{ judge.name }} | SDA Judges{% endblock %}
+
+{% block content %}
+<section class="page-header">
+  <div>
+    <h1>{{ judge.name }}</h1>
+    <p>
+      {{ judge.primary_email|default:"Bez primárneho emailu" }}
+      {% if judge.external_id %}<span class="mono"> · {{ judge.external_id }}</span>{% endif %}
+    </p>
+  </div>
+  <div class="header-actions">
+    {% if perms.registry.merge_judgeprofile or perms.registry.manage_accreditation or perms.registry.view_complaint or perms.registry.view_accreditationevent %}
+      <div class="profile-menu" data-profile-menu>
+        <button type="button" class="secondary-button menu-trigger" aria-expanded="false" aria-controls="profile-management-menu">
+          Správa <span aria-hidden="true">▾</span>
+        </button>
+        <div id="profile-management-menu" class="menu-list" hidden>
+          {% if perms.registry.merge_judgeprofile %}
+            <a href="{% url 'judge_merge' judge.public_id %}">Spojiť profil</a>
+          {% endif %}
+          {% if perms.registry.manage_accreditation %}
+            <a href="{% url 'judge_detail_section' judge.public_id 'actions' %}" data-section-url="{% url 'judge_detail_section' judge.public_id 'actions' %}" data-section="actions">Akcie akreditácie</a>
+          {% endif %}
+          {% if perms.registry.view_complaint %}
+            <a href="{% url 'judge_detail_section' judge.public_id 'complaints' %}" data-section-url="{% url 'judge_detail_section' judge.public_id 'complaints' %}" data-section="complaints">Sťažnosti</a>
+          {% endif %}
+          {% if perms.registry.view_accreditationevent %}
+            <a href="{% url 'judge_detail_section' judge.public_id 'history' %}" data-section-url="{% url 'judge_detail_section' judge.public_id 'history' %}" data-section="history">História akreditácie</a>
+          {% endif %}
+        </div>
+      </div>
+    {% endif %}
+  </div>
+</section>
+
+<section class="profile-grid">
+  <div class="panel">
+    <h2>Profil</h2>
+    <dl class="details">
+      <dt>UUID</dt><dd class="mono">{{ judge.public_id }}</dd>
+      <dt>Ďalšie emaily</dt><dd>{{ judge.additional_emails|compact_json|default:"–" }}</dd>
+      <dt>Akreditácia</dt><dd>{{ judge.get_accreditation_level_display }} · {{ judge.get_accreditation_status_display }}</dd>
+      <dt>Aktuálny cyklus</dt><dd>{{ cycle.start_level|accreditation_level_label }} → {{ cycle.target_level|accreditation_level_label }}</dd>
+      <dt>Stav profilu</dt><dd>{% if judge.active %}Aktívny{% else %}Neaktívny{% endif %}</dd>
+      <dt>Poznámky</dt><dd>{{ judge.notes|linebreaksbr|default:"–" }}</dd>
+    </dl>
+  </div>
+
+  <div class="panel">
+    <h2>Akreditačný stav</h2>
+    <dl class="details">
+      <dt>Pozitívne posudky</dt><dd>{{ summary.positive_count }}</dd>
+      <dt>Rôzni posudzovatelia</dt><dd>{{ summary.assessor_count }}</dd>
+      <dt>Pomer pozitívnych</dt><dd>{{ summary.ratio|floatformat:2 }}</dd>
+      <dt>Odporúčanie</dt>
+      <dd>
+        {% if summary.must_recommend %}
+          <span class="status status-imported">Treba navrhnúť zvýšenie</span>
+        {% elif summary.can_recommend %}
+          <span class="status status-received">Možno navrhnúť zvýšenie</span>
+        {% else %}
+          <span class="status status-replayed">Zatiaľ nespĺňa pravidlá</span>
+        {% endif %}
+      </dd>
+      <dt>Sťažnosti za rok</dt>
+      <dd>
+        {{ summary.complaint_count }} z {{ summary.complaint_club_count }} klubov
+        {% if summary.complaint_must_review %}
+          <span class="status status-failed">Povinné posúdenie</span>
+        {% elif summary.complaint_should_review %}
+          <span class="status status-replayed">Možné posúdenie</span>
+        {% endif %}
+      </dd>
+    </dl>
+  </div>
+</section>
+
+<section class="profile-workspace">
+  <aside class="category-rail" aria-label="Kategórie profilu">
+    <div class="rail-header">
+      <h2>Kategórie</h2>
+      <p class="muted">Vyber časť profilu, obsah sa zobrazí vedľa.</p>
+    </div>
+
+    <div class="rail-group">
+      <h3>Posudky o rozhodcovi</h3>
+      <div class="rail-links">
+        <a class="category-link" href="{% url 'judge_detail_section' judge.public_id 'received-current' %}" data-section-url="{% url 'judge_detail_section' judge.public_id 'received-current' %}" data-section="received-current">
+          <span>Aktuálne</span>
+          <strong>{{ current_assessments|length }}</strong>
+        </a>
+        <a class="category-link" href="{% url 'judge_detail_section' judge.public_id 'received-expired' %}" data-section-url="{% url 'judge_detail_section' judge.public_id 'received-expired' %}" data-section="received-expired">
+          <span>Expirované</span>
+          <strong>{{ expired_assessments|length }}</strong>
+        </a>
+        <a class="category-link" href="{% url 'judge_detail_section' judge.public_id 'received-archived' %}" data-section-url="{% url 'judge_detail_section' judge.public_id 'received-archived' %}" data-section="received-archived">
+          <span>Archivované</span>
+          <strong>{{ archived_assessments|length }}</strong>
+        </a>
+        <a class="category-link" href="{% url 'judge_detail_section' judge.public_id 'received-all' %}" data-section-url="{% url 'judge_detail_section' judge.public_id 'received-all' %}" data-section="received-all">
+          <span>Všetky</span>
+          <strong>{{ all_assessments|length }}</strong>
+        </a>
+        {% if perms.registry.add_feedback %}
+          <a class="rail-action" href="{% url 'judge_feedback_create' judge.public_id 'adjudicator' %}">Pridať posudok</a>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="rail-group">
+      <h3>Feedbacky</h3>
+      <div class="rail-links">
+        <a class="category-link" href="{% url 'judge_detail_section' judge.public_id 'team' %}" data-section-url="{% url 'judge_detail_section' judge.public_id 'team' %}" data-section="team">
+          <span>Feedbacky</span>
+          <strong>{{ team_feedbacks|length }}</strong>
+        </a>
+        {% if perms.registry.add_feedback %}
+          <a class="rail-action" href="{% url 'judge_feedback_create' judge.public_id 'team' %}">Pridať feedback</a>
+        {% endif %}
+        <a class="category-link" href="{% url 'judge_detail_section' judge.public_id 'given' %}" data-section-url="{% url 'judge_detail_section' judge.public_id 'given' %}" data-section="given">
+          <span>Posudky, ktoré dal</span>
+          <strong>{{ given_assessments|length }}</strong>
+        </a>
+      </div>
+    </div>
+
+    {% if perms.registry.view_complaint or perms.registry.view_accreditationevent %}
+      <div class="rail-group">
+        <h3>Správa</h3>
+        <div class="rail-links">
+          {% if perms.registry.view_complaint %}
+            <a class="category-link" href="{% url 'judge_detail_section' judge.public_id 'complaints' %}" data-section-url="{% url 'judge_detail_section' judge.public_id 'complaints' %}" data-section="complaints">
+              <span>Sťažnosti</span>
+              <strong>{{ complaints|length }}</strong>
+            </a>
+          {% endif %}
+          {% if perms.registry.view_accreditationevent %}
+            <a class="category-link" href="{% url 'judge_detail_section' judge.public_id 'history' %}" data-section-url="{% url 'judge_detail_section' judge.public_id 'history' %}" data-section="history">
+              <span>História</span>
+              <strong>{{ events|length }}</strong>
+            </a>
+          {% endif %}
+        </div>
+      </div>
+    {% endif %}
+  </aside>
+
+  <section id="profile-dynamic-panel" class="dynamic-panel" data-dynamic-panel aria-live="polite">
+    <div class="panel empty-panel">
+      <h2>Vyber kategóriu</h2>
+      <p class="muted">Klikni na posudky, feedbacky, dané posudky, sťažnosti alebo históriu. Záznamy sa zobrazia tu bez presunu na inú URL.</p>
+    </div>
+  </section>
+</section>
+{% endblock %}
+
+{% block extra_scripts %}
+  <script defer src="{% static 'registry/js/judge_profile.js' %}"></script>
+{% endblock %}

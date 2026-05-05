@@ -1,0 +1,129 @@
+# SDA rozhodcovská databáza
+
+Samostatná Django aplikácia na príjem a zobrazovanie rozhodcovských feedbackov z Tabbycatu. Nie je súčasťou Tabbycatu; Tabbycat ju volá iba cez autentifikované API.
+
+## Lokálne spustenie
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+cp .env.example .env
+.venv/bin/python manage.py migrate
+.venv/bin/python manage.py createsuperuser
+.venv/bin/python manage.py seed_demo_data
+.venv/bin/python manage.py runserver
+```
+
+Pre produkciu nastavte minimálne:
+
+```bash
+DJANGO_SECRET_KEY=...
+DJANGO_DEBUG=False
+DJANGO_ALLOWED_HOSTS=your-domain.example
+DJANGO_CSRF_TRUSTED_ORIGINS=https://your-domain.example
+DATABASE_URL=postgresql://user:password@host:5432/dbname
+TABBYCAT_FEEDBACK_API_TOKEN=long-random-token
+DJANGO_SECURE_SSL_REDIRECT=True
+DJANGO_SESSION_COOKIE_SECURE=True
+DJANGO_CSRF_COOKIE_SECURE=True
+DJANGO_SECURE_HSTS_SECONDS=31536000
+```
+
+## Deployment
+
+Projekt je pripravený na deploy ako klasická Django aplikácia s PostgreSQL.
+Python verzia je určená v `.python-version`, závislosti v `requirements.txt`,
+web proces v `Procfile` a Render blueprint v `render.yaml`.
+
+### Render
+
+1. Vytvorte nový Blueprint z GitHub repozitára.
+2. Render použije `render.yaml`, vytvorí PostgreSQL databázu a web service.
+3. Po prvom deployi nastavte:
+   - `DJANGO_ALLOWED_HOSTS` na Render doménu alebo vlastnú doménu,
+   - `DJANGO_CSRF_TRUSTED_ORIGINS` vo formáte `https://...`,
+   - `TABBYCAT_FEEDBACK_API_TOKEN` na dlhý náhodný token, ak ho nechcete ponechať vygenerovaný.
+4. `render.yaml` spúšťa migrácie ako pre-deploy command. Po prvom deployi vytvorte admin používateľa cez Render shell:
+
+```bash
+python manage.py createsuperuser
+```
+
+### Heroku
+
+1. Vytvorte Heroku app a PostgreSQL add-on.
+2. Nastavte config vars z produkčného zoznamu vyššie.
+3. Pushnite repo na Heroku. `Procfile` obsahuje `release` fázu pre migrácie a `web` proces pre Gunicorn.
+
+```bash
+git push heroku main
+heroku run python manage.py createsuperuser
+```
+
+### VPS
+
+Na VPS použite rovnaké env premenné, PostgreSQL, `python manage.py collectstatic --noinput`,
+`python manage.py migrate` a procesový manažér pre:
+
+```bash
+gunicorn sda_judges.wsgi --bind 0.0.0.0:8000
+```
+
+Pred aplikáciu dajte reverse proxy s HTTPS.
+
+## CI
+
+GitHub Actions workflow v `.github/workflows/ci.yml` spúšťa testy proti PostgreSQL,
+kontroluje migrácie a overuje `collectstatic`.
+
+## API
+
+Endpoint:
+
+```http
+POST /api/tabbycat/feedback/
+Authorization: Bearer <TABBYCAT_FEEDBACK_API_TOKEN>
+Idempotency-Key: tabbycat-sda:feedback:12345:v1
+Content-Type: application/json
+```
+
+Import je idempotentný podľa `Idempotency-Key` a podľa dvojice `source_system + feedback_id`. Rovnaký request sa vráti ako replay bez vytvorenia duplicitného feedbacku. Nový idempotency key pre rovnaký `source_system + feedback_id` aktualizuje existujúci feedback.
+
+## Bezpečnostný model
+
+- Všetky dátové stránky sú chránené cez Django auth a permission checks.
+- Verejné sú iba login stránka, `/healthz/`, statické assets a API endpoint s bearer-token autentifikáciou.
+- API token sa číta len z `TABBYCAT_FEEDBACK_API_TOKEN`.
+- Normálne web formuláre používajú CSRF.
+- Detail rozhodcu používa UUID `public_id`, nie sekvenčné databázové ID.
+- Import log ukladá sanitizovaný payload; IP adresy, URL polia a interný admin user sa odstraňujú.
+
+## Role
+
+Po migráciách sa vytvoria skupiny:
+
+- `viewer`
+- `accreditation_admin_committee`
+- `superadmin`
+
+Používateľov do nich priraďte cez Django admin alebo shell. Django `is_superuser` má naďalej všetky oprávnenia.
+
+## Testy
+
+```bash
+.venv/bin/python manage.py test
+```
+
+Testy pokrývajú uloženie payloadu, idempotentný replay, zlý token, ignored feedback, answers, sanitizáciu citlivých polí, akreditačné počítadlá, expiráciu posudkov, reset cyklu po zvýšení levelu, sťažnosti a anonymný prístup na dátové stránky.
+
+## Posudky
+
+Feedback so `source.type = "adjudicator"` sa v UI zobrazuje ako posudok rozhodca → rozhodca. Ak niektorá odpoveď obsahuje hodnotu `Pozitívny`, `Neutrálny` alebo `Negatívny`, import ju uloží do samostatného poľa `adjudicator_assessment`. Feedback so `source.type = "team"` ostáva ako debaterský feedback a na detaile rozhodcu sa zobrazuje oddelene, vždy s úplnými odpoveďami.
+
+Posudky majú expiráciu 365 dní od `created_at` z Tabbycatu. Expirované a archivované posudky zostávajú dostupné, ale nerátajú sa do aktuálnych akreditačných počítadiel. Pri zvýšení akreditácie sa uzavrie aktuálny `AccreditationCycle`, otvorí nový a staré posudky ostanú v archíve.
+
+Pozitívny posudok sa ráta na najbližší vyšší level kandidáta. Posudzovateľ s levelom 2 môže rátať iba posudky na level 1; posudzovateľ s levelom 3 môže rátať posudky na levely 1 až 3. Neutrálny posudok sa zobrazuje, ale neráta sa do pomeru pozitívnych posudkov.
+
+`score` z Tabbycatu sa v aplikácii nepoužíva: neukladá sa do samostatného modelového poľa, nezobrazuje sa, nefiltrovať podľa neho a nevstupuje do výpočtov. Ak príde v payloade, ostane len v sanitizovanom import logu.
+
+Sezóna turnaja sa preferuje z `tournament.season`, ak príde v payloade. Ak nepríde, aplikácia ju odvodí zo `created_at`: september až december ako `YYYY/YYYY+1`, január až august ako `YYYY-1/YYYY`.

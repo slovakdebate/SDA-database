@@ -1,0 +1,262 @@
+import json
+from datetime import timedelta
+
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Permission
+from django.test import TestCase, override_settings
+from django.urls import reverse
+from django.utils import timezone
+
+from registry.models import Feedback, FeedbackAnswer, ImportEvent, JudgeProfile, Tournament
+from registry.tests.test_api import sample_payload
+
+
+@override_settings(TABBYCAT_FEEDBACK_API_TOKEN="secret-token")
+class DataViewAccessTests(TestCase):
+    def setUp(self):
+        self.client.post(
+            reverse("tabbycat_feedback_api"),
+            data=json.dumps(sample_payload()),
+            content_type="application/json",
+            HTTP_AUTHORIZATION="Bearer secret-token",
+            HTTP_IDEMPOTENCY_KEY=sample_payload()["idempotency_key"],
+        )
+        self.feedback = Feedback.objects.select_related("judge_profile").get()
+
+    def test_public_login_and_healthcheck_are_accessible(self):
+        self.assertEqual(self.client.get(reverse("login")).status_code, 200)
+        self.assertEqual(self.client.get(reverse("healthcheck")).status_code, 200)
+
+    def test_anonymous_user_cannot_see_data_pages(self):
+        data_urls = [
+            reverse("dashboard"),
+            reverse("judge_list"),
+            reverse("judge_detail", args=[self.feedback.judge_profile.public_id]),
+            reverse(
+                "judge_feedback_create",
+                args=[self.feedback.judge_profile.public_id, "team"],
+            ),
+            reverse(
+                "judge_detail_section",
+                args=[self.feedback.judge_profile.public_id, "team"],
+            ),
+            reverse("feedback_edit", args=[self.feedback.id]),
+            reverse("feedback_list"),
+            reverse("import_log_list"),
+        ]
+
+        for url in data_urls:
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 302)
+                self.assertIn(reverse("login"), response["Location"])
+
+    def test_api_is_not_public_without_bearer_auth(self):
+        response = self.client.post(
+            reverse("tabbycat_feedback_api"),
+            data=json.dumps(sample_payload()),
+            content_type="application/json",
+            HTTP_IDEMPOTENCY_KEY="another-key",
+        )
+
+        self.assertEqual(response.status_code, 401)
+
+    def test_viewer_with_permissions_can_see_core_pages(self):
+        user = get_user_model().objects.create_user("viewer", password="secret")
+        permissions = Permission.objects.filter(
+            content_type__app_label="registry",
+            codename__in=[
+                "view_dashboard",
+                "view_judgeprofile",
+                "view_feedback",
+                "view_importevent",
+            ],
+        )
+        user.user_permissions.set(permissions)
+        self.client.login(username="viewer", password="secret")
+
+        self.assertEqual(self.client.get(reverse("dashboard")).status_code, 200)
+        self.assertEqual(self.client.get(reverse("judge_list")).status_code, 200)
+        self.assertEqual(
+            self.client.get(
+                reverse("judge_detail", args=[self.feedback.judge_profile.public_id])
+            ).status_code,
+            200,
+        )
+        self.assertEqual(
+            self.client.get(
+                reverse(
+                    "judge_detail_section",
+                    args=[self.feedback.judge_profile.public_id, "team"],
+                )
+            ).status_code,
+            200,
+        )
+        self.assertEqual(self.client.get(reverse("feedback_list")).status_code, 200)
+        self.assertEqual(self.client.get(reverse("import_log_list")).status_code, 200)
+
+    def test_judge_list_sorting_toggles_expected_columns(self):
+        user = get_user_model().objects.create_user("sorting-viewer", password="secret")
+        permissions = Permission.objects.filter(
+            content_type__app_label="registry",
+            codename="view_judgeprofile",
+        )
+        user.user_permissions.set(permissions)
+        self.client.login(username="sorting-viewer", password="secret")
+
+        beata = JudgeProfile.objects.create(name="Beata", accreditation_level=3)
+        cyril = JudgeProfile.objects.create(name="Cyril", accreditation_level=2)
+        zuzana = JudgeProfile.objects.create(name="Zuzana", accreditation_level=1)
+        tournament = Tournament.objects.get()
+        expires_at = timezone.now() + timedelta(days=30)
+        for index, judge in enumerate([beata, beata, zuzana], start=1):
+            Feedback.objects.create(
+                source_system="manual",
+                source_feedback_id=f"sort-{index}",
+                idempotency_key=f"manual:sort:{index}",
+                judge_profile=judge,
+                tournament=tournament,
+                source_type=Feedback.SOURCE_ADJUDICATOR,
+                assessment_expires_at=expires_at,
+                raw_payload_hash=f"hash-{index}",
+            )
+
+        response = self.client.get(reverse("judge_list"), {"sort": "accreditation"})
+        levels = [judge.accreditation_level for judge in response.context["page_obj"]]
+        self.assertEqual(levels, [3, 2, 1, 0])
+
+        response = self.client.get(
+            reverse("judge_list"), {"sort": "accreditation", "dir": "asc"}
+        )
+        levels = [judge.accreditation_level for judge in response.context["page_obj"]]
+        self.assertEqual(levels, [0, 1, 2, 3])
+
+        response = self.client.get(reverse("judge_list"), {"sort": "name"})
+        names = [judge.name for judge in response.context["page_obj"]]
+        self.assertEqual(names, sorted(names))
+
+        response = self.client.get(reverse("judge_list"), {"sort": "name", "dir": "desc"})
+        names = [judge.name for judge in response.context["page_obj"]]
+        self.assertEqual(names, sorted(names, reverse=True))
+
+        response = self.client.get(reverse("judge_list"), {"sort": "assessments"})
+        self.assertEqual(response.context["page_obj"][0].name, "Beata")
+
+    def test_judge_landing_page_does_not_render_feedback_records(self):
+        user = get_user_model().objects.create_user("landing-viewer", password="secret")
+        permissions = Permission.objects.filter(
+            content_type__app_label="registry",
+            codename="view_judgeprofile",
+        )
+        user.user_permissions.set(permissions)
+        self.client.login(username="landing-viewer", password="secret")
+
+        response = self.client.get(
+            reverse("judge_detail", args=[self.feedback.judge_profile.public_id])
+        )
+
+        self.assertContains(response, "Vyber kategóriu")
+        self.assertNotContains(response, "Gymnázium 1 → Anna Nováková")
+        self.assertNotContains(response, "feedback-record")
+
+    def test_management_sections_need_specific_permissions(self):
+        user = get_user_model().objects.create_user("profile-viewer", password="secret")
+        permissions = Permission.objects.filter(
+            content_type__app_label="registry",
+            codename="view_judgeprofile",
+        )
+        user.user_permissions.set(permissions)
+        self.client.login(username="profile-viewer", password="secret")
+
+        protected_sections = ["complaints", "history", "actions"]
+        for section in protected_sections:
+            with self.subTest(section=section):
+                response = self.client.get(
+                    reverse(
+                        "judge_detail_section",
+                        args=[self.feedback.judge_profile.public_id, section],
+                    )
+                )
+                self.assertEqual(response.status_code, 403)
+
+    def test_import_log_exists_for_successful_import(self):
+        self.assertEqual(ImportEvent.objects.count(), 1)
+        self.assertEqual(ImportEvent.objects.get().status, ImportEvent.STATUS_IMPORTED)
+
+    def test_manual_adjudicator_assessment_can_be_created(self):
+        user = get_user_model().objects.create_user("editor", password="secret")
+        permissions = Permission.objects.filter(
+            content_type__app_label="registry",
+            codename__in=["add_feedback", "view_judgeprofile"],
+        )
+        user.user_permissions.set(permissions)
+        self.client.login(username="editor", password="secret")
+        assessor = JudgeProfile.objects.create(
+            name="Peter Kováč",
+            primary_email="peter@example.com",
+            accreditation_level=2,
+        )
+
+        response = self.client.post(
+            reverse(
+                "judge_feedback_create",
+                args=[self.feedback.judge_profile.public_id, Feedback.SOURCE_ADJUDICATOR],
+            ),
+            {
+                "tournament": Tournament.objects.get().id,
+                "source_created_at": "2026-05-05T12:00",
+                "round_abbreviation": "R3",
+                "source_judge_profile": assessor.id,
+                "adjudicator_assessment": Feedback.ASSESSMENT_POSITIVE,
+                "confirmed": "on",
+                "comment": "Manuálne vložený pozitívny posudok.",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        feedback = Feedback.objects.get(source_system="manual")
+        self.assertEqual(feedback.source_type, Feedback.SOURCE_ADJUDICATOR)
+        self.assertEqual(feedback.source_judge_profile, assessor)
+        self.assertEqual(feedback.adjudicator_assessment, Feedback.ASSESSMENT_POSITIVE)
+        self.assertEqual(feedback.assessment_expires_at.date().isoformat(), "2027-05-05")
+        self.assertTrue(
+            FeedbackAnswer.objects.filter(
+                feedback=feedback,
+                question_reference="assessment_comment",
+                normalized_value="Manuálne vložený pozitívny posudok.",
+            ).exists()
+        )
+
+    def test_feedback_can_be_edited(self):
+        user = get_user_model().objects.create_user("feedback-editor", password="secret")
+        permissions = Permission.objects.filter(
+            content_type__app_label="registry",
+            codename="change_feedback",
+        )
+        user.user_permissions.set(permissions)
+        self.client.login(username="feedback-editor", password="secret")
+
+        response = self.client.post(
+            reverse("feedback_edit", args=[self.feedback.id]),
+            {
+                "tournament": self.feedback.tournament_id,
+                "source_created_at": "2026-05-05T12:00",
+                "round_abbreviation": "R4",
+                "source_display_name": "Gymnázium 2",
+                "confirmed": "on",
+                "ignored": "on",
+                "comment": "Upravený komentár.",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.feedback.refresh_from_db()
+        self.assertEqual(self.feedback.round_abbreviation, "R4")
+        self.assertEqual(self.feedback.source_display_name, "Gymnázium 2")
+        self.assertTrue(self.feedback.ignored)
+        self.assertTrue(
+            self.feedback.answers.filter(
+                question_reference="comment",
+                normalized_value="Upravený komentár.",
+            ).exists()
+        )

@@ -1,0 +1,67 @@
+<form method="get" class="filters">
+  {% if active_section %}
+    <input type="hidden" name="section" value="{{ active_section }}">
+  {% endif %}
+  <label>
+    Hľadať
+    <input type="search" name="q" value="{{ request.GET.q }}" placeholder="Rozhodca, zdroj, feedback ID">
+  </label>
+  <label>
+    Turnaj
+    <select name="tournament">
+      <option value="">Všetky</option>
+      {% for tournament in tournaments %}
+        <option value="{{ tournament.id }}" {% if request.GET.tournament == tournament.id|stringformat:"s" %}selected{% endif %}>{{ tournament }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>
+    Sezóna
+    <select name="season">
+      <option value="">Všetky</option>
+      {% for season in seasons %}
+        <option value="{{ season }}" {% if request.GET.season == season %}selected{% endif %}>{{ season }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  {% if not active_section %}
+    <label>
+      Typ
+      <select name="source_type">
+        <option value="">Všetky</option>
+        {% for value, label in source_types %}
+          <option value="{{ value }}" {% if request.GET.source_type == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+  {% endif %}
+  {% if not active_section or active_section != "team" %}
+    <label>
+      Posudok
+      <select name="assessment">
+        <option value="">Všetky</option>
+        {% for value, label in assessment_choices %}
+          <option value="{{ value }}" {% if request.GET.assessment == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+  {% endif %}
+  <label>
+    Ignorované
+    <select name="ignored">
+      <option value="included" {% if request.GET.ignored == "included" or not request.GET.ignored %}selected{% endif %}>Neignorované</option>
+      <option value="ignored" {% if request.GET.ignored == "ignored" %}selected{% endif %}>Iba ignored</option>
+      <option value="all" {% if request.GET.ignored == "all" %}selected{% endif %}>Všetky</option>
+    </select>
+  </label>
+  <label>
+    Otázka
+    <select name="question">
+      <option value="">Všetky</option>
+      {% for question in questions %}
+        <option value="{{ question }}" {% if request.GET.question == question %}selected{% endif %}>{{ question }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <button type="submit">Filtrovať</button>
+</form>

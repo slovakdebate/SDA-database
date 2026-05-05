@@ -1,0 +1,366 @@
+import uuid
+
+from django.conf import settings
+from django.db import models
+from django.db.models import Q
+
+
+def accreditation_level_label(value):
+    if value is None:
+        return "maximum"
+    return f"{value}. Stupeň"
+
+
+class TimeStampedModel(models.Model):
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        abstract = True
+
+
+class JudgeProfile(TimeStampedModel):
+    ACCREDITATION_ACTIVE = "active"
+    ACCREDITATION_SUSPENDED = "suspended"
+    ACCREDITATION_STATUS_CHOICES = [
+        (ACCREDITATION_ACTIVE, "Aktívna"),
+        (ACCREDITATION_SUSPENDED, "Pozastavená"),
+    ]
+    ACCREDITATION_LEVEL_CHOICES = [
+        (0, "0. Stupeň"),
+        (1, "1. Stupeň"),
+        (2, "2. Stupeň"),
+        (3, "3. Stupeň"),
+    ]
+
+    public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    name = models.CharField(max_length=255)
+    primary_email = models.EmailField(blank=True)
+    additional_emails = models.JSONField(default=list, blank=True)
+    external_id = models.CharField(max_length=128, blank=True, null=True, unique=True)
+    active = models.BooleanField(default=True)
+    accreditation_level = models.PositiveSmallIntegerField(
+        choices=ACCREDITATION_LEVEL_CHOICES, default=0
+    )
+    accreditation_status = models.CharField(
+        max_length=20,
+        choices=ACCREDITATION_STATUS_CHOICES,
+        default=ACCREDITATION_ACTIVE,
+    )
+    notes = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["name", "primary_email"]
+        permissions = [
+            ("view_dashboard", "Can view SDA judges dashboard"),
+            ("merge_judgeprofile", "Can merge judge profiles"),
+            ("manage_accreditation", "Can manage judge accreditation"),
+        ]
+
+    def __str__(self):
+        return self.name
+
+    @property
+    def next_accreditation_level(self):
+        if self.accreditation_level >= 3:
+            return None
+        return self.accreditation_level + 1
+
+
+class AccreditationCycle(TimeStampedModel):
+    END_PROMOTED = "promoted"
+    END_MANUAL = "manual"
+    END_MERGED = "merged"
+    END_CHOICES = [
+        (END_PROMOTED, "Zvýšenie akreditácie"),
+        (END_MANUAL, "Manuálne ukončenie"),
+        (END_MERGED, "Spojenie profilov"),
+    ]
+
+    judge_profile = models.ForeignKey(
+        JudgeProfile, on_delete=models.CASCADE, related_name="accreditation_cycles"
+    )
+    start_level = models.PositiveSmallIntegerField(
+        choices=JudgeProfile.ACCREDITATION_LEVEL_CHOICES
+    )
+    target_level = models.PositiveSmallIntegerField(
+        choices=JudgeProfile.ACCREDITATION_LEVEL_CHOICES, null=True, blank=True
+    )
+    started_at = models.DateTimeField()
+    ended_at = models.DateTimeField(null=True, blank=True)
+    end_reason = models.CharField(max_length=40, choices=END_CHOICES, blank=True)
+    notes = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["-started_at", "-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["judge_profile"],
+                condition=Q(ended_at__isnull=True),
+                name="unique_open_accreditation_cycle_per_judge",
+            )
+        ]
+
+    def __str__(self):
+        return (
+            f"{self.judge_profile} "
+            f"{accreditation_level_label(self.start_level)} → "
+            f"{accreditation_level_label(self.target_level)}"
+        )
+
+    @property
+    def is_open(self):
+        return self.ended_at is None
+
+
+class AccreditationEvent(TimeStampedModel):
+    ACTION_LEVEL_INCREASED = "level_increased"
+    ACTION_LEVEL_DECREASED = "level_decreased"
+    ACTION_SUSPENDED = "suspended"
+    ACTION_RESTORED = "restored"
+    ACTION_NOTE = "note"
+    ACTION_CHOICES = [
+        (ACTION_LEVEL_INCREASED, "Zvýšenie akreditácie"),
+        (ACTION_LEVEL_DECREASED, "Zníženie akreditácie"),
+        (ACTION_SUSPENDED, "Pozastavenie"),
+        (ACTION_RESTORED, "Obnovenie"),
+        (ACTION_NOTE, "Poznámka"),
+    ]
+
+    judge_profile = models.ForeignKey(
+        JudgeProfile, on_delete=models.CASCADE, related_name="accreditation_events"
+    )
+    cycle = models.ForeignKey(
+        AccreditationCycle,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="events",
+    )
+    action = models.CharField(max_length=40, choices=ACTION_CHOICES)
+    from_level = models.PositiveSmallIntegerField(null=True, blank=True)
+    to_level = models.PositiveSmallIntegerField(null=True, blank=True)
+    from_status = models.CharField(max_length=20, blank=True)
+    to_status = models.CharField(max_length=20, blank=True)
+    note = models.TextField(blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="accreditation_events_created",
+    )
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.get_action_display()}: {self.judge_profile}"
+
+
+class Tournament(TimeStampedModel):
+    source_system = models.CharField(max_length=80)
+    tabbycat_id = models.BigIntegerField()
+    slug = models.SlugField(max_length=120)
+    name = models.CharField(max_length=255)
+    short_name = models.CharField(max_length=80, blank=True)
+    season = models.CharField(max_length=20, blank=True)
+    league_format = models.CharField(max_length=120, blank=True)
+
+    class Meta:
+        ordering = ["-season", "name"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["source_system", "tabbycat_id"],
+                name="unique_tournament_per_source",
+            )
+        ]
+
+    def __str__(self):
+        return self.short_name or self.name
+
+
+class Feedback(TimeStampedModel):
+    SOURCE_TEAM = "team"
+    SOURCE_ADJUDICATOR = "adjudicator"
+    SOURCE_UNKNOWN = "unknown"
+    SOURCE_CHOICES = [
+        (SOURCE_TEAM, "Tím"),
+        (SOURCE_ADJUDICATOR, "Rozhodca"),
+        (SOURCE_UNKNOWN, "Neznámy"),
+    ]
+    ASSESSMENT_POSITIVE = "positive"
+    ASSESSMENT_NEUTRAL = "neutral"
+    ASSESSMENT_NEGATIVE = "negative"
+    ASSESSMENT_CHOICES = [
+        (ASSESSMENT_POSITIVE, "Pozitívny"),
+        (ASSESSMENT_NEUTRAL, "Neutrálny"),
+        (ASSESSMENT_NEGATIVE, "Negatívny"),
+    ]
+
+    source_system = models.CharField(max_length=80)
+    source_feedback_id = models.CharField(max_length=128)
+    idempotency_key = models.CharField(max_length=255, unique=True)
+    payload_version = models.PositiveIntegerField(default=1)
+
+    judge_profile = models.ForeignKey(
+        JudgeProfile, on_delete=models.PROTECT, related_name="feedbacks"
+    )
+    source_judge_profile = models.ForeignKey(
+        JudgeProfile,
+        on_delete=models.PROTECT,
+        related_name="feedbacks_given",
+        null=True,
+        blank=True,
+    )
+    tournament = models.ForeignKey(
+        Tournament, on_delete=models.PROTECT, related_name="feedbacks"
+    )
+
+    round_seq = models.PositiveIntegerField(null=True, blank=True)
+    round_name = models.CharField(max_length=120, blank=True)
+    round_abbreviation = models.CharField(max_length=40, blank=True)
+    debate_id = models.BigIntegerField(null=True, blank=True)
+
+    source_type = models.CharField(
+        max_length=40, choices=SOURCE_CHOICES, default=SOURCE_UNKNOWN
+    )
+    source_local_id = models.CharField(max_length=128, blank=True)
+    source_display_name = models.CharField(max_length=255, blank=True)
+    target_judge_role = models.CharField(max_length=80, blank=True)
+    adjudicator_assessment = models.CharField(
+        max_length=20, choices=ASSESSMENT_CHOICES, blank=True
+    )
+    assessment_expires_at = models.DateTimeField(null=True, blank=True)
+    assessment_cycle = models.ForeignKey(
+        AccreditationCycle,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="feedbacks",
+    )
+    assessment_target_level = models.PositiveSmallIntegerField(
+        choices=JudgeProfile.ACCREDITATION_LEVEL_CHOICES, null=True, blank=True
+    )
+    assessor_accreditation_level = models.PositiveSmallIntegerField(
+        choices=JudgeProfile.ACCREDITATION_LEVEL_CHOICES, default=0
+    )
+    assessment_counts_toward_accreditation = models.BooleanField(default=False)
+    assessment_ineligibility_reason = models.CharField(max_length=255, blank=True)
+
+    confirmed = models.BooleanField(default=False)
+    ignored = models.BooleanField(default=False)
+    confirmed_at = models.DateTimeField(null=True, blank=True)
+    source_created_at = models.DateTimeField(null=True, blank=True)
+    source_updated_at = models.DateTimeField(null=True, blank=True)
+    raw_payload_hash = models.CharField(max_length=64)
+    imported_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-confirmed_at", "-source_updated_at", "-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["source_system", "source_feedback_id"],
+                name="unique_feedback_per_source",
+            )
+        ]
+        indexes = [
+            models.Index(fields=["source_system", "source_feedback_id"]),
+            models.Index(fields=["idempotency_key"]),
+            models.Index(fields=["ignored", "confirmed_at"]),
+            models.Index(fields=["source_type", "adjudicator_assessment"]),
+            models.Index(fields=["assessment_cycle", "assessment_expires_at"]),
+            models.Index(fields=["assessment_counts_toward_accreditation"]),
+        ]
+
+    def __str__(self):
+        return f"{self.judge_profile} / {self.tournament} / {self.source_feedback_id}"
+
+
+class FeedbackAnswer(TimeStampedModel):
+    feedback = models.ForeignKey(
+        Feedback, on_delete=models.CASCADE, related_name="answers"
+    )
+    question_reference = models.CharField(max_length=160)
+    question_text = models.TextField(blank=True)
+    answer_type = models.CharField(max_length=80)
+    raw_value = models.JSONField(null=True, blank=True)
+    normalized_value = models.JSONField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["question_reference", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["feedback", "question_reference"],
+                name="unique_answer_per_feedback_question",
+                condition=~Q(question_reference=""),
+            )
+        ]
+
+    def __str__(self):
+        return self.question_reference or self.question_text[:60]
+
+
+class ImportEvent(TimeStampedModel):
+    STATUS_RECEIVED = "received"
+    STATUS_IMPORTED = "imported"
+    STATUS_REPLAYED = "replayed"
+    STATUS_FAILED = "failed"
+    STATUS_CHOICES = [
+        (STATUS_RECEIVED, "Prijaté"),
+        (STATUS_IMPORTED, "Importované"),
+        (STATUS_REPLAYED, "Duplicitné"),
+        (STATUS_FAILED, "Chyba"),
+    ]
+
+    idempotency_key = models.CharField(max_length=255, unique=True)
+    source_system = models.CharField(max_length=80, blank=True)
+    source_feedback_id = models.CharField(max_length=128, blank=True)
+    status = models.CharField(
+        max_length=20, choices=STATUS_CHOICES, default=STATUS_RECEIVED
+    )
+    received_payload = models.JSONField(default=dict, blank=True)
+    payload_hash = models.CharField(max_length=64, blank=True)
+    error_message = models.TextField(blank=True)
+    feedback = models.ForeignKey(
+        Feedback, on_delete=models.SET_NULL, null=True, blank=True, related_name="imports"
+    )
+
+    class Meta:
+        ordering = ["-updated_at"]
+        indexes = [
+            models.Index(fields=["status", "updated_at"]),
+            models.Index(fields=["source_system", "source_feedback_id"]),
+        ]
+
+    def __str__(self):
+        return f"{self.status}: {self.idempotency_key}"
+
+
+class Complaint(TimeStampedModel):
+    STATUS_OPEN = "open"
+    STATUS_RESOLVED = "resolved"
+    STATUS_DISMISSED = "dismissed"
+    STATUS_CHOICES = [
+        (STATUS_OPEN, "Otvorená"),
+        (STATUS_RESOLVED, "Vyriešená"),
+        (STATUS_DISMISSED, "Zamietnutá"),
+    ]
+
+    judge_profile = models.ForeignKey(
+        JudgeProfile, on_delete=models.CASCADE, related_name="complaints"
+    )
+    club = models.CharField(max_length=255)
+    complaint_date = models.DateField()
+    description = models.TextField(blank=True)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default=STATUS_OPEN)
+
+    class Meta:
+        ordering = ["-complaint_date", "-created_at"]
+        indexes = [
+            models.Index(fields=["judge_profile", "complaint_date"]),
+            models.Index(fields=["status", "complaint_date"]),
+        ]
+
+    def __str__(self):
+        return f"{self.judge_profile} / {self.club} / {self.complaint_date}"

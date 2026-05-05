@@ -1,0 +1,680 @@
+from dataclasses import dataclass
+from datetime import timezone as datetime_timezone
+from datetime import timedelta
+import hashlib
+import json
+
+from django.db import transaction
+from django.db.models import Q
+from django.utils import timezone
+from django.utils.dateparse import parse_datetime
+
+from .models import (
+    AccreditationCycle,
+    AccreditationEvent,
+    Complaint,
+    Feedback,
+    FeedbackAnswer,
+    ImportEvent,
+    JudgeProfile,
+    Tournament,
+)
+
+
+class PayloadValidationError(Exception):
+    status_code = 400
+
+
+class PayloadConflictError(PayloadValidationError):
+    status_code = 409
+
+
+@dataclass
+class ImportResult:
+    status: str
+    feedback: Feedback
+    import_event: ImportEvent
+
+
+SENSITIVE_KEY_PARTS = ("url", "ip_address", "remote_addr", "admin_user")
+SENSITIVE_EXACT_KEYS = {"ip", "request_ip", "private_url", "private_urls"}
+ASSESSMENT_VALUE_MAP = {
+    "pozitívny": Feedback.ASSESSMENT_POSITIVE,
+    "pozitivny": Feedback.ASSESSMENT_POSITIVE,
+    "positive": Feedback.ASSESSMENT_POSITIVE,
+    "neutrálny": Feedback.ASSESSMENT_NEUTRAL,
+    "neutralny": Feedback.ASSESSMENT_NEUTRAL,
+    "neutral": Feedback.ASSESSMENT_NEUTRAL,
+    "negatívny": Feedback.ASSESSMENT_NEGATIVE,
+    "negativny": Feedback.ASSESSMENT_NEGATIVE,
+    "negative": Feedback.ASSESSMENT_NEGATIVE,
+}
+
+
+def sanitize_payload(value):
+    if isinstance(value, dict):
+        cleaned = {}
+        for key, item in value.items():
+            key_text = str(key)
+            lowered = key_text.lower()
+            if lowered in SENSITIVE_EXACT_KEYS or any(
+                part in lowered for part in SENSITIVE_KEY_PARTS
+            ):
+                continue
+            cleaned[key_text] = sanitize_payload(item)
+        return cleaned
+    if isinstance(value, list):
+        return [sanitize_payload(item) for item in value]
+    if isinstance(value, str) and (
+        value.startswith("http://") or value.startswith("https://")
+    ):
+        return "[redacted-url]"
+    return value
+
+
+def payload_hash(payload):
+    encoded = json.dumps(
+        payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True
+    ).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def parse_payload_datetime(value):
+    if not value:
+        return None
+    parsed = parse_datetime(str(value))
+    if parsed is None:
+        raise PayloadValidationError(f"Invalid datetime: {value}")
+    if timezone.is_naive(parsed):
+        return timezone.make_aware(parsed, datetime_timezone.utc)
+    return parsed
+
+
+def require_mapping(payload, key):
+    value = payload.get(key)
+    if not isinstance(value, dict):
+        raise PayloadValidationError(f"Missing or invalid object: {key}")
+    return value
+
+
+def require_value(payload, key):
+    value = payload.get(key)
+    if value in ("", None):
+        raise PayloadValidationError(f"Missing required field: {key}")
+    return value
+
+
+def derive_season(created_at):
+    if not created_at:
+        return ""
+    year = created_at.year
+    if created_at.month >= 9:
+        return f"{year}/{year + 1}"
+    return f"{year - 1}/{year}"
+
+
+def find_or_update_judge(target):
+    external_id = str(target.get("judge_profile_id") or "").strip() or None
+    email = str(target.get("email") or "").strip()
+    name = str(target.get("name") or "").strip() or email or external_id or "Unknown judge"
+
+    if external_id:
+        judge, _ = JudgeProfile.objects.get_or_create(
+            external_id=external_id,
+            defaults={"name": name, "primary_email": email},
+        )
+    elif email:
+        judge = JudgeProfile.objects.filter(primary_email__iexact=email).first()
+        if judge is None:
+            judge = JudgeProfile.objects.create(name=name, primary_email=email)
+    else:
+        judge = JudgeProfile.objects.create(name=name)
+
+    changed_fields = []
+    if name and judge.name != name:
+        judge.name = name
+        changed_fields.append("name")
+    if email and not judge.primary_email:
+        judge.primary_email = email
+        changed_fields.append("primary_email")
+    elif email and judge.primary_email and judge.primary_email.lower() != email.lower():
+        additional = list(judge.additional_emails or [])
+        if email not in additional:
+            additional.append(email)
+            judge.additional_emails = additional
+            changed_fields.append("additional_emails")
+    if changed_fields:
+        changed_fields.append("updated_at")
+        judge.save(update_fields=changed_fields)
+    return judge
+
+
+def find_or_update_source_judge(source, source_system):
+    if str(source.get("type") or "") != Feedback.SOURCE_ADJUDICATOR:
+        return None
+
+    email = str(source.get("email") or "").strip()
+    name = (
+        str(source.get("display_name") or "").strip()
+        or str(source.get("name") or "").strip()
+        or email
+    )
+    external_id = (
+        str(source.get("judge_profile_id") or "").strip()
+        or str(source.get("external_id") or "").strip()
+    )
+    if not external_id and source.get("local_id") not in ("", None):
+        external_id = f"{source_system}:adjudicator:{source.get('local_id')}"
+
+    if not any([external_id, email, name]):
+        return None
+
+    return find_or_update_judge(
+        {
+            "judge_profile_id": external_id,
+            "email": email,
+            "name": name or external_id or "Unknown adjudicator",
+        }
+    )
+
+
+def normalize_assessment_value(value):
+    if value in ("", None):
+        return ""
+    if not isinstance(value, str):
+        return ""
+    key = value.strip().casefold()
+    return ASSESSMENT_VALUE_MAP.get(key, "")
+
+
+def extract_adjudicator_assessment(payload):
+    answers = payload.get("answers")
+    if not isinstance(answers, list):
+        return ""
+    for answer in answers:
+        if not isinstance(answer, dict):
+            continue
+        for key in ("value", "raw_value"):
+            normalized = normalize_assessment_value(answer.get(key))
+            if normalized:
+                return normalized
+    return ""
+
+
+def assessment_expiry_from(source_created_at):
+    if not source_created_at:
+        return None
+    return source_created_at + timedelta(days=365)
+
+
+def get_or_create_current_cycle(judge, started_at=None):
+    cycle = judge.accreditation_cycles.filter(ended_at__isnull=True).first()
+    if cycle:
+        target_level = judge.next_accreditation_level
+        changed = []
+        if cycle.start_level != judge.accreditation_level:
+            cycle.start_level = judge.accreditation_level
+            changed.append("start_level")
+        if cycle.target_level != target_level:
+            cycle.target_level = target_level
+            changed.append("target_level")
+        if changed:
+            changed.append("updated_at")
+            cycle.save(update_fields=changed)
+        return cycle
+    target_level = judge.next_accreditation_level
+    return AccreditationCycle.objects.create(
+        judge_profile=judge,
+        start_level=judge.accreditation_level,
+        target_level=target_level,
+        started_at=started_at or timezone.now(),
+    )
+
+
+def assessor_can_assess_target(assessor_level, target_level):
+    if target_level is None:
+        return False
+    if assessor_level == 2:
+        return target_level == 1
+    if assessor_level == 3:
+        return target_level in {1, 2, 3}
+    return False
+
+
+def build_assessment_metadata(judge, source_judge, source_type, assessment, source_created_at, ignored):
+    if source_type != Feedback.SOURCE_ADJUDICATOR:
+        return {
+            "assessment_expires_at": None,
+            "assessment_cycle": None,
+            "assessment_target_level": None,
+            "assessor_accreditation_level": 0,
+            "assessment_counts_toward_accreditation": False,
+            "assessment_ineligibility_reason": "",
+        }
+
+    cycle = get_or_create_current_cycle(judge, started_at=source_created_at)
+    target_level = judge.next_accreditation_level
+    assessor_level = source_judge.accreditation_level if source_judge else 0
+    expires_at = assessment_expiry_from(source_created_at)
+    counts = True
+    reason = ""
+
+    if ignored:
+        counts = False
+        reason = "ignored"
+    elif target_level is None:
+        counts = False
+        reason = "max accreditation level"
+    elif assessment == Feedback.ASSESSMENT_NEUTRAL:
+        counts = False
+        reason = "neutral assessment"
+    elif not assessment:
+        counts = False
+        reason = "missing assessment result"
+    elif expires_at is None:
+        counts = False
+        reason = "missing source created_at"
+    elif source_judge is None:
+        counts = False
+        reason = "missing assessor profile"
+    elif not assessor_can_assess_target(assessor_level, target_level):
+        counts = False
+        reason = "assessor is not eligible for target level"
+    elif expires_at and expires_at <= timezone.now():
+        counts = False
+        reason = "expired"
+
+    return {
+        "assessment_expires_at": expires_at,
+        "assessment_cycle": cycle,
+        "assessment_target_level": target_level,
+        "assessor_accreditation_level": assessor_level,
+        "assessment_counts_toward_accreditation": counts,
+        "assessment_ineligibility_reason": reason,
+    }
+
+
+def upsert_tournament(payload, source_system, source_created_at):
+    tournament_data = require_mapping(payload, "tournament")
+    tabbycat_id = require_value(tournament_data, "id")
+    season = str(tournament_data.get("season") or derive_season(source_created_at))
+    defaults = {
+        "slug": str(tournament_data.get("slug") or tabbycat_id),
+        "name": str(tournament_data.get("name") or "Unnamed tournament"),
+        "short_name": str(tournament_data.get("short_name") or ""),
+        "season": season,
+        "league_format": str(
+            tournament_data.get("league")
+            or tournament_data.get("format")
+            or tournament_data.get("league_format")
+            or ""
+        ),
+    }
+    tournament, _ = Tournament.objects.update_or_create(
+        source_system=source_system,
+        tabbycat_id=tabbycat_id,
+        defaults=defaults,
+    )
+    return tournament
+
+
+def build_feedback_values(
+    payload,
+    header_idempotency_key,
+    payload_digest,
+    judge,
+    source_judge,
+    tournament,
+    source_created_at,
+):
+    round_data = payload.get("round") or {}
+    debate_data = payload.get("debate") or {}
+    source_data = payload.get("source") or {}
+    target_data = require_mapping(payload, "target")
+    source_type = str(source_data.get("type") or Feedback.SOURCE_UNKNOWN)
+    ignored = bool(payload.get("ignored", False))
+    assessment = (
+        extract_adjudicator_assessment(payload)
+        if source_type == Feedback.SOURCE_ADJUDICATOR
+        else ""
+    )
+    assessment_metadata = build_assessment_metadata(
+        judge, source_judge, source_type, assessment, source_created_at, ignored
+    )
+
+    return {
+        "idempotency_key": header_idempotency_key,
+        "payload_version": int(payload.get("version") or 1),
+        "judge_profile": judge,
+        "source_judge_profile": source_judge,
+        "tournament": tournament,
+        "round_seq": round_data.get("seq") or None,
+        "round_name": str(round_data.get("name") or ""),
+        "round_abbreviation": str(round_data.get("abbreviation") or ""),
+        "debate_id": debate_data.get("id") or None,
+        "source_type": source_type,
+        "source_local_id": str(source_data.get("local_id") or ""),
+        "source_display_name": str(source_data.get("display_name") or ""),
+        "target_judge_role": str(target_data.get("role") or ""),
+        "adjudicator_assessment": assessment,
+        **assessment_metadata,
+        "confirmed": bool(payload.get("confirmed", False)),
+        "ignored": ignored,
+        "confirmed_at": parse_payload_datetime(payload.get("confirmed_at")),
+        "source_created_at": source_created_at,
+        "source_updated_at": parse_payload_datetime(payload.get("updated_at")),
+        "raw_payload_hash": payload_digest,
+    }
+
+
+def replace_answers(feedback, answers):
+    if not isinstance(answers, list):
+        raise PayloadValidationError("Missing or invalid answers list")
+
+    FeedbackAnswer.objects.filter(feedback=feedback).delete()
+    answer_objects = []
+    for answer in answers:
+        if not isinstance(answer, dict):
+            raise PayloadValidationError("Invalid answer item")
+        answer_objects.append(
+            FeedbackAnswer(
+                feedback=feedback,
+                question_reference=str(answer.get("question_reference") or ""),
+                question_text=str(answer.get("question_text") or ""),
+                answer_type=str(answer.get("answer_type") or ""),
+                raw_value=sanitize_payload(answer.get("raw_value")),
+                normalized_value=sanitize_payload(answer.get("value")),
+            )
+        )
+    FeedbackAnswer.objects.bulk_create(answer_objects)
+
+
+def validate_idempotency_key(payload, header_idempotency_key):
+    if not header_idempotency_key:
+        raise PayloadValidationError("Missing Idempotency-Key header")
+    payload_key = str(payload.get("idempotency_key") or "").strip()
+    if payload_key and payload_key != header_idempotency_key:
+        raise PayloadValidationError("Payload idempotency_key does not match header")
+
+
+@transaction.atomic
+def import_feedback_payload(payload, header_idempotency_key):
+    validate_idempotency_key(payload, header_idempotency_key)
+
+    sanitized = sanitize_payload(payload)
+    digest = payload_hash(sanitized)
+    source_system = str(require_value(payload, "source_system"))
+    source_feedback_id = str(require_value(payload, "feedback_id"))
+    source_created_at = parse_payload_datetime(payload.get("created_at"))
+
+    existing_event = (
+        ImportEvent.objects.select_for_update()
+        .filter(idempotency_key=header_idempotency_key)
+        .first()
+    )
+    if existing_event and existing_event.payload_hash and existing_event.payload_hash != digest:
+        existing_event.status = ImportEvent.STATUS_FAILED
+        existing_event.error_message = "Idempotency-Key was reused with a different payload"
+        existing_event.save(update_fields=["status", "error_message", "updated_at"])
+        raise PayloadConflictError(existing_event.error_message)
+    if existing_event and existing_event.feedback_id:
+        existing_event.status = ImportEvent.STATUS_REPLAYED
+        existing_event.error_message = ""
+        existing_event.save(update_fields=["status", "error_message", "updated_at"])
+        return ImportResult(ImportEvent.STATUS_REPLAYED, existing_event.feedback, existing_event)
+
+    import_event, _ = ImportEvent.objects.update_or_create(
+        idempotency_key=header_idempotency_key,
+        defaults={
+            "source_system": source_system,
+            "source_feedback_id": source_feedback_id,
+            "status": ImportEvent.STATUS_RECEIVED,
+            "received_payload": sanitized,
+            "payload_hash": digest,
+            "error_message": "",
+        },
+    )
+
+    source_data = payload.get("source") or {}
+    judge = find_or_update_judge(require_mapping(payload, "target"))
+    source_judge = find_or_update_source_judge(source_data, source_system)
+    tournament = upsert_tournament(payload, source_system, source_created_at)
+
+    feedback_values = build_feedback_values(
+        payload,
+        header_idempotency_key,
+        digest,
+        judge,
+        source_judge,
+        tournament,
+        source_created_at,
+    )
+    feedback = (
+        Feedback.objects.select_for_update()
+        .filter(
+            Q(idempotency_key=header_idempotency_key)
+            | Q(source_system=source_system, source_feedback_id=source_feedback_id)
+        )
+        .first()
+    )
+    if feedback is None:
+        feedback = Feedback.objects.create(
+            source_system=source_system,
+            source_feedback_id=source_feedback_id,
+            **feedback_values,
+        )
+    else:
+        for field, value in feedback_values.items():
+            setattr(feedback, field, value)
+        feedback.source_system = source_system
+        feedback.source_feedback_id = source_feedback_id
+        feedback.save()
+
+    replace_answers(feedback, payload.get("answers"))
+
+    import_event.status = ImportEvent.STATUS_IMPORTED
+    import_event.feedback = feedback
+    import_event.error_message = ""
+    import_event.save(update_fields=["status", "feedback", "error_message", "updated_at"])
+    return ImportResult(ImportEvent.STATUS_IMPORTED, feedback, import_event)
+
+
+@transaction.atomic
+def record_failed_import(payload, header_idempotency_key, message):
+    if not header_idempotency_key:
+        return None
+    sanitized = sanitize_payload(payload if isinstance(payload, dict) else {})
+    source_system = str(sanitized.get("source_system") or "")
+    source_feedback_id = str(sanitized.get("feedback_id") or "")
+    event, _ = ImportEvent.objects.update_or_create(
+        idempotency_key=header_idempotency_key,
+        defaults={
+            "source_system": source_system,
+            "source_feedback_id": source_feedback_id,
+            "status": ImportEvent.STATUS_FAILED,
+            "received_payload": sanitized,
+            "payload_hash": payload_hash(sanitized),
+            "error_message": message,
+        },
+    )
+    return event
+
+
+def active_assessment_queryset(judge, at=None):
+    at = at or timezone.now()
+    cycle = judge.accreditation_cycles.filter(ended_at__isnull=True).first()
+    if cycle is None:
+        return Feedback.objects.none()
+    return judge.feedbacks.filter(
+        source_type=Feedback.SOURCE_ADJUDICATOR,
+        ignored=False,
+        assessment_cycle=cycle,
+        assessment_counts_toward_accreditation=True,
+        assessment_expires_at__gt=at,
+    )
+
+
+def accreditation_summary(judge, at=None):
+    at = at or timezone.now()
+    cycle = get_or_create_current_cycle(judge)
+    active = active_assessment_queryset(judge, at)
+    positive = active.filter(adjudicator_assessment=Feedback.ASSESSMENT_POSITIVE)
+    negative = active.filter(adjudicator_assessment=Feedback.ASSESSMENT_NEGATIVE)
+    total_for_ratio = positive.count() + negative.count()
+    positive_count = positive.count()
+    assessor_count = positive.exclude(source_judge_profile__isnull=True).values(
+        "source_judge_profile"
+    ).distinct().count()
+    ratio = positive_count / total_for_ratio if total_for_ratio else 0
+    can_recommend = positive_count >= 3 and assessor_count >= 2 and ratio >= 0.6
+    must_recommend = positive_count >= 5 and assessor_count >= 3 and ratio >= 0.6
+    complaints = recent_complaints_queryset(judge, at)
+    complaint_count = complaints.count()
+    complaint_club_count = complaints.values("club").distinct().count()
+    return {
+        "cycle": cycle,
+        "active_assessments": active,
+        "positive_count": positive_count,
+        "negative_count": negative.count(),
+        "neutral_count": judge.feedbacks.filter(
+            source_type=Feedback.SOURCE_ADJUDICATOR,
+            ignored=False,
+            assessment_cycle=cycle,
+            adjudicator_assessment=Feedback.ASSESSMENT_NEUTRAL,
+        ).count(),
+        "assessor_count": assessor_count,
+        "ratio": ratio,
+        "can_recommend": can_recommend,
+        "must_recommend": must_recommend,
+        "complaint_count": complaint_count,
+        "complaint_club_count": complaint_club_count,
+        "complaint_should_review": complaint_count >= 2,
+        "complaint_must_review": complaint_count >= 4 and complaint_club_count > 1,
+    }
+
+
+def recent_complaints_queryset(judge, at=None):
+    at = at or timezone.now()
+    since = at.date() - timedelta(days=365)
+    return judge.complaints.exclude(status=Complaint.STATUS_DISMISSED).filter(
+        complaint_date__gte=since
+    )
+
+
+def feedback_counting_status(feedback, at=None):
+    at = at or timezone.now()
+    if feedback.source_type != Feedback.SOURCE_ADJUDICATOR:
+        return False, ""
+    if feedback.ignored:
+        return False, "Ignored"
+    if feedback.assessment_cycle_id and feedback.assessment_cycle.ended_at:
+        return False, "Archivovaný cyklus"
+    if feedback.assessment_expires_at and feedback.assessment_expires_at <= at:
+        return False, "Expirovaný"
+    if not feedback.assessment_counts_toward_accreditation:
+        return False, feedback.assessment_ineligibility_reason or "Neráta sa"
+    return True, "Ráta sa"
+
+
+@transaction.atomic
+def increase_accreditation(judge, user=None, note=""):
+    judge = JudgeProfile.objects.select_for_update().get(pk=judge.pk)
+    if judge.accreditation_level >= 3:
+        raise ValueError("Judge is already at maximum accreditation level.")
+    cycle = get_or_create_current_cycle(judge)
+    old_level = judge.accreditation_level
+    old_status = judge.accreditation_status
+    new_level = old_level + 1
+    now = timezone.now()
+    cycle.ended_at = now
+    cycle.end_reason = AccreditationCycle.END_PROMOTED
+    cycle.notes = (cycle.notes + "\n" + note).strip() if note else cycle.notes
+    cycle.save(update_fields=["ended_at", "end_reason", "notes", "updated_at"])
+    judge.accreditation_level = new_level
+    judge.accreditation_status = JudgeProfile.ACCREDITATION_ACTIVE
+    judge.save(update_fields=["accreditation_level", "accreditation_status", "updated_at"])
+    new_cycle = AccreditationCycle.objects.create(
+        judge_profile=judge,
+        start_level=new_level,
+        target_level=judge.next_accreditation_level,
+        started_at=now,
+    )
+    AccreditationEvent.objects.create(
+        judge_profile=judge,
+        cycle=new_cycle,
+        action=AccreditationEvent.ACTION_LEVEL_INCREASED,
+        from_level=old_level,
+        to_level=new_level,
+        from_status=old_status,
+        to_status=JudgeProfile.ACCREDITATION_ACTIVE,
+        note=note,
+        created_by=user,
+    )
+    return new_cycle
+
+
+@transaction.atomic
+def decrease_accreditation(judge, user=None, note=""):
+    judge = JudgeProfile.objects.select_for_update().get(pk=judge.pk)
+    if judge.accreditation_level <= 0:
+        raise ValueError("Judge is already at the minimum accreditation level.")
+    cycle = get_or_create_current_cycle(judge)
+    old_level = judge.accreditation_level
+    old_status = judge.accreditation_status
+    new_level = old_level - 1
+    now = timezone.now()
+    cycle.ended_at = now
+    cycle.end_reason = AccreditationCycle.END_MANUAL
+    cycle.notes = (cycle.notes + "\n" + note).strip() if note else cycle.notes
+    cycle.save(update_fields=["ended_at", "end_reason", "notes", "updated_at"])
+    judge.accreditation_level = new_level
+    judge.save(update_fields=["accreditation_level", "updated_at"])
+    new_cycle = AccreditationCycle.objects.create(
+        judge_profile=judge,
+        start_level=new_level,
+        target_level=judge.next_accreditation_level,
+        started_at=now,
+    )
+    AccreditationEvent.objects.create(
+        judge_profile=judge,
+        cycle=new_cycle,
+        action=AccreditationEvent.ACTION_LEVEL_DECREASED,
+        from_level=old_level,
+        to_level=new_level,
+        from_status=old_status,
+        to_status=old_status,
+        note=note,
+        created_by=user,
+    )
+    return new_cycle
+
+
+@transaction.atomic
+def set_accreditation_status(judge, status, user=None, note=""):
+    judge = JudgeProfile.objects.select_for_update().get(pk=judge.pk)
+    if status not in {
+        JudgeProfile.ACCREDITATION_ACTIVE,
+        JudgeProfile.ACCREDITATION_SUSPENDED,
+    }:
+        raise ValueError("Unsupported accreditation status.")
+    old_status = judge.accreditation_status
+    if old_status == status:
+        return None
+    judge.accreditation_status = status
+    judge.save(update_fields=["accreditation_status", "updated_at"])
+    action = (
+        AccreditationEvent.ACTION_SUSPENDED
+        if status == JudgeProfile.ACCREDITATION_SUSPENDED
+        else AccreditationEvent.ACTION_RESTORED
+    )
+    return AccreditationEvent.objects.create(
+        judge_profile=judge,
+        cycle=judge.accreditation_cycles.filter(ended_at__isnull=True).first(),
+        action=action,
+        from_level=judge.accreditation_level,
+        to_level=judge.accreditation_level,
+        from_status=old_status,
+        to_status=status,
+        note=note,
+        created_by=user,
+    )

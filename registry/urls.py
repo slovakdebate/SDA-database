@@ -1,0 +1,50 @@
+from django.urls import path
+
+from . import views
+
+urlpatterns = [
+    path("", views.dashboard, name="dashboard"),
+    path("healthz/", views.healthcheck, name="healthcheck"),
+    path("api/tabbycat/feedback/", views.tabbycat_feedback_api, name="tabbycat_feedback_api"),
+    path("judges/", views.judge_list, name="judge_list"),
+    path("judges/<uuid:public_id>/", views.judge_detail, name="judge_detail"),
+    path(
+        "judges/<uuid:public_id>/section/<slug:section>/",
+        views.judge_detail_section,
+        name="judge_detail_section",
+    ),
+    path("judges/<uuid:public_id>/merge/", views.judge_merge, name="judge_merge"),
+    path(
+        "judges/<uuid:public_id>/feedback/new/<slug:source_type>/",
+        views.judge_feedback_create,
+        name="judge_feedback_create",
+    ),
+    path(
+        "judges/<uuid:public_id>/accreditation/increase/",
+        views.judge_increase_accreditation,
+        name="judge_increase_accreditation",
+    ),
+    path(
+        "judges/<uuid:public_id>/accreditation/decrease/",
+        views.judge_decrease_accreditation,
+        name="judge_decrease_accreditation",
+    ),
+    path(
+        "judges/<uuid:public_id>/accreditation/suspend/",
+        views.judge_suspend_accreditation,
+        name="judge_suspend_accreditation",
+    ),
+    path(
+        "judges/<uuid:public_id>/accreditation/restore/",
+        views.judge_restore_accreditation,
+        name="judge_restore_accreditation",
+    ),
+    path(
+        "judges/<uuid:public_id>/complaints/add/",
+        views.judge_add_complaint,
+        name="judge_add_complaint",
+    ),
+    path("feedback/", views.feedback_list, name="feedback_list"),
+    path("feedback/<int:feedback_id>/edit/", views.feedback_edit, name="feedback_edit"),
+    path("imports/", views.import_log_list, name="import_log_list"),
+]

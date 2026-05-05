@@ -1,0 +1,54 @@
+{% extends "registry/base.html" %}
+{% load registry_extras %}
+
+{% block title %}Import log | SDA Judges{% endblock %}
+
+{% block content %}
+<section class="page-header">
+  <div>
+    <h1>Import log</h1>
+    <p>Status API importov, vrátane opakovaných idempotentných requestov.</p>
+  </div>
+</section>
+
+<form method="get" class="filters">
+  <label>
+    Hľadať
+    <input type="search" name="q" value="{{ request.GET.q }}" placeholder="Idempotency key, feedback ID, chyba">
+  </label>
+  <label>
+    Status
+    <select name="status">
+      <option value="">Všetky</option>
+      {% for value, label in statuses %}
+        <option value="{{ value }}" {% if request.GET.status == value %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <button type="submit">Filtrovať</button>
+</form>
+
+<section class="panel">
+  <table>
+    <thead>
+      <tr><th>Status</th><th>Idempotency key</th><th>Feedback</th><th>Chyba</th><th>Payload</th><th>Čas</th></tr>
+    </thead>
+    <tbody>
+      {% for event in page_obj %}
+        <tr>
+          <td><span class="status status-{{ event.status }}">{{ event.get_status_display }}</span></td>
+          <td class="mono">{{ event.idempotency_key }}</td>
+          <td>{{ event.source_system }} / {{ event.source_feedback_id|default:"–" }}</td>
+          <td>{{ event.error_message|default:"–" }}</td>
+          <td><details><summary>Zobraziť</summary><pre>{{ event.received_payload|compact_json }}</pre></details></td>
+          <td>{{ event.updated_at|date:"Y-m-d H:i:s" }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="6" class="muted">Zatiaľ žiadne importy.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+{% include "registry/pagination.html" %}
+{% endblock %}

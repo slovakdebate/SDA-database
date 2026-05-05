@@ -1,0 +1,839 @@
+import json
+import uuid
+
+from django.conf import settings
+from django.contrib import messages
+from django.contrib.auth.decorators import login_not_required, permission_required
+from django.core.exceptions import PermissionDenied
+from django.core.paginator import Paginator
+from django.db import transaction
+from django.db.models import Count, Q
+from django.http import Http404, JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+from django.utils.crypto import constant_time_compare
+from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_GET, require_POST
+
+from .forms import (
+    AccreditationActionForm,
+    ComplaintForm,
+    JudgeMergeForm,
+    ManualFeedbackForm,
+    feedback_form_initial,
+)
+from .models import Complaint, Feedback, FeedbackAnswer, ImportEvent, JudgeProfile, Tournament
+from .services import (
+    PayloadValidationError,
+    accreditation_summary,
+    build_assessment_metadata,
+    decrease_accreditation,
+    feedback_counting_status,
+    get_or_create_current_cycle,
+    increase_accreditation,
+    import_feedback_payload,
+    payload_hash,
+    record_failed_import,
+    replace_answers,
+    set_accreditation_status,
+)
+
+
+def paginate(request, queryset, per_page=25):
+    paginator = Paginator(queryset, per_page)
+    return paginator.get_page(request.GET.get("page"))
+
+
+def filter_feedback_queryset(request, queryset):
+    query = request.GET.get("q", "").strip()
+    tournament_id = request.GET.get("tournament")
+    season = request.GET.get("season")
+    source_type = request.GET.get("source_type")
+    assessment = request.GET.get("assessment")
+    ignored = request.GET.get("ignored", "included")
+    question = request.GET.get("question")
+
+    if query:
+        queryset = queryset.filter(
+            Q(judge_profile__name__icontains=query)
+            | Q(judge_profile__primary_email__icontains=query)
+            | Q(source_judge_profile__name__icontains=query)
+            | Q(source_judge_profile__primary_email__icontains=query)
+            | Q(source_display_name__icontains=query)
+            | Q(source_feedback_id__icontains=query)
+            | Q(idempotency_key__icontains=query)
+            | Q(tournament__name__icontains=query)
+            | Q(tournament__short_name__icontains=query)
+            | Q(answers__question_text__icontains=query)
+        ).distinct()
+    if tournament_id:
+        queryset = queryset.filter(tournament_id=tournament_id)
+    if season:
+        queryset = queryset.filter(tournament__season=season)
+    if source_type:
+        queryset = queryset.filter(source_type=source_type)
+    if assessment:
+        queryset = queryset.filter(adjudicator_assessment=assessment)
+    if ignored == "ignored":
+        queryset = queryset.filter(ignored=True)
+    elif ignored == "all":
+        pass
+    else:
+        queryset = queryset.filter(ignored=False)
+    if question:
+        queryset = queryset.filter(answers__question_reference=question).distinct()
+    return queryset
+
+
+def filter_context():
+    return {
+        "tournaments": Tournament.objects.order_by("-season", "name"),
+        "seasons": (
+            Tournament.objects.exclude(season="")
+            .order_by("-season")
+            .values_list("season", flat=True)
+            .distinct()
+        ),
+        "source_types": Feedback.SOURCE_CHOICES,
+        "assessment_choices": Feedback.ASSESSMENT_CHOICES,
+        "questions": (
+            FeedbackAnswer.objects.exclude(question_reference="")
+            .order_by("question_reference")
+            .values_list("question_reference", flat=True)
+            .distinct()
+        ),
+    }
+
+
+@login_not_required
+@require_GET
+def healthcheck(request):
+    return JsonResponse({"status": "ok"})
+
+
+@login_not_required
+@csrf_exempt
+@require_POST
+def tabbycat_feedback_api(request):
+    expected_token = settings.TABBYCAT_FEEDBACK_API_TOKEN
+    if not expected_token:
+        return JsonResponse({"detail": "API token is not configured."}, status=503)
+
+    auth_header = request.headers.get("Authorization", "")
+    if not auth_header.startswith("Bearer "):
+        return JsonResponse(
+            {"detail": "Missing bearer token."},
+            status=401,
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    token = auth_header.removeprefix("Bearer ").strip()
+    if not constant_time_compare(token, expected_token):
+        return JsonResponse(
+            {"detail": "Invalid bearer token."},
+            status=401,
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    header_idempotency_key = request.headers.get("Idempotency-Key", "").strip()
+    try:
+        payload = json.loads(request.body.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        record_failed_import({}, header_idempotency_key, "Invalid JSON body")
+        return JsonResponse({"detail": "Invalid JSON body."}, status=400)
+
+    if not isinstance(payload, dict):
+        record_failed_import({}, header_idempotency_key, "Payload must be a JSON object")
+        return JsonResponse({"detail": "Payload must be a JSON object."}, status=400)
+
+    try:
+        result = import_feedback_payload(payload, header_idempotency_key)
+    except PayloadValidationError as exc:
+        record_failed_import(payload, header_idempotency_key, str(exc))
+        return JsonResponse({"detail": str(exc)}, status=exc.status_code)
+
+    response_status = 200 if result.status == ImportEvent.STATUS_REPLAYED else 201
+    return JsonResponse(
+        {
+            "status": result.status,
+            "feedback_id": result.feedback.id,
+            "idempotency_key": result.import_event.idempotency_key,
+        },
+        status=response_status,
+    )
+
+
+@permission_required("registry.view_dashboard", raise_exception=True)
+def dashboard(request):
+    now = timezone.now()
+    active_judges = JudgeProfile.objects.filter(active=True)
+    active_feedback = Feedback.objects.filter(ignored=False)
+    adjudicator_feedback = active_feedback.filter(
+        source_type=Feedback.SOURCE_ADJUDICATOR
+    )
+    current_assessments = adjudicator_feedback.filter(
+        assessment_cycle__ended_at__isnull=True,
+        assessment_expires_at__gt=now,
+    )
+    counting_assessments = current_assessments.filter(
+        assessment_counts_toward_accreditation=True
+    )
+    team_feedback = active_feedback.filter(source_type=Feedback.SOURCE_TEAM)
+    context = {
+        "judge_count": active_judges.count(),
+        "level_one_judge_count": active_judges.filter(accreditation_level=1).count(),
+        "level_two_judge_count": active_judges.filter(accreditation_level=2).count(),
+        "level_three_judge_count": active_judges.filter(accreditation_level=3).count(),
+        "tournament_count": Tournament.objects.count(),
+        "feedback_count": Feedback.objects.count(),
+        "included_feedback_count": active_feedback.count(),
+        "adjudicator_feedback_count": adjudicator_feedback.count(),
+        "team_feedback_count": team_feedback.count(),
+        "ignored_feedback_count": Feedback.objects.filter(ignored=True).count(),
+        "positive_assessment_count": counting_assessments.filter(
+            adjudicator_assessment=Feedback.ASSESSMENT_POSITIVE
+        ).count(),
+        "negative_assessment_count": counting_assessments.filter(
+            adjudicator_assessment=Feedback.ASSESSMENT_NEGATIVE
+        ).count(),
+        "recent_feedback": Feedback.objects.select_related(
+            "judge_profile", "source_judge_profile", "tournament"
+        )[:8],
+        "recent_imports": ImportEvent.objects.select_related("feedback")[:8],
+        "by_season": (
+            active_feedback.values("tournament__season")
+            .annotate(
+                adjudicator_count=Count(
+                    "id",
+                    filter=Q(
+                        source_type=Feedback.SOURCE_ADJUDICATOR,
+                    ),
+                ),
+                team_count=Count("id", filter=Q(source_type=Feedback.SOURCE_TEAM)),
+                positive_count=Count(
+                    "id",
+                    filter=Q(
+                        source_type=Feedback.SOURCE_ADJUDICATOR,
+                        assessment_cycle__ended_at__isnull=True,
+                        assessment_expires_at__gt=now,
+                        adjudicator_assessment=Feedback.ASSESSMENT_POSITIVE,
+                        assessment_counts_toward_accreditation=True,
+                    ),
+                ),
+                negative_count=Count(
+                    "id",
+                    filter=Q(
+                        source_type=Feedback.SOURCE_ADJUDICATOR,
+                        assessment_cycle__ended_at__isnull=True,
+                        assessment_expires_at__gt=now,
+                        adjudicator_assessment=Feedback.ASSESSMENT_NEGATIVE,
+                        assessment_counts_toward_accreditation=True,
+                    ),
+                ),
+            )
+            .order_by("-tournament__season")
+        ),
+    }
+    return render(request, "registry/dashboard.html", context)
+
+
+@permission_required("registry.view_judgeprofile", raise_exception=True)
+def judge_list(request):
+    now = timezone.now()
+    queryset = JudgeProfile.objects.annotate(
+        feedback_count=Count("feedbacks", distinct=True),
+        team_feedback_count=Count(
+            "feedbacks",
+            filter=Q(feedbacks__ignored=False, feedbacks__source_type=Feedback.SOURCE_TEAM),
+            distinct=True,
+        ),
+        adjudicator_feedback_count=Count(
+            "feedbacks",
+            filter=Q(
+                feedbacks__ignored=False,
+                feedbacks__source_type=Feedback.SOURCE_ADJUDICATOR,
+                feedbacks__assessment_cycle__ended_at__isnull=True,
+                feedbacks__assessment_expires_at__gt=now,
+            ),
+            distinct=True,
+        ),
+        positive_assessment_count=Count(
+            "feedbacks",
+            filter=Q(
+                feedbacks__ignored=False,
+                feedbacks__source_type=Feedback.SOURCE_ADJUDICATOR,
+                feedbacks__adjudicator_assessment=Feedback.ASSESSMENT_POSITIVE,
+                feedbacks__assessment_cycle__ended_at__isnull=True,
+                feedbacks__assessment_expires_at__gt=now,
+                feedbacks__assessment_counts_toward_accreditation=True,
+            ),
+            distinct=True,
+        ),
+        negative_assessment_count=Count(
+            "feedbacks",
+            filter=Q(
+                feedbacks__ignored=False,
+                feedbacks__source_type=Feedback.SOURCE_ADJUDICATOR,
+                feedbacks__adjudicator_assessment=Feedback.ASSESSMENT_NEGATIVE,
+                feedbacks__assessment_cycle__ended_at__isnull=True,
+                feedbacks__assessment_expires_at__gt=now,
+                feedbacks__assessment_counts_toward_accreditation=True,
+            ),
+            distinct=True,
+        ),
+    ).order_by("name", "primary_email")
+    query = request.GET.get("q", "").strip()
+    active = request.GET.get("active", "active")
+    if query:
+        queryset = queryset.filter(
+            Q(name__icontains=query)
+            | Q(primary_email__icontains=query)
+            | Q(external_id__icontains=query)
+        )
+    if active == "inactive":
+        queryset = queryset.filter(active=False)
+    elif active == "all":
+        pass
+    else:
+        queryset = queryset.filter(active=True)
+
+    sort_key = request.GET.get("sort", "name")
+    sort_direction = request.GET.get("dir", "")
+    sort_defaults = {
+        "name": "asc",
+        "email": "asc",
+        "accreditation": "desc",
+        "assessments": "desc",
+        "feedbacks": "desc",
+        "status": "desc",
+    }
+    if sort_key not in sort_defaults:
+        sort_key = "name"
+    if sort_direction not in {"asc", "desc"}:
+        sort_direction = sort_defaults[sort_key]
+
+    if sort_key == "name":
+        order_fields = ["name", "primary_email"]
+        if sort_direction == "desc":
+            order_fields = ["-name", "-primary_email"]
+    elif sort_key == "email":
+        order_fields = ["primary_email", "name"]
+        if sort_direction == "desc":
+            order_fields = ["-primary_email", "-name"]
+    else:
+        sort_fields = {
+            "accreditation": "accreditation_level",
+            "assessments": "adjudicator_feedback_count",
+            "feedbacks": "team_feedback_count",
+            "status": "active",
+        }
+        primary = sort_fields[sort_key]
+        order_fields = [
+            primary if sort_direction == "asc" else f"-{primary}",
+            "name",
+            "primary_email",
+        ]
+    queryset = queryset.order_by(*order_fields)
+
+    context = {
+        "page_obj": paginate(request, queryset, 30),
+        "query": query,
+        "sort": sort_key,
+        "sort_direction": sort_direction,
+    }
+    return render(request, "registry/judge_list.html", context)
+
+
+@permission_required("registry.view_judgeprofile", raise_exception=True)
+def judge_detail(request, public_id):
+    judge = get_object_or_404(JudgeProfile, public_id=public_id)
+    context = build_judge_detail_context(request, judge)
+    return render(request, "registry/judge_detail.html", context)
+
+
+@permission_required("registry.view_judgeprofile", raise_exception=True)
+def judge_detail_section(request, public_id, section):
+    section_permissions = {
+        "actions": "registry.manage_accreditation",
+        "complaints": "registry.view_complaint",
+        "history": "registry.view_accreditationevent",
+    }
+    required_permission = section_permissions.get(section)
+    if required_permission and not request.user.has_perm(required_permission):
+        raise PermissionDenied
+
+    judge = get_object_or_404(JudgeProfile, public_id=public_id)
+    context = build_judge_detail_context(request, judge, section=section)
+    if context["active_section"] == "overview":
+        return JsonResponse({"detail": "Unknown section."}, status=404)
+    return render(request, "registry/judge_panel_fragment.html", context)
+
+
+def manual_answers_from_form(form):
+    answers = form.cleaned_data["answers_json"]
+    if answers:
+        return answers
+
+    comment = form.cleaned_data.get("comment") or ""
+    if form.source_type == Feedback.SOURCE_ADJUDICATOR:
+        assessment = form.cleaned_data["adjudicator_assessment"]
+        assessment_label = dict(Feedback.ASSESSMENT_CHOICES).get(assessment, assessment)
+        built_answers = [
+            {
+                "question_reference": "assessment",
+                "question_text": "Aký posudok dostal rozhodca?",
+                "answer_type": "choice",
+                "raw_value": assessment_label,
+                "value": assessment_label,
+            }
+        ]
+        if comment:
+            built_answers.append(
+                {
+                    "question_reference": "assessment_comment",
+                    "question_text": "Odôvodnenie posudku",
+                    "answer_type": "text",
+                    "raw_value": comment,
+                    "value": comment,
+                }
+            )
+        return built_answers
+
+    return [
+        {
+            "question_reference": "comment",
+            "question_text": "Komentár",
+            "answer_type": "text",
+            "raw_value": comment,
+            "value": comment,
+        }
+    ]
+
+
+@transaction.atomic
+def save_manual_feedback(form, judge, instance=None):
+    source_type = form.source_type
+    source_created_at = form.cleaned_data["source_created_at"]
+    if timezone.is_naive(source_created_at):
+        source_created_at = timezone.make_aware(source_created_at)
+    source_judge = (
+        form.cleaned_data["source_judge_profile"]
+        if source_type == Feedback.SOURCE_ADJUDICATOR
+        else None
+    )
+    source_display_name = (
+        source_judge.name
+        if source_judge
+        else form.cleaned_data.get("source_display_name", "")
+    )
+    ignored = form.cleaned_data["ignored"]
+    assessment = (
+        form.cleaned_data["adjudicator_assessment"]
+        if source_type == Feedback.SOURCE_ADJUDICATOR
+        else ""
+    )
+    answers = manual_answers_from_form(form)
+    manual_payload = {
+        "source_system": "manual",
+        "feedback_id": str(instance.source_feedback_id if instance else uuid.uuid4()),
+        "source_type": source_type,
+        "judge_profile": str(judge.public_id),
+        "source_judge_profile": str(source_judge.public_id) if source_judge else "",
+        "source_display_name": source_display_name,
+        "tournament": form.cleaned_data["tournament"].id,
+        "source_created_at": source_created_at.isoformat(),
+        "answers": answers,
+    }
+    digest = payload_hash(manual_payload)
+    metadata = build_assessment_metadata(
+        judge, source_judge, source_type, assessment, source_created_at, ignored
+    )
+    if (
+        instance
+        and instance.assessment_cycle_id
+        and instance.assessment_cycle
+        and instance.assessment_cycle.ended_at
+    ):
+        metadata["assessment_cycle"] = instance.assessment_cycle
+        metadata["assessment_counts_toward_accreditation"] = False
+        metadata["assessment_ineligibility_reason"] = "archived cycle"
+
+    feedback = instance or Feedback(
+        source_system="manual",
+        source_feedback_id=f"manual:{uuid.uuid4()}",
+        idempotency_key=f"manual:feedback:{uuid.uuid4()}",
+    )
+    feedback.judge_profile = judge
+    feedback.source_judge_profile = source_judge
+    feedback.tournament = form.cleaned_data["tournament"]
+    feedback.round_abbreviation = form.cleaned_data.get("round_abbreviation", "")
+    feedback.round_name = form.cleaned_data.get("round_name", "")
+    feedback.debate_id = form.cleaned_data.get("debate_id")
+    feedback.source_type = source_type
+    feedback.source_local_id = str(source_judge.public_id) if source_judge else ""
+    feedback.source_display_name = source_display_name
+    feedback.target_judge_role = form.cleaned_data.get("target_judge_role", "")
+    feedback.adjudicator_assessment = assessment
+    feedback.confirmed = form.cleaned_data["confirmed"]
+    feedback.ignored = ignored
+    feedback.confirmed_at = source_created_at if form.cleaned_data["confirmed"] else None
+    feedback.source_created_at = source_created_at
+    feedback.source_updated_at = timezone.now()
+    feedback.raw_payload_hash = digest
+    for field, value in metadata.items():
+        setattr(feedback, field, value)
+    feedback.save()
+    replace_answers(feedback, answers)
+    return feedback
+
+
+@permission_required("registry.add_feedback", raise_exception=True)
+def judge_feedback_create(request, public_id, source_type):
+    if source_type not in {Feedback.SOURCE_ADJUDICATOR, Feedback.SOURCE_TEAM}:
+        raise Http404("Unknown feedback type")
+    judge = get_object_or_404(JudgeProfile, public_id=public_id)
+    if request.method == "POST":
+        form = ManualFeedbackForm(
+            request.POST,
+            judge=judge,
+            source_type=source_type,
+        )
+        if form.is_valid():
+            feedback = save_manual_feedback(form, judge)
+            messages.success(request, "Záznam bol uložený.")
+            return redirect("judge_detail", public_id=feedback.judge_profile.public_id)
+    else:
+        now = timezone.localtime(timezone.now()).strftime("%Y-%m-%dT%H:%M")
+        form = ManualFeedbackForm(
+            judge=judge,
+            source_type=source_type,
+            initial={"source_created_at": now, "confirmed": True},
+        )
+    title = "Pridať posudok" if source_type == Feedback.SOURCE_ADJUDICATOR else "Pridať feedback"
+    return render(
+        request,
+        "registry/feedback_form.html",
+        {
+            "form": form,
+            "judge": judge,
+            "title": title,
+            "source_type": source_type,
+            "feedback": None,
+        },
+    )
+
+
+@permission_required("registry.change_feedback", raise_exception=True)
+def feedback_edit(request, feedback_id):
+    feedback = get_object_or_404(
+        Feedback.objects.select_related(
+            "judge_profile", "source_judge_profile", "tournament"
+        ).prefetch_related("answers"),
+        pk=feedback_id,
+    )
+    judge = feedback.judge_profile
+    if request.method == "POST":
+        form = ManualFeedbackForm(
+            request.POST,
+            judge=judge,
+            source_type=feedback.source_type,
+        )
+        if form.is_valid():
+            save_manual_feedback(form, judge, instance=feedback)
+            messages.success(request, "Záznam bol upravený.")
+            return redirect("judge_detail", public_id=judge.public_id)
+    else:
+        form = ManualFeedbackForm(
+            judge=judge,
+            source_type=feedback.source_type,
+            initial=feedback_form_initial(feedback),
+        )
+    return render(
+        request,
+        "registry/feedback_form.html",
+        {
+            "form": form,
+            "judge": judge,
+            "title": "Upraviť záznam",
+            "source_type": feedback.source_type,
+            "feedback": feedback,
+        },
+    )
+
+
+def build_judge_detail_context(request, judge, section="overview"):
+    now = timezone.now()
+    summary = accreditation_summary(judge, now)
+    cycle = summary["cycle"]
+
+    received_feedbacks = filter_feedback_queryset(
+        request,
+        judge.feedbacks.select_related(
+            "tournament", "source_judge_profile", "assessment_cycle"
+        ).prefetch_related("answers"),
+    )
+    given_feedbacks_queryset = filter_feedback_queryset(
+        request,
+        judge.feedbacks_given.select_related(
+            "judge_profile", "tournament", "assessment_cycle"
+        ).prefetch_related("answers"),
+    )
+
+    all_received_assessments = received_feedbacks.filter(
+        source_type=Feedback.SOURCE_ADJUDICATOR
+    )
+    current_assessments = list(
+        all_received_assessments.filter(
+            assessment_cycle=cycle,
+            assessment_expires_at__gt=now,
+        )
+    )
+    expired_assessments = list(
+        all_received_assessments.filter(
+            assessment_cycle=cycle,
+            assessment_expires_at__lte=now,
+        )
+    )
+    archived_assessments = list(
+        all_received_assessments.filter(assessment_cycle__ended_at__isnull=False)
+    )
+    all_assessments = list(all_received_assessments)
+    team_feedbacks = list(received_feedbacks.filter(source_type=Feedback.SOURCE_TEAM))
+    other_feedbacks = list(
+        received_feedbacks.exclude(
+            source_type__in=[Feedback.SOURCE_ADJUDICATOR, Feedback.SOURCE_TEAM]
+        )
+    )
+    given_assessments = list(
+        given_feedbacks_queryset.filter(
+            ignored=False, source_type=Feedback.SOURCE_ADJUDICATOR
+        )
+    )
+    for rows in [
+        current_assessments,
+        expired_assessments,
+        archived_assessments,
+        all_assessments,
+        team_feedbacks,
+        other_feedbacks,
+        given_assessments,
+    ]:
+        for feedback in rows:
+            feedback.counts_now, feedback.counting_status_label = feedback_counting_status(
+                feedback, now
+            )
+
+    section_rows = {
+        "received-current": current_assessments,
+        "received-expired": expired_assessments,
+        "received-archived": archived_assessments,
+        "received-all": all_assessments,
+        "team": team_feedbacks,
+        "given": given_assessments,
+    }
+    section_titles = {
+        "received-current": "Aktuálne posudky o rozhodcovi",
+        "received-expired": "Expirované posudky o rozhodcovi",
+        "received-archived": "Archivované posudky z minulých cyklov",
+        "received-all": "Všetky posudky o rozhodcovi",
+        "team": "Feedbacky",
+        "given": "Posudky, ktoré rozhodca dal",
+        "complaints": "Sťažnosti",
+        "history": "História akreditácie",
+        "actions": "Akcie akreditácie",
+    }
+    if section not in [*section_rows.keys(), "overview", "complaints", "history", "actions"]:
+        section = "overview"
+
+    events = list(judge.accreditation_events.select_related("created_by")[:100])
+    complaints = list(judge.complaints.all()[:100])
+
+    return {
+        "judge": judge,
+        "summary": summary,
+        "cycle": cycle,
+        "active_section": section,
+        "section_rows": section_rows.get(section, []),
+        "section_title": section_titles.get(section, ""),
+        "current_assessments": current_assessments,
+        "expired_assessments": expired_assessments,
+        "archived_assessments": archived_assessments,
+        "all_assessments": all_assessments,
+        "team_feedbacks": team_feedbacks,
+        "team_feedback_count": len(team_feedbacks),
+        "other_feedbacks": other_feedbacks,
+        "given_assessments": given_assessments,
+        "events": events,
+        "complaints": complaints,
+        "action_form": AccreditationActionForm(),
+        "complaint_form": ComplaintForm(),
+        **filter_context(),
+    }
+
+
+@permission_required("registry.manage_accreditation", raise_exception=True)
+@require_POST
+def judge_increase_accreditation(request, public_id):
+    judge = get_object_or_404(JudgeProfile, public_id=public_id)
+    form = AccreditationActionForm(request.POST)
+    if form.is_valid():
+        try:
+            increase_accreditation(judge, request.user, form.cleaned_data["note"])
+            judge.refresh_from_db(fields=["accreditation_level"])
+            messages.success(
+                request, f"Akreditácia zvýšená na {judge.get_accreditation_level_display()}."
+            )
+        except ValueError as exc:
+            messages.error(request, str(exc))
+    return redirect("judge_detail", public_id=judge.public_id)
+
+
+@permission_required("registry.manage_accreditation", raise_exception=True)
+@require_POST
+def judge_decrease_accreditation(request, public_id):
+    judge = get_object_or_404(JudgeProfile, public_id=public_id)
+    form = AccreditationActionForm(request.POST)
+    if form.is_valid():
+        try:
+            decrease_accreditation(judge, request.user, form.cleaned_data["note"])
+            judge.refresh_from_db(fields=["accreditation_level"])
+            messages.success(
+                request, f"Akreditácia znížená na {judge.get_accreditation_level_display()}."
+            )
+        except ValueError as exc:
+            messages.error(request, str(exc))
+    return redirect("judge_detail", public_id=judge.public_id)
+
+
+@permission_required("registry.manage_accreditation", raise_exception=True)
+@require_POST
+def judge_suspend_accreditation(request, public_id):
+    judge = get_object_or_404(JudgeProfile, public_id=public_id)
+    form = AccreditationActionForm(request.POST)
+    if form.is_valid():
+        set_accreditation_status(
+            judge,
+            JudgeProfile.ACCREDITATION_SUSPENDED,
+            request.user,
+            form.cleaned_data["note"],
+        )
+        messages.success(request, "Akreditácia bola pozastavená.")
+    return redirect("judge_detail", public_id=judge.public_id)
+
+
+@permission_required("registry.manage_accreditation", raise_exception=True)
+@require_POST
+def judge_restore_accreditation(request, public_id):
+    judge = get_object_or_404(JudgeProfile, public_id=public_id)
+    form = AccreditationActionForm(request.POST)
+    if form.is_valid():
+        set_accreditation_status(
+            judge,
+            JudgeProfile.ACCREDITATION_ACTIVE,
+            request.user,
+            form.cleaned_data["note"],
+        )
+        messages.success(request, "Akreditácia bola obnovená.")
+    return redirect("judge_detail", public_id=judge.public_id)
+
+
+@permission_required("registry.add_complaint", raise_exception=True)
+@require_POST
+def judge_add_complaint(request, public_id):
+    judge = get_object_or_404(JudgeProfile, public_id=public_id)
+    form = ComplaintForm(request.POST)
+    if form.is_valid():
+        complaint = form.save(commit=False)
+        complaint.judge_profile = judge
+        complaint.save()
+        messages.success(request, "Sťažnosť bola uložená.")
+    else:
+        messages.error(request, "Sťažnosť sa nepodarilo uložiť. Skontroluj formulár.")
+    return redirect("judge_detail", public_id=judge.public_id)
+
+
+@permission_required("registry.merge_judgeprofile", raise_exception=True)
+@transaction.atomic
+def judge_merge(request, public_id):
+    source = get_object_or_404(JudgeProfile.objects.select_for_update(), public_id=public_id)
+    if request.method == "POST":
+        form = JudgeMergeForm(request.POST, source_judge=source)
+        if form.is_valid():
+            target = JudgeProfile.objects.select_for_update().get(
+                pk=form.cleaned_data["target"].pk
+            )
+            moved_received = Feedback.objects.filter(judge_profile=source).update(
+                judge_profile=target
+            )
+            moved_given = Feedback.objects.filter(source_judge_profile=source).update(
+                source_judge_profile=target
+            )
+
+            emails = list(target.additional_emails or [])
+            source_emails = [source.primary_email, *(source.additional_emails or [])]
+            if not target.primary_email and source.primary_email:
+                target.primary_email = source.primary_email
+            else:
+                for email in source_emails:
+                    if email and email.lower() != target.primary_email.lower() and email not in emails:
+                        emails.append(email)
+            target.additional_emails = emails
+            if not target.external_id and source.external_id:
+                target.external_id = source.external_id
+            target.notes = (
+                target.notes
+                + f"\nMerged profile {source.public_id} ({source.name}) on "
+                + timezone.now().date().isoformat()
+            ).strip()
+            target.save()
+
+            source.active = False
+            source.notes = (
+                source.notes
+                + f"\nMerged into {target.public_id} ({target.name}) on "
+                + timezone.now().date().isoformat()
+            ).strip()
+            source.save(update_fields=["active", "notes", "updated_at"])
+            messages.success(
+                request,
+                f"Merged {moved_received} received and {moved_given} given feedback records into {target.name}.",
+            )
+            return redirect("judge_detail", public_id=target.public_id)
+    else:
+        form = JudgeMergeForm(source_judge=source)
+    return render(request, "registry/judge_merge.html", {"judge": source, "form": form})
+
+
+@permission_required("registry.view_feedback", raise_exception=True)
+def feedback_list(request):
+    queryset = Feedback.objects.select_related(
+        "judge_profile", "source_judge_profile", "tournament"
+    ).prefetch_related("answers")
+    query = request.GET.get("q", "").strip()
+    queryset = filter_feedback_queryset(request, queryset)
+    context = {
+        "page_obj": paginate(request, queryset, 30),
+        "query": query,
+        **filter_context(),
+    }
+    return render(request, "registry/feedback_list.html", context)
+
+
+@permission_required("registry.view_importevent", raise_exception=True)
+def import_log_list(request):
+    queryset = ImportEvent.objects.select_related("feedback", "feedback__judge_profile")
+    status = request.GET.get("status", "")
+    query = request.GET.get("q", "").strip()
+    if status:
+        queryset = queryset.filter(status=status)
+    if query:
+        queryset = queryset.filter(
+            Q(idempotency_key__icontains=query)
+            | Q(source_feedback_id__icontains=query)
+            | Q(error_message__icontains=query)
+        )
+    context = {
+        "page_obj": paginate(request, queryset, 30),
+        "query": query,
+        "statuses": ImportEvent.STATUS_CHOICES,
+    }
+    return render(request, "registry/import_log_list.html", context)

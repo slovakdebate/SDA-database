@@ -1,0 +1,94 @@
+{% extends "registry/base.html" %}
+{% load registry_extras %}
+
+{% block title %}Rozhodcovia | SDA Judges{% endblock %}
+
+{% block content %}
+<section class="page-header">
+  <div>
+    <h1>Rozhodcovia</h1>
+    <p>Centrálne profily rozhodcov spájané podľa externého ID a emailu.</p>
+  </div>
+</section>
+
+<form method="get" class="filters">
+  <label>
+    Hľadať
+    <input type="search" name="q" value="{{ request.GET.q }}" placeholder="Meno, email, externé ID">
+  </label>
+  <label>
+    Stav
+    <select name="active">
+      <option value="active" {% if request.GET.active == "active" or not request.GET.active %}selected{% endif %}>Aktívni</option>
+      <option value="inactive" {% if request.GET.active == "inactive" %}selected{% endif %}>Neaktívni</option>
+      <option value="all" {% if request.GET.active == "all" %}selected{% endif %}>Všetci</option>
+    </select>
+  </label>
+  <button type="submit">Filtrovať</button>
+</form>
+
+<section class="panel">
+  <table>
+    <thead>
+      <tr>
+        <th>
+          <a class="sort-link" href="{% sort_url 'name' %}" aria-label="{% sort_aria_label 'name' 'meno' %}">
+            Meno <span>{% sort_indicator 'name' %}</span>
+          </a>
+        </th>
+        <th>
+          <a class="sort-link" href="{% sort_url 'email' %}" aria-label="{% sort_aria_label 'email' 'email' %}">
+            Email <span>{% sort_indicator 'email' %}</span>
+          </a>
+        </th>
+        <th>
+          <a class="sort-link" href="{% sort_url 'accreditation' %}" aria-label="{% sort_aria_label 'accreditation' 'akreditáciu' %}">
+            Akreditácia <span>{% sort_indicator 'accreditation' %}</span>
+          </a>
+        </th>
+        <th>
+          <a class="sort-link" href="{% sort_url 'assessments' %}" aria-label="{% sort_aria_label 'assessments' 'posudky' %}">
+            Posudky <span>{% sort_indicator 'assessments' %}</span>
+          </a>
+        </th>
+        <th>
+          <a class="sort-link" href="{% sort_url 'feedbacks' %}" aria-label="{% sort_aria_label 'feedbacks' 'feedbacky' %}">
+            Feedbacky <span>{% sort_indicator 'feedbacks' %}</span>
+          </a>
+        </th>
+        <th>
+          <a class="sort-link" href="{% sort_url 'status' %}" aria-label="{% sort_aria_label 'status' 'stav' %}">
+            Stav <span>{% sort_indicator 'status' %}</span>
+          </a>
+        </th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for judge in page_obj %}
+        <tr>
+          <td><a href="{% url 'judge_detail' judge.public_id %}">{{ judge.name }}</a></td>
+          <td>{{ judge.primary_email|default:"–" }}</td>
+          <td>
+            {{ judge.accreditation_level|accreditation_level_label }}
+            {% if judge.accreditation_status == "suspended" %}
+              <span class="status status-failed">Pozastavená</span>
+            {% endif %}
+          </td>
+          <td>
+            <strong>{{ judge.adjudicator_feedback_count }}</strong>
+            <span class="muted"> · </span>
+            <span class="assessment assessment-positive">+{{ judge.positive_assessment_count }}</span>
+            <span class="assessment assessment-negative">-{{ judge.negative_assessment_count }}</span>
+          </td>
+          <td>{{ judge.team_feedback_count }}</td>
+          <td>{% if judge.active %}<span class="status status-imported">Aktívny</span>{% else %}<span class="status status-replayed">Neaktívny</span>{% endif %}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="6" class="muted">Nenašli sa žiadni rozhodcovia.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+{% include "registry/pagination.html" %}
+{% endblock %}

@@ -1,0 +1,104 @@
+{% load registry_extras %}
+{% if active_section == "actions" %}
+  <div class="panel">
+    <div class="panel-title">
+      <h2>{{ section_title }}</h2>
+    </div>
+    {% if perms.registry.manage_accreditation %}
+      <div class="action-grid">
+        {% if judge.accreditation_level < 3 %}
+          <form method="post" action="{% url 'judge_increase_accreditation' judge.public_id %}" class="form-stack">
+            {% csrf_token %}
+            {{ action_form.note }}
+            <button type="submit" class="primary-button">Zvýšiť na {{ judge.next_accreditation_level|accreditation_level_label }}</button>
+          </form>
+        {% endif %}
+        {% if judge.accreditation_level > 0 %}
+          <form method="post" action="{% url 'judge_decrease_accreditation' judge.public_id %}" class="form-stack">
+            {% csrf_token %}
+            {{ action_form.note }}
+            <button type="submit" class="secondary-button danger-action">Znížiť na {{ judge.accreditation_level|add:"-1"|accreditation_level_label }}</button>
+          </form>
+        {% endif %}
+        {% if judge.accreditation_status == "suspended" %}
+          <form method="post" action="{% url 'judge_restore_accreditation' judge.public_id %}" class="form-stack">
+            {% csrf_token %}
+            {{ action_form.note }}
+            <button type="submit" class="secondary-button">Obnoviť akreditáciu</button>
+          </form>
+        {% else %}
+          <form method="post" action="{% url 'judge_suspend_accreditation' judge.public_id %}" class="form-stack">
+            {% csrf_token %}
+            {{ action_form.note }}
+            <button type="submit" class="secondary-button danger-action">Pozastaviť akreditáciu</button>
+          </form>
+        {% endif %}
+      </div>
+    {% else %}
+      <p class="muted">Na tieto akcie nemáš oprávnenie.</p>
+    {% endif %}
+  </div>
+{% elif active_section == "complaints" %}
+  <div class="panel">
+    <div class="panel-title">
+      <h2>{{ section_title }}</h2>
+    </div>
+    {% if perms.registry.add_complaint %}
+      <form method="post" action="{% url 'judge_add_complaint' judge.public_id %}" class="compact-form">
+        {% csrf_token %}
+        {{ complaint_form.club }}
+        {{ complaint_form.complaint_date }}
+        {{ complaint_form.status }}
+        {{ complaint_form.description }}
+        <button type="submit">Pridať sťažnosť</button>
+      </form>
+    {% endif %}
+    <table>
+      <thead><tr><th>Dátum</th><th>Klub</th><th>Status</th><th>Popis</th></tr></thead>
+      <tbody>
+        {% for complaint in complaints %}
+          <tr>
+            <td>{{ complaint.complaint_date|date:"Y-m-d" }}</td>
+            <td>{{ complaint.club }}</td>
+            <td>{{ complaint.get_status_display }}</td>
+            <td>{{ complaint.description|default:"–" }}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="4" class="muted">Zatiaľ bez sťažností.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% elif active_section == "history" %}
+  <div class="panel">
+    <div class="panel-title">
+      <h2>{{ section_title }}</h2>
+    </div>
+    <table>
+      <thead><tr><th>Akcia</th><th>Zmena</th><th>Poznámka</th><th>Čas</th></tr></thead>
+      <tbody>
+        {% for event in events %}
+          <tr>
+            <td>{{ event.get_action_display }}</td>
+            <td>
+              {% if event.from_level != None %}{{ event.from_level|accreditation_level_label }}{% endif %}
+              {% if event.to_level != None %} → {{ event.to_level|accreditation_level_label }}{% endif %}
+            </td>
+            <td>{{ event.note|default:"–" }}</td>
+            <td>{{ event.created_at|date:"Y-m-d H:i" }}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="4" class="muted">Zatiaľ bez udalostí.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% else %}
+  {% include "registry/feedback_filters.html" %}
+  <div class="panel">
+    <div class="panel-title">
+      <h2>{{ section_title }}</h2>
+    </div>
+    {% include "registry/feedback_record_list.html" with feedback_rows=section_rows empty_message="V tejto kategórii nie sú žiadne záznamy." %}
+  </div>
+{% endif %}
