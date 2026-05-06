@@ -49,9 +49,9 @@
   <label>
     Ignorované
     <select name="ignored">
-      <option value="included" {% if request.GET.ignored == "included" or not request.GET.ignored %}selected{% endif %}>Neignorované</option>
-      <option value="ignored" {% if request.GET.ignored == "ignored" %}selected{% endif %}>Iba ignored</option>
-      <option value="all" {% if request.GET.ignored == "all" %}selected{% endif %}>Všetky</option>
+      <option value="included" {% if current_ignored == "included" %}selected{% endif %}>Neignorované</option>
+      <option value="ignored" {% if current_ignored == "ignored" %}selected{% endif %}>Iba ignorované</option>
+      <option value="all" {% if current_ignored == "all" %}selected{% endif %}>Všetky</option>
     </select>
   </label>
   <label>

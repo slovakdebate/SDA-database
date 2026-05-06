@@ -44,13 +44,13 @@ def paginate(request, queryset, per_page=25):
     return paginator.get_page(request.GET.get("page"))
 
 
-def filter_feedback_queryset(request, queryset):
+def filter_feedback_queryset(request, queryset, default_ignored="included"):
     query = request.GET.get("q", "").strip()
     tournament_id = request.GET.get("tournament")
     season = request.GET.get("season")
     source_type = request.GET.get("source_type")
     assessment = request.GET.get("assessment")
-    ignored = request.GET.get("ignored", "included")
+    ignored = request.GET.get("ignored", default_ignored)
     question = request.GET.get("question")
 
     if query:
@@ -565,17 +565,20 @@ def build_judge_detail_context(request, judge, section="overview"):
     summary = accreditation_summary(judge, now)
     cycle = summary["cycle"]
 
+    profile_default_ignored = "all"
     received_feedbacks = filter_feedback_queryset(
         request,
         judge.feedbacks.select_related(
             "tournament", "source_judge_profile", "assessment_cycle"
         ).prefetch_related("answers"),
+        default_ignored=profile_default_ignored,
     )
     given_feedbacks_queryset = filter_feedback_queryset(
         request,
         judge.feedbacks_given.select_related(
             "judge_profile", "tournament", "assessment_cycle"
         ).prefetch_related("answers"),
+        default_ignored=profile_default_ignored,
     )
 
     all_received_assessments = received_feedbacks.filter(
@@ -652,6 +655,7 @@ def build_judge_detail_context(request, judge, section="overview"):
         "summary": summary,
         "cycle": cycle,
         "active_section": section,
+        "current_ignored": request.GET.get("ignored", profile_default_ignored),
         "section_rows": section_rows.get(section, []),
         "section_title": section_titles.get(section, ""),
         "current_assessments": current_assessments,
@@ -813,6 +817,7 @@ def feedback_list(request):
     context = {
         "page_obj": paginate(request, queryset, 30),
         "query": query,
+        "current_ignored": request.GET.get("ignored", "included"),
         **filter_context(),
     }
     return render(request, "registry/feedback_list.html", context)

@@ -159,6 +159,38 @@ class DataViewAccessTests(TestCase):
         self.assertNotContains(response, "Gymnázium 1 → Anna Nováková")
         self.assertNotContains(response, "feedback-record")
 
+    def test_judge_profile_sections_show_ignored_imported_feedback_by_default(self):
+        user = get_user_model().objects.create_user("ignored-viewer", password="secret")
+        permissions = Permission.objects.filter(
+            content_type__app_label="registry",
+            codename="view_judgeprofile",
+        )
+        user.user_permissions.set(permissions)
+        self.client.login(username="ignored-viewer", password="secret")
+        Feedback.objects.create(
+            source_system="tabbycat-sda",
+            source_feedback_id="ignored-team",
+            idempotency_key="tabbycat-sda:feedback:ignored-team:v1",
+            judge_profile=self.feedback.judge_profile,
+            tournament=Tournament.objects.get(),
+            source_type=Feedback.SOURCE_TEAM,
+            source_display_name="Ignorovaný tím",
+            ignored=True,
+            confirmed=True,
+            confirmed_at=timezone.now(),
+            raw_payload_hash="ignored-hash",
+        )
+
+        response = self.client.get(
+            reverse(
+                "judge_detail_section",
+                args=[self.feedback.judge_profile.public_id, "team"],
+            )
+        )
+
+        self.assertContains(response, "Ignorovaný tím")
+        self.assertContains(response, "Ignorované")
+
     def test_management_sections_need_specific_permissions(self):
         user = get_user_model().objects.create_user("profile-viewer", password="secret")
         permissions = Permission.objects.filter(
