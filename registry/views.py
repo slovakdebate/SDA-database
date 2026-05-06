@@ -17,6 +17,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from .forms import (
     AccreditationActionForm,
+    BulkAccreditationForm,
     ComplaintForm,
     JudgeMergeForm,
     ManualFeedbackForm,
@@ -341,6 +342,104 @@ def judge_list(request):
         "sort_direction": sort_direction,
     }
     return render(request, "registry/judge_list.html", context)
+
+
+@permission_required("registry.manage_accreditation", raise_exception=True)
+def bulk_accreditation_actions(request):
+    queryset = JudgeProfile.objects.order_by("name", "primary_email")
+    query = request.GET.get("q", "").strip()
+    active = request.GET.get("active", "active")
+    level = request.GET.get("level", "")
+    status = request.GET.get("status", "")
+
+    if query:
+        queryset = queryset.filter(
+            Q(name__icontains=query)
+            | Q(primary_email__icontains=query)
+            | Q(external_id__icontains=query)
+        )
+    if active == "inactive":
+        queryset = queryset.filter(active=False)
+    elif active == "all":
+        pass
+    else:
+        queryset = queryset.filter(active=True)
+    valid_levels = {str(value) for value, _ in JudgeProfile.ACCREDITATION_LEVEL_CHOICES}
+    valid_statuses = {value for value, _ in JudgeProfile.ACCREDITATION_STATUS_CHOICES}
+    if level in valid_levels:
+        queryset = queryset.filter(accreditation_level=int(level))
+    if status in valid_statuses:
+        queryset = queryset.filter(accreditation_status=status)
+
+    all_judges = JudgeProfile.objects.order_by("name", "primary_email")
+    selected_judge_ids = set()
+    if request.method == "POST":
+        selected_judge_ids = set(request.POST.getlist("judges"))
+        form = BulkAccreditationForm(request.POST, judge_queryset=all_judges)
+        if form.is_valid():
+            judges = list(form.cleaned_data["judges"].order_by("name", "primary_email"))
+            action = form.cleaned_data["action"]
+            note = form.cleaned_data["note"]
+            action_labels = dict(BulkAccreditationForm.ACTION_CHOICES)
+            changed_count = 0
+            skipped = []
+            for judge in judges:
+                try:
+                    if action == BulkAccreditationForm.ACTION_INCREASE:
+                        increase_accreditation(judge, request.user, note)
+                        changed_count += 1
+                    elif action == BulkAccreditationForm.ACTION_DECREASE:
+                        decrease_accreditation(judge, request.user, note)
+                        changed_count += 1
+                    elif action == BulkAccreditationForm.ACTION_SUSPEND:
+                        event = set_accreditation_status(
+                            judge,
+                            JudgeProfile.ACCREDITATION_SUSPENDED,
+                            request.user,
+                            note,
+                        )
+                        if event is None:
+                            skipped.append(f"{judge.name}: už pozastavená")
+                        else:
+                            changed_count += 1
+                    elif action == BulkAccreditationForm.ACTION_RESTORE:
+                        event = set_accreditation_status(
+                            judge,
+                            JudgeProfile.ACCREDITATION_ACTIVE,
+                            request.user,
+                            note,
+                        )
+                        if event is None:
+                            skipped.append(f"{judge.name}: už aktívna")
+                        else:
+                            changed_count += 1
+                except ValueError as exc:
+                    skipped.append(f"{judge.name}: {exc}")
+
+            if changed_count:
+                messages.success(
+                    request,
+                    f"{action_labels[action]}: upravené profily ({changed_count}).",
+                )
+            if skipped:
+                suffix = "…" if len(skipped) > 5 else ""
+                messages.warning(
+                    request,
+                    f"Preskočené ({len(skipped)}): {'; '.join(skipped[:5])}{suffix}",
+                )
+            return redirect("bulk_accreditation_actions")
+    else:
+        form = BulkAccreditationForm(judge_queryset=all_judges)
+
+    context = {
+        "form": form,
+        "judges": queryset,
+        "selected_judge_ids": selected_judge_ids,
+        "query": query,
+        "level_choices": JudgeProfile.ACCREDITATION_LEVEL_CHOICES,
+        "status_choices": JudgeProfile.ACCREDITATION_STATUS_CHOICES,
+    }
+    return render(request, "registry/bulk_accreditation.html", context)
 
 
 @permission_required("registry.view_judgeprofile", raise_exception=True)

@@ -36,6 +36,40 @@ class AccreditationActionForm(forms.Form):
     )
 
 
+class BulkAccreditationForm(forms.Form):
+    ACTION_INCREASE = "increase"
+    ACTION_DECREASE = "decrease"
+    ACTION_SUSPEND = "suspend"
+    ACTION_RESTORE = "restore"
+    ACTION_CHOICES = [
+        (ACTION_INCREASE, "Zvýšiť o 1. stupeň"),
+        (ACTION_DECREASE, "Znížiť o 1. stupeň"),
+        (ACTION_SUSPEND, "Pozastaviť akreditáciu"),
+        (ACTION_RESTORE, "Obnoviť akreditáciu"),
+    ]
+
+    judges = forms.ModelMultipleChoiceField(
+        label="Rozhodcovia",
+        queryset=JudgeProfile.objects.none(),
+        error_messages={"required": "Vyber aspoň jedného rozhodcu."},
+    )
+    action = forms.ChoiceField(label="Akcia", choices=ACTION_CHOICES)
+    note = forms.CharField(
+        label="Poznámka",
+        required=False,
+        widget=forms.Textarea(
+            attrs={
+                "rows": 3,
+                "placeholder": "Interná poznámka k hromadnej zmene",
+            }
+        ),
+    )
+
+    def __init__(self, *args, judge_queryset=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["judges"].queryset = judge_queryset or JudgeProfile.objects.none()
+
+
 class ComplaintForm(forms.ModelForm):
     class Meta:
         model = Complaint

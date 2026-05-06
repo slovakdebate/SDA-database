@@ -578,6 +578,36 @@ textarea:focus {
   gap: var(--space-4);
 }
 
+.bulk-form {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.bulk-action-panel {
+  position: sticky;
+  top: 92px;
+  z-index: 5;
+}
+
+.bulk-controls {
+  display: grid;
+  grid-template-columns: minmax(180px, 260px) minmax(280px, 1fr) auto;
+  gap: var(--space-4);
+  align-items: end;
+}
+
+.checkbox-cell {
+  width: 44px;
+  text-align: center;
+}
+
+.checkbox-cell input {
+  width: 18px;
+  height: 18px;
+  min-height: auto;
+  padding: 0;
+}
+
 .action-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
@@ -1018,6 +1048,10 @@ textarea:focus {
   font-weight: var(--weight-semibold);
 }
 
+.message.error {
+  background: var(--danger-bg);
+}
+
 .pagination {
   display: flex;
   justify-content: center;
@@ -1057,6 +1091,7 @@ pre {
   .metrics,
   .grid-two,
   .compact-form,
+  .bulk-controls,
   .profile-workspace {
     grid-template-columns: 1fr;
   }

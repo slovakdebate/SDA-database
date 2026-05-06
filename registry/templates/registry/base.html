@@ -16,6 +16,7 @@
       <nav class="nav">
         {% if perms.registry.view_dashboard %}<a href="{% url 'dashboard' %}" {% if request.resolver_match.url_name == "dashboard" %}aria-current="page"{% endif %}>Dashboard</a>{% endif %}
         {% if perms.registry.view_judgeprofile %}<a href="{% url 'judge_list' %}" {% if request.resolver_match.url_name == "judge_list" or request.resolver_match.url_name == "judge_detail" %}aria-current="page"{% endif %}>Rozhodcovia</a>{% endif %}
+        {% if perms.registry.manage_accreditation %}<a href="{% url 'bulk_accreditation_actions' %}" {% if request.resolver_match.url_name == "bulk_accreditation_actions" %}aria-current="page"{% endif %}>Akreditácie</a>{% endif %}
         {% if perms.registry.view_feedback %}<a href="{% url 'feedback_list' %}" {% if request.resolver_match.url_name == "feedback_list" or request.resolver_match.url_name == "feedback_edit" %}aria-current="page"{% endif %}>Feedbacky</a>{% endif %}
         {% if perms.registry.view_importevent %}<a href="{% url 'import_log_list' %}" {% if request.resolver_match.url_name == "import_log_list" %}aria-current="page"{% endif %}>Import log</a>{% endif %}
         {% if request.user.is_staff %}<a href="{% url 'admin:index' %}">Django admin</a>{% endif %}

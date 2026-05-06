@@ -7,6 +7,11 @@ urlpatterns = [
     path("healthz/", views.healthcheck, name="healthcheck"),
     path("api/tabbycat/feedback/", views.tabbycat_feedback_api, name="tabbycat_feedback_api"),
     path("judges/", views.judge_list, name="judge_list"),
+    path(
+        "judges/accreditation/",
+        views.bulk_accreditation_actions,
+        name="bulk_accreditation_actions",
+    ),
     path("judges/<uuid:public_id>/", views.judge_detail, name="judge_detail"),
     path(
         "judges/<uuid:public_id>/section/<slug:section>/",

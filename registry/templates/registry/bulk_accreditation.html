@@ -1,0 +1,136 @@
+{% extends "registry/base.html" %}
+{% load registry_extras %}
+
+{% block title %}Zvýšiť akreditácie | SDA Judges{% endblock %}
+
+{% block content %}
+<section class="page-header">
+  <div>
+    <h1>Zvýšiť akreditácie</h1>
+    <p>Hromadné zvýšenie, zníženie, pozastavenie alebo obnovenie akreditácií.</p>
+  </div>
+</section>
+
+<form method="get" class="filters">
+  <label>
+    Hľadať
+    <input type="search" name="q" value="{{ request.GET.q }}" placeholder="Meno, email, externé ID">
+  </label>
+  <label>
+    Aktívny profil
+    <select name="active">
+      <option value="active" {% if request.GET.active == "active" or not request.GET.active %}selected{% endif %}>Aktívni</option>
+      <option value="inactive" {% if request.GET.active == "inactive" %}selected{% endif %}>Neaktívni</option>
+      <option value="all" {% if request.GET.active == "all" %}selected{% endif %}>Všetci</option>
+    </select>
+  </label>
+  <label>
+    Stupeň
+    <select name="level">
+      <option value="">Všetky</option>
+      {% for value, label in level_choices %}
+        <option value="{{ value }}" {% if request.GET.level == value|stringformat:"s" %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>
+    Stav akreditácie
+    <select name="status">
+      <option value="">Všetky</option>
+      {% for value, label in status_choices %}
+        <option value="{{ value }}" {% if request.GET.status == value %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <button type="submit">Filtrovať</button>
+</form>
+
+<form method="post" class="bulk-form">
+  {% csrf_token %}
+  {% if form.non_field_errors or form.judges.errors or form.action.errors %}
+    <div class="message error">
+      {{ form.non_field_errors }}
+      {{ form.judges.errors }}
+      {{ form.action.errors }}
+    </div>
+  {% endif %}
+
+  <section class="panel bulk-action-panel">
+    <div class="bulk-controls">
+      <label>
+        Akcia
+        {{ form.action }}
+      </label>
+      <label>
+        Poznámka
+        {{ form.note }}
+      </label>
+      <button type="submit">Vykonať hromadnú akciu</button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-title">
+      <h2>Rozhodcovia</h2>
+      <span class="muted">{{ judges|length }} profilov vo výbere</span>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th class="checkbox-cell"><input type="checkbox" data-select-all aria-label="Vybrať všetkých rozhodcov"></th>
+          <th>Meno</th>
+          <th>Email</th>
+          <th>Akreditácia</th>
+          <th>Stav</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for judge in judges %}
+          <tr>
+            <td class="checkbox-cell">
+              {% with judge_id=judge.pk|stringformat:"s" %}
+                <input type="checkbox" name="judges" value="{{ judge.pk }}" {% if judge_id in selected_judge_ids %}checked{% endif %} aria-label="Vybrať {{ judge.name }}">
+              {% endwith %}
+            </td>
+            <td><a href="{% url 'judge_detail' judge.public_id %}">{{ judge.name }}</a></td>
+            <td>{{ judge.primary_email|default:"–" }}</td>
+            <td>{{ judge.accreditation_level|accreditation_level_label }}</td>
+            <td>
+              {% if judge.accreditation_status == "suspended" %}
+                <span class="status status-failed">Pozastavená</span>
+              {% else %}
+                <span class="status status-imported">Aktívna</span>
+              {% endif %}
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="5" class="muted">Nenašli sa žiadni rozhodcovia.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+</form>
+{% endblock %}
+
+{% block extra_scripts %}
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      const selectAll = document.querySelector("[data-select-all]");
+      if (!selectAll) return;
+      const checkboxes = [...document.querySelectorAll('input[name="judges"]')];
+      const sync = () => {
+        const checkedCount = checkboxes.filter((checkbox) => checkbox.checked).length;
+        selectAll.checked = checkedCount === checkboxes.length && checkboxes.length > 0;
+        selectAll.indeterminate = checkedCount > 0 && checkedCount < checkboxes.length;
+      };
+      selectAll.addEventListener("change", () => {
+        checkboxes.forEach((checkbox) => {
+          checkbox.checked = selectAll.checked;
+        });
+        sync();
+      });
+      checkboxes.forEach((checkbox) => checkbox.addEventListener("change", sync));
+      sync();
+    });
+  </script>
+{% endblock %}

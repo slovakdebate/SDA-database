@@ -7,7 +7,14 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from registry.models import Feedback, FeedbackAnswer, ImportEvent, JudgeProfile, Tournament
+from registry.models import (
+    AccreditationEvent,
+    Feedback,
+    FeedbackAnswer,
+    ImportEvent,
+    JudgeProfile,
+    Tournament,
+)
 from registry.tests.test_api import sample_payload
 
 
@@ -31,6 +38,7 @@ class DataViewAccessTests(TestCase):
         data_urls = [
             reverse("dashboard"),
             reverse("judge_list"),
+            reverse("bulk_accreditation_actions"),
             reverse("judge_detail", args=[self.feedback.judge_profile.public_id]),
             reverse(
                 "judge_feedback_create",
@@ -94,6 +102,119 @@ class DataViewAccessTests(TestCase):
         )
         self.assertEqual(self.client.get(reverse("feedback_list")).status_code, 200)
         self.assertEqual(self.client.get(reverse("import_log_list")).status_code, 200)
+
+    def test_bulk_accreditation_requires_manage_permission(self):
+        user = get_user_model().objects.create_user("profile-viewer", password="secret")
+        permissions = Permission.objects.filter(
+            content_type__app_label="registry",
+            codename="view_judgeprofile",
+        )
+        user.user_permissions.set(permissions)
+        self.client.login(username="profile-viewer", password="secret")
+
+        self.assertEqual(
+            self.client.get(reverse("bulk_accreditation_actions")).status_code,
+            403,
+        )
+
+    def test_bulk_accreditation_increases_multiple_judges(self):
+        user = get_user_model().objects.create_user("bulk-admin", password="secret")
+        permission = Permission.objects.get(
+            content_type__app_label="registry",
+            codename="manage_accreditation",
+        )
+        user.user_permissions.add(permission)
+        self.client.login(username="bulk-admin", password="secret")
+        anna = JudgeProfile.objects.create(name="Anna", accreditation_level=0)
+        beata = JudgeProfile.objects.create(name="Beata", accreditation_level=1)
+
+        response = self.client.post(
+            reverse("bulk_accreditation_actions"),
+            {
+                "judges": [anna.pk, beata.pk],
+                "action": "increase",
+                "note": "Hromadné rozhodnutie",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        anna.refresh_from_db()
+        beata.refresh_from_db()
+        self.assertEqual(anna.accreditation_level, 1)
+        self.assertEqual(beata.accreditation_level, 2)
+        self.assertEqual(
+            AccreditationEvent.objects.filter(
+                action=AccreditationEvent.ACTION_LEVEL_INCREASED,
+                note="Hromadné rozhodnutie",
+            ).count(),
+            2,
+        )
+
+    def test_bulk_accreditation_decreases_multiple_judges(self):
+        user = get_user_model().objects.create_user("bulk-lower-admin", password="secret")
+        permission = Permission.objects.get(
+            content_type__app_label="registry",
+            codename="manage_accreditation",
+        )
+        user.user_permissions.add(permission)
+        self.client.login(username="bulk-lower-admin", password="secret")
+        anna = JudgeProfile.objects.create(name="Anna", accreditation_level=3)
+        beata = JudgeProfile.objects.create(name="Beata", accreditation_level=2)
+
+        response = self.client.post(
+            reverse("bulk_accreditation_actions"),
+            {
+                "judges": [anna.pk, beata.pk],
+                "action": "decrease",
+                "note": "Hromadné zníženie",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        anna.refresh_from_db()
+        beata.refresh_from_db()
+        self.assertEqual(anna.accreditation_level, 2)
+        self.assertEqual(beata.accreditation_level, 1)
+        self.assertEqual(
+            AccreditationEvent.objects.filter(
+                action=AccreditationEvent.ACTION_LEVEL_DECREASED,
+                note="Hromadné zníženie",
+            ).count(),
+            2,
+        )
+
+    def test_bulk_accreditation_can_suspend_and_restore_multiple_judges(self):
+        user = get_user_model().objects.create_user("bulk-status-admin", password="secret")
+        permission = Permission.objects.get(
+            content_type__app_label="registry",
+            codename="manage_accreditation",
+        )
+        user.user_permissions.add(permission)
+        self.client.login(username="bulk-status-admin", password="secret")
+        anna = JudgeProfile.objects.create(name="Anna")
+        beata = JudgeProfile.objects.create(name="Beata")
+
+        response = self.client.post(
+            reverse("bulk_accreditation_actions"),
+            {"judges": [anna.pk, beata.pk], "action": "suspend", "note": "Kontrola"},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        anna.refresh_from_db()
+        beata.refresh_from_db()
+        self.assertEqual(anna.accreditation_status, JudgeProfile.ACCREDITATION_SUSPENDED)
+        self.assertEqual(beata.accreditation_status, JudgeProfile.ACCREDITATION_SUSPENDED)
+
+        response = self.client.post(
+            reverse("bulk_accreditation_actions"),
+            {"judges": [anna.pk, beata.pk], "action": "restore", "note": "Obnovené"},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        anna.refresh_from_db()
+        beata.refresh_from_db()
+        self.assertEqual(anna.accreditation_status, JudgeProfile.ACCREDITATION_ACTIVE)
+        self.assertEqual(beata.accreditation_status, JudgeProfile.ACCREDITATION_ACTIVE)
 
     def test_judge_list_sorting_toggles_expected_columns(self):
         user = get_user_model().objects.create_user("sorting-viewer", password="secret")
