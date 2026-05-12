@@ -37,6 +37,26 @@ class AccreditationActionForm(forms.Form):
     )
 
 
+class AccreditationProposalForm(forms.Form):
+    proposal_note = forms.CharField(
+        label="Poznámka k návrhu",
+        required=False,
+        widget=forms.Textarea(
+            attrs={"rows": 3, "placeholder": "Prečo navrhuješ zvýšenie?"}
+        ),
+    )
+
+
+class AccreditationProposalDecisionForm(forms.Form):
+    decision_note = forms.CharField(
+        label="Komentár",
+        required=False,
+        widget=forms.Textarea(
+            attrs={"rows": 3, "placeholder": "Komentár k rozhodnutiu"}
+        ),
+    )
+
+
 class BulkAccreditationForm(forms.Form):
     ACTION_INCREASE = "increase"
     ACTION_DECREASE = "decrease"

@@ -1,0 +1,65 @@
+{% extends "registry/base.html" %}
+{% load registry_extras %}
+
+{% block title %}Akreditácie | SDA Judges{% endblock %}
+
+{% block content %}
+<section class="page-header">
+  <div>
+    <h1>Akreditácie</h1>
+    <p>Návrhy na zvýšenie akreditácie čakajúce na rozhodnutie.</p>
+  </div>
+</section>
+
+<form method="get" class="filters">
+  <label>
+    Hľadať
+    <input type="search" name="q" value="{{ query }}" placeholder="Meno, email, externé ID">
+  </label>
+  <label>
+    Cieľový stupeň
+    <select name="target_level">
+      <option value="">Všetky</option>
+      {% for value, label in target_level_choices %}
+        <option value="{{ value }}" {% if request.GET.target_level == value|stringformat:"s" %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <button type="submit">Filtrovať</button>
+</form>
+
+<section class="panel">
+  <div class="panel-title">
+    <h2>Čakajúce návrhy</h2>
+    <span class="muted">{{ page_obj.paginator.count }} návrhov</span>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th>Rozhodca</th>
+        <th>Aktuálne</th>
+        <th>Cieľ</th>
+        <th>Navrhol</th>
+        <th>Dátum</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for proposal in page_obj %}
+        <tr>
+          <td><a href="{% url 'judge_detail' proposal.judge_profile.public_id %}">{{ proposal.judge_profile.name }}</a></td>
+          <td>{{ proposal.judge_profile.accreditation_level|accreditation_level_label }}</td>
+          <td>{{ proposal.target_level|accreditation_level_label }}</td>
+          <td>{{ proposal.proposed_by|default:"–" }}</td>
+          <td>{{ proposal.proposed_at|date:"Y-m-d H:i" }}</td>
+          <td><a class="record-action" href="{% url 'accreditation_proposal_detail' proposal.id %}">Otvoriť</a></td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="6" class="muted">Žiadne návrhy nečakajú na rozhodnutie.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+{% include "registry/pagination.html" %}
+{% endblock %}

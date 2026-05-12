@@ -9,6 +9,7 @@ from django.utils import timezone
 
 from registry.models import (
     AccreditationEvent,
+    AccreditationProposal,
     AssessorAuthorization,
     Feedback,
     FeedbackAnswer,
@@ -39,6 +40,7 @@ class DataViewAccessTests(TestCase):
         data_urls = [
             reverse("dashboard"),
             reverse("judge_list"),
+            reverse("accreditation_proposal_list"),
             reverse("bulk_accreditation_actions"),
             reverse("assessor_authorization_list"),
             reverse("judge_detail", args=[self.feedback.judge_profile.public_id]),
@@ -71,18 +73,8 @@ class DataViewAccessTests(TestCase):
 
         self.assertEqual(response.status_code, 401)
 
-    def test_viewer_with_permissions_can_see_core_pages(self):
-        user = get_user_model().objects.create_user("viewer", password="secret")
-        permissions = Permission.objects.filter(
-            content_type__app_label="registry",
-            codename__in=[
-                "view_dashboard",
-                "view_judgeprofile",
-                "view_feedback",
-                "view_importevent",
-            ],
-        )
-        user.user_permissions.set(permissions)
+    def test_authenticated_user_can_see_core_read_only_pages(self):
+        get_user_model().objects.create_user("viewer", password="secret")
         self.client.login(username="viewer", password="secret")
 
         self.assertEqual(self.client.get(reverse("dashboard")).status_code, 200)
@@ -104,6 +96,10 @@ class DataViewAccessTests(TestCase):
         )
         self.assertEqual(self.client.get(reverse("feedback_list")).status_code, 200)
         self.assertEqual(self.client.get(reverse("import_log_list")).status_code, 200)
+        self.assertEqual(
+            self.client.get(reverse("accreditation_proposal_list")).status_code,
+            403,
+        )
 
     def test_bulk_accreditation_requires_manage_permission(self):
         user = get_user_model().objects.create_user("profile-viewer", password="secret")
@@ -413,17 +409,12 @@ class DataViewAccessTests(TestCase):
         self.assertNotContains(response, "assessment_comment")
         self.assertNotContains(response, "Posudzovateľ pri importe")
 
-    def test_management_sections_need_specific_permissions(self):
-        user = get_user_model().objects.create_user("profile-viewer", password="secret")
-        permissions = Permission.objects.filter(
-            content_type__app_label="registry",
-            codename="view_judgeprofile",
-        )
-        user.user_permissions.set(permissions)
+    def test_profile_management_sections_are_readable_for_authenticated_users(self):
+        get_user_model().objects.create_user("profile-viewer", password="secret")
         self.client.login(username="profile-viewer", password="secret")
 
-        protected_sections = ["complaints", "history", "actions"]
-        for section in protected_sections:
+        sections = ["complaints", "history", "actions"]
+        for section in sections:
             with self.subTest(section=section):
                 response = self.client.get(
                     reverse(
@@ -431,7 +422,163 @@ class DataViewAccessTests(TestCase):
                         args=[self.feedback.judge_profile.public_id, section],
                     )
                 )
-                self.assertEqual(response.status_code, 403)
+                self.assertEqual(response.status_code, 200)
+
+        response = self.client.get(
+            reverse(
+                "judge_detail_section",
+                args=[self.feedback.judge_profile.public_id, "actions"],
+            )
+        )
+        self.assertContains(response, "Navrhnúť zvýšenie")
+        self.assertNotContains(response, "Pozastaviť akreditáciu")
+
+    def test_authenticated_user_can_create_accreditation_proposal(self):
+        user = get_user_model().objects.create_user("proposer", password="secret")
+        self.client.login(username="proposer", password="secret")
+        judge = self.feedback.judge_profile
+
+        response = self.client.post(
+            reverse("judge_propose_accreditation", args=[judge.public_id]),
+            {"proposal_note": "Spĺňa podmienky na návrh."},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        proposal = AccreditationProposal.objects.get(judge_profile=judge)
+        self.assertEqual(proposal.target_level, 1)
+        self.assertEqual(proposal.status, AccreditationProposal.STATUS_PENDING)
+        self.assertEqual(proposal.proposed_by, user)
+        self.assertEqual(proposal.proposal_note, "Spĺňa podmienky na návrh.")
+
+    def test_duplicate_pending_accreditation_proposal_is_not_created(self):
+        get_user_model().objects.create_user("duplicate-proposer", password="secret")
+        self.client.login(username="duplicate-proposer", password="secret")
+        judge = self.feedback.judge_profile
+        url = reverse("judge_propose_accreditation", args=[judge.public_id])
+
+        self.client.post(url, {"proposal_note": "Prvý návrh."})
+        self.client.post(url, {"proposal_note": "Druhý návrh."})
+
+        self.assertEqual(
+            AccreditationProposal.objects.filter(
+                judge_profile=judge,
+                target_level=1,
+                status=AccreditationProposal.STATUS_PENDING,
+            ).count(),
+            1,
+        )
+
+    def test_accreditation_decider_can_view_proposal_inbox_and_detail(self):
+        proposer = get_user_model().objects.create_user("proposer-detail", password="secret")
+        decider = get_user_model().objects.create_user("decider", password="secret")
+        permission = Permission.objects.get(
+            content_type__app_label="registry",
+            codename="decide_accreditationproposal",
+        )
+        decider.user_permissions.add(permission)
+        proposal = AccreditationProposal.objects.create(
+            judge_profile=self.feedback.judge_profile,
+            target_level=1,
+            proposed_by=proposer,
+            proposal_note="Na rozhodnutie.",
+        )
+        self.client.login(username="decider", password="secret")
+
+        response = self.client.get(reverse("accreditation_proposal_list"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, self.feedback.judge_profile.name)
+
+        response = self.client.get(
+            reverse("accreditation_proposal_detail", args=[proposal.id])
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Posudky na cieľový stupeň")
+
+    def test_rejecting_proposal_requires_comment_and_shows_rejection_on_profile(self):
+        decider = get_user_model().objects.create_user("reject-decider", password="secret")
+        permission = Permission.objects.get(
+            content_type__app_label="registry",
+            codename="decide_accreditationproposal",
+        )
+        decider.user_permissions.add(permission)
+        proposal = AccreditationProposal.objects.create(
+            judge_profile=self.feedback.judge_profile,
+            target_level=1,
+        )
+        self.client.login(username="reject-decider", password="secret")
+
+        response = self.client.post(
+            reverse("accreditation_proposal_reject", args=[proposal.id]),
+            {"decision_note": ""},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        proposal.refresh_from_db()
+        self.assertEqual(proposal.status, AccreditationProposal.STATUS_PENDING)
+
+        response = self.client.post(
+            reverse("accreditation_proposal_reject", args=[proposal.id]),
+            {"decision_note": "Chýba tretí pozitívny posudok."},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        proposal.refresh_from_db()
+        self.assertEqual(proposal.status, AccreditationProposal.STATUS_REJECTED)
+        self.assertEqual(proposal.decided_by, decider)
+        self.assertEqual(proposal.decision_note, "Chýba tretí pozitívny posudok.")
+
+        response = self.client.get(
+            reverse(
+                "judge_detail_section",
+                args=[self.feedback.judge_profile.public_id, "actions"],
+            )
+        )
+        self.assertContains(response, "Chýba tretí pozitívny posudok.")
+
+    def test_rejected_judge_can_be_proposed_again_and_approval_hides_old_rejections(self):
+        proposer = get_user_model().objects.create_user("second-proposer", password="secret")
+        decider = get_user_model().objects.create_user("approval-decider", password="secret")
+        permission = Permission.objects.get(
+            content_type__app_label="registry",
+            codename="decide_accreditationproposal",
+        )
+        decider.user_permissions.add(permission)
+        judge = self.feedback.judge_profile
+        rejection = AccreditationProposal.objects.create(
+            judge_profile=judge,
+            target_level=1,
+            status=AccreditationProposal.STATUS_REJECTED,
+            proposed_by=proposer,
+            decided_by=decider,
+            decided_at=timezone.now(),
+            decision_note="Najprv ešte jeden turnaj.",
+        )
+        self.client.login(username="second-proposer", password="secret")
+
+        self.client.post(
+            reverse("judge_propose_accreditation", args=[judge.public_id]),
+            {"proposal_note": "Doplnené posudky."},
+        )
+        pending = AccreditationProposal.objects.get(
+            judge_profile=judge,
+            target_level=1,
+            status=AccreditationProposal.STATUS_PENDING,
+        )
+
+        self.client.logout()
+        self.client.login(username="approval-decider", password="secret")
+        response = self.client.post(
+            reverse("accreditation_proposal_approve", args=[pending.id]),
+            {"decision_note": "Schválené riaditeľom SDA."},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        judge.refresh_from_db()
+        pending.refresh_from_db()
+        rejection.refresh_from_db()
+        self.assertEqual(judge.accreditation_level, 1)
+        self.assertEqual(pending.status, AccreditationProposal.STATUS_APPROVED)
+        self.assertTrue(rejection.hidden_after_approval)
 
     def test_import_log_exists_for_successful_import(self):
         self.assertEqual(ImportEvent.objects.count(), 1)

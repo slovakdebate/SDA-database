@@ -4,15 +4,19 @@
     <div class="panel-title">
       <h2>{{ section_title }}</h2>
     </div>
-    {% if perms.registry.manage_accreditation %}
-      <div class="action-grid">
-        {% if judge.accreditation_level < 3 %}
-          <form method="post" action="{% url 'judge_increase_accreditation' judge.public_id %}" class="form-stack">
-            {% csrf_token %}
-            {{ action_form.note }}
-            <button type="submit" class="primary-button">Zvýšiť na {{ judge.next_accreditation_level|accreditation_level_label }}</button>
-          </form>
-        {% endif %}
+    <div class="action-grid">
+      {% if judge.accreditation_level < 3 %}
+        <form method="post" action="{% url 'judge_propose_accreditation' judge.public_id %}" class="form-stack">
+          {% csrf_token %}
+          {{ proposal_form.proposal_note }}
+          {% if pending_proposal %}
+            <button type="submit" class="primary-button" disabled>Čaká na rozhodnutie</button>
+          {% else %}
+            <button type="submit" class="primary-button">Navrhnúť zvýšenie na {{ judge.next_accreditation_level|accreditation_level_label }}</button>
+          {% endif %}
+        </form>
+      {% endif %}
+      {% if perms.registry.manage_accreditation %}
         {% if judge.accreditation_level > 0 %}
           <form method="post" action="{% url 'judge_decrease_accreditation' judge.public_id %}" class="form-stack">
             {% csrf_token %}
@@ -33,10 +37,32 @@
             <button type="submit" class="secondary-button danger-action">Pozastaviť akreditáciu</button>
           </form>
         {% endif %}
-      </div>
-    {% else %}
-      <p class="muted">Na tieto akcie nemáš oprávnenie.</p>
-    {% endif %}
+      {% endif %}
+    </div>
+    <div class="proposal-history">
+      <h3>Návrhy a rozhodnutia</h3>
+      <table>
+        <thead><tr><th>Status</th><th>Cieľ</th><th>Komentár</th><th>Dátum</th></tr></thead>
+        <tbody>
+          {% for proposal in visible_proposals %}
+            <tr>
+              <td>{{ proposal.get_status_display }}</td>
+              <td>{{ proposal.target_level|accreditation_level_label }}</td>
+              <td>
+                {% if proposal.status == "rejected" %}
+                  {{ proposal.decision_note|linebreaksbr }}
+                {% else %}
+                  {{ proposal.proposal_note|linebreaksbr|default:"–" }}
+                {% endif %}
+              </td>
+              <td>{{ proposal.proposed_at|date:"Y-m-d H:i" }}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="4" class="muted">Zatiaľ bez návrhov na zvýšenie.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
   </div>
 {% elif active_section == "complaints" %}
   <div class="panel">

@@ -12,6 +12,7 @@ from django.utils.dateparse import parse_datetime
 from .models import (
     AccreditationCycle,
     AccreditationEvent,
+    AccreditationProposal,
     AssessorAuthorization,
     Complaint,
     Feedback,
@@ -687,3 +688,84 @@ def set_accreditation_status(judge, status, user=None, note=""):
         note=note,
         created_by=user,
     )
+
+
+@transaction.atomic
+def propose_accreditation_increase(judge, user=None, note=""):
+    judge = JudgeProfile.objects.select_for_update().get(pk=judge.pk)
+    target_level = judge.next_accreditation_level
+    if target_level is None:
+        raise ValueError("Rozhodca je už na najvyššom stupni akreditácie.")
+    proposal, created = AccreditationProposal.objects.get_or_create(
+        judge_profile=judge,
+        target_level=target_level,
+        status=AccreditationProposal.STATUS_PENDING,
+        defaults={"proposed_by": user, "proposal_note": note},
+    )
+    if not created and note and not proposal.proposal_note:
+        proposal.proposal_note = note
+        proposal.save(update_fields=["proposal_note", "updated_at"])
+    return proposal, created
+
+
+@transaction.atomic
+def approve_accreditation_proposal(proposal, user=None, note=""):
+    proposal = (
+        AccreditationProposal.objects.select_for_update()
+        .select_related("judge_profile")
+        .get(pk=proposal.pk)
+    )
+    if proposal.status != AccreditationProposal.STATUS_PENDING:
+        raise ValueError("Návrh už nie je v stave čakania.")
+    judge = JudgeProfile.objects.select_for_update().get(pk=proposal.judge_profile_id)
+    if judge.next_accreditation_level != proposal.target_level:
+        raise ValueError("Cieľ návrhu už nezodpovedá aktuálnemu stupňu rozhodcu.")
+    increase_accreditation(judge, user=user, note=note or proposal.proposal_note)
+    proposal.status = AccreditationProposal.STATUS_APPROVED
+    proposal.decided_by = user
+    proposal.decided_at = timezone.now()
+    proposal.decision_note = note
+    proposal.save(
+        update_fields=[
+            "status",
+            "decided_by",
+            "decided_at",
+            "decision_note",
+            "updated_at",
+        ]
+    )
+    AccreditationProposal.objects.filter(
+        judge_profile_id=proposal.judge_profile_id,
+        target_level=proposal.target_level,
+        status=AccreditationProposal.STATUS_REJECTED,
+        hidden_after_approval=False,
+    ).exclude(pk=proposal.pk).update(hidden_after_approval=True, updated_at=timezone.now())
+    return proposal
+
+
+@transaction.atomic
+def reject_accreditation_proposal(proposal, user=None, note=""):
+    note = (note or "").strip()
+    if not note:
+        raise ValueError("Odmietnutie musí mať komentár.")
+    proposal = (
+        AccreditationProposal.objects.select_for_update()
+        .select_related("judge_profile")
+        .get(pk=proposal.pk)
+    )
+    if proposal.status != AccreditationProposal.STATUS_PENDING:
+        raise ValueError("Návrh už nie je v stave čakania.")
+    proposal.status = AccreditationProposal.STATUS_REJECTED
+    proposal.decided_by = user
+    proposal.decided_at = timezone.now()
+    proposal.decision_note = note
+    proposal.save(
+        update_fields=[
+            "status",
+            "decided_by",
+            "decided_at",
+            "decision_note",
+            "updated_at",
+        ]
+    )
+    return proposal

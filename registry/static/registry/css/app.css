@@ -147,6 +147,22 @@ a:hover {
   padding: var(--space-2) var(--space-3);
 }
 
+.nav-menu {
+  align-self: center;
+}
+
+.nav-menu .menu-list {
+  right: auto;
+  left: 0;
+}
+
+.nav-menu-trigger {
+  min-height: 34px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: var(--font-sm);
+}
+
 .nav a:hover,
 .nav a[aria-current="page"] {
   background: var(--surface);
@@ -209,6 +225,13 @@ button.is-submitting,
   position: relative;
   color: transparent;
   pointer-events: none;
+}
+
+button:disabled,
+.primary-button:disabled,
+.secondary-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.58;
 }
 
 button.is-submitting::after,
@@ -617,6 +640,18 @@ textarea:focus {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
   gap: var(--space-4);
+}
+
+.proposal-history {
+  display: grid;
+  gap: var(--space-4);
+  margin-top: var(--space-6);
+}
+
+.proposal-history h3 {
+  margin: 0;
+  font-size: var(--font-lg);
+  font-weight: var(--weight-heavy);
 }
 
 .danger-action {

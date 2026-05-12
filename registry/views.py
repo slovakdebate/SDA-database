@@ -4,7 +4,6 @@ import uuid
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_not_required, permission_required
-from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Count, Q
@@ -17,6 +16,8 @@ from django.views.decorators.http import require_GET, require_POST
 
 from .forms import (
     AccreditationActionForm,
+    AccreditationProposalDecisionForm,
+    AccreditationProposalForm,
     BulkAccreditationForm,
     ComplaintForm,
     JudgeMergeForm,
@@ -24,6 +25,7 @@ from .forms import (
     feedback_form_initial,
 )
 from .models import (
+    AccreditationProposal,
     AssessorAuthorization,
     Complaint,
     Feedback,
@@ -36,6 +38,7 @@ from .services import (
     PayloadValidationError,
     accreditation_summary,
     assessor_can_assess_target,
+    approve_accreditation_proposal,
     build_assessment_metadata,
     decrease_accreditation,
     feedback_counting_status,
@@ -43,7 +46,9 @@ from .services import (
     increase_accreditation,
     import_feedback_payload,
     payload_hash,
+    propose_accreditation_increase,
     record_failed_import,
+    reject_accreditation_proposal,
     replace_answers,
     set_accreditation_status,
 )
@@ -179,6 +184,80 @@ def group_assessments_by_target(rows):
     return groups
 
 
+def proposal_assessment_context(proposal):
+    now = timezone.now()
+    judge = proposal.judge_profile
+    cycle = get_or_create_current_cycle(judge)
+    target_level = proposal.target_level
+    target_assessments = (
+        judge.feedbacks.select_related(
+            "tournament", "source_judge_profile", "assessment_cycle"
+        )
+        .prefetch_related("answers")
+        .filter(
+            source_type=Feedback.SOURCE_ADJUDICATOR,
+            assessment_target_level=target_level,
+        )
+    )
+    current_target_assessments = target_assessments.filter(
+        assessment_cycle=cycle,
+        ignored=False,
+    )
+    active_assessments = list(
+        current_target_assessments.filter(assessment_expires_at__gt=now)
+    )
+    expired_assessments = list(
+        current_target_assessments.filter(assessment_expires_at__lte=now)
+    )
+    decorate_feedback_records(active_assessments, now)
+    decorate_feedback_records(expired_assessments, now)
+
+    positive_count = sum(
+        1
+        for feedback in active_assessments
+        if feedback.adjudicator_assessment == Feedback.ASSESSMENT_POSITIVE
+    )
+    negative_count = sum(
+        1
+        for feedback in active_assessments
+        if feedback.adjudicator_assessment == Feedback.ASSESSMENT_NEGATIVE
+    )
+    neutral_count = sum(
+        1
+        for feedback in active_assessments
+        if feedback.adjudicator_assessment == Feedback.ASSESSMENT_NEUTRAL
+    )
+    total_for_ratio = positive_count + negative_count
+    positive_ratio = positive_count / total_for_ratio if total_for_ratio else 0
+    assessor_count = len(
+        {
+            feedback.source_judge_profile_id
+            for feedback in active_assessments
+            if feedback.source_judge_profile_id
+        }
+    )
+    previous_rejections = list(
+        judge.accreditation_proposals.select_related("proposed_by", "decided_by")
+        .filter(
+            target_level=target_level,
+            status=AccreditationProposal.STATUS_REJECTED,
+            hidden_after_approval=False,
+        )
+        .exclude(pk=proposal.pk)
+    )
+    return {
+        "cycle": cycle,
+        "active_assessments": active_assessments,
+        "expired_assessments": expired_assessments,
+        "positive_count": positive_count,
+        "negative_count": negative_count,
+        "neutral_count": neutral_count,
+        "assessor_count": assessor_count,
+        "positive_ratio": positive_ratio,
+        "previous_rejections": previous_rejections,
+    }
+
+
 @login_not_required
 @require_GET
 def healthcheck(request):
@@ -236,7 +315,6 @@ def tabbycat_feedback_api(request):
     )
 
 
-@permission_required("registry.view_dashboard", raise_exception=True)
 def dashboard(request):
     now = timezone.now()
     active_judges = JudgeProfile.objects.filter(active=True)
@@ -310,7 +388,6 @@ def dashboard(request):
     return render(request, "registry/dashboard.html", context)
 
 
-@permission_required("registry.view_judgeprofile", raise_exception=True)
 def judge_list(request):
     now = timezone.now()
     queryset = JudgeProfile.objects.annotate(
@@ -415,6 +492,90 @@ def judge_list(request):
         "sort_direction": sort_direction,
     }
     return render(request, "registry/judge_list.html", context)
+
+
+@permission_required("registry.decide_accreditationproposal", raise_exception=True)
+def accreditation_proposal_list(request):
+    queryset = AccreditationProposal.objects.select_related(
+        "judge_profile", "proposed_by"
+    ).filter(status=AccreditationProposal.STATUS_PENDING)
+    query = request.GET.get("q", "").strip()
+    target_level = request.GET.get("target_level", "")
+
+    if query:
+        queryset = queryset.filter(
+            Q(judge_profile__name__icontains=query)
+            | Q(judge_profile__primary_email__icontains=query)
+            | Q(judge_profile__external_id__icontains=query)
+        )
+    valid_targets = {"1", "2", "3"}
+    if target_level in valid_targets:
+        queryset = queryset.filter(target_level=int(target_level))
+
+    return render(
+        request,
+        "registry/accreditation_proposal_list.html",
+        {
+            "page_obj": paginate(request, queryset, 30),
+            "query": query,
+            "target_level_choices": AssessorAuthorization.TARGET_LEVEL_CHOICES,
+        },
+    )
+
+
+@permission_required("registry.decide_accreditationproposal", raise_exception=True)
+def accreditation_proposal_detail(request, proposal_id):
+    proposal = get_object_or_404(
+        AccreditationProposal.objects.select_related(
+            "judge_profile", "proposed_by", "decided_by"
+        ),
+        pk=proposal_id,
+    )
+    assessment_context = proposal_assessment_context(proposal)
+    return render(
+        request,
+        "registry/accreditation_proposal_detail.html",
+        {
+            "proposal": proposal,
+            "approve_form": AccreditationProposalDecisionForm(),
+            "reject_form": AccreditationProposalDecisionForm(),
+            **assessment_context,
+        },
+    )
+
+
+@permission_required("registry.decide_accreditationproposal", raise_exception=True)
+@require_POST
+def accreditation_proposal_approve(request, proposal_id):
+    proposal = get_object_or_404(AccreditationProposal, pk=proposal_id)
+    form = AccreditationProposalDecisionForm(request.POST)
+    if form.is_valid():
+        try:
+            approve_accreditation_proposal(
+                proposal, request.user, form.cleaned_data["decision_note"]
+            )
+            messages.success(request, "Akreditácia bola zvýšená.")
+            return redirect("accreditation_proposal_list")
+        except ValueError as exc:
+            messages.error(request, str(exc))
+    return redirect("accreditation_proposal_detail", proposal_id=proposal.id)
+
+
+@permission_required("registry.decide_accreditationproposal", raise_exception=True)
+@require_POST
+def accreditation_proposal_reject(request, proposal_id):
+    proposal = get_object_or_404(AccreditationProposal, pk=proposal_id)
+    form = AccreditationProposalDecisionForm(request.POST)
+    if form.is_valid():
+        try:
+            reject_accreditation_proposal(
+                proposal, request.user, form.cleaned_data["decision_note"]
+            )
+            messages.success(request, "Návrh bol odmietnutý.")
+            return redirect("accreditation_proposal_list")
+        except ValueError as exc:
+            messages.error(request, str(exc))
+    return redirect("accreditation_proposal_detail", proposal_id=proposal.id)
 
 
 @permission_required("registry.manage_accreditation", raise_exception=True)
@@ -608,24 +769,13 @@ def assessor_authorization_list(request):
     return render(request, "registry/assessor_authorization_list.html", context)
 
 
-@permission_required("registry.view_judgeprofile", raise_exception=True)
 def judge_detail(request, public_id):
     judge = get_object_or_404(JudgeProfile, public_id=public_id)
     context = build_judge_detail_context(request, judge)
     return render(request, "registry/judge_detail.html", context)
 
 
-@permission_required("registry.view_judgeprofile", raise_exception=True)
 def judge_detail_section(request, public_id, section):
-    section_permissions = {
-        "actions": "registry.manage_accreditation",
-        "complaints": "registry.view_complaint",
-        "history": "registry.view_accreditationevent",
-    }
-    required_permission = section_permissions.get(section)
-    if required_permission and not request.user.has_perm(required_permission):
-        raise PermissionDenied
-
     judge = get_object_or_404(JudgeProfile, public_id=public_id)
     context = build_judge_detail_context(request, judge, section=section)
     if context["active_section"] == "overview":
@@ -920,6 +1070,20 @@ def build_judge_detail_context(request, judge, section="overview"):
 
     events = list(judge.accreditation_events.select_related("created_by")[:100])
     complaints = list(judge.complaints.all()[:100])
+    visible_proposals = list(
+        judge.accreditation_proposals.select_related("proposed_by", "decided_by")
+        .filter(hidden_after_approval=False)
+        .order_by("-proposed_at", "-created_at")[:100]
+    )
+    pending_proposal = next(
+        (
+            proposal
+            for proposal in visible_proposals
+            if proposal.status == AccreditationProposal.STATUS_PENDING
+            and proposal.target_level == judge.next_accreditation_level
+        ),
+        None,
+    )
 
     return {
         "judge": judge,
@@ -943,24 +1107,30 @@ def build_judge_detail_context(request, judge, section="overview"):
         "given_assessments": given_assessments,
         "events": events,
         "complaints": complaints,
+        "visible_proposals": visible_proposals,
+        "pending_proposal": pending_proposal,
         "action_form": AccreditationActionForm(),
+        "proposal_form": AccreditationProposalForm(),
         "complaint_form": ComplaintForm(),
         **filter_context(),
     }
 
 
-@permission_required("registry.manage_accreditation", raise_exception=True)
 @require_POST
-def judge_increase_accreditation(request, public_id):
+def judge_propose_accreditation(request, public_id):
     judge = get_object_or_404(JudgeProfile, public_id=public_id)
-    form = AccreditationActionForm(request.POST)
+    form = AccreditationProposalForm(request.POST)
     if form.is_valid():
         try:
-            increase_accreditation(judge, request.user, form.cleaned_data["note"])
-            judge.refresh_from_db(fields=["accreditation_level"])
-            messages.success(
-                request, f"Akreditácia zvýšená na {judge.get_accreditation_level_display()}."
+            proposal, created = propose_accreditation_increase(
+                judge, request.user, form.cleaned_data["proposal_note"]
             )
+            if created:
+                messages.success(request, "Návrh na zvýšenie bol odoslaný.")
+            else:
+                messages.info(request, "Tento návrh už čaká na rozhodnutie.")
+            if request.user.has_perm("registry.decide_accreditationproposal"):
+                return redirect("accreditation_proposal_detail", proposal_id=proposal.id)
         except ValueError as exc:
             messages.error(request, str(exc))
     return redirect("judge_detail", public_id=judge.public_id)
@@ -1082,7 +1252,6 @@ def judge_merge(request, public_id):
     return render(request, "registry/judge_merge.html", {"judge": source, "form": form})
 
 
-@permission_required("registry.view_feedback", raise_exception=True)
 def feedback_list(request):
     queryset = Feedback.objects.select_related(
         "judge_profile", "source_judge_profile", "tournament"
@@ -1098,7 +1267,6 @@ def feedback_list(request):
     return render(request, "registry/feedback_list.html", context)
 
 
-@permission_required("registry.view_importevent", raise_exception=True)
 def import_log_list(request):
     queryset = ImportEvent.objects.select_related("feedback", "feedback__judge_profile")
     status = request.GET.get("status", "")

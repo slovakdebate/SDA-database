@@ -13,7 +13,7 @@
     </p>
   </div>
   <div class="header-actions">
-    {% if perms.registry.merge_judgeprofile or perms.registry.manage_accreditation or perms.registry.view_complaint or perms.registry.view_accreditationevent %}
+    {% if request.user.is_authenticated %}
       <div class="profile-menu" data-profile-menu>
         <button type="button" class="secondary-button menu-trigger" aria-expanded="false" aria-controls="profile-management-menu">
           Správa <span aria-hidden="true">▾</span>
@@ -22,15 +22,9 @@
           {% if perms.registry.merge_judgeprofile %}
             <a href="{% url 'judge_merge' judge.public_id %}">Spojiť profil</a>
           {% endif %}
-          {% if perms.registry.manage_accreditation %}
-            <a href="{% url 'judge_detail_section' judge.public_id 'actions' %}" data-section-url="{% url 'judge_detail_section' judge.public_id 'actions' %}" data-section="actions">Akcie akreditácie</a>
-          {% endif %}
-          {% if perms.registry.view_complaint %}
-            <a href="{% url 'judge_detail_section' judge.public_id 'complaints' %}" data-section-url="{% url 'judge_detail_section' judge.public_id 'complaints' %}" data-section="complaints">Sťažnosti</a>
-          {% endif %}
-          {% if perms.registry.view_accreditationevent %}
-            <a href="{% url 'judge_detail_section' judge.public_id 'history' %}" data-section-url="{% url 'judge_detail_section' judge.public_id 'history' %}" data-section="history">História akreditácie</a>
-          {% endif %}
+          <a href="{% url 'judge_detail_section' judge.public_id 'actions' %}" data-section-url="{% url 'judge_detail_section' judge.public_id 'actions' %}" data-section="actions">Akcie akreditácie</a>
+          <a href="{% url 'judge_detail_section' judge.public_id 'complaints' %}" data-section-url="{% url 'judge_detail_section' judge.public_id 'complaints' %}" data-section="complaints">Sťažnosti</a>
+          <a href="{% url 'judge_detail_section' judge.public_id 'history' %}" data-section-url="{% url 'judge_detail_section' judge.public_id 'history' %}" data-section="history">História akreditácie</a>
         </div>
       </div>
     {% endif %}
@@ -128,22 +122,18 @@
       </div>
     </div>
 
-    {% if perms.registry.view_complaint or perms.registry.view_accreditationevent %}
+    {% if request.user.is_authenticated %}
       <div class="rail-group">
         <h3>Správa</h3>
         <div class="rail-links">
-          {% if perms.registry.view_complaint %}
-            <a class="category-link" href="{% url 'judge_detail_section' judge.public_id 'complaints' %}" data-section-url="{% url 'judge_detail_section' judge.public_id 'complaints' %}" data-section="complaints">
-              <span>Sťažnosti</span>
-              <strong>{{ complaints|length }}</strong>
-            </a>
-          {% endif %}
-          {% if perms.registry.view_accreditationevent %}
-            <a class="category-link" href="{% url 'judge_detail_section' judge.public_id 'history' %}" data-section-url="{% url 'judge_detail_section' judge.public_id 'history' %}" data-section="history">
-              <span>História</span>
-              <strong>{{ events|length }}</strong>
-            </a>
-          {% endif %}
+          <a class="category-link" href="{% url 'judge_detail_section' judge.public_id 'complaints' %}" data-section-url="{% url 'judge_detail_section' judge.public_id 'complaints' %}" data-section="complaints">
+            <span>Sťažnosti</span>
+            <strong>{{ complaints|length }}</strong>
+          </a>
+          <a class="category-link" href="{% url 'judge_detail_section' judge.public_id 'history' %}" data-section-url="{% url 'judge_detail_section' judge.public_id 'history' %}" data-section="history">
+            <span>História</span>
+            <strong>{{ events|length }}</strong>
+          </a>
         </div>
       </div>
     {% endif %}

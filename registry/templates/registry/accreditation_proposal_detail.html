@@ -1,0 +1,106 @@
+{% extends "registry/base.html" %}
+{% load registry_extras %}
+
+{% block title %}Návrh akreditácie | SDA Judges{% endblock %}
+
+{% block content %}
+<section class="page-header">
+  <div>
+    <h1>{{ proposal.judge_profile.name }}</h1>
+    <p>
+      Návrh na zvýšenie z {{ proposal.judge_profile.accreditation_level|accreditation_level_label }}
+      na {{ proposal.target_level|accreditation_level_label }}.
+    </p>
+  </div>
+  <div class="header-actions">
+    <a class="secondary-button" href="{% url 'accreditation_proposal_list' %}">Späť na návrhy</a>
+  </div>
+</section>
+
+<section class="profile-grid">
+  <div class="panel">
+    <h2>Stav návrhu</h2>
+    <dl class="details">
+      <dt>Status</dt><dd><span class="status status-received">{{ proposal.get_status_display }}</span></dd>
+      <dt>Navrhol</dt><dd>{{ proposal.proposed_by|default:"–" }}</dd>
+      <dt>Dátum návrhu</dt><dd>{{ proposal.proposed_at|date:"Y-m-d H:i" }}</dd>
+      <dt>Poznámka</dt><dd>{{ proposal.proposal_note|linebreaksbr|default:"–" }}</dd>
+    </dl>
+  </div>
+
+  <div class="panel">
+    <h2>Posudky na cieľový stupeň</h2>
+    <dl class="details">
+      <dt>Pozitívne</dt><dd>{{ positive_count }}</dd>
+      <dt>Negatívne</dt><dd>{{ negative_count }}</dd>
+      <dt>Neutrálne</dt><dd>{{ neutral_count }}</dd>
+      <dt>Rôzni posudzovatelia</dt><dd>{{ assessor_count }}</dd>
+      <dt>Pomer pozitívnych</dt><dd>{{ positive_ratio|floatformat:2 }}</dd>
+    </dl>
+  </div>
+</section>
+
+{% if proposal.status == "pending" %}
+  <section class="grid-two">
+    <div class="panel">
+      <div class="panel-title">
+        <h2>Potvrdiť zvýšenie</h2>
+      </div>
+      <form method="post" action="{% url 'accreditation_proposal_approve' proposal.id %}" class="form-stack">
+        {% csrf_token %}
+        {{ approve_form.decision_note }}
+        <button type="submit" class="primary-button">Potvrdiť zvýšenie</button>
+      </form>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">
+        <h2>Odmietnuť návrh</h2>
+      </div>
+      <form method="post" action="{% url 'accreditation_proposal_reject' proposal.id %}" class="form-stack">
+        {% csrf_token %}
+        {{ reject_form.decision_note }}
+        <button type="submit" class="secondary-button danger-action">Odmietnuť návrh</button>
+      </form>
+    </div>
+  </section>
+{% endif %}
+
+<section class="grid-two">
+  <div class="panel">
+    <div class="panel-title">
+      <h2>Aktuálne posudky</h2>
+      <span class="muted">{{ active_assessments|length }} záznamov</span>
+    </div>
+    {% include "registry/feedback_record_list.html" with feedback_rows=active_assessments empty_message="Bez aktuálnych posudkov na cieľový stupeň." %}
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">
+      <h2>Expirované posudky</h2>
+      <span class="muted">{{ expired_assessments|length }} záznamov</span>
+    </div>
+    {% include "registry/feedback_record_list.html" with feedback_rows=expired_assessments empty_message="Bez expirovaných posudkov na cieľový stupeň." %}
+  </div>
+</section>
+
+<section class="panel">
+  <div class="panel-title">
+    <h2>Predchádzajúce odmietnutia</h2>
+  </div>
+  <table>
+    <thead><tr><th>Dátum</th><th>Rozhodol</th><th>Komentár</th></tr></thead>
+    <tbody>
+      {% for rejection in previous_rejections %}
+        <tr>
+          <td>{{ rejection.decided_at|date:"Y-m-d H:i" }}</td>
+          <td>{{ rejection.decided_by|default:"–" }}</td>
+          <td>{{ rejection.decision_note|linebreaksbr }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="3" class="muted">Bez predchádzajúcich viditeľných odmietnutí.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

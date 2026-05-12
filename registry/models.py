@@ -4,6 +4,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Q
+from django.utils import timezone
 
 
 def accreditation_level_label(value):
@@ -167,6 +168,76 @@ class AccreditationEvent(TimeStampedModel):
 
     def __str__(self):
         return f"{self.get_action_display()}: {self.judge_profile}"
+
+
+class AccreditationProposal(TimeStampedModel):
+    STATUS_PENDING = "pending"
+    STATUS_APPROVED = "approved"
+    STATUS_REJECTED = "rejected"
+    STATUS_CHOICES = [
+        (STATUS_PENDING, "Čaká na rozhodnutie"),
+        (STATUS_APPROVED, "Schválené"),
+        (STATUS_REJECTED, "Odmietnuté"),
+    ]
+
+    judge_profile = models.ForeignKey(
+        JudgeProfile,
+        on_delete=models.CASCADE,
+        related_name="accreditation_proposals",
+    )
+    target_level = models.PositiveSmallIntegerField(
+        choices=[(1, "1. Stupeň"), (2, "2. Stupeň"), (3, "3. Stupeň")]
+    )
+    status = models.CharField(
+        max_length=20, choices=STATUS_CHOICES, default=STATUS_PENDING
+    )
+    proposed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="accreditation_proposals_created",
+    )
+    decided_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="accreditation_proposals_decided",
+    )
+    proposed_at = models.DateTimeField(default=timezone.now)
+    decided_at = models.DateTimeField(null=True, blank=True)
+    proposal_note = models.TextField(blank=True)
+    decision_note = models.TextField(blank=True)
+    hidden_after_approval = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["-proposed_at", "-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["judge_profile", "target_level"],
+                condition=Q(status="pending"),
+                name="unique_pending_accreditation_proposal_per_target",
+            )
+        ]
+        indexes = [
+            models.Index(fields=["status", "target_level", "proposed_at"]),
+            models.Index(fields=["judge_profile", "status", "hidden_after_approval"]),
+        ]
+        permissions = [
+            ("decide_accreditationproposal", "Can decide accreditation proposals"),
+        ]
+
+    def __str__(self):
+        return (
+            f"{self.judge_profile} → "
+            f"{accreditation_level_label(self.target_level)} ({self.get_status_display()})"
+        )
+
+    def clean(self):
+        super().clean()
+        if self.status == self.STATUS_REJECTED and not self.decision_note.strip():
+            raise ValidationError("Odmietnutie musí mať komentár.")
 
 
 class AssessorAuthorization(TimeStampedModel):

@@ -5,10 +5,34 @@ from . import views
 urlpatterns = [
     path("", views.dashboard, name="dashboard"),
     path("healthz/", views.healthcheck, name="healthcheck"),
-    path("api/tabbycat/feedback/", views.tabbycat_feedback_api, name="tabbycat_feedback_api"),
+    path(
+        "api/tabbycat/feedback/",
+        views.tabbycat_feedback_api,
+        name="tabbycat_feedback_api",
+    ),
+    path(
+        "accreditation/",
+        views.accreditation_proposal_list,
+        name="accreditation_proposal_list",
+    ),
+    path(
+        "accreditation/<int:proposal_id>/",
+        views.accreditation_proposal_detail,
+        name="accreditation_proposal_detail",
+    ),
+    path(
+        "accreditation/<int:proposal_id>/approve/",
+        views.accreditation_proposal_approve,
+        name="accreditation_proposal_approve",
+    ),
+    path(
+        "accreditation/<int:proposal_id>/reject/",
+        views.accreditation_proposal_reject,
+        name="accreditation_proposal_reject",
+    ),
     path("judges/", views.judge_list, name="judge_list"),
     path(
-        "judges/accreditation/",
+        "administration/accreditation/bulk/",
         views.bulk_accreditation_actions,
         name="bulk_accreditation_actions",
     ),
@@ -30,9 +54,9 @@ urlpatterns = [
         name="judge_feedback_create",
     ),
     path(
-        "judges/<uuid:public_id>/accreditation/increase/",
-        views.judge_increase_accreditation,
-        name="judge_increase_accreditation",
+        "judges/<uuid:public_id>/accreditation/propose/",
+        views.judge_propose_accreditation,
+        name="judge_propose_accreditation",
     ),
     path(
         "judges/<uuid:public_id>/accreditation/decrease/",

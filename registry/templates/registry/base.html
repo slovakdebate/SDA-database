@@ -16,13 +16,29 @@
     </a>
     {% if request.user.is_authenticated %}
       <nav class="nav">
-        {% if perms.registry.view_dashboard %}<a href="{% url 'dashboard' %}" {% if request.resolver_match.url_name == "dashboard" %}aria-current="page"{% endif %}>Dashboard</a>{% endif %}
-        {% if perms.registry.view_judgeprofile %}<a href="{% url 'judge_list' %}" {% if request.resolver_match.url_name == "judge_list" or request.resolver_match.url_name == "judge_detail" %}aria-current="page"{% endif %}>Rozhodcovia</a>{% endif %}
-        {% if perms.registry.manage_accreditation %}<a href="{% url 'bulk_accreditation_actions' %}" {% if request.resolver_match.url_name == "bulk_accreditation_actions" %}aria-current="page"{% endif %}>Akreditácie</a>{% endif %}
-        {% if perms.registry.manage_accreditation %}<a href="{% url 'assessor_authorization_list' %}" {% if request.resolver_match.url_name == "assessor_authorization_list" %}aria-current="page"{% endif %}>Posudzovatelia</a>{% endif %}
-        {% if perms.registry.view_feedback %}<a href="{% url 'feedback_list' %}" {% if request.resolver_match.url_name == "feedback_list" or request.resolver_match.url_name == "feedback_edit" %}aria-current="page"{% endif %}>Feedbacky</a>{% endif %}
-        {% if perms.registry.view_importevent %}<a href="{% url 'import_log_list' %}" {% if request.resolver_match.url_name == "import_log_list" %}aria-current="page"{% endif %}>Import log</a>{% endif %}
-        {% if request.user.is_staff %}<a href="{% url 'admin:index' %}">Django admin</a>{% endif %}
+        <a href="{% url 'dashboard' %}" {% if request.resolver_match.url_name == "dashboard" %}aria-current="page"{% endif %}>Dashboard</a>
+        <a href="{% url 'judge_list' %}" {% if request.resolver_match.url_name == "judge_list" or request.resolver_match.url_name == "judge_detail" %}aria-current="page"{% endif %}>Rozhodcovia</a>
+        {% if perms.registry.decide_accreditationproposal %}
+          <a href="{% url 'accreditation_proposal_list' %}" {% if request.resolver_match.url_name == "accreditation_proposal_list" or request.resolver_match.url_name == "accreditation_proposal_detail" %}aria-current="page"{% endif %}>Akreditácie</a>
+        {% endif %}
+        <a href="{% url 'feedback_list' %}" {% if request.resolver_match.url_name == "feedback_list" or request.resolver_match.url_name == "feedback_edit" %}aria-current="page"{% endif %}>Feedbacky</a>
+        <a href="{% url 'import_log_list' %}" {% if request.resolver_match.url_name == "import_log_list" %}aria-current="page"{% endif %}>Import log</a>
+        {% if perms.registry.manage_accreditation or request.user.is_staff %}
+          <div class="profile-menu nav-menu" data-menu>
+            <button type="button" class="menu-trigger nav-menu-trigger" aria-expanded="false" aria-controls="admin-menu">
+              Správa <span aria-hidden="true">▾</span>
+            </button>
+            <div id="admin-menu" class="menu-list" hidden>
+              {% if perms.registry.manage_accreditation %}
+                <a href="{% url 'bulk_accreditation_actions' %}">Hromadné akreditačné akcie</a>
+                <a href="{% url 'assessor_authorization_list' %}">Posudzovatelia</a>
+              {% endif %}
+              {% if request.user.is_staff %}
+                <a href="{% url 'admin:index' %}">Django admin</a>
+              {% endif %}
+            </div>
+          </div>
+        {% endif %}
       </nav>
       <form class="logout" method="post" action="{% url 'logout' %}">
         {% csrf_token %}
