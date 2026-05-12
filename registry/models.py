@@ -1,6 +1,7 @@
 import uuid
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Q
 
@@ -9,6 +10,16 @@ def accreditation_level_label(value):
     if value is None:
         return "maximum"
     return f"{value}. Stupeň"
+
+
+def assessor_level_allows_target(assessor_level, target_level):
+    if target_level is None:
+        return False
+    if assessor_level == 2:
+        return target_level == 1
+    if assessor_level == 3:
+        return target_level in {1, 2, 3}
+    return False
 
 
 class TimeStampedModel(models.Model):
@@ -156,6 +167,54 @@ class AccreditationEvent(TimeStampedModel):
 
     def __str__(self):
         return f"{self.get_action_display()}: {self.judge_profile}"
+
+
+class AssessorAuthorization(TimeStampedModel):
+    TARGET_LEVEL_CHOICES = [
+        (1, "1. Stupeň"),
+        (2, "2. Stupeň"),
+        (3, "3. Stupeň"),
+    ]
+
+    judge_profile = models.ForeignKey(
+        JudgeProfile,
+        on_delete=models.CASCADE,
+        related_name="assessor_authorizations",
+    )
+    target_level = models.PositiveSmallIntegerField(choices=TARGET_LEVEL_CHOICES)
+    active = models.BooleanField(default=True)
+    notes = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["judge_profile__name", "target_level"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["judge_profile", "target_level"],
+                name="unique_assessor_authorization_per_target",
+            )
+        ]
+        indexes = [
+            models.Index(fields=["target_level", "active"]),
+        ]
+
+    def __str__(self):
+        return (
+            f"{self.judge_profile} → "
+            f"{accreditation_level_label(self.target_level)}"
+        )
+
+    @property
+    def is_allowed_by_current_level(self):
+        return assessor_level_allows_target(
+            self.judge_profile.accreditation_level, self.target_level
+        )
+
+    def clean(self):
+        super().clean()
+        if self.active and self.judge_profile_id and not self.is_allowed_by_current_level:
+            raise ValidationError(
+                "Tento rozhodca podľa aktuálnej akreditácie nemôže posudzovať na zvolený stupeň."
+            )
 
 
 class Tournament(TimeStampedModel):

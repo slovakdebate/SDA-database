@@ -12,12 +12,14 @@ from django.utils.dateparse import parse_datetime
 from .models import (
     AccreditationCycle,
     AccreditationEvent,
+    AssessorAuthorization,
     Complaint,
     Feedback,
     FeedbackAnswer,
     ImportEvent,
     JudgeProfile,
     Tournament,
+    assessor_level_allows_target,
 )
 
 
@@ -232,13 +234,17 @@ def get_or_create_current_cycle(judge, started_at=None):
 
 
 def assessor_can_assess_target(assessor_level, target_level):
-    if target_level is None:
+    return assessor_level_allows_target(assessor_level, target_level)
+
+
+def assessor_is_authorized_for_target(source_judge, target_level):
+    if source_judge is None or target_level is None:
         return False
-    if assessor_level == 2:
-        return target_level == 1
-    if assessor_level == 3:
-        return target_level in {1, 2, 3}
-    return False
+    return AssessorAuthorization.objects.filter(
+        judge_profile=source_judge,
+        target_level=target_level,
+        active=True,
+    ).exists()
 
 
 def build_assessment_metadata(judge, source_judge, source_type, assessment, source_created_at, ignored):
@@ -279,7 +285,10 @@ def build_assessment_metadata(judge, source_judge, source_type, assessment, sour
         reason = "missing assessor profile"
     elif not assessor_can_assess_target(assessor_level, target_level):
         counts = False
-        reason = "assessor is not eligible for target level"
+        reason = "assessor level is not eligible for target level"
+    elif not assessor_is_authorized_for_target(source_judge, target_level):
+        counts = False
+        reason = "assessor is not authorized for target level"
     elif expires_at and expires_at <= timezone.now():
         counts = False
         reason = "expired"

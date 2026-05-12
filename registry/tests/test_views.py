@@ -9,6 +9,7 @@ from django.utils import timezone
 
 from registry.models import (
     AccreditationEvent,
+    AssessorAuthorization,
     Feedback,
     FeedbackAnswer,
     ImportEvent,
@@ -39,6 +40,7 @@ class DataViewAccessTests(TestCase):
             reverse("dashboard"),
             reverse("judge_list"),
             reverse("bulk_accreditation_actions"),
+            reverse("assessor_authorization_list"),
             reverse("judge_detail", args=[self.feedback.judge_profile.public_id]),
             reverse(
                 "judge_feedback_create",
@@ -114,6 +116,10 @@ class DataViewAccessTests(TestCase):
 
         self.assertEqual(
             self.client.get(reverse("bulk_accreditation_actions")).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.get(reverse("assessor_authorization_list")).status_code,
             403,
         )
 
@@ -215,6 +221,46 @@ class DataViewAccessTests(TestCase):
         beata.refresh_from_db()
         self.assertEqual(anna.accreditation_status, JudgeProfile.ACCREDITATION_ACTIVE)
         self.assertEqual(beata.accreditation_status, JudgeProfile.ACCREDITATION_ACTIVE)
+
+    def test_assessor_authorization_page_updates_targets(self):
+        user = get_user_model().objects.create_user("assessor-admin", password="secret")
+        permission = Permission.objects.get(
+            content_type__app_label="registry",
+            codename="manage_accreditation",
+        )
+        user.user_permissions.add(permission)
+        self.client.login(username="assessor-admin", password="secret")
+        level_two = JudgeProfile.objects.create(name="Level Two", accreditation_level=2)
+        level_three = JudgeProfile.objects.create(name="Level Three", accreditation_level=3)
+
+        response = self.client.post(
+            reverse("assessor_authorization_list"),
+            {
+                "judge_ids": [level_two.pk, level_three.pk],
+                f"targets_{level_two.pk}": ["1", "2"],
+                f"targets_{level_three.pk}": ["1", "2", "3"],
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            set(
+                AssessorAuthorization.objects.filter(
+                    judge_profile=level_two,
+                    active=True,
+                ).values_list("target_level", flat=True)
+            ),
+            {1},
+        )
+        self.assertEqual(
+            set(
+                AssessorAuthorization.objects.filter(
+                    judge_profile=level_three,
+                    active=True,
+                ).values_list("target_level", flat=True)
+            ),
+            {1, 2, 3},
+        )
 
     def test_judge_list_sorting_toggles_expected_columns(self):
         user = get_user_model().objects.create_user("sorting-viewer", password="secret")
@@ -349,6 +395,7 @@ class DataViewAccessTests(TestCase):
             primary_email="peter@example.com",
             accreditation_level=2,
         )
+        AssessorAuthorization.objects.create(judge_profile=assessor, target_level=1)
 
         response = self.client.post(
             reverse(
@@ -379,6 +426,43 @@ class DataViewAccessTests(TestCase):
                 normalized_value="Manuálne vložený pozitívny posudok.",
             ).exists()
         )
+
+    def test_manual_adjudicator_form_rejects_unauthorized_assessor(self):
+        user = get_user_model().objects.create_user("restricted-editor", password="secret")
+        permissions = Permission.objects.filter(
+            content_type__app_label="registry",
+            codename__in=["add_feedback", "view_judgeprofile"],
+        )
+        user.user_permissions.set(permissions)
+        self.client.login(username="restricted-editor", password="secret")
+        assessor = JudgeProfile.objects.create(
+            name="Peter Kováč",
+            primary_email="peter@example.com",
+            accreditation_level=2,
+        )
+
+        response = self.client.post(
+            reverse(
+                "judge_feedback_create",
+                args=[self.feedback.judge_profile.public_id, Feedback.SOURCE_ADJUDICATOR],
+            ),
+            {
+                "tournament": Tournament.objects.get().id,
+                "source_created_at": "2026-05-05T12:00",
+                "source_judge_profile": assessor.id,
+                "adjudicator_assessment": Feedback.ASSESSMENT_POSITIVE,
+                "confirmed": "on",
+                "comment": "Nemá oprávnenie.",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFormError(
+            response.context["form"],
+            "source_judge_profile",
+            "Vybraný posudzovateľ nemá oprávnenie na cieľový stupeň.",
+        )
+        self.assertFalse(Feedback.objects.filter(source_system="manual").exists())
 
     def test_feedback_can_be_edited(self):
         user = get_user_model().objects.create_user("feedback-editor", password="secret")

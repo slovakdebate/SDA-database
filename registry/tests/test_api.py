@@ -4,7 +4,14 @@ import json
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from registry.models import Feedback, FeedbackAnswer, ImportEvent, JudgeProfile, Tournament
+from registry.models import (
+    AssessorAuthorization,
+    Feedback,
+    FeedbackAnswer,
+    ImportEvent,
+    JudgeProfile,
+    Tournament,
+)
 from registry.services import accreditation_summary
 
 
@@ -132,12 +139,13 @@ class TabbycatFeedbackApiTests(TestCase):
         self.assertEqual(answers["comment"], "Very useful oral adjudication.")
 
     def test_adjudicator_assessment_and_source_judge_are_saved(self):
-        JudgeProfile.objects.create(
+        assessor = JudgeProfile.objects.create(
             name="Peter Kováč",
             primary_email="peter@example.com",
             external_id="judge-77",
             accreditation_level=2,
         )
+        AssessorAuthorization.objects.create(judge_profile=assessor, target_level=1)
         payload = sample_payload()
         payload["feedback_id"] = 333
         payload["idempotency_key"] = "tabbycat-sda:feedback:333:v1"
@@ -210,12 +218,13 @@ class TabbycatFeedbackApiTests(TestCase):
         self.assertEqual(ImportEvent.objects.count(), 2)
 
     def test_neutral_assessment_does_not_affect_positive_ratio(self):
-        JudgeProfile.objects.create(
+        assessor = JudgeProfile.objects.create(
             name="Peter Kováč",
             primary_email="peter@example.com",
             external_id="judge-77",
             accreditation_level=2,
         )
+        AssessorAuthorization.objects.create(judge_profile=assessor, target_level=1)
         payload = sample_payload()
         payload["feedback_id"] = 444
         payload["idempotency_key"] = "tabbycat-sda:feedback:444:v1"

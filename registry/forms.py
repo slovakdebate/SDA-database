@@ -1,6 +1,7 @@
 import json
 
 from django import forms
+from django.db.models import Q
 from django.utils import timezone
 
 from .models import Complaint, Feedback, JudgeProfile, Tournament
@@ -101,6 +102,9 @@ class ManualFeedbackForm(forms.Form):
         label="Posudzovateľ",
         queryset=JudgeProfile.objects.none(),
         required=False,
+        error_messages={
+            "invalid_choice": "Vybraný posudzovateľ nemá oprávnenie na cieľový stupeň.",
+        },
     )
     source_display_name = forms.CharField(
         label="Zdroj / tím",
@@ -126,26 +130,60 @@ class ManualFeedbackForm(forms.Form):
         help_text="Voliteľné. Ak je vyplnené, uloží sa presne tento zoznam odpovedí.",
     )
 
-    def __init__(self, *args, judge=None, source_type=Feedback.SOURCE_TEAM, **kwargs):
+    def __init__(
+        self,
+        *args,
+        judge=None,
+        source_type=Feedback.SOURCE_TEAM,
+        current_source_judge=None,
+        **kwargs,
+    ):
         super().__init__(*args, **kwargs)
         self.judge = judge
         self.source_type = source_type
+        self.assessment_target_level = judge.next_accreditation_level if judge else None
         self.fields["tournament"].queryset = Tournament.objects.order_by("-season", "name")
-        source_judges = JudgeProfile.objects.filter(active=True).order_by(
-            "name", "primary_email"
-        )
-        if judge:
-            source_judges = source_judges.exclude(pk=judge.pk)
+        source_judges = self.eligible_source_judges(current_source_judge)
         self.fields["source_judge_profile"].queryset = source_judges
 
         if source_type == Feedback.SOURCE_ADJUDICATOR:
             self.fields["source_display_name"].required = False
             self.fields["adjudicator_assessment"].required = True
             self.fields["source_judge_profile"].required = True
+            target_label = (
+                f"{self.assessment_target_level}. stupeň"
+                if self.assessment_target_level
+                else "cieľový stupeň"
+            )
+            self.fields[
+                "source_judge_profile"
+            ].help_text = f"Zobrazení sú iba posudzovatelia oprávnení na {target_label}."
         else:
             self.fields["source_display_name"].required = True
             self.fields["source_judge_profile"].widget = forms.HiddenInput()
             self.fields["adjudicator_assessment"].widget = forms.HiddenInput()
+
+    def eligible_source_judges(self, current_source_judge=None):
+        if self.source_type != Feedback.SOURCE_ADJUDICATOR or not self.assessment_target_level:
+            queryset = JudgeProfile.objects.none()
+        else:
+            allowed_level_filter = Q(accreditation_level=3)
+            if self.assessment_target_level == 1:
+                allowed_level_filter |= Q(accreditation_level=2)
+            queryset = JudgeProfile.objects.filter(
+                active=True,
+                accreditation_status=JudgeProfile.ACCREDITATION_ACTIVE,
+                assessor_authorizations__active=True,
+                assessor_authorizations__target_level=self.assessment_target_level,
+            ).filter(allowed_level_filter)
+
+        if current_source_judge:
+            queryset = JudgeProfile.objects.filter(
+                Q(pk__in=queryset.values("pk")) | Q(pk=current_source_judge.pk)
+            )
+        if self.judge:
+            queryset = queryset.exclude(pk=self.judge.pk)
+        return queryset.distinct().order_by("name", "primary_email")
 
     def clean_answers_json(self):
         value = self.cleaned_data.get("answers_json", "").strip()
@@ -172,6 +210,11 @@ class ManualFeedbackForm(forms.Form):
             and source_judge.pk == self.judge.pk
         ):
             self.add_error("source_judge_profile", "Posudzovateľ nemôže byť rovnaký ako cieľový rozhodca.")
+        if self.source_type == Feedback.SOURCE_ADJUDICATOR and not self.assessment_target_level:
+            self.add_error(
+                "source_judge_profile",
+                "Rozhodca je už na najvyššom stupni, preto nemá cieľový stupeň pre nový posudok.",
+            )
         if not cleaned.get("answers_json") and not cleaned.get("comment"):
             self.add_error("comment", "Vyplň komentár alebo odpovede JSON.")
         return cleaned

@@ -6,7 +6,13 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from registry.models import AccreditationEvent, Complaint, Feedback, JudgeProfile
+from registry.models import (
+    AccreditationEvent,
+    AssessorAuthorization,
+    Complaint,
+    Feedback,
+    JudgeProfile,
+)
 from registry.services import accreditation_summary, decrease_accreditation, increase_accreditation
 from registry.tests.test_api import sample_payload
 
@@ -23,7 +29,7 @@ class AccreditationWorkflowTests(TestCase):
         )
 
     def assessment_payload(self, feedback_id, target_id="judge-42", source_level=2):
-        JudgeProfile.objects.update_or_create(
+        assessor, _ = JudgeProfile.objects.update_or_create(
             external_id="judge-77",
             defaults={
                 "name": "Peter Kováč",
@@ -31,6 +37,12 @@ class AccreditationWorkflowTests(TestCase):
                 "accreditation_level": source_level,
             },
         )
+        target_levels = [1] if source_level == 2 else [1, 2, 3] if source_level == 3 else []
+        for target_level in target_levels:
+            AssessorAuthorization.objects.get_or_create(
+                judge_profile=assessor,
+                target_level=target_level,
+            )
         payload = copy.deepcopy(sample_payload())
         payload["feedback_id"] = feedback_id
         payload["idempotency_key"] = f"tabbycat-sda:feedback:{feedback_id}:v1"
@@ -119,7 +131,7 @@ class AccreditationWorkflowTests(TestCase):
         self.assertFalse(feedback.assessment_counts_toward_accreditation)
         self.assertEqual(
             feedback.assessment_ineligibility_reason,
-            "assessor is not eligible for target level",
+            "assessor level is not eligible for target level",
         )
 
     def test_complaint_counts_follow_one_year_rules(self):

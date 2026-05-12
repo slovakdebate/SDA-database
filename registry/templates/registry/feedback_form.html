@@ -58,6 +58,7 @@
         <label>
           {{ form.source_judge_profile.label }}
           {{ form.source_judge_profile }}
+          {% if form.source_judge_profile.help_text %}<span class="muted">{{ form.source_judge_profile.help_text }}</span>{% endif %}
           {{ form.source_judge_profile.errors }}
         </label>
         <label>

@@ -23,10 +23,19 @@ from .forms import (
     ManualFeedbackForm,
     feedback_form_initial,
 )
-from .models import Complaint, Feedback, FeedbackAnswer, ImportEvent, JudgeProfile, Tournament
+from .models import (
+    AssessorAuthorization,
+    Complaint,
+    Feedback,
+    FeedbackAnswer,
+    ImportEvent,
+    JudgeProfile,
+    Tournament,
+)
 from .services import (
     PayloadValidationError,
     accreditation_summary,
+    assessor_can_assess_target,
     build_assessment_metadata,
     decrease_accreditation,
     feedback_counting_status,
@@ -442,6 +451,99 @@ def bulk_accreditation_actions(request):
     return render(request, "registry/bulk_accreditation.html", context)
 
 
+@permission_required("registry.manage_accreditation", raise_exception=True)
+def assessor_authorization_list(request):
+    query = request.GET.get("q", "").strip()
+    queryset = JudgeProfile.objects.filter(
+        active=True,
+        accreditation_status=JudgeProfile.ACCREDITATION_ACTIVE,
+        accreditation_level__in=[2, 3],
+    ).order_by("name", "primary_email")
+    if query:
+        queryset = queryset.filter(
+            Q(name__icontains=query)
+            | Q(primary_email__icontains=query)
+            | Q(external_id__icontains=query)
+        )
+
+    if request.method == "POST":
+        target_levels = {str(value) for value, _ in AssessorAuthorization.TARGET_LEVEL_CHOICES}
+        judge_ids = request.POST.getlist("judge_ids")
+        changed_count = 0
+        with transaction.atomic():
+            judges = JudgeProfile.objects.select_for_update().filter(pk__in=judge_ids)
+            for judge in judges:
+                selected_targets = {
+                    int(value)
+                    for value in request.POST.getlist(f"targets_{judge.pk}")
+                    if value in target_levels
+                }
+                for target_level, _label in AssessorAuthorization.TARGET_LEVEL_CHOICES:
+                    should_be_active = (
+                        target_level in selected_targets
+                        and assessor_can_assess_target(
+                            judge.accreditation_level, target_level
+                        )
+                    )
+                    authorization = AssessorAuthorization.objects.filter(
+                        judge_profile=judge,
+                        target_level=target_level,
+                    ).first()
+                    if should_be_active:
+                        if authorization is None:
+                            AssessorAuthorization.objects.create(
+                                judge_profile=judge,
+                                target_level=target_level,
+                            )
+                            changed_count += 1
+                        elif not authorization.active:
+                            authorization.active = True
+                            authorization.save(update_fields=["active", "updated_at"])
+                            changed_count += 1
+                    elif authorization and authorization.active:
+                        authorization.active = False
+                        authorization.save(update_fields=["active", "updated_at"])
+                        changed_count += 1
+
+        messages.success(
+            request,
+            f"Oprávnenia posudzovateľov boli uložené. Zmenené položky: {changed_count}.",
+        )
+        return redirect(request.get_full_path())
+
+    judges = list(queryset)
+    active_authorizations = AssessorAuthorization.objects.filter(
+        judge_profile__in=judges,
+        active=True,
+    ).values_list("judge_profile_id", "target_level")
+    active_targets_by_judge = {}
+    for judge_id, target_level in active_authorizations:
+        active_targets_by_judge.setdefault(judge_id, set()).add(target_level)
+
+    rows = []
+    for judge in judges:
+        rows.append(
+            {
+                "judge": judge,
+                "active_targets": active_targets_by_judge.get(judge.pk, set()),
+                "allowed_targets": {
+                    target_level
+                    for target_level, _label in AssessorAuthorization.TARGET_LEVEL_CHOICES
+                    if assessor_can_assess_target(
+                        judge.accreditation_level, target_level
+                    )
+                },
+            }
+        )
+
+    context = {
+        "rows": rows,
+        "query": query,
+        "target_levels": AssessorAuthorization.TARGET_LEVEL_CHOICES,
+    }
+    return render(request, "registry/assessor_authorization_list.html", context)
+
+
 @permission_required("registry.view_judgeprofile", raise_exception=True)
 def judge_detail(request, public_id):
     judge = get_object_or_404(JudgeProfile, public_id=public_id)
@@ -635,6 +737,7 @@ def feedback_edit(request, feedback_id):
             request.POST,
             judge=judge,
             source_type=feedback.source_type,
+            current_source_judge=feedback.source_judge_profile,
         )
         if form.is_valid():
             save_manual_feedback(form, judge, instance=feedback)
@@ -644,6 +747,7 @@ def feedback_edit(request, feedback_id):
         form = ManualFeedbackForm(
             judge=judge,
             source_type=feedback.source_type,
+            current_source_judge=feedback.source_judge_profile,
             initial=feedback_form_initial(feedback),
         )
     return render(

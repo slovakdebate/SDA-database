@@ -12,6 +12,11 @@ urlpatterns = [
         views.bulk_accreditation_actions,
         name="bulk_accreditation_actions",
     ),
+    path(
+        "judges/assessors/",
+        views.assessor_authorization_list,
+        name="assessor_authorization_list",
+    ),
     path("judges/<uuid:public_id>/", views.judge_detail, name="judge_detail"),
     path(
         "judges/<uuid:public_id>/section/<slug:section>/",

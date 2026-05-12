@@ -3,6 +3,7 @@ from django.contrib import admin
 from .models import (
     AccreditationCycle,
     AccreditationEvent,
+    AssessorAuthorization,
     Complaint,
     Feedback,
     FeedbackAnswer,
@@ -55,6 +56,14 @@ class AccreditationEventAdmin(admin.ModelAdmin):
     list_display = ["judge_profile", "action", "from_level", "to_level", "created_at"]
     list_filter = ["action", "from_level", "to_level", "from_status", "to_status"]
     search_fields = ["judge_profile__name", "note"]
+    readonly_fields = ["created_at", "updated_at"]
+
+
+@admin.register(AssessorAuthorization)
+class AssessorAuthorizationAdmin(admin.ModelAdmin):
+    list_display = ["judge_profile", "target_level", "active", "updated_at"]
+    list_filter = ["target_level", "active", "judge_profile__accreditation_level"]
+    search_fields = ["judge_profile__name", "judge_profile__primary_email"]
     readonly_fields = ["created_at", "updated_at"]
 
 
