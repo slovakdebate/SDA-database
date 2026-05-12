@@ -13,6 +13,10 @@
 {% include "registry/feedback_filters.html" %}
 
 <section class="panel">
+  <div class="panel-title">
+    <h2>Záznamy</h2>
+    <span class="muted">{{ page_obj.paginator.count }} výsledkov</span>
+  </div>
   {% include "registry/feedback_table.html" %}
 </section>
 

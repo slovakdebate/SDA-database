@@ -4,7 +4,11 @@
     <article class="feedback-record">
       <header>
         <div>
-          <strong>
+          <div class="record-kicker">
+            {{ feedback.tournament }} · {{ feedback.round_abbreviation|default:feedback.round_name|default:"Bez kola" }}
+            {% if feedback.confirmed_at %} · {{ feedback.confirmed_at|date:"Y-m-d H:i" }}{% endif %}
+          </div>
+          <div class="record-title">
             {% if feedback.source_type == "adjudicator" %}
               {% if feedback.source_judge_profile %}
                 <a href="{% url 'judge_detail' feedback.source_judge_profile.public_id %}">{{ feedback.source_judge_profile.name }}</a>
@@ -16,13 +20,9 @@
               {{ feedback.source_display_name|default:feedback.get_source_type_display }}
               → <a href="{% url 'judge_detail' feedback.judge_profile.public_id %}">{{ feedback.judge_profile.name }}</a>
             {% endif %}
-          </strong>
-          <div class="muted">
-            {{ feedback.tournament }} · {{ feedback.round_abbreviation|default:feedback.round_name|default:"Bez kola" }}
-            {% if feedback.confirmed_at %} · {{ feedback.confirmed_at|date:"Y-m-d H:i" }}{% endif %}
           </div>
           {% if feedback.source_type == "adjudicator" %}
-            <div class="muted">
+            <div class="record-meta">
               {% if feedback.assessment_expires_at %}Platí do {{ feedback.assessment_expires_at|date:"Y-m-d" }}{% else %}Bez dátumu expirácie{% endif %}
             </div>
           {% endif %}

@@ -13,6 +13,12 @@
     </p>
   </div>
   <div class="header-actions">
+    <span class="status status-info">{{ judge.get_accreditation_level_display }}</span>
+    {% if judge.accreditation_status == "suspended" %}
+      <span class="status status-failed">Pozastavená</span>
+    {% else %}
+      <span class="status status-imported">Aktívna</span>
+    {% endif %}
     {% if request.user.is_authenticated %}
       <div class="profile-menu" data-profile-menu>
         <button type="button" class="secondary-button menu-trigger" aria-expanded="false" aria-controls="profile-management-menu">
@@ -35,11 +41,12 @@
   <div class="panel">
     <h2>Profil</h2>
     <dl class="details">
-      <dt>UUID</dt><dd class="mono">{{ judge.public_id }}</dd>
+      <dt>Primárny email</dt><dd>{{ judge.primary_email|default:"–" }}</dd>
       <dt>Ďalšie emaily</dt><dd>{{ judge.additional_emails|compact_json|default:"–" }}</dd>
       <dt>Akreditácia</dt><dd>{{ judge.get_accreditation_level_display }} · {{ judge.get_accreditation_status_display }}</dd>
       <dt>Aktuálny cyklus</dt><dd>{{ cycle.start_level|accreditation_level_label }} → {{ cycle.target_level|accreditation_level_label }}</dd>
       <dt>Stav profilu</dt><dd>{% if judge.active %}Aktívny{% else %}Neaktívny{% endif %}</dd>
+      <dt>Interné ID</dt><dd class="mono">{{ judge.public_id }}</dd>
       <dt>Poznámky</dt><dd>{{ judge.notes|linebreaksbr|default:"–" }}</dd>
     </dl>
   </div>
@@ -77,7 +84,7 @@
   <aside class="category-rail" aria-label="Kategórie profilu">
     <div class="rail-header">
       <h2>Kategórie</h2>
-      <p class="muted">Vyber časť profilu, obsah sa zobrazí vedľa.</p>
+      <p class="muted">Sekcie profilu sa načítajú vedľa bez zmeny URL.</p>
     </div>
 
     <div class="rail-group">
@@ -141,8 +148,8 @@
 
   <section id="profile-dynamic-panel" class="dynamic-panel" data-dynamic-panel aria-live="polite">
     <div class="panel empty-panel">
-      <h2>Vyber kategóriu</h2>
-      <p class="muted">Klikni na posudky, feedbacky, dané posudky, sťažnosti alebo históriu. Záznamy sa zobrazia tu bez presunu na inú URL.</p>
+      <h2>Vyber kategóriu profilu</h2>
+      <p class="muted">Posudky, feedbacky, sťažnosti, história aj akcie sú oddelené, aby landing page ostala čistá.</p>
     </div>
   </section>
 </section>

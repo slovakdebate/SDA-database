@@ -19,9 +19,11 @@
 
 <section class="profile-grid">
   <div class="panel">
-    <h2>Stav návrhu</h2>
+    <div class="panel-title">
+      <h2>Stav návrhu</h2>
+      <span class="status status-received">{{ proposal.get_status_display }}</span>
+    </div>
     <dl class="details">
-      <dt>Status</dt><dd><span class="status status-received">{{ proposal.get_status_display }}</span></dd>
       <dt>Navrhol</dt><dd>{{ proposal.proposed_by|default:"–" }}</dd>
       <dt>Dátum návrhu</dt><dd>{{ proposal.proposed_at|date:"Y-m-d H:i" }}</dd>
       <dt>Poznámka</dt><dd>{{ proposal.proposal_note|linebreaksbr|default:"–" }}</dd>
@@ -29,7 +31,10 @@
   </div>
 
   <div class="panel">
-    <h2>Posudky na cieľový stupeň</h2>
+    <div class="panel-title">
+      <h2>Posudky na cieľový stupeň</h2>
+      <span class="status status-info">{{ proposal.target_level|accreditation_level_label }}</span>
+    </div>
     <dl class="details">
       <dt>Pozitívne</dt><dd>{{ positive_count }}</dd>
       <dt>Negatívne</dt><dd>{{ negative_count }}</dd>
