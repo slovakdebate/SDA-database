@@ -99,6 +99,24 @@
     <div class="panel-title">
       <h2>{{ section_title }}</h2>
     </div>
-    {% include "registry/feedback_record_list.html" with feedback_rows=section_rows empty_message="V tejto kategórii nie sú žiadne záznamy." %}
+    {% if section_is_assessment %}
+      {% if section_groups %}
+        <div class="assessment-groups">
+          {% for group in section_groups %}
+            <section class="assessment-group">
+              <div class="assessment-group-title">
+                <h3>{{ group.label }}</h3>
+                <span class="muted">{{ group.rows|length }} posudkov</span>
+              </div>
+              {% include "registry/feedback_record_list.html" with feedback_rows=group.rows empty_message="V tejto kategórii nie sú žiadne záznamy." %}
+            </section>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="muted">V tejto kategórii nie sú žiadne záznamy.</p>
+      {% endif %}
+    {% else %}
+      {% include "registry/feedback_record_list.html" with feedback_rows=section_rows empty_message="V tejto kategórii nie sú žiadne záznamy." %}
+    {% endif %}
   </div>
 {% endif %}

@@ -13,6 +13,39 @@ def compact_json(value):
 
 
 @register.filter
+def display_value(value):
+    if value in ("", None):
+        return "–"
+    if isinstance(value, bool):
+        return "Áno" if value else "Nie"
+    if isinstance(value, (list, dict)):
+        return json.dumps(value, ensure_ascii=False)
+    return value
+
+
+@register.filter
+def counting_status_label(value):
+    labels = {
+        "Ignored": "Ignorované",
+        "ignored": "Ignorované",
+        "archived cycle": "Archivovaný cyklus",
+        "expired": "Expirované",
+        "neutral assessment": "Neutrálny posudok",
+        "missing assessment result": "Chýba výsledok posudku",
+        "missing source created_at": "Chýba dátum posudku",
+        "missing assessor profile": "Chýba profil posudzovateľa",
+        "assessor level is not eligible for target level": "Nesprávny stupeň posudzovateľa",
+        "assessor is not authorized for target level": "Posudzovateľ nemá oprávnenie",
+        "max accreditation level": "Najvyšší stupeň",
+        "Neráta sa": "Neráta sa",
+        "Ráta sa": "Ráta sa",
+        "Archivovaný cyklus": "Archivovaný cyklus",
+        "Expirovaný": "Expirované",
+    }
+    return labels.get(value, value)
+
+
+@register.filter
 def querystring_without_page(request):
     params = request.GET.copy()
     params.pop("page", None)

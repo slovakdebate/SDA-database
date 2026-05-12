@@ -31,8 +31,8 @@
         <td>
           {% for answer in feedback.answers.all %}
             <div class="answer-line">
-              <span class="mono">{{ answer.question_reference }}</span>
-              <span>{{ answer.normalized_value|compact_json }}</span>
+              <span>{{ answer.question_text|default:"Odpoveď" }}</span>
+              <span>{{ answer.normalized_value|display_value }}</span>
             </div>
           {% empty %}
             <span class="muted">–</span>

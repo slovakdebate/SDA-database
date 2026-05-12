@@ -23,9 +23,7 @@
           </div>
           {% if feedback.source_type == "adjudicator" %}
             <div class="muted">
-              {% if feedback.assessment_target_level %}Cieľ: {{ feedback.assessment_target_level|accreditation_level_label }} · {% endif %}
-              {% if feedback.assessment_expires_at %}Expirácia: {{ feedback.assessment_expires_at|date:"Y-m-d" }} · {% endif %}
-              Posudzovateľ pri importe: {{ feedback.assessor_accreditation_level|accreditation_level_label }}
+              {% if feedback.assessment_expires_at %}Platí do {{ feedback.assessment_expires_at|date:"Y-m-d" }}{% else %}Bez dátumu expirácie{% endif %}
             </div>
           {% endif %}
         </div>
@@ -40,31 +38,44 @@
             {% if feedback.counts_now %}
               <span class="status status-imported">Ráta sa</span>
             {% else %}
-              <span class="status status-replayed">{{ feedback.counting_status_label|default:"Neráta sa" }}</span>
+              <span class="status status-replayed">{{ feedback.counting_status_label|default:"Neráta sa"|counting_status_label }}</span>
             {% endif %}
           {% endif %}
           {% if feedback.ignored %}
             <span class="status status-failed">Ignorované</span>
-          {% else %}
-            <span class="status status-imported">Zaradené</span>
           {% endif %}
         </div>
       </header>
 
-      <dl class="answer-list">
-        {% for answer in feedback.answers.all %}
-          <dt>{{ answer.question_text|default:answer.question_reference }}</dt>
-          <dd>
-            <span>{{ answer.normalized_value|compact_json }}</span>
-            {% if answer.question_reference %}
-              <span class="mono muted">{{ answer.question_reference }}</span>
-            {% endif %}
-          </dd>
-        {% empty %}
-          <dt>Odpovede</dt>
-          <dd class="muted">Bez odpovedí.</dd>
-        {% endfor %}
-      </dl>
+      {% if feedback.source_type == "adjudicator" %}
+        {% if feedback.assessment_comment_display %}
+          <div class="assessment-comment">
+            <span>Odôvodnenie</span>
+            <p>{{ feedback.assessment_comment_display }}</p>
+          </div>
+        {% endif %}
+        {% if feedback.display_answers %}
+          <dl class="answer-list">
+            {% for answer in feedback.display_answers %}
+              <dt>{{ answer.label }}</dt>
+              <dd>{{ answer.value }}</dd>
+            {% endfor %}
+          </dl>
+        {% endif %}
+        {% if not feedback.assessment_comment_display and not feedback.display_answers %}
+          <p class="muted">Bez odôvodnenia.</p>
+        {% endif %}
+      {% else %}
+        <dl class="answer-list">
+          {% for answer in feedback.display_answers %}
+            <dt>{{ answer.label }}</dt>
+            <dd>{{ answer.value }}</dd>
+          {% empty %}
+            <dt>Odpovede</dt>
+            <dd class="muted">Bez odpovedí.</dd>
+          {% endfor %}
+        </dl>
+      {% endif %}
     </article>
   {% empty %}
     <p class="muted">{{ empty_message }}</p>

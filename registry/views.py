@@ -115,6 +115,70 @@ def filter_context():
     }
 
 
+def display_answer_value(value):
+    if value in ("", None):
+        return "–"
+    if isinstance(value, bool):
+        return "Áno" if value else "Nie"
+    if isinstance(value, (list, dict)):
+        return json.dumps(value, ensure_ascii=False)
+    return str(value)
+
+
+def answer_label(answer):
+    if answer.question_text:
+        return answer.question_text
+    labels = {
+        "assessment": "Výsledok posudku",
+        "assessment_comment": "Odôvodnenie",
+        "comment": "Komentár",
+    }
+    return labels.get(answer.question_reference, "Odpoveď")
+
+
+def decorate_feedback_records(rows, now):
+    for feedback in rows:
+        feedback.counts_now, feedback.counting_status_label = feedback_counting_status(
+            feedback, now
+        )
+        feedback.display_answers = []
+        feedback.assessment_comment_display = ""
+        for answer in feedback.answers.all():
+            reference = answer.question_reference
+            label = answer_label(answer)
+            value = display_answer_value(answer.normalized_value)
+
+            if feedback.source_type == Feedback.SOURCE_ADJUDICATOR:
+                if reference == "assessment":
+                    continue
+                if reference in {"assessment_comment", "comment"} or "koment" in label.casefold():
+                    if not feedback.assessment_comment_display and value != "–":
+                        feedback.assessment_comment_display = value
+                    continue
+
+            feedback.display_answers.append({"label": label, "value": value})
+
+
+def group_assessments_by_target(rows):
+    grouped = {}
+    for feedback in rows:
+        grouped.setdefault(feedback.assessment_target_level, []).append(feedback)
+    ordered_levels = [1, 2, 3, None]
+    groups = []
+    for level in ordered_levels:
+        items = grouped.pop(level, [])
+        if items:
+            label = (
+                f"Na {level}. stupeň akreditácie"
+                if level is not None
+                else "Bez cieľového stupňa"
+            )
+            groups.append({"label": label, "rows": items})
+    for level, items in sorted(grouped.items(), key=lambda item: item[0] or 99):
+        groups.append({"label": f"Na {level}. stupeň akreditácie", "rows": items})
+    return groups
+
+
 @login_not_required
 @require_GET
 def healthcheck(request):
@@ -823,10 +887,7 @@ def build_judge_detail_context(request, judge, section="overview"):
         other_feedbacks,
         given_assessments,
     ]:
-        for feedback in rows:
-            feedback.counts_now, feedback.counting_status_label = feedback_counting_status(
-                feedback, now
-            )
+        decorate_feedback_records(rows, now)
 
     section_rows = {
         "received-current": current_assessments,
@@ -835,6 +896,13 @@ def build_judge_detail_context(request, judge, section="overview"):
         "received-all": all_assessments,
         "team": team_feedbacks,
         "given": given_assessments,
+    }
+    assessment_sections = {
+        "received-current",
+        "received-expired",
+        "received-archived",
+        "received-all",
+        "given",
     }
     section_titles = {
         "received-current": "Aktuálne posudky o rozhodcovi",
@@ -860,6 +928,10 @@ def build_judge_detail_context(request, judge, section="overview"):
         "active_section": section,
         "current_ignored": request.GET.get("ignored", profile_default_ignored),
         "section_rows": section_rows.get(section, []),
+        "section_groups": group_assessments_by_target(section_rows.get(section, []))
+        if section in assessment_sections
+        else [],
+        "section_is_assessment": section in assessment_sections,
         "section_title": section_titles.get(section, ""),
         "current_assessments": current_assessments,
         "expired_assessments": expired_assessments,

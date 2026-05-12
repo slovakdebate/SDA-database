@@ -970,6 +970,35 @@ textarea:focus {
   gap: 0;
 }
 
+.assessment-groups {
+  display: grid;
+  gap: var(--space-8);
+}
+
+.assessment-group {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.assessment-group + .assessment-group {
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--line-soft);
+}
+
+.assessment-group-title {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  align-items: baseline;
+}
+
+.assessment-group-title h3 {
+  margin: 0;
+  font-size: var(--font-lg);
+  font-weight: var(--weight-heavy);
+  line-height: 1.2;
+}
+
 .feedback-record {
   padding: var(--space-5) 0;
   border-top: 1px solid var(--line-soft);
@@ -1014,6 +1043,26 @@ textarea:focus {
 .record-action:hover {
   background: var(--ok-bg);
   text-decoration: none;
+}
+
+.assessment-comment {
+  display: grid;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+.assessment-comment span {
+  color: var(--muted);
+  font-size: var(--font-xs);
+  font-weight: var(--weight-heavy);
+  text-transform: uppercase;
+}
+
+.assessment-comment p {
+  max-width: 860px;
+  margin: 0;
+  font-size: var(--font-md);
+  line-height: 1.55;
 }
 
 .answer-list {

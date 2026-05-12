@@ -54,14 +54,16 @@
       <option value="all" {% if current_ignored == "all" %}selected{% endif %}>Všetky</option>
     </select>
   </label>
-  <label>
-    Otázka
-    <select name="question">
-      <option value="">Všetky</option>
-      {% for question in questions %}
-        <option value="{{ question }}" {% if request.GET.question == question %}selected{% endif %}>{{ question }}</option>
-      {% endfor %}
-    </select>
-  </label>
+  {% if not active_section %}
+    <label>
+      Otázka
+      <select name="question">
+        <option value="">Všetky</option>
+        {% for question in questions %}
+          <option value="{{ question }}" {% if request.GET.question == question %}selected{% endif %}>{{ question }}</option>
+        {% endfor %}
+      </select>
+    </label>
+  {% endif %}
   <button type="submit">Filtrovať</button>
 </form>

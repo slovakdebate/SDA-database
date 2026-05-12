@@ -358,6 +358,61 @@ class DataViewAccessTests(TestCase):
         self.assertContains(response, "Ignorovaný tím")
         self.assertContains(response, "Ignorované")
 
+    def test_judge_assessment_section_groups_by_target_and_hides_internal_answer_keys(self):
+        user = get_user_model().objects.create_user("assessment-viewer", password="secret")
+        permissions = Permission.objects.filter(
+            content_type__app_label="registry",
+            codename="view_judgeprofile",
+        )
+        user.user_permissions.set(permissions)
+        self.client.login(username="assessment-viewer", password="secret")
+        judge = self.feedback.judge_profile
+        assessor = JudgeProfile.objects.create(name="Peter Kováč", accreditation_level=2)
+        feedback = Feedback.objects.create(
+            source_system="manual",
+            source_feedback_id="manual-assessment-ui",
+            idempotency_key="manual:assessment-ui",
+            judge_profile=judge,
+            source_judge_profile=assessor,
+            tournament=Tournament.objects.get(),
+            source_type=Feedback.SOURCE_ADJUDICATOR,
+            adjudicator_assessment=Feedback.ASSESSMENT_POSITIVE,
+            assessment_cycle=judge.accreditation_cycles.filter(ended_at__isnull=True).first(),
+            assessment_target_level=1,
+            assessment_expires_at=timezone.now() + timedelta(days=365),
+            assessment_counts_toward_accreditation=True,
+            confirmed=True,
+            confirmed_at=timezone.now(),
+            raw_payload_hash="assessment-ui-hash",
+        )
+        FeedbackAnswer.objects.create(
+            feedback=feedback,
+            question_reference="assessment",
+            question_text="Aký posudok dostal rozhodca?",
+            answer_type="choice",
+            normalized_value="Pozitívny",
+        )
+        FeedbackAnswer.objects.create(
+            feedback=feedback,
+            question_reference="assessment_comment",
+            question_text="Odôvodnenie posudku",
+            answer_type="text",
+            normalized_value="Jasné a vecné rozhodnutie.",
+        )
+
+        response = self.client.get(
+            reverse(
+                "judge_detail_section",
+                args=[judge.public_id, "received-current"],
+            )
+        )
+
+        self.assertContains(response, "Na 1. stupeň akreditácie")
+        self.assertContains(response, "Odôvodnenie")
+        self.assertContains(response, "Jasné a vecné rozhodnutie.")
+        self.assertNotContains(response, "assessment_comment")
+        self.assertNotContains(response, "Posudzovateľ pri importe")
+
     def test_management_sections_need_specific_permissions(self):
         user = get_user_model().objects.create_user("profile-viewer", password="secret")
         permissions = Permission.objects.filter(
