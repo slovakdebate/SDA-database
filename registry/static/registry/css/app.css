@@ -151,16 +151,40 @@ a:hover {
   align-self: center;
 }
 
+.nav-menu:not([open]) .menu-list {
+  display: none;
+}
+
 .nav-menu .menu-list {
   right: auto;
   left: 0;
 }
 
 .nav-menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
   min-height: 34px;
+  padding: var(--space-2) var(--space-3);
   background: var(--surface);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
   color: var(--muted);
+  cursor: pointer;
   font-size: var(--font-sm);
+  font-weight: var(--weight-bold);
+  line-height: 1.2;
+  list-style: none;
+}
+
+.nav-menu-trigger::-webkit-details-marker {
+  display: none;
+}
+
+.nav-menu-trigger:hover,
+.nav-menu[open] .nav-menu-trigger {
+  border-color: var(--sda-black);
+  color: var(--sda-black);
 }
 
 .nav a:hover,
