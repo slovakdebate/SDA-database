@@ -25,7 +25,7 @@
           <a href="{% url 'dashboard' %}" {% if request.resolver_match.url_name == "dashboard" %}aria-current="page"{% endif %}>Dashboard</a>
           <a href="{% url 'judge_list' %}" {% if request.resolver_match.url_name == "judge_list" or request.resolver_match.url_name == "judge_detail" %}aria-current="page"{% endif %}>Rozhodcovia</a>
           {% if perms.registry.decide_accreditationproposal %}
-            <a href="{% url 'accreditation_proposal_list' %}" {% if request.resolver_match.url_name == "accreditation_proposal_list" or request.resolver_match.url_name == "accreditation_proposal_detail" or request.resolver_match.url_name == "accreditation_review_list" or request.resolver_match.url_name == "accreditation_review_detail" %}aria-current="page"{% endif %}>Akreditácie</a>
+            <a href="{% url 'accreditation_proposal_list' %}" {% if request.resolver_match.url_name == "accreditation_proposal_list" or request.resolver_match.url_name == "accreditation_proposal_detail" or request.resolver_match.url_name == "accreditation_candidate_list" or request.resolver_match.url_name == "accreditation_review_list" or request.resolver_match.url_name == "accreditation_review_detail" %}aria-current="page"{% endif %}>Akreditácie</a>
           {% endif %}
           <a href="{% url 'feedback_list' %}" {% if request.resolver_match.url_name == "feedback_list" or request.resolver_match.url_name == "feedback_edit" %}aria-current="page"{% endif %}>Feedbacky</a>
           {% if perms.registry.view_importevent %}

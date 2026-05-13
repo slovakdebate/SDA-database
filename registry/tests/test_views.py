@@ -45,6 +45,7 @@ class DataViewAccessTests(TestCase):
             reverse("dashboard"),
             reverse("judge_list"),
             reverse("accreditation_proposal_list"),
+            reverse("accreditation_candidate_list"),
             reverse("accreditation_review_list"),
             reverse("bulk_accreditation_actions"),
             reverse("assessor_authorization_list"),
@@ -648,6 +649,97 @@ class DataViewAccessTests(TestCase):
         response = self.client.get(reverse("accreditation_review_list"))
 
         self.assertEqual(response.status_code, 403)
+
+    def test_authenticated_user_without_decider_permission_cannot_see_candidates(self):
+        get_user_model().objects.create_user("candidate-viewer", password="secret")
+        self.client.login(username="candidate-viewer", password="secret")
+
+        response = self.client.get(reverse("accreditation_candidate_list"))
+
+        self.assertEqual(response.status_code, 403)
+
+    def create_counting_assessment(self, judge, assessor, index, assessment="positive"):
+        cycle = get_or_create_current_cycle(judge)
+        created_at = timezone.now() - timedelta(days=1)
+        return Feedback.objects.create(
+            source_system="manual",
+            source_feedback_id=f"candidate-{judge.id}-{index}",
+            idempotency_key=f"manual:candidate:{judge.id}:{index}",
+            judge_profile=judge,
+            source_judge_profile=assessor,
+            tournament=Tournament.objects.first(),
+            source_type=Feedback.SOURCE_ADJUDICATOR,
+            adjudicator_assessment=assessment,
+            assessment_expires_at=timezone.now() + timedelta(days=364),
+            assessment_cycle=cycle,
+            assessment_target_level=judge.next_accreditation_level,
+            assessor_accreditation_level=assessor.accreditation_level,
+            assessment_counts_toward_accreditation=assessment != Feedback.ASSESSMENT_NEUTRAL,
+            confirmed=True,
+            confirmed_at=created_at,
+            source_created_at=created_at,
+            raw_payload_hash=f"candidate-hash-{judge.id}-{index}",
+        )
+
+    def test_accreditation_candidate_list_shows_can_and_must_candidates(self):
+        decider = get_user_model().objects.create_user("candidate-decider", password="secret")
+        permission = Permission.objects.get(
+            content_type__app_label="registry",
+            codename="decide_accreditationproposal",
+        )
+        decider.user_permissions.add(permission)
+        can_judge = JudgeProfile.objects.create(
+            name="Can Candidate",
+            primary_email="can@example.com",
+            accreditation_level=0,
+        )
+        must_judge = JudgeProfile.objects.create(
+            name="Must Candidate",
+            primary_email="must@example.com",
+            accreditation_level=1,
+        )
+        below_threshold = JudgeProfile.objects.create(name="Below Threshold")
+        assessors = [
+            JudgeProfile.objects.create(
+                name=f"Assessor {index}",
+                accreditation_level=3,
+            )
+            for index in range(1, 4)
+        ]
+        for index, assessor in enumerate([assessors[0], assessors[1], assessors[0]], start=1):
+            self.create_counting_assessment(can_judge, assessor, index)
+        self.create_counting_assessment(
+            can_judge, assessors[1], 4, Feedback.ASSESSMENT_NEGATIVE
+        )
+        for index, assessor in enumerate(
+            [assessors[0], assessors[1], assessors[2], assessors[0], assessors[1]],
+            start=1,
+        ):
+            self.create_counting_assessment(must_judge, assessor, index)
+        self.create_counting_assessment(below_threshold, assessors[0], 1)
+        AccreditationProposal.objects.create(
+            judge_profile=must_judge,
+            target_level=2,
+            proposed_by=decider,
+        )
+        self.client.login(username="candidate-decider", password="secret")
+
+        response = self.client.get(reverse("accreditation_candidate_list"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Can Candidate")
+        self.assertContains(response, "Môže byť navrhnutý")
+        self.assertContains(response, "Must Candidate")
+        self.assertContains(response, "Musí byť navrhnutý")
+        self.assertContains(response, "Návrh čaká")
+        self.assertNotContains(response, "Below Threshold")
+
+        response = self.client.get(
+            reverse("accreditation_candidate_list"), {"status": "must"}
+        )
+
+        self.assertContains(response, "Must Candidate")
+        self.assertNotContains(response, "Can Candidate")
 
     def test_rejecting_proposal_requires_comment_and_shows_rejection_on_profile(self):
         decider = get_user_model().objects.create_user("reject-decider", password="secret")

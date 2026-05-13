@@ -11,6 +11,7 @@
   </div>
   <div class="header-actions">
     <a class="primary-button" href="{% url 'accreditation_proposal_list' %}">Návrhy</a>
+    <a class="secondary-button" href="{% url 'accreditation_candidate_list' %}">Kandidáti{% if candidate_count %} · {{ candidate_count }}{% endif %}</a>
     <a class="secondary-button" href="{% url 'accreditation_review_list' %}">Review{% if open_review_count %} · {{ open_review_count }}{% endif %}</a>
   </div>
 </section>

@@ -1,0 +1,106 @@
+{% extends "registry/base.html" %}
+{% load registry_extras %}
+
+{% block title %}Kandidáti na akreditáciu | SDA Judges{% endblock %}
+
+{% block content %}
+<section class="page-header">
+  <div>
+    <h1>Akreditácie</h1>
+    <p>Rozhodcovia, ktorí podľa aktuálnych posudkov môžu alebo musia byť navrhnutí na zvýšenie.</p>
+  </div>
+  <div class="header-actions">
+    <a class="secondary-button" href="{% url 'accreditation_proposal_list' %}">Návrhy{% if proposal_count %} · {{ proposal_count }}{% endif %}</a>
+    <a class="primary-button" href="{% url 'accreditation_candidate_list' %}">Kandidáti{% if candidate_count %} · {{ candidate_count }}{% endif %}</a>
+    <a class="secondary-button" href="{% url 'accreditation_review_list' %}">Review{% if open_review_count %} · {{ open_review_count }}{% endif %}</a>
+  </div>
+</section>
+
+<details class="mobile-disclosure filters-disclosure" data-mobile-disclosure open>
+  <summary>
+    <span>Filtre</span>
+    <span class="mobile-disclosure-meta" data-filter-count>0 aktívne</span>
+  </summary>
+  <form method="get" class="filters">
+    <label>
+      Hľadať
+      <input type="search" name="q" value="{{ query }}" placeholder="Meno, email, externé ID">
+    </label>
+    <label>
+      Stav
+      <select name="status">
+        <option value="">Všetci kandidáti</option>
+        <option value="must" {% if status == "must" %}selected{% endif %}>Musia byť navrhnutí</option>
+        <option value="can" {% if status == "can" %}selected{% endif %}>Môžu byť navrhnutí</option>
+      </select>
+    </label>
+    <label>
+      Cieľový stupeň
+      <select name="target_level">
+        <option value="">Všetky</option>
+        {% for value, label in target_level_choices %}
+          <option value="{{ value }}" {% if request.GET.target_level == value|stringformat:"s" %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button type="submit">Filtrovať</button>
+  </form>
+</details>
+
+<section class="panel">
+  <div class="panel-title">
+    <h2>Kandidáti</h2>
+    <span class="muted">{{ page_obj.paginator.count }} rozhodcov</span>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th>Rozhodca</th>
+        <th>Stav</th>
+        <th>Aktuálne</th>
+        <th>Cieľ</th>
+        <th>Posudky</th>
+        <th>Posudzovatelia</th>
+        <th>Pomer</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in page_obj %}
+        <tr>
+          <td data-label="Rozhodca"><a href="{% url 'judge_detail' row.judge.public_id %}">{{ row.judge.name }}</a></td>
+          <td data-label="Stav">
+            {% if row.recommendation == "must" %}
+              <span class="status status-replayed">Musí byť navrhnutý</span>
+            {% else %}
+              <span class="status status-imported">Môže byť navrhnutý</span>
+            {% endif %}
+          </td>
+          <td data-label="Aktuálne">{{ row.judge.accreditation_level|accreditation_level_label }}</td>
+          <td data-label="Cieľ">{{ row.target_level|accreditation_level_label }}</td>
+          <td data-label="Posudky">
+            +{{ row.positive_count }} / -{{ row.negative_count }}{% if row.neutral_count %} / {{ row.neutral_count }} neutrálnych{% endif %}
+          </td>
+          <td data-label="Posudzovatelia">{{ row.assessor_count }}</td>
+          <td data-label="Pomer">{{ row.ratio|percent }}</td>
+          <td data-label="Akcia">
+            {% if row.pending_proposal %}
+              <a class="record-action" href="{% url 'accreditation_proposal_detail' row.pending_proposal.id %}">Návrh čaká</a>
+            {% else %}
+              <form method="post" action="{% url 'judge_propose_accreditation' row.judge.public_id %}" class="inline-form">
+                {% csrf_token %}
+                <input type="hidden" name="proposal_note" value="Navrhnuté z prehľadu kandidátov.">
+                <button type="submit" class="record-action">Navrhnúť</button>
+              </form>
+            {% endif %}
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="8" class="muted">Momentálne tu nie sú žiadni kandidáti podľa vybraných filtrov.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+{% include "registry/pagination.html" %}
+{% endblock %}
