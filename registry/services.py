@@ -20,7 +20,6 @@ from .models import (
     ImportEvent,
     JudgeProfile,
     Tournament,
-    assessor_level_allows_target,
 )
 
 
@@ -41,6 +40,70 @@ class ImportResult:
 
 SENSITIVE_KEY_PARTS = ("url", "ip_address", "remote_addr", "admin_user")
 SENSITIVE_EXACT_KEYS = {"ip", "request_ip", "private_url", "private_urls"}
+SENSITIVE_SECRET_PARTS = (
+    "authorization",
+    "cookie",
+    "csrf",
+    "password",
+    "secret",
+    "session",
+    "token",
+)
+ROOT_PAYLOAD_FIELDS = {
+    "source_system",
+    "feedback_id",
+    "idempotency_key",
+    "version",
+    "created_at",
+    "updated_at",
+    "confirmed_at",
+    "confirmed",
+    "ignored",
+    "score",
+    "tournament",
+    "round",
+    "debate",
+    "target",
+    "source",
+    "answers",
+}
+SECTION_PAYLOAD_FIELDS = {
+    "tournament": {
+        "id",
+        "slug",
+        "name",
+        "short_name",
+        "season",
+        "league",
+        "format",
+        "league_format",
+    },
+    "round": {"seq", "name", "abbreviation"},
+    "debate": {"id"},
+    "target": {
+        "judge_profile_id",
+        "local_adjudicator_id",
+        "name",
+        "email",
+        "role",
+    },
+    "source": {
+        "type",
+        "judge_profile_id",
+        "external_id",
+        "email",
+        "local_id",
+        "display_name",
+        "name",
+    },
+    "answer": {
+        "question_reference",
+        "question_text",
+        "answer_type",
+        "raw_value",
+        "value",
+    },
+}
 ASSESSMENT_VALUE_MAP = {
     "pozitívny": Feedback.ASSESSMENT_POSITIVE,
     "pozitivny": Feedback.ASSESSMENT_POSITIVE,
@@ -54,25 +117,85 @@ ASSESSMENT_VALUE_MAP = {
 }
 
 
-def sanitize_payload(value):
+def sanitize_value(value):
     if isinstance(value, dict):
         cleaned = {}
         for key, item in value.items():
             key_text = str(key)
             lowered = key_text.lower()
             if lowered in SENSITIVE_EXACT_KEYS or any(
-                part in lowered for part in SENSITIVE_KEY_PARTS
+                part in lowered
+                for part in (*SENSITIVE_KEY_PARTS, *SENSITIVE_SECRET_PARTS)
             ):
                 continue
-            cleaned[key_text] = sanitize_payload(item)
+            cleaned[key_text] = sanitize_value(item)
         return cleaned
     if isinstance(value, list):
-        return [sanitize_payload(item) for item in value]
+        return [sanitize_value(item) for item in value]
     if isinstance(value, str) and (
         value.startswith("http://") or value.startswith("https://")
     ):
         return "[redacted-url]"
     return value
+
+
+def sanitize_section(data, allowed_fields):
+    if not isinstance(data, dict):
+        return {}
+    return {
+        field: sanitize_value(data[field])
+        for field in allowed_fields
+        if field in data
+    }
+
+
+def sanitize_payload(value):
+    if not isinstance(value, dict):
+        return {}
+    sanitized = {
+        field: sanitize_value(value[field])
+        for field in ROOT_PAYLOAD_FIELDS
+        if field in value
+    }
+    for section in ("tournament", "round", "debate", "target", "source"):
+        if section in sanitized:
+            sanitized[section] = sanitize_section(
+                value.get(section), SECTION_PAYLOAD_FIELDS[section]
+            )
+    if "answers" in value and isinstance(value["answers"], list):
+        sanitized["answers"] = [
+            sanitize_section(answer, SECTION_PAYLOAD_FIELDS["answer"])
+            for answer in value["answers"]
+            if isinstance(answer, dict)
+        ]
+    return sanitized
+
+
+def clean_string(value, field, max_length, required=False):
+    if value in ("", None):
+        if required:
+            raise PayloadValidationError(f"Missing required field: {field}")
+        return ""
+    text = str(value).strip()
+    if not text and required:
+        raise PayloadValidationError(f"Missing required field: {field}")
+    if len(text) > max_length:
+        raise PayloadValidationError(f"Field too long: {field}")
+    return text
+
+
+def clean_int(value, field, required=False, positive=False):
+    if value in ("", None):
+        if required:
+            raise PayloadValidationError(f"Missing required field: {field}")
+        return None
+    try:
+        parsed = int(value)
+    except (TypeError, ValueError) as exc:
+        raise PayloadValidationError(f"Invalid integer: {field}") from exc
+    if positive and parsed < 0:
+        raise PayloadValidationError(f"Invalid integer: {field}")
+    return parsed
 
 
 def payload_hash(payload):
@@ -117,9 +240,16 @@ def derive_season(created_at):
 
 
 def find_or_update_judge(target):
-    external_id = str(target.get("judge_profile_id") or "").strip() or None
-    email = str(target.get("email") or "").strip()
-    name = str(target.get("name") or "").strip() or email or external_id or "Unknown judge"
+    external_id = clean_string(
+        target.get("judge_profile_id"), "target.judge_profile_id", 128
+    ) or None
+    email = clean_string(target.get("email"), "target.email", 254)
+    name = (
+        clean_string(target.get("name"), "target.name", 255)
+        or email
+        or external_id
+        or "Unknown judge"
+    )
 
     if external_id:
         judge, _ = JudgeProfile.objects.get_or_create(
@@ -156,18 +286,22 @@ def find_or_update_source_judge(source, source_system):
     if str(source.get("type") or "") != Feedback.SOURCE_ADJUDICATOR:
         return None
 
-    email = str(source.get("email") or "").strip()
+    email = clean_string(source.get("email"), "source.email", 254)
     name = (
-        str(source.get("display_name") or "").strip()
-        or str(source.get("name") or "").strip()
+        clean_string(source.get("display_name"), "source.display_name", 255)
+        or clean_string(source.get("name"), "source.name", 255)
         or email
     )
     external_id = (
-        str(source.get("judge_profile_id") or "").strip()
-        or str(source.get("external_id") or "").strip()
+        clean_string(source.get("judge_profile_id"), "source.judge_profile_id", 128)
+        or clean_string(source.get("external_id"), "source.external_id", 128)
     )
     if not external_id and source.get("local_id") not in ("", None):
-        external_id = f"{source_system}:adjudicator:{source.get('local_id')}"
+        external_id = clean_string(
+            f"{source_system}:adjudicator:{source.get('local_id')}",
+            "source.local_id",
+            128,
+        )
 
     if not any([external_id, email, name]):
         return None
@@ -234,10 +368,6 @@ def get_or_create_current_cycle(judge, started_at=None):
     )
 
 
-def assessor_can_assess_target(assessor_level, target_level):
-    return assessor_level_allows_target(assessor_level, target_level)
-
-
 def assessor_is_authorized_for_target(source_judge, target_level):
     if source_judge is None or target_level is None:
         return False
@@ -284,9 +414,6 @@ def build_assessment_metadata(judge, source_judge, source_type, assessment, sour
     elif source_judge is None:
         counts = False
         reason = "missing assessor profile"
-    elif not assessor_can_assess_target(assessor_level, target_level):
-        counts = False
-        reason = "assessor level is not eligible for target level"
     elif not assessor_is_authorized_for_target(source_judge, target_level):
         counts = False
         reason = "assessor is not authorized for target level"
@@ -306,18 +433,34 @@ def build_assessment_metadata(judge, source_judge, source_type, assessment, sour
 
 def upsert_tournament(payload, source_system, source_created_at):
     tournament_data = require_mapping(payload, "tournament")
-    tabbycat_id = require_value(tournament_data, "id")
-    season = str(tournament_data.get("season") or derive_season(source_created_at))
+    tabbycat_id = clean_int(tournament_data.get("id"), "tournament.id", required=True)
+    season = clean_string(
+        tournament_data.get("season") or derive_season(source_created_at),
+        "tournament.season",
+        20,
+    )
     defaults = {
-        "slug": str(tournament_data.get("slug") or tabbycat_id),
-        "name": str(tournament_data.get("name") or "Unnamed tournament"),
-        "short_name": str(tournament_data.get("short_name") or ""),
+        "slug": clean_string(
+            tournament_data.get("slug") or tabbycat_id,
+            "tournament.slug",
+            120,
+        ),
+        "name": clean_string(
+            tournament_data.get("name") or "Unnamed tournament",
+            "tournament.name",
+            255,
+        ),
+        "short_name": clean_string(
+            tournament_data.get("short_name"), "tournament.short_name", 80
+        ),
         "season": season,
-        "league_format": str(
+        "league_format": clean_string(
             tournament_data.get("league")
             or tournament_data.get("format")
             or tournament_data.get("league_format")
-            or ""
+            or "",
+            "tournament.league_format",
+            120,
         ),
     }
     tournament, _ = Tournament.objects.update_or_create(
@@ -341,7 +484,11 @@ def build_feedback_values(
     debate_data = payload.get("debate") or {}
     source_data = payload.get("source") or {}
     target_data = require_mapping(payload, "target")
-    source_type = str(source_data.get("type") or Feedback.SOURCE_UNKNOWN)
+    source_type = clean_string(
+        source_data.get("type") or Feedback.SOURCE_UNKNOWN,
+        "source.type",
+        40,
+    )
     ignored = bool(payload.get("ignored", False))
     assessment = (
         extract_adjudicator_assessment(payload)
@@ -354,18 +501,24 @@ def build_feedback_values(
 
     return {
         "idempotency_key": header_idempotency_key,
-        "payload_version": int(payload.get("version") or 1),
+        "payload_version": clean_int(payload.get("version") or 1, "version", positive=True),
         "judge_profile": judge,
         "source_judge_profile": source_judge,
         "tournament": tournament,
-        "round_seq": round_data.get("seq") or None,
-        "round_name": str(round_data.get("name") or ""),
-        "round_abbreviation": str(round_data.get("abbreviation") or ""),
-        "debate_id": debate_data.get("id") or None,
+        "round_seq": clean_int(round_data.get("seq"), "round.seq", positive=True),
+        "round_name": clean_string(round_data.get("name"), "round.name", 120),
+        "round_abbreviation": clean_string(
+            round_data.get("abbreviation"), "round.abbreviation", 40
+        ),
+        "debate_id": clean_int(debate_data.get("id"), "debate.id"),
         "source_type": source_type,
-        "source_local_id": str(source_data.get("local_id") or ""),
-        "source_display_name": str(source_data.get("display_name") or ""),
-        "target_judge_role": str(target_data.get("role") or ""),
+        "source_local_id": clean_string(
+            source_data.get("local_id"), "source.local_id", 128
+        ),
+        "source_display_name": clean_string(
+            source_data.get("display_name"), "source.display_name", 255
+        ),
+        "target_judge_role": clean_string(target_data.get("role"), "target.role", 80),
         "adjudicator_assessment": assessment,
         **assessment_metadata,
         "confirmed": bool(payload.get("confirmed", False)),
@@ -383,17 +536,29 @@ def replace_answers(feedback, answers):
 
     FeedbackAnswer.objects.filter(feedback=feedback).delete()
     answer_objects = []
+    seen_references = set()
     for answer in answers:
         if not isinstance(answer, dict):
             raise PayloadValidationError("Invalid answer item")
+        question_reference = clean_string(
+            answer.get("question_reference"), "answers.question_reference", 160
+        )
+        if question_reference:
+            if question_reference in seen_references:
+                raise PayloadValidationError(
+                    f"Duplicate answer question_reference: {question_reference}"
+                )
+            seen_references.add(question_reference)
         answer_objects.append(
             FeedbackAnswer(
                 feedback=feedback,
-                question_reference=str(answer.get("question_reference") or ""),
+                question_reference=question_reference,
                 question_text=str(answer.get("question_text") or ""),
-                answer_type=str(answer.get("answer_type") or ""),
-                raw_value=sanitize_payload(answer.get("raw_value")),
-                normalized_value=sanitize_payload(answer.get("value")),
+                answer_type=clean_string(
+                    answer.get("answer_type"), "answers.answer_type", 80
+                ),
+                raw_value=sanitize_value(answer.get("raw_value")),
+                normalized_value=sanitize_value(answer.get("value")),
             )
         )
     FeedbackAnswer.objects.bulk_create(answer_objects)
@@ -402,7 +567,11 @@ def replace_answers(feedback, answers):
 def validate_idempotency_key(payload, header_idempotency_key):
     if not header_idempotency_key:
         raise PayloadValidationError("Missing Idempotency-Key header")
+    if len(header_idempotency_key) > 255:
+        raise PayloadValidationError("Idempotency-Key is too long")
     payload_key = str(payload.get("idempotency_key") or "").strip()
+    if len(payload_key) > 255:
+        raise PayloadValidationError("Payload idempotency_key is too long")
     if payload_key and payload_key != header_idempotency_key:
         raise PayloadValidationError("Payload idempotency_key does not match header")
 
@@ -413,8 +582,12 @@ def import_feedback_payload(payload, header_idempotency_key):
 
     sanitized = sanitize_payload(payload)
     digest = payload_hash(sanitized)
-    source_system = str(require_value(payload, "source_system"))
-    source_feedback_id = str(require_value(payload, "feedback_id"))
+    source_system = clean_string(
+        require_value(payload, "source_system"), "source_system", 80, required=True
+    )
+    source_feedback_id = clean_string(
+        require_value(payload, "feedback_id"), "feedback_id", 128, required=True
+    )
     source_created_at = parse_payload_datetime(payload.get("created_at"))
 
     existing_event = (
@@ -423,10 +596,7 @@ def import_feedback_payload(payload, header_idempotency_key):
         .first()
     )
     if existing_event and existing_event.payload_hash and existing_event.payload_hash != digest:
-        existing_event.status = ImportEvent.STATUS_FAILED
-        existing_event.error_message = "Idempotency-Key was reused with a different payload"
-        existing_event.save(update_fields=["status", "error_message", "updated_at"])
-        raise PayloadConflictError(existing_event.error_message)
+        raise PayloadConflictError("Idempotency-Key was reused with a different payload")
     if existing_event and existing_event.feedback_id:
         existing_event.status = ImportEvent.STATUS_REPLAYED
         existing_event.error_message = ""
@@ -491,11 +661,11 @@ def import_feedback_payload(payload, header_idempotency_key):
 
 @transaction.atomic
 def record_failed_import(payload, header_idempotency_key, message):
-    if not header_idempotency_key:
+    if not header_idempotency_key or len(header_idempotency_key) > 255:
         return None
     sanitized = sanitize_payload(payload if isinstance(payload, dict) else {})
-    source_system = str(sanitized.get("source_system") or "")
-    source_feedback_id = str(sanitized.get("feedback_id") or "")
+    source_system = str(sanitized.get("source_system") or "")[:80]
+    source_feedback_id = str(sanitized.get("feedback_id") or "")[:128]
     event, _ = ImportEvent.objects.update_or_create(
         idempotency_key=header_idempotency_key,
         defaults={

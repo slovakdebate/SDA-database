@@ -16,8 +16,10 @@ from registry.models import (
     ImportEvent,
     JudgeProfile,
     Tournament,
+    UserTwoFactorConfig,
 )
 from registry.tests.test_api import sample_payload
+from registry.two_factor import counter_for_time, generate_totp_secret, totp_code
 
 
 @override_settings(TABBYCAT_FEEDBACK_API_TOKEN="secret-token")
@@ -95,11 +97,59 @@ class DataViewAccessTests(TestCase):
             200,
         )
         self.assertEqual(self.client.get(reverse("feedback_list")).status_code, 200)
-        self.assertEqual(self.client.get(reverse("import_log_list")).status_code, 200)
+        self.assertEqual(self.client.get(reverse("import_log_list")).status_code, 403)
         self.assertEqual(
             self.client.get(reverse("accreditation_proposal_list")).status_code,
             403,
         )
+
+    def test_import_log_requires_importevent_permission(self):
+        user = get_user_model().objects.create_user("import-viewer", password="secret")
+        permission = Permission.objects.get(
+            content_type__app_label="registry",
+            codename="view_importevent",
+        )
+        user.user_permissions.add(permission)
+        self.client.login(username="import-viewer", password="secret")
+
+        self.assertEqual(self.client.get(reverse("import_log_list")).status_code, 200)
+
+    def test_enabled_2fa_requires_code_after_login(self):
+        user = get_user_model().objects.create_user("twofactor", password="secret")
+        secret = generate_totp_secret()
+        UserTwoFactorConfig.objects.create(user=user, secret=secret, enabled=True)
+        self.client.login(username="twofactor", password="secret")
+
+        response = self.client.get(reverse("dashboard"))
+
+        self.assertEqual(response.status_code, 302)
+        self.assertIn(reverse("two_factor_verify"), response["Location"])
+
+        code = totp_code(secret, counter_for_time())
+        response = self.client.post(
+            reverse("two_factor_verify"),
+            {"code": code, "next": reverse("dashboard")},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], reverse("dashboard"))
+        self.assertEqual(self.client.get(reverse("dashboard")).status_code, 200)
+
+    def test_user_can_enable_2fa_from_setup_page(self):
+        user = get_user_model().objects.create_user("setup-2fa", password="secret")
+        self.client.login(username="setup-2fa", password="secret")
+
+        response = self.client.get(reverse("two_factor_setup"))
+        self.assertEqual(response.status_code, 200)
+        config = UserTwoFactorConfig.objects.get(user=user)
+        code = totp_code(config.secret, counter_for_time())
+
+        response = self.client.post(reverse("two_factor_setup"), {"code": code})
+
+        self.assertEqual(response.status_code, 302)
+        config.refresh_from_db()
+        self.assertTrue(config.enabled)
+        self.assertEqual(self.client.get(reverse("dashboard")).status_code, 200)
 
     def test_bulk_accreditation_requires_manage_permission(self):
         user = get_user_model().objects.create_user("profile-viewer", password="secret")
@@ -226,13 +276,15 @@ class DataViewAccessTests(TestCase):
         )
         user.user_permissions.add(permission)
         self.client.login(username="assessor-admin", password="secret")
+        level_zero = JudgeProfile.objects.create(name="Level Zero", accreditation_level=0)
         level_two = JudgeProfile.objects.create(name="Level Two", accreditation_level=2)
         level_three = JudgeProfile.objects.create(name="Level Three", accreditation_level=3)
 
         response = self.client.post(
             reverse("assessor_authorization_list"),
             {
-                "judge_ids": [level_two.pk, level_three.pk],
+                "judge_ids": [level_zero.pk, level_two.pk, level_three.pk],
+                f"targets_{level_zero.pk}": ["3"],
                 f"targets_{level_two.pk}": ["1", "2"],
                 f"targets_{level_three.pk}": ["1", "2", "3"],
             },
@@ -242,11 +294,20 @@ class DataViewAccessTests(TestCase):
         self.assertEqual(
             set(
                 AssessorAuthorization.objects.filter(
+                    judge_profile=level_zero,
+                    active=True,
+                ).values_list("target_level", flat=True)
+            ),
+            {3},
+        )
+        self.assertEqual(
+            set(
+                AssessorAuthorization.objects.filter(
                     judge_profile=level_two,
                     active=True,
                 ).values_list("target_level", flat=True)
             ),
-            {1},
+            {1, 2},
         )
         self.assertEqual(
             set(
@@ -607,10 +668,11 @@ class DataViewAccessTests(TestCase):
             {
                 "tournament": Tournament.objects.get().id,
                 "source_created_at": "2026-05-05T12:00",
-                "round_abbreviation": "R3",
                 "source_judge_profile": assessor.id,
                 "adjudicator_assessment": Feedback.ASSESSMENT_POSITIVE,
-                "confirmed": "on",
+                "confirmed": "True",
+                "ignored": "False",
+                "answers_json": "",
                 "comment": "Manuálne vložený pozitívny posudok.",
             },
         )
@@ -620,6 +682,9 @@ class DataViewAccessTests(TestCase):
         self.assertEqual(feedback.source_type, Feedback.SOURCE_ADJUDICATOR)
         self.assertEqual(feedback.source_judge_profile, assessor)
         self.assertEqual(feedback.adjudicator_assessment, Feedback.ASSESSMENT_POSITIVE)
+        self.assertEqual(feedback.round_abbreviation, "")
+        self.assertIsNone(feedback.debate_id)
+        self.assertEqual(feedback.target_judge_role, "")
         self.assertEqual(feedback.assessment_expires_at.date().isoformat(), "2027-05-05")
         self.assertTrue(
             FeedbackAnswer.objects.filter(
@@ -628,6 +693,39 @@ class DataViewAccessTests(TestCase):
                 normalized_value="Manuálne vložený pozitívny posudok.",
             ).exists()
         )
+
+    def test_manual_adjudicator_create_form_hides_technical_fields(self):
+        user = get_user_model().objects.create_user("simple-editor", password="secret")
+        permissions = Permission.objects.filter(
+            content_type__app_label="registry",
+            codename__in=["add_feedback", "view_judgeprofile"],
+        )
+        user.user_permissions.set(permissions)
+        self.client.login(username="simple-editor", password="secret")
+        assessor = JudgeProfile.objects.create(
+            name="Peter Kováč",
+            primary_email="peter@example.com",
+            accreditation_level=2,
+        )
+        AssessorAuthorization.objects.create(judge_profile=assessor, target_level=1)
+
+        response = self.client.get(
+            reverse(
+                "judge_feedback_create",
+                args=[self.feedback.judge_profile.public_id, Feedback.SOURCE_ADJUDICATOR],
+            )
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Dátum posudku")
+        self.assertContains(response, "Posudzovateľ")
+        self.assertContains(response, "Odôvodnenie posudku")
+        self.assertNotContains(response, "Debate ID")
+        self.assertNotContains(response, "Kolo skratka")
+        self.assertNotContains(response, "Rola rozhodcu")
+        self.assertNotContains(response, "Pokročilé odpovede")
+        self.assertNotContains(response, "Ignorované")
+        self.assertNotContains(response, "JSON")
 
     def test_manual_adjudicator_form_rejects_unauthorized_assessor(self):
         user = get_user_model().objects.create_user("restricted-editor", password="secret")

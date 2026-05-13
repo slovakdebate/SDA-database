@@ -34,7 +34,7 @@ def counting_status_label(value):
         "missing assessment result": "Chýba výsledok posudku",
         "missing source created_at": "Chýba dátum posudku",
         "missing assessor profile": "Chýba profil posudzovateľa",
-        "assessor level is not eligible for target level": "Nesprávny stupeň posudzovateľa",
+        "assessor level is not eligible for target level": "Posudzovateľ nemá oprávnenie",
         "assessor is not authorized for target level": "Posudzovateľ nemá oprávnenie",
         "max accreditation level": "Najvyšší stupeň",
         "Neráta sa": "Neráta sa",

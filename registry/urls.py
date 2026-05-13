@@ -10,6 +10,9 @@ urlpatterns = [
         views.tabbycat_feedback_api,
         name="tabbycat_feedback_api",
     ),
+    path("accounts/2fa/", views.two_factor_setup, name="two_factor_setup"),
+    path("accounts/2fa/verify/", views.two_factor_verify, name="two_factor_verify"),
+    path("accounts/2fa/disable/", views.two_factor_disable, name="two_factor_disable"),
     path(
         "accreditation/",
         views.accreditation_proposal_list,

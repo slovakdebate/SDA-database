@@ -23,7 +23,6 @@ def ensure_default_roles(sender, **kwargs):
             "view_tournament",
             "view_feedback",
             "view_feedbackanswer",
-            "view_importevent",
             "view_complaint",
         ],
         "accreditation_admin_committee": [
@@ -108,7 +107,6 @@ def ensure_default_roles(sender, **kwargs):
             "view_tournament",
             "view_feedback",
             "view_feedbackanswer",
-            "view_importevent",
             "view_complaint",
         ],
     }

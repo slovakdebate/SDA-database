@@ -28,7 +28,13 @@ class AccreditationWorkflowTests(TestCase):
             HTTP_IDEMPOTENCY_KEY=payload["idempotency_key"],
         )
 
-    def assessment_payload(self, feedback_id, target_id="judge-42", source_level=2):
+    def assessment_payload(
+        self,
+        feedback_id,
+        target_id="judge-42",
+        source_level=2,
+        authorized_targets=(1,),
+    ):
         assessor, _ = JudgeProfile.objects.update_or_create(
             external_id="judge-77",
             defaults={
@@ -37,8 +43,7 @@ class AccreditationWorkflowTests(TestCase):
                 "accreditation_level": source_level,
             },
         )
-        target_levels = [1] if source_level == 2 else [1, 2, 3] if source_level == 3 else []
-        for target_level in target_levels:
+        for target_level in authorized_targets:
             AssessorAuthorization.objects.get_or_create(
                 judge_profile=assessor,
                 target_level=target_level,
@@ -114,25 +119,49 @@ class AccreditationWorkflowTests(TestCase):
         self.assertEqual(event.from_level, 2)
         self.assertEqual(event.to_level, 1)
 
-    def test_level_two_assessor_cannot_assess_for_target_level_two(self):
+    def test_higher_accreditation_does_not_authorize_other_targets_automatically(self):
         JudgeProfile.objects.create(
             name="Anna Nováková",
             primary_email="anna@example.com",
             external_id="judge-42",
             accreditation_level=1,
         )
-        payload = self.assessment_payload(7003, source_level=2)
+        payload = self.assessment_payload(
+            7003,
+            source_level=3,
+            authorized_targets=(1,),
+        )
+
+        self.assertEqual(self.post_payload(payload).status_code, 201)
+
+        feedback = Feedback.objects.get()
+        self.assertEqual(feedback.assessment_target_level, 2)
+        self.assertEqual(feedback.assessor_accreditation_level, 3)
+        self.assertFalse(feedback.assessment_counts_toward_accreditation)
+        self.assertEqual(
+            feedback.assessment_ineligibility_reason,
+            "assessor is not authorized for target level",
+        )
+
+    def test_explicit_authorization_controls_assessment_target(self):
+        JudgeProfile.objects.create(
+            name="Anna Nováková",
+            primary_email="anna@example.com",
+            external_id="judge-42",
+            accreditation_level=1,
+        )
+        payload = self.assessment_payload(
+            7004,
+            source_level=2,
+            authorized_targets=(2,),
+        )
 
         self.assertEqual(self.post_payload(payload).status_code, 201)
 
         feedback = Feedback.objects.get()
         self.assertEqual(feedback.assessment_target_level, 2)
         self.assertEqual(feedback.assessor_accreditation_level, 2)
-        self.assertFalse(feedback.assessment_counts_toward_accreditation)
-        self.assertEqual(
-            feedback.assessment_ineligibility_reason,
-            "assessor level is not eligible for target level",
-        )
+        self.assertTrue(feedback.assessment_counts_toward_accreditation)
 
     def test_complaint_counts_follow_one_year_rules(self):
         judge = JudgeProfile.objects.create(name="Anna Nováková", external_id="judge-42")

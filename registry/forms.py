@@ -7,6 +7,28 @@ from django.utils import timezone
 from .models import Complaint, Feedback, JudgeProfile, Tournament
 
 
+class TwoFactorCodeForm(forms.Form):
+    code = forms.CharField(
+        label="Overovací kód",
+        min_length=6,
+        max_length=6,
+        widget=forms.TextInput(
+            attrs={
+                "autocomplete": "one-time-code",
+                "inputmode": "numeric",
+                "pattern": "[0-9]*",
+                "placeholder": "123456",
+            }
+        ),
+    )
+
+    def clean_code(self):
+        code = "".join(self.cleaned_data["code"].split())
+        if not code.isdigit():
+            raise forms.ValidationError("Kód musí obsahovať iba číslice.")
+        return code
+
+
 class JudgeMergeForm(forms.Form):
     target_public_id = forms.UUIDField(label="Target judge profile UUID")
 
@@ -156,20 +178,34 @@ class ManualFeedbackForm(forms.Form):
         judge=None,
         source_type=Feedback.SOURCE_TEAM,
         current_source_judge=None,
+        simple_adjudicator=False,
         **kwargs,
     ):
         super().__init__(*args, **kwargs)
         self.judge = judge
         self.source_type = source_type
+        self.simple_adjudicator = (
+            simple_adjudicator and source_type == Feedback.SOURCE_ADJUDICATOR
+        )
         self.assessment_target_level = judge.next_accreditation_level if judge else None
         self.fields["tournament"].queryset = Tournament.objects.order_by("-season", "name")
         source_judges = self.eligible_source_judges(current_source_judge)
         self.fields["source_judge_profile"].queryset = source_judges
 
         if source_type == Feedback.SOURCE_ADJUDICATOR:
+            self.fields["source_created_at"].label = "Dátum posudku"
+            self.fields["comment"].label = "Odôvodnenie posudku"
+            self.fields["comment"].widget.attrs.setdefault(
+                "placeholder",
+                "Stručne vysvetli, prečo bol posudok pozitívny, neutrálny alebo negatívny.",
+            )
             self.fields["source_display_name"].required = False
             self.fields["adjudicator_assessment"].required = True
             self.fields["source_judge_profile"].required = True
+            if self.simple_adjudicator:
+                self.fields["comment"].required = True
+                self.fields["confirmed"].initial = True
+                self.fields["ignored"].initial = False
             target_label = (
                 f"{self.assessment_target_level}. stupeň"
                 if self.assessment_target_level
@@ -187,15 +223,12 @@ class ManualFeedbackForm(forms.Form):
         if self.source_type != Feedback.SOURCE_ADJUDICATOR or not self.assessment_target_level:
             queryset = JudgeProfile.objects.none()
         else:
-            allowed_level_filter = Q(accreditation_level=3)
-            if self.assessment_target_level == 1:
-                allowed_level_filter |= Q(accreditation_level=2)
             queryset = JudgeProfile.objects.filter(
                 active=True,
                 accreditation_status=JudgeProfile.ACCREDITATION_ACTIVE,
                 assessor_authorizations__active=True,
                 assessor_authorizations__target_level=self.assessment_target_level,
-            ).filter(allowed_level_filter)
+            )
 
         if current_source_judge:
             queryset = JudgeProfile.objects.filter(

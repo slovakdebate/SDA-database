@@ -1,0 +1,24 @@
+{% extends "registry/base.html" %}
+{% load static %}
+
+{% block title %}Overenie 2FA | SDA rozhodcovská databáza{% endblock %}
+
+{% block content %}
+<section class="auth-panel">
+  <div class="auth-brand">
+    <img src="{% static 'registry/img/sda-logo.png' %}" alt="SDA">
+  </div>
+  <h1>Overenie</h1>
+  <p class="muted auth-subtitle">Zadaj 6-miestny kód z autentifikačnej aplikácie.</p>
+  <form method="post" class="form-stack">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ next }}">
+    <label>
+      Overovací kód
+      {{ form.code }}
+      {{ form.code.errors }}
+    </label>
+    <button type="submit" class="primary-button">Overiť</button>
+  </form>
+</section>
+{% endblock %}

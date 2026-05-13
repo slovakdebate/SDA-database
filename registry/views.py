@@ -1,16 +1,19 @@
 import json
 import uuid
+from base64 import b64encode
+from io import BytesIO
 
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_not_required, permission_required
 from django.core.paginator import Paginator
-from django.db import transaction
+from django.db import DataError, IntegrityError, transaction
 from django.db.models import Count, Q
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.crypto import constant_time_compare
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 
@@ -22,8 +25,10 @@ from .forms import (
     ComplaintForm,
     JudgeMergeForm,
     ManualFeedbackForm,
+    TwoFactorCodeForm,
     feedback_form_initial,
 )
+from .middleware import TWO_FACTOR_SESSION_KEY
 from .models import (
     AccreditationProposal,
     AssessorAuthorization,
@@ -33,11 +38,12 @@ from .models import (
     ImportEvent,
     JudgeProfile,
     Tournament,
+    UserTwoFactorConfig,
 )
 from .services import (
+    PayloadConflictError,
     PayloadValidationError,
     accreditation_summary,
-    assessor_can_assess_target,
     approve_accreditation_proposal,
     build_assessment_metadata,
     decrease_accreditation,
@@ -52,6 +58,7 @@ from .services import (
     replace_answers,
     set_accreditation_status,
 )
+from .two_factor import generate_totp_secret, otpauth_uri, verify_totp_code
 
 
 def paginate(request, queryset, per_page=25):
@@ -258,6 +265,145 @@ def proposal_assessment_context(proposal):
     }
 
 
+def safe_next_url(request):
+    next_url = request.POST.get("next") or request.GET.get("next") or settings.LOGIN_REDIRECT_URL
+    if url_has_allowed_host_and_scheme(
+        next_url,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        return next_url
+    return settings.LOGIN_REDIRECT_URL
+
+
+def two_factor_config_for(user):
+    config, _ = UserTwoFactorConfig.objects.get_or_create(
+        user=user,
+        defaults={"secret": generate_totp_secret()},
+    )
+    if not config.secret:
+        config.secret = generate_totp_secret()
+        config.save(update_fields=["secret", "updated_at"])
+    return config
+
+
+def mark_two_factor_verified(request):
+    request.session[TWO_FACTOR_SESSION_KEY] = request.user.pk
+
+
+def qr_code_data_uri(uri):
+    try:
+        import qrcode
+        import qrcode.image.svg
+    except ImportError:
+        return ""
+
+    image = qrcode.make(uri, image_factory=qrcode.image.svg.SvgPathImage)
+    buffer = BytesIO()
+    image.save(buffer)
+    encoded = b64encode(buffer.getvalue()).decode("ascii")
+    return f"data:image/svg+xml;base64,{encoded}"
+
+
+def two_factor_setup(request):
+    config = two_factor_config_for(request.user)
+    form = TwoFactorCodeForm(request.POST or None)
+    if request.method == "POST" and not config.enabled and form.is_valid():
+        counter = verify_totp_code(
+            config.secret,
+            form.cleaned_data["code"],
+            config.last_verified_counter,
+        )
+        if counter is None:
+            form.add_error("code", "Kód nesedí. Skús nový kód z aplikácie.")
+        else:
+            config.enabled = True
+            config.confirmed_at = timezone.now()
+            config.last_verified_counter = counter
+            config.save(
+                update_fields=[
+                    "enabled",
+                    "confirmed_at",
+                    "last_verified_counter",
+                    "updated_at",
+                ]
+            )
+            mark_two_factor_verified(request)
+            messages.success(request, "Dvojfaktorové overenie bolo zapnuté.")
+            return redirect("two_factor_setup")
+
+    uri = otpauth_uri(request.user, config.secret)
+    return render(
+        request,
+        "registration/two_factor_setup.html",
+        {
+            "config": config,
+            "form": form,
+            "otpauth_uri": uri,
+            "qr_code_data_uri": qr_code_data_uri(uri),
+        },
+    )
+
+
+def two_factor_verify(request):
+    config = getattr(request.user, "two_factor_config", None)
+    if not config or not config.enabled:
+        mark_two_factor_verified(request)
+        return redirect(safe_next_url(request))
+
+    form = TwoFactorCodeForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        counter = verify_totp_code(
+            config.secret,
+            form.cleaned_data["code"],
+            config.last_verified_counter,
+        )
+        if counter is None:
+            form.add_error("code", "Kód nesedí alebo už bol použitý.")
+        else:
+            config.last_verified_counter = counter
+            config.save(update_fields=["last_verified_counter", "updated_at"])
+            mark_two_factor_verified(request)
+            return redirect(safe_next_url(request))
+
+    return render(
+        request,
+        "registration/two_factor_verify.html",
+        {"form": form, "next": safe_next_url(request)},
+    )
+
+
+@require_POST
+def two_factor_disable(request):
+    config = get_object_or_404(UserTwoFactorConfig, user=request.user, enabled=True)
+    form = TwoFactorCodeForm(request.POST)
+    if form.is_valid():
+        counter = verify_totp_code(
+            config.secret,
+            form.cleaned_data["code"],
+            config.last_verified_counter,
+        )
+        if counter is not None:
+            config.enabled = False
+            config.secret = generate_totp_secret()
+            config.confirmed_at = None
+            config.last_verified_counter = None
+            config.save(
+                update_fields=[
+                    "enabled",
+                    "secret",
+                    "confirmed_at",
+                    "last_verified_counter",
+                    "updated_at",
+                ]
+            )
+            request.session.pop(TWO_FACTOR_SESSION_KEY, None)
+            messages.success(request, "Dvojfaktorové overenie bolo vypnuté.")
+            return redirect("two_factor_setup")
+    messages.error(request, "2FA sa nepodarilo vypnúť. Skontroluj aktuálny kód.")
+    return redirect("two_factor_setup")
+
+
 @login_not_required
 @require_GET
 def healthcheck(request):
@@ -288,6 +434,8 @@ def tabbycat_feedback_api(request):
         )
 
     header_idempotency_key = request.headers.get("Idempotency-Key", "").strip()
+    if len(header_idempotency_key) > 255:
+        return JsonResponse({"detail": "Idempotency-Key is too long."}, status=400)
     try:
         payload = json.loads(request.body.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError):
@@ -300,9 +448,14 @@ def tabbycat_feedback_api(request):
 
     try:
         result = import_feedback_payload(payload, header_idempotency_key)
+    except PayloadConflictError as exc:
+        return JsonResponse({"detail": str(exc)}, status=exc.status_code)
     except PayloadValidationError as exc:
         record_failed_import(payload, header_idempotency_key, str(exc))
         return JsonResponse({"detail": str(exc)}, status=exc.status_code)
+    except (DataError, IntegrityError, TypeError, ValueError):
+        record_failed_import(payload, header_idempotency_key, "Invalid payload")
+        return JsonResponse({"detail": "Invalid payload."}, status=400)
 
     response_status = 200 if result.status == ImportEvent.STATUS_REPLAYED else 201
     return JsonResponse(
@@ -350,7 +503,12 @@ def dashboard(request):
         "recent_feedback": Feedback.objects.select_related(
             "judge_profile", "source_judge_profile", "tournament"
         )[:8],
-        "recent_imports": ImportEvent.objects.select_related("feedback")[:8],
+        "recent_imports": (
+            ImportEvent.objects.select_related("feedback")[:8]
+            if request.user.has_perm("registry.view_importevent")
+            else []
+        ),
+        "can_view_imports": request.user.has_perm("registry.view_importevent"),
         "by_season": (
             active_feedback.values("tournament__season")
             .annotate(
@@ -682,7 +840,6 @@ def assessor_authorization_list(request):
     queryset = JudgeProfile.objects.filter(
         active=True,
         accreditation_status=JudgeProfile.ACCREDITATION_ACTIVE,
-        accreditation_level__in=[2, 3],
     ).order_by("name", "primary_email")
     if query:
         queryset = queryset.filter(
@@ -704,12 +861,7 @@ def assessor_authorization_list(request):
                     if value in target_levels
                 }
                 for target_level, _label in AssessorAuthorization.TARGET_LEVEL_CHOICES:
-                    should_be_active = (
-                        target_level in selected_targets
-                        and assessor_can_assess_target(
-                            judge.accreditation_level, target_level
-                        )
-                    )
+                    should_be_active = target_level in selected_targets
                     authorization = AssessorAuthorization.objects.filter(
                         judge_profile=judge,
                         target_level=target_level,
@@ -751,13 +903,6 @@ def assessor_authorization_list(request):
             {
                 "judge": judge,
                 "active_targets": active_targets_by_judge.get(judge.pk, set()),
-                "allowed_targets": {
-                    target_level
-                    for target_level, _label in AssessorAuthorization.TARGET_LEVEL_CHOICES
-                    if assessor_can_assess_target(
-                        judge.accreditation_level, target_level
-                    )
-                },
             }
         )
 
@@ -911,6 +1056,7 @@ def judge_feedback_create(request, public_id, source_type):
             request.POST,
             judge=judge,
             source_type=source_type,
+            simple_adjudicator=source_type == Feedback.SOURCE_ADJUDICATOR,
         )
         if form.is_valid():
             feedback = save_manual_feedback(form, judge)
@@ -921,6 +1067,7 @@ def judge_feedback_create(request, public_id, source_type):
         form = ManualFeedbackForm(
             judge=judge,
             source_type=source_type,
+            simple_adjudicator=source_type == Feedback.SOURCE_ADJUDICATOR,
             initial={"source_created_at": now, "confirmed": True},
         )
     title = "Pridať posudok" if source_type == Feedback.SOURCE_ADJUDICATOR else "Pridať feedback"
@@ -933,6 +1080,7 @@ def judge_feedback_create(request, public_id, source_type):
             "title": title,
             "source_type": source_type,
             "feedback": None,
+            "simple_adjudicator_form": source_type == Feedback.SOURCE_ADJUDICATOR,
         },
     )
 
@@ -973,6 +1121,7 @@ def feedback_edit(request, feedback_id):
             "title": "Upraviť záznam",
             "source_type": feedback.source_type,
             "feedback": feedback,
+            "simple_adjudicator_form": False,
         },
     )
 
@@ -1267,6 +1416,7 @@ def feedback_list(request):
     return render(request, "registry/feedback_list.html", context)
 
 
+@permission_required("registry.view_importevent", raise_exception=True)
 def import_log_list(request):
     queryset = ImportEvent.objects.select_related("feedback", "feedback__judge_profile")
     status = request.GET.get("status", "")

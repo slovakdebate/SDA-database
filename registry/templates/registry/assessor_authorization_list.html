@@ -7,7 +7,7 @@
 <section class="page-header">
   <div>
     <h1>Posudzovatelia</h1>
-    <p>Nastavenie, kto môže udeľovať posudky na jednotlivé stupne akreditácie.</p>
+    <p>Admin manuálne určuje, kto môže udeľovať posudky na jednotlivé stupne akreditácie.</p>
   </div>
 </section>
 
@@ -53,14 +53,13 @@
                   value="{{ target_level }}"
                   aria-label="{{ row.judge.name }} môže posudzovať na {{ label }}"
                   {% if target_level in row.active_targets %}checked{% endif %}
-                  {% if target_level not in row.allowed_targets %}disabled{% endif %}
                 >
               </td>
             {% endfor %}
           </tr>
         {% empty %}
           <tr>
-            <td colspan="5" class="muted">Nenašli sa žiadni aktívni rozhodcovia s 2. alebo 3. stupňom.</td>
+            <td colspan="5" class="muted">Nenašli sa žiadni aktívni rozhodcovia.</td>
           </tr>
         {% endfor %}
       </tbody>

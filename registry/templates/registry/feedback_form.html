@@ -20,40 +20,32 @@
       <div class="form-error">{{ form.non_field_errors }}</div>
     {% endif %}
 
-    <div class="form-grid">
-      <label>
-        {{ form.tournament.label }}
-        {{ form.tournament }}
-        {{ form.tournament.errors }}
-      </label>
-      <label>
-        {{ form.source_created_at.label }}
-        {{ form.source_created_at }}
-        {{ form.source_created_at.errors }}
-      </label>
-      <label>
-        {{ form.round_abbreviation.label }}
-        {{ form.round_abbreviation }}
-        {{ form.round_abbreviation.errors }}
-      </label>
-      <label>
-        {{ form.round_name.label }}
-        {{ form.round_name }}
-        {{ form.round_name.errors }}
-      </label>
-      <label>
-        {{ form.debate_id.label }}
-        {{ form.debate_id }}
-        {{ form.debate_id.errors }}
-      </label>
-      <label>
-        {{ form.target_judge_role.label }}
-        {{ form.target_judge_role }}
-        {{ form.target_judge_role.errors }}
-      </label>
-    </div>
+    {% if simple_adjudicator_form %}
+      {{ form.round_abbreviation.as_hidden }}
+      {{ form.round_name.as_hidden }}
+      {{ form.debate_id.as_hidden }}
+      {{ form.target_judge_role.as_hidden }}
+      {{ form.source_display_name.as_hidden }}
+      {{ form.confirmed.as_hidden }}
+      {{ form.ignored.as_hidden }}
+      {{ form.answers_json.as_hidden }}
 
-    {% if source_type == "adjudicator" %}
+      <div class="form-intro">
+        <strong>Vyplň iba údaje, ktoré sú potrebné pre akreditáciu.</strong>
+        <span>Stačí vybrať turnaj, dátum, posudzovateľa, výsledok posudku a krátke odôvodnenie.</span>
+      </div>
+      <div class="form-grid">
+        <label>
+          {{ form.tournament.label }}
+          {{ form.tournament }}
+          {{ form.tournament.errors }}
+        </label>
+        <label>
+          {{ form.source_created_at.label }}
+          {{ form.source_created_at }}
+          {{ form.source_created_at.errors }}
+        </label>
+      </div>
       <div class="form-grid">
         <label>
           {{ form.source_judge_profile.label }}
@@ -67,36 +59,90 @@
           {{ form.adjudicator_assessment.errors }}
         </label>
       </div>
+      <label>
+        {{ form.comment.label }}
+        {{ form.comment }}
+        {{ form.comment.errors }}
+      </label>
     {% else %}
-      {{ form.source_judge_profile }}
-      {{ form.adjudicator_assessment }}
+      <div class="form-grid">
+        <label>
+          {{ form.tournament.label }}
+          {{ form.tournament }}
+          {{ form.tournament.errors }}
+        </label>
+        <label>
+          {{ form.source_created_at.label }}
+          {{ form.source_created_at }}
+          {{ form.source_created_at.errors }}
+        </label>
+        <label>
+          {{ form.round_abbreviation.label }}
+          {{ form.round_abbreviation }}
+          {{ form.round_abbreviation.errors }}
+        </label>
+        <label>
+          {{ form.round_name.label }}
+          {{ form.round_name }}
+          {{ form.round_name.errors }}
+        </label>
+        <label>
+          {{ form.debate_id.label }}
+          {{ form.debate_id }}
+          {{ form.debate_id.errors }}
+        </label>
+        <label>
+          {{ form.target_judge_role.label }}
+          {{ form.target_judge_role }}
+          {{ form.target_judge_role.errors }}
+        </label>
+      </div>
+
+      {% if source_type == "adjudicator" %}
+        <div class="form-grid">
+          <label>
+            {{ form.source_judge_profile.label }}
+            {{ form.source_judge_profile }}
+            {% if form.source_judge_profile.help_text %}<span class="muted">{{ form.source_judge_profile.help_text }}</span>{% endif %}
+            {{ form.source_judge_profile.errors }}
+          </label>
+          <label>
+            {{ form.adjudicator_assessment.label }}
+            {{ form.adjudicator_assessment }}
+            {{ form.adjudicator_assessment.errors }}
+          </label>
+        </div>
+      {% else %}
+        {{ form.source_judge_profile }}
+        {{ form.adjudicator_assessment }}
+        <label>
+          {{ form.source_display_name.label }}
+          {{ form.source_display_name }}
+          {{ form.source_display_name.errors }}
+        </label>
+      {% endif %}
+
+      <div class="checkbox-row">
+        <label>{{ form.confirmed }} {{ form.confirmed.label }}</label>
+        <label>{{ form.ignored }} {{ form.ignored.label }}</label>
+      </div>
+
       <label>
-        {{ form.source_display_name.label }}
-        {{ form.source_display_name }}
-        {{ form.source_display_name.errors }}
+        {{ form.comment.label }}
+        {{ form.comment }}
+        {{ form.comment.errors }}
       </label>
+
+      <details class="advanced-form-block">
+        <summary>Pokročilé odpovede</summary>
+        <label>
+          {{ form.answers_json.label }}
+          {{ form.answers_json }}
+          {% if form.answers_json.help_text %}<span class="muted">{{ form.answers_json.help_text }}</span>{% endif %}
+          {{ form.answers_json.errors }}
+        </label>
+      </details>
     {% endif %}
-
-    <div class="checkbox-row">
-      <label>{{ form.confirmed }} {{ form.confirmed.label }}</label>
-      <label>{{ form.ignored }} {{ form.ignored.label }}</label>
-    </div>
-
-    <label>
-      {{ form.comment.label }}
-      {{ form.comment }}
-      {{ form.comment.errors }}
-    </label>
-
-    <details class="advanced-form-block">
-      <summary>Pokročilé odpovede</summary>
-      <label>
-        {{ form.answers_json.label }}
-        {{ form.answers_json }}
-        {% if form.answers_json.help_text %}<span class="muted">{{ form.answers_json.help_text }}</span>{% endif %}
-        {{ form.answers_json.errors }}
-      </label>
-    </details>
 
     <div class="form-actions">
       <button type="submit" class="primary-button">Uložiť</button>

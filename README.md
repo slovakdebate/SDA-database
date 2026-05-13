@@ -27,7 +27,11 @@ DJANGO_SECURE_SSL_REDIRECT=True
 DJANGO_SESSION_COOKIE_SECURE=True
 DJANGO_CSRF_COOKIE_SECURE=True
 DJANGO_SECURE_HSTS_SECONDS=31536000
+DJANGO_TRUST_X_FORWARDED_PROTO=True
 ```
+
+Pri `DJANGO_DEBUG=False` aplikácia nenaštartuje bez `DJANGO_SECRET_KEY` a
+`DATABASE_URL`. Lokálne vývojové fallbacky sú povolené iba pri `DJANGO_DEBUG=True`.
 
 ## Deployment
 
@@ -108,6 +112,14 @@ Po migráciách sa vytvoria skupiny:
 
 Používateľov do nich priraďte cez Django admin alebo shell. Django `is_superuser` má naďalej všetky oprávnenia.
 
+## 2FA
+
+Každý prihlásený používateľ si vie zapnúť TOTP dvojfaktorové overenie na
+`/accounts/2fa/`. Po zapnutí bude po prihlásení potrebný 6-miestny kód z
+autentifikačnej aplikácie. Administrátor môže v Django admin rozhraní vidieť stav
+2FA nastavení a v prípade potreby používateľovi 2FA resetovať cez záznam
+`UserTwoFactorConfig`.
+
 ## Testy
 
 ```bash
@@ -122,7 +134,11 @@ Feedback so `source.type = "adjudicator"` sa v UI zobrazuje ako posudok rozhodca
 
 Posudky majú expiráciu 365 dní od `created_at` z Tabbycatu. Expirované a archivované posudky zostávajú dostupné, ale nerátajú sa do aktuálnych akreditačných počítadiel. Pri zvýšení akreditácie sa uzavrie aktuálny `AccreditationCycle`, otvorí nový a staré posudky ostanú v archíve.
 
-Pozitívny posudok sa ráta na najbližší vyšší level kandidáta. Posudzovateľ s levelom 2 môže rátať iba posudky na level 1; posudzovateľ s levelom 3 môže rátať posudky na levely 1 až 3. Neutrálny posudok sa zobrazuje, ale neráta sa do pomeru pozitívnych posudkov.
+Pozitívny posudok sa ráta na najbližší vyšší level kandidáta. Posudok sa ráta
+iba vtedy, ak má posudzovateľ explicitne priradené oprávnenie na cieľový stupeň
+v časti `Správa → Posudzovatelia`; samotná výška akreditácie už oprávnenie
+automaticky nevytvára. Neutrálny posudok sa zobrazuje, ale neráta sa do pomeru
+pozitívnych posudkov.
 
 `score` z Tabbycatu sa v aplikácii nepoužíva: neukladá sa do samostatného modelového poľa, nezobrazuje sa, nefiltrovať podľa neho a nevstupuje do výpočtov. Ak príde v payloade, ostane len v sanitizovanom import logu.
 

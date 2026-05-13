@@ -185,10 +185,14 @@ class TabbycatFeedbackApiTests(TestCase):
         payload = sample_payload()
         payload["ip_address"] = "203.0.113.9"
         payload["private_url"] = "https://tabbycat.example/admin/private"
+        payload["authorization"] = "Bearer should-not-be-stored"
+        payload["secret_token"] = "should-not-be-stored"
         payload["target"]["admin_user"] = "internal-admin"
+        payload["target"]["password"] = "should-not-be-stored"
         payload["source"]["private_url"] = "https://tabbycat.example/source/private"
         payload["answers"][1]["value"] = "https://tabbycat.example/private/comment"
         payload["answers"][1]["raw_value"] = "https://tabbycat.example/private/comment"
+        payload["unexpected_private_note"] = "drop me"
 
         response = self.post_payload(payload)
 
@@ -200,8 +204,43 @@ class TabbycatFeedbackApiTests(TestCase):
         self.assertNotIn("203.0.113.9", stored_event)
         self.assertNotIn("private_url", stored_event)
         self.assertNotIn("internal-admin", stored_event)
+        self.assertNotIn("should-not-be-stored", stored_event)
+        self.assertNotIn("unexpected_private_note", stored_event)
         self.assertNotIn("tabbycat.example", stored_event)
         self.assertNotIn("tabbycat.example", stored_answers)
+
+    def test_malformed_payload_returns_400_not_500(self):
+        payload = sample_payload()
+        payload["version"] = "not-an-integer"
+
+        response = self.post_payload(payload)
+
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(Feedback.objects.exists())
+        self.assertEqual(ImportEvent.objects.get().status, ImportEvent.STATUS_FAILED)
+
+    def test_duplicate_answer_reference_returns_400(self):
+        payload = sample_payload()
+        payload["answers"][1]["question_reference"] = "clarity"
+
+        response = self.post_payload(payload)
+
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(Feedback.objects.exists())
+        self.assertEqual(ImportEvent.objects.get().status, ImportEvent.STATUS_FAILED)
+
+    def test_idempotency_conflict_preserves_original_import_status(self):
+        self.assertEqual(self.post_payload().status_code, 201)
+        event = ImportEvent.objects.get()
+        self.assertEqual(event.status, ImportEvent.STATUS_IMPORTED)
+
+        payload = sample_payload()
+        payload["confirmed"] = False
+        response = self.post_payload(payload)
+
+        self.assertEqual(response.status_code, 409)
+        event.refresh_from_db()
+        self.assertEqual(event.status, ImportEvent.STATUS_IMPORTED)
 
     def test_same_source_feedback_id_with_new_idempotency_key_updates_feedback(self):
         self.post_payload()

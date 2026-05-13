@@ -11,6 +11,7 @@ from .models import (
     ImportEvent,
     JudgeProfile,
     Tournament,
+    UserTwoFactorConfig,
 )
 
 
@@ -162,6 +163,21 @@ class ImportEventAdmin(admin.ModelAdmin):
         "payload_hash",
         "error_message",
         "feedback",
+        "created_at",
+        "updated_at",
+    ]
+
+
+@admin.register(UserTwoFactorConfig)
+class UserTwoFactorConfigAdmin(admin.ModelAdmin):
+    list_display = ["user", "enabled", "confirmed_at", "updated_at"]
+    list_filter = ["enabled", "confirmed_at"]
+    search_fields = ["user__username", "user__email"]
+    readonly_fields = [
+        "user",
+        "secret",
+        "confirmed_at",
+        "last_verified_counter",
         "created_at",
         "updated_at",
     ]

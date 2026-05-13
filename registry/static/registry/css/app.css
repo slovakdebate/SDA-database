@@ -629,6 +629,56 @@ textarea:focus {
   gap: var(--space-4);
 }
 
+.form-intro {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-4);
+  background: var(--surface-muted);
+  border: 1px solid var(--line);
+  border-left: 5px solid var(--accent);
+  border-radius: var(--radius-sm);
+  color: var(--text-soft);
+  font-size: var(--font-sm);
+}
+
+.form-intro strong {
+  color: var(--text);
+}
+
+.two-factor-grid {
+  display: grid;
+  grid-template-columns: 180px 1fr;
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.two-factor-qr {
+  width: 180px;
+  height: 180px;
+  padding: var(--space-3);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+}
+
+.label-text {
+  display: block;
+  margin-bottom: var(--space-2);
+  color: var(--text-muted);
+  font-size: var(--font-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.secret-key {
+  display: block;
+  padding: var(--space-3);
+  overflow-wrap: anywhere;
+  background: var(--surface-muted);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
 .checkbox-row {
   display: flex;
   flex-wrap: wrap;

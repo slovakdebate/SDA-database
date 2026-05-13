@@ -13,16 +13,6 @@ def accreditation_level_label(value):
     return f"{value}. Stupeň"
 
 
-def assessor_level_allows_target(assessor_level, target_level):
-    if target_level is None:
-        return False
-    if assessor_level == 2:
-        return target_level == 1
-    if assessor_level == 3:
-        return target_level in {1, 2, 3}
-    return False
-
-
 class TimeStampedModel(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -274,18 +264,24 @@ class AssessorAuthorization(TimeStampedModel):
             f"{accreditation_level_label(self.target_level)}"
         )
 
-    @property
-    def is_allowed_by_current_level(self):
-        return assessor_level_allows_target(
-            self.judge_profile.accreditation_level, self.target_level
-        )
 
-    def clean(self):
-        super().clean()
-        if self.active and self.judge_profile_id and not self.is_allowed_by_current_level:
-            raise ValidationError(
-                "Tento rozhodca podľa aktuálnej akreditácie nemôže posudzovať na zvolený stupeň."
-            )
+class UserTwoFactorConfig(TimeStampedModel):
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="two_factor_config",
+    )
+    secret = models.CharField(max_length=64)
+    enabled = models.BooleanField(default=False)
+    confirmed_at = models.DateTimeField(null=True, blank=True)
+    last_verified_counter = models.PositiveBigIntegerField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = "2FA nastavenie"
+        verbose_name_plural = "2FA nastavenia"
+
+    def __str__(self):
+        return f"2FA: {self.user}"
 
 
 class Tournament(TimeStampedModel):

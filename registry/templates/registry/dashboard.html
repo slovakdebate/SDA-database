@@ -38,28 +38,30 @@
     </table>
   </div>
 
-  <div class="panel">
-    <div class="panel-title">
-      <h2>Posledné importy</h2>
-      <a href="{% url 'import_log_list' %}">Zobraziť všetko</a>
+  {% if can_view_imports %}
+    <div class="panel">
+      <div class="panel-title">
+        <h2>Posledné importy</h2>
+        <a href="{% url 'import_log_list' %}">Zobraziť všetko</a>
+      </div>
+      <table>
+        <thead>
+          <tr><th>Status</th><th>Idempotency key</th><th>Čas</th></tr>
+        </thead>
+        <tbody>
+          {% for event in recent_imports %}
+            <tr>
+              <td><span class="status status-{{ event.status }}">{{ event.get_status_display }}</span></td>
+              <td class="mono">{{ event.idempotency_key }}</td>
+              <td>{{ event.updated_at|date:"Y-m-d H:i" }}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="3" class="muted">Zatiaľ žiadne importy.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
     </div>
-    <table>
-      <thead>
-        <tr><th>Status</th><th>Idempotency key</th><th>Čas</th></tr>
-      </thead>
-      <tbody>
-        {% for event in recent_imports %}
-          <tr>
-            <td><span class="status status-{{ event.status }}">{{ event.get_status_display }}</span></td>
-            <td class="mono">{{ event.idempotency_key }}</td>
-            <td>{{ event.updated_at|date:"Y-m-d H:i" }}</td>
-          </tr>
-        {% empty %}
-          <tr><td colspan="3" class="muted">Zatiaľ žiadne importy.</td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
+  {% endif %}
 </section>
 
 <section class="panel">
