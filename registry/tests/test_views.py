@@ -733,6 +733,11 @@ class DataViewAccessTests(TestCase):
         self.assertContains(response, "Musí byť navrhnutý")
         self.assertContains(response, "Návrh čaká")
         self.assertNotContains(response, "Below Threshold")
+        content = response.content.decode()
+        self.assertLess(
+            content.index("Must Candidate"),
+            content.index("Can Candidate"),
+        )
 
         response = self.client.get(
             reverse("accreditation_candidate_list"), {"status": "must"}

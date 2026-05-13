@@ -785,6 +785,13 @@ def accreditation_candidate_rows(queryset, status_filter=""):
                 "pending_proposal": pending_proposals.get((judge.id, target_level)),
             }
         )
+    rows.sort(
+        key=lambda row: (
+            0 if row["recommendation"] == "must" else 1,
+            row["judge"].name.casefold(),
+            row["judge"].primary_email.casefold(),
+        )
+    )
     return rows
 
 
