@@ -31,6 +31,7 @@ jobs:
       DJANGO_SECRET_KEY: ci-only-secret-key-for-github-actions-not-used-in-production-2026
       DJANGO_DEBUG: "False"
       DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1
+      DJANGO_SECURE_SSL_REDIRECT: "False"
       TABBYCAT_FEEDBACK_API_TOKEN: ci-token
 
     steps:
