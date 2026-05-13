@@ -960,7 +960,8 @@ details summary {
 
 .mobile-profile-dashboard,
 .mobile-section-switcher,
-.mobile-section-action {
+.mobile-section-action,
+.mobile-sort-disclosure {
   display: none;
 }
 
@@ -1704,6 +1705,43 @@ pre {
     border: 0;
     border-radius: 0;
     background: transparent;
+  }
+
+  .mobile-sort-disclosure {
+    display: block;
+  }
+
+  .mobile-sort-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+    padding: var(--space-3);
+  }
+
+  .mobile-sort-link {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    min-height: 44px;
+    padding: var(--space-2) var(--space-3);
+    color: var(--text);
+    font-size: var(--font-sm);
+    font-weight: var(--weight-bold);
+    text-decoration: none;
+    background: var(--surface-raised);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+  }
+
+  .mobile-sort-link.active {
+    border-color: var(--sda-black);
+  }
+
+  .mobile-sort-link strong {
+    color: var(--sda-dark-green);
+    font-size: var(--font-md);
+    line-height: 1;
   }
 
   .filters button,

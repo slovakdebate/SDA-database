@@ -28,18 +28,18 @@
             <a href="{% url 'accreditation_proposal_list' %}" {% if request.resolver_match.url_name == "accreditation_proposal_list" or request.resolver_match.url_name == "accreditation_proposal_detail" or request.resolver_match.url_name == "accreditation_candidate_list" or request.resolver_match.url_name == "accreditation_review_list" or request.resolver_match.url_name == "accreditation_review_detail" %}aria-current="page"{% endif %}>Akreditácie</a>
           {% endif %}
           <a href="{% url 'feedback_list' %}" {% if request.resolver_match.url_name == "feedback_list" or request.resolver_match.url_name == "feedback_edit" %}aria-current="page"{% endif %}>Feedbacky</a>
-          {% if perms.registry.view_importevent %}
-            <a href="{% url 'import_log_list' %}" {% if request.resolver_match.url_name == "import_log_list" %}aria-current="page"{% endif %}>Import log</a>
-          {% endif %}
-          {% if perms.registry.manage_accreditation or request.user.is_staff %}
+          {% if perms.registry.view_importevent or perms.registry.manage_accreditation or request.user.is_staff %}
             <details class="profile-menu nav-menu">
-              <summary class="menu-trigger nav-menu-trigger">
+              <summary class="menu-trigger nav-menu-trigger" {% if request.resolver_match.url_name == "import_log_list" or request.resolver_match.url_name == "bulk_accreditation_actions" or request.resolver_match.url_name == "assessor_authorization_list" %}aria-current="page"{% endif %}>
                 Správa <span aria-hidden="true">▾</span>
               </summary>
               <div id="admin-menu" class="menu-list">
+                {% if perms.registry.view_importevent %}
+                  <a href="{% url 'import_log_list' %}" {% if request.resolver_match.url_name == "import_log_list" %}aria-current="page"{% endif %}>Import log</a>
+                {% endif %}
                 {% if perms.registry.manage_accreditation %}
-                  <a href="{% url 'bulk_accreditation_actions' %}">Hromadné akreditačné akcie</a>
-                  <a href="{% url 'assessor_authorization_list' %}">Posudzovatelia</a>
+                  <a href="{% url 'bulk_accreditation_actions' %}" {% if request.resolver_match.url_name == "bulk_accreditation_actions" %}aria-current="page"{% endif %}>Hromadné akreditačné akcie</a>
+                  <a href="{% url 'assessor_authorization_list' %}" {% if request.resolver_match.url_name == "assessor_authorization_list" %}aria-current="page"{% endif %}>Posudzovatelia</a>
                 {% endif %}
                 {% if request.user.is_staff %}
                   <a href="{% url 'admin:index' %}">Django admin</a>

@@ -33,6 +33,42 @@
   </form>
 </details>
 
+<details class="mobile-disclosure mobile-sort-disclosure" data-mobile-disclosure>
+  <summary>
+    <span>Zoradenie</span>
+    <span class="mobile-disclosure-meta">
+      {% if sort == "name" %}Meno{% elif sort == "email" %}Email{% elif sort == "accreditation" %}Akreditácia{% elif sort == "assessments" %}Posudky{% elif sort == "feedbacks" %}Feedbacky{% else %}Stav{% endif %}
+      {% if sort_direction == "asc" %}↑{% else %}↓{% endif %}
+    </span>
+  </summary>
+  <div class="mobile-sort-grid">
+    <a class="mobile-sort-link {% if sort == 'name' %}active{% endif %}" href="{% sort_url 'name' %}">
+      <span>Meno</span>
+      <strong>{% sort_indicator 'name' %}</strong>
+    </a>
+    <a class="mobile-sort-link {% if sort == 'accreditation' %}active{% endif %}" href="{% sort_url 'accreditation' %}">
+      <span>Akreditácia</span>
+      <strong>{% sort_indicator 'accreditation' %}</strong>
+    </a>
+    <a class="mobile-sort-link {% if sort == 'assessments' %}active{% endif %}" href="{% sort_url 'assessments' %}">
+      <span>Posudky</span>
+      <strong>{% sort_indicator 'assessments' %}</strong>
+    </a>
+    <a class="mobile-sort-link {% if sort == 'feedbacks' %}active{% endif %}" href="{% sort_url 'feedbacks' %}">
+      <span>Feedbacky</span>
+      <strong>{% sort_indicator 'feedbacks' %}</strong>
+    </a>
+    <a class="mobile-sort-link {% if sort == 'email' %}active{% endif %}" href="{% sort_url 'email' %}">
+      <span>Email</span>
+      <strong>{% sort_indicator 'email' %}</strong>
+    </a>
+    <a class="mobile-sort-link {% if sort == 'status' %}active{% endif %}" href="{% sort_url 'status' %}">
+      <span>Stav</span>
+      <strong>{% sort_indicator 'status' %}</strong>
+    </a>
+  </div>
+</details>
+
 <section class="panel">
   <div class="panel-title">
     <h2>Profily rozhodcov</h2>
