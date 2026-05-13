@@ -3,6 +3,13 @@
   <div class="panel">
     <div class="panel-title">
       <h2>{{ section_title }}</h2>
+      {% if perms.registry.add_feedback %}
+        {% if active_section == "team" %}
+          <a class="record-action mobile-section-action" href="{% url 'judge_feedback_create' judge.public_id 'team' %}">Pridať feedback</a>
+        {% elif section_is_assessment %}
+          <a class="record-action mobile-section-action" href="{% url 'judge_feedback_create' judge.public_id 'adjudicator' %}">Pridať posudok</a>
+        {% endif %}
+      {% endif %}
     </div>
     <div class="action-grid">
       {% if judge.accreditation_level < 3 %}
@@ -46,16 +53,16 @@
         <tbody>
           {% for proposal in visible_proposals %}
             <tr>
-              <td>{{ proposal.get_status_display }}</td>
-              <td>{{ proposal.target_level|accreditation_level_label }}</td>
-              <td>
+              <td data-label="Status">{{ proposal.get_status_display }}</td>
+              <td data-label="Cieľ">{{ proposal.target_level|accreditation_level_label }}</td>
+              <td data-label="Komentár">
                 {% if proposal.status == "rejected" %}
                   {{ proposal.decision_note|linebreaksbr }}
                 {% else %}
                   {{ proposal.proposal_note|linebreaksbr|default:"–" }}
                 {% endif %}
               </td>
-              <td>{{ proposal.proposed_at|date:"Y-m-d H:i" }}</td>
+              <td data-label="Dátum">{{ proposal.proposed_at|date:"Y-m-d H:i" }}</td>
             </tr>
           {% empty %}
             <tr><td colspan="4" class="muted">Zatiaľ bez návrhov na zvýšenie.</td></tr>
@@ -84,10 +91,10 @@
       <tbody>
         {% for complaint in complaints %}
           <tr>
-            <td>{{ complaint.complaint_date|date:"Y-m-d" }}</td>
-            <td>{{ complaint.club }}</td>
-            <td>{{ complaint.get_status_display }}</td>
-            <td>{{ complaint.description|default:"–" }}</td>
+            <td data-label="Dátum">{{ complaint.complaint_date|date:"Y-m-d" }}</td>
+            <td data-label="Klub">{{ complaint.club }}</td>
+            <td data-label="Status">{{ complaint.get_status_display }}</td>
+            <td data-label="Popis">{{ complaint.description|default:"–" }}</td>
           </tr>
         {% empty %}
           <tr><td colspan="4" class="muted">Zatiaľ bez sťažností.</td></tr>
@@ -105,13 +112,13 @@
       <tbody>
         {% for event in events %}
           <tr>
-            <td>{{ event.get_action_display }}</td>
-            <td>
+            <td data-label="Akcia">{{ event.get_action_display }}</td>
+            <td data-label="Zmena">
               {% if event.from_level != None %}{{ event.from_level|accreditation_level_label }}{% endif %}
               {% if event.to_level != None %} → {{ event.to_level|accreditation_level_label }}{% endif %}
             </td>
-            <td>{{ event.note|default:"–" }}</td>
-            <td>{{ event.created_at|date:"Y-m-d H:i" }}</td>
+            <td data-label="Poznámka">{{ event.note|default:"–" }}</td>
+            <td data-label="Čas">{{ event.created_at|date:"Y-m-d H:i" }}</td>
           </tr>
         {% empty %}
           <tr><td colspan="4" class="muted">Zatiaľ bez udalostí.</td></tr>

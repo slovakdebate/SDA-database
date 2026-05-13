@@ -7,10 +7,39 @@
 
   let activeSection = "";
   let activeUrl = "";
+  const mobileQuery = window.matchMedia("(max-width: 820px)");
+
+  function syncSectionMenu() {
+    const menu = document.querySelector("[data-mobile-section-menu]");
+    if (menu instanceof HTMLDetailsElement) {
+      menu.open = !mobileQuery.matches;
+    }
+  }
 
   function setActive(section) {
+    let activeLabel = "Vyber kategóriu";
     sectionLinks.forEach((link) => {
-      link.classList.toggle("active", link.dataset.section === section);
+      const isActive = link.dataset.section === section;
+      link.classList.toggle("active", isActive);
+      if (isActive) {
+        activeLabel = link.querySelector("span")?.textContent?.trim() || link.textContent.trim();
+      }
+    });
+    const summary = document.querySelector("[data-mobile-section-summary]");
+    if (summary) {
+      summary.textContent = `Zobrazené: ${activeLabel}`;
+    }
+  }
+
+  function closeSectionMenus() {
+    const menu = document.querySelector("[data-mobile-section-menu]");
+    if (menu instanceof HTMLDetailsElement && mobileQuery.matches) {
+      menu.open = false;
+    }
+    document.querySelectorAll(".mobile-section-more").forEach((sectionMenu) => {
+      if (sectionMenu instanceof HTMLDetailsElement && mobileQuery.matches) {
+        sectionMenu.open = false;
+      }
     });
   }
 
@@ -37,7 +66,8 @@
     return requestUrl.toString();
   }
 
-  async function loadSection(url, section, params) {
+  async function loadSection(url, section, params, options = {}) {
+    const { scroll = true } = options;
     activeUrl = url;
     activeSection = section;
     setActive(section);
@@ -57,7 +87,10 @@
       }
       panel.innerHTML = await response.text();
       bindPanelFilters();
-      panel.scrollIntoView({ behavior: "smooth", block: "start" });
+      window.registryMobile?.setupDisclosures(panel);
+      if (scroll) {
+        panel.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
     } catch (error) {
       panel.innerHTML =
         '<div class="panel empty-panel"><h2>Sekcia sa nepodarila načítať</h2><p class="muted">Skús kliknúť znova alebo obnov stránku.</p></div>';
@@ -87,9 +120,27 @@
   sectionLinks.forEach((link) => {
     link.addEventListener("click", (event) => {
       event.preventDefault();
+      closeSectionMenus();
       loadSection(link.dataset.sectionUrl, link.dataset.section);
     });
   });
+
+  syncSectionMenu();
+  function loadDefaultMobileSection() {
+    if (!mobileQuery.matches || activeSection) {
+      return;
+    }
+    const defaultLink = document.querySelector('[data-section="received-current"][data-section-url]');
+    if (defaultLink) {
+      loadSection(defaultLink.dataset.sectionUrl, defaultLink.dataset.section, undefined, { scroll: false });
+    }
+  }
+
+  mobileQuery.addEventListener("change", () => {
+    syncSectionMenu();
+    loadDefaultMobileSection();
+  });
+  loadDefaultMobileSection();
 
   const menu = document.querySelector("[data-profile-menu]");
   if (menu) {

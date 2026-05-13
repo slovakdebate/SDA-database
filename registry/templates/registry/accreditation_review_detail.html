@@ -1,0 +1,154 @@
+{% extends "registry/base.html" %}
+{% load registry_extras %}
+
+{% block title %}Review akreditácie | SDA Judges{% endblock %}
+
+{% block content %}
+<section class="page-header">
+  <div>
+    <h1>{{ judge.name }}</h1>
+    <p>
+      {{ review_case.get_kind_display }} · {{ judge.accreditation_level|accreditation_level_label }}
+      {% if review_case.kind == "rejected_increase" %}
+        → {{ review_case.target_level|accreditation_level_label }}
+      {% endif %}
+    </p>
+  </div>
+  <div class="header-actions">
+    <a class="secondary-button" href="{% url 'accreditation_review_list' %}">Späť na review</a>
+  </div>
+</section>
+
+<section class="profile-grid">
+  <div class="panel">
+    <div class="panel-title">
+      <h2>Mini profil</h2>
+      <span class="status status-received">{{ review_case.get_status_display }}</span>
+    </div>
+    <dl class="details">
+      <dt>Email</dt><dd>{{ judge.primary_email|default:"–" }}</dd>
+      <dt>Akreditácia</dt><dd>{{ judge.get_accreditation_level_display }} · {{ judge.get_accreditation_status_display }}</dd>
+      <dt>Cieľ review</dt><dd>{{ review_case.target_level|accreditation_level_label }}</dd>
+      <dt>Otvorené</dt><dd>{{ review_case.opened_at|date:"Y-m-d H:i" }}</dd>
+      <dt>Dôvod</dt><dd>{{ review_case.opening_note|linebreaksbr|default:"–" }}</dd>
+    </dl>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">
+      <h2>Stav posudkov</h2>
+      {% if has_required_assessments %}
+        <span class="status status-imported">{{ assessment_counts.total }}/2 splnené</span>
+      {% else %}
+        <span class="status status-replayed">{{ assessment_counts.total }}/2 čaká</span>
+      {% endif %}
+    </div>
+    <dl class="details">
+      <dt>Pozitívne</dt><dd>{{ assessment_counts.positive }}</dd>
+      <dt>Neutrálne</dt><dd>{{ assessment_counts.neutral }}</dd>
+      <dt>Negatívne</dt><dd>{{ assessment_counts.negative }}</dd>
+      <dt>Chýba</dt><dd>{{ assessment_counts.remaining }}</dd>
+    </dl>
+    {% if not has_required_assessments %}
+      <p class="message warning">Chýbajú dva nové posudky. Rozhodnúť sa dá aj skôr.</p>
+    {% endif %}
+  </div>
+</section>
+
+{% if review_case.status == "open" %}
+  <section class="grid-two">
+    {% if review_case.kind == "rejected_increase" %}
+      <div class="panel">
+        <div class="panel-title">
+          <h2>Potvrdiť zvýšenie</h2>
+        </div>
+        <form method="post" action="{% url 'accreditation_review_approve_increase' review_case.id %}" class="form-stack">
+          {% csrf_token %}
+          <textarea name="decision_note" rows="3" placeholder="Komentár k rozhodnutiu"></textarea>
+          <button type="submit" class="primary-button">Potvrdiť zvýšenie</button>
+        </form>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">
+          <h2>Zamietnuť</h2>
+        </div>
+        <form method="post" action="{% url 'accreditation_review_reject_increase' review_case.id %}" class="form-stack">
+          {% csrf_token %}
+          <textarea name="decision_note" rows="3" placeholder="Komentár je povinný"></textarea>
+          <button type="submit" class="secondary-button danger-action">Zamietnuť</button>
+        </form>
+      </div>
+    {% else %}
+      <div class="panel">
+        <div class="panel-title">
+          <h2>Pozastaviť akreditáciu</h2>
+        </div>
+        <form method="post" action="{% url 'accreditation_review_suspend' review_case.id %}" class="form-stack">
+          {% csrf_token %}
+          <textarea name="decision_note" rows="3" placeholder="Komentár k pozastaveniu"></textarea>
+          <button type="submit" class="primary-button danger-action">Pozastaviť akreditáciu</button>
+        </form>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">
+          <h2>Zrušiť návrh</h2>
+        </div>
+        <form method="post" action="{% url 'accreditation_review_cancel' review_case.id %}" class="form-stack">
+          {% csrf_token %}
+          <textarea name="decision_note" rows="3" placeholder="Voliteľný komentár"></textarea>
+          <button type="submit" class="secondary-button">Zrušiť návrh</button>
+        </form>
+      </div>
+    {% endif %}
+  </section>
+{% endif %}
+
+<section class="grid-two">
+  <div class="panel">
+    <div class="panel-title">
+      <h2>Nové posudky od otvorenia review</h2>
+      <span class="muted">{{ assessments|length }} záznamov</span>
+    </div>
+    {% include "registry/feedback_record_list.html" with feedback_rows=assessments empty_message="Zatiaľ neboli pridané žiadne nové posudky pre tento review." %}
+  </div>
+
+  <div class="panel">
+    {% if review_case.kind == "rejected_increase" %}
+      <div class="panel-title">
+        <h2>Pôvodné zamietnutie</h2>
+      </div>
+      {% if review_case.source_proposal %}
+        <dl class="details">
+          <dt>Rozhodol</dt><dd>{{ review_case.source_proposal.decided_by|default:"–" }}</dd>
+          <dt>Dátum</dt><dd>{{ review_case.source_proposal.decided_at|date:"Y-m-d H:i" }}</dd>
+          <dt>Komentár</dt><dd>{{ review_case.source_proposal.decision_note|linebreaksbr|default:"–" }}</dd>
+        </dl>
+      {% else %}
+        <p class="muted">Review nemá priradený pôvodný návrh.</p>
+      {% endif %}
+    {% else %}
+      <div class="panel-title">
+        <h2>Relevantné sťažnosti</h2>
+        <span class="muted">{{ complaints|length }} záznamov</span>
+      </div>
+      <table>
+        <thead><tr><th>Dátum</th><th>Klub</th><th>Status</th><th>Popis</th></tr></thead>
+        <tbody>
+          {% for complaint in complaints %}
+            <tr>
+              <td data-label="Dátum">{{ complaint.complaint_date|date:"Y-m-d" }}</td>
+              <td data-label="Klub">{{ complaint.club }}</td>
+              <td data-label="Status">{{ complaint.get_status_display }}</td>
+              <td data-label="Popis">{{ complaint.description|default:"–" }}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="4" class="muted">Bez relevantných sťažností.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

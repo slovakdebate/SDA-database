@@ -11,28 +11,34 @@
   </div>
 </section>
 
-<form method="get" class="filters">
-  <label>
-    Hľadať
-    <input type="search" name="q" value="{{ request.GET.q }}" placeholder="Meno, email, externé ID">
-  </label>
-  <label>
-    Stav
-    <select name="active">
-      <option value="active" {% if request.GET.active == "active" or not request.GET.active %}selected{% endif %}>Aktívni</option>
-      <option value="inactive" {% if request.GET.active == "inactive" %}selected{% endif %}>Neaktívni</option>
-      <option value="all" {% if request.GET.active == "all" %}selected{% endif %}>Všetci</option>
-    </select>
-  </label>
-  <button type="submit">Filtrovať</button>
-</form>
+<details class="mobile-disclosure filters-disclosure" data-mobile-disclosure open>
+  <summary>
+    <span>Filtre</span>
+    <span class="mobile-disclosure-meta" data-filter-count>0 aktívne</span>
+  </summary>
+  <form method="get" class="filters">
+    <label>
+      Hľadať
+      <input type="search" name="q" value="{{ request.GET.q }}" placeholder="Meno, email, externé ID">
+    </label>
+    <label>
+      Stav
+      <select name="active">
+        <option value="active" {% if request.GET.active == "active" or not request.GET.active %}selected{% endif %}>Aktívni</option>
+        <option value="inactive" {% if request.GET.active == "inactive" %}selected{% endif %}>Neaktívni</option>
+        <option value="all" {% if request.GET.active == "all" %}selected{% endif %}>Všetci</option>
+      </select>
+    </label>
+    <button type="submit">Filtrovať</button>
+  </form>
+</details>
 
 <section class="panel">
   <div class="panel-title">
     <h2>Profily rozhodcov</h2>
     <span class="muted">{{ page_obj.paginator.count }} záznamov</span>
   </div>
-  <table>
+  <table class="judge-directory-table">
     <thead>
       <tr>
         <th>
@@ -70,22 +76,23 @@
     <tbody>
       {% for judge in page_obj %}
         <tr>
-          <td><a href="{% url 'judge_detail' judge.public_id %}">{{ judge.name }}</a></td>
-          <td>{{ judge.primary_email|default:"–" }}</td>
-          <td>
+          <td data-label="Meno"><a href="{% url 'judge_detail' judge.public_id %}">{{ judge.name }}</a></td>
+          <td data-label="Email">{{ judge.primary_email|default:"–" }}</td>
+          <td data-label="Akreditácia">
             {{ judge.accreditation_level|accreditation_level_label }}
             {% if judge.accreditation_status == "suspended" %}
               <span class="status status-failed">Pozastavená</span>
             {% endif %}
           </td>
-          <td>
-            <strong>{{ judge.adjudicator_feedback_count }}</strong>
-            <span class="muted"> · </span>
-            <span class="assessment assessment-positive">+{{ judge.positive_assessment_count }}</span>
-            <span class="assessment assessment-negative">-{{ judge.negative_assessment_count }}</span>
+          <td data-label="Posudky">
+            <strong class="judge-count">{{ judge.adjudicator_feedback_count }}</strong>
+            <span class="judge-assessment-balance">
+              <span class="assessment assessment-positive">+{{ judge.positive_assessment_count }}</span>
+              <span class="assessment assessment-negative">-{{ judge.negative_assessment_count }}</span>
+            </span>
           </td>
-          <td>{{ judge.team_feedback_count }}</td>
-          <td>{% if judge.active %}<span class="status status-imported">Aktívny</span>{% else %}<span class="status status-replayed">Neaktívny</span>{% endif %}</td>
+          <td data-label="Feedbacky">{{ judge.team_feedback_count }}</td>
+          <td data-label="Stav">{% if judge.active %}<span class="status status-imported">Aktívny</span>{% else %}<span class="status status-replayed">Neaktívny</span>{% endif %}</td>
         </tr>
       {% empty %}
         <tr><td colspan="6" class="muted">Nenašli sa žiadni rozhodcovia.</td></tr>

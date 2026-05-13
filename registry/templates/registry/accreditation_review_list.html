@@ -1,0 +1,81 @@
+{% extends "registry/base.html" %}
+{% load registry_extras %}
+
+{% block title %}Review akreditácií | SDA Judges{% endblock %}
+
+{% block content %}
+<section class="page-header">
+  <div>
+    <h1>Akreditácie</h1>
+    <p>Review prípady, pri ktorých čakáme na ďalšie dva posudky alebo finálne rozhodnutie.</p>
+  </div>
+  <div class="header-actions">
+    <a class="secondary-button" href="{% url 'accreditation_proposal_list' %}">Návrhy{% if proposal_count %} · {{ proposal_count }}{% endif %}</a>
+    <a class="primary-button" href="{% url 'accreditation_review_list' %}">Review</a>
+  </div>
+</section>
+
+<details class="mobile-disclosure filters-disclosure" data-mobile-disclosure open>
+  <summary>
+    <span>Filtre</span>
+    <span class="mobile-disclosure-meta" data-filter-count>0 aktívne</span>
+  </summary>
+  <form method="get" class="filters">
+    <label>
+      Hľadať
+      <input type="search" name="q" value="{{ query }}" placeholder="Meno, email, externé ID">
+    </label>
+    <label>
+      Typ review
+      <select name="kind">
+        <option value="">Všetky</option>
+        {% for value, label in kind_choices %}
+          <option value="{{ value }}" {% if request.GET.kind == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button type="submit">Filtrovať</button>
+  </form>
+</details>
+
+<section class="panel">
+  <div class="panel-title">
+    <h2>Otvorené review</h2>
+    <span class="muted">{{ page_obj.paginator.count }} prípadov</span>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th>Rozhodca</th>
+        <th>Typ</th>
+        <th>Cieľ</th>
+        <th>Posudky</th>
+        <th>Otvorené</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+        <tr>
+          <td data-label="Rozhodca"><a href="{% url 'judge_detail' row.case.judge_profile.public_id %}">{{ row.case.judge_profile.name }}</a></td>
+          <td data-label="Typ">{{ row.case.get_kind_display }}</td>
+          <td data-label="Cieľ">{{ row.case.target_level|accreditation_level_label }}</td>
+          <td data-label="Posudky">
+            {% if row.counts.total >= 2 %}
+              <span class="status status-imported">{{ row.counts.total }}/2 splnené</span>
+            {% else %}
+              <span class="status status-replayed">{{ row.counts.total }}/2 čaká</span>
+            {% endif %}
+          </td>
+          <td data-label="Otvorené">{{ row.case.opened_at|date:"Y-m-d H:i" }}</td>
+          <td data-label="Akcia"><a class="record-action" href="{% url 'accreditation_review_detail' row.case.id %}">Otvoriť</a></td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="6" class="muted">Žiadne review prípady nie sú otvorené.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+{% include "registry/pagination.html" %}
+{% endblock %}

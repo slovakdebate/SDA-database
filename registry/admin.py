@@ -4,6 +4,7 @@ from .models import (
     AccreditationCycle,
     AccreditationEvent,
     AccreditationProposal,
+    AccreditationReviewCase,
     AssessorAuthorization,
     Complaint,
     Feedback,
@@ -77,6 +78,26 @@ class AccreditationProposalAdmin(admin.ModelAdmin):
         "judge_profile__name",
         "judge_profile__primary_email",
         "proposal_note",
+        "decision_note",
+    ]
+    readonly_fields = ["created_at", "updated_at"]
+
+
+@admin.register(AccreditationReviewCase)
+class AccreditationReviewCaseAdmin(admin.ModelAdmin):
+    list_display = [
+        "judge_profile",
+        "kind",
+        "status",
+        "target_level",
+        "opened_at",
+        "decided_at",
+    ]
+    list_filter = ["kind", "status", "target_level"]
+    search_fields = [
+        "judge_profile__name",
+        "judge_profile__primary_email",
+        "opening_note",
         "decision_note",
     ]
     readonly_fields = ["created_at", "updated_at"]

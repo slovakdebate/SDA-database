@@ -64,6 +64,30 @@ def accreditation_level_label(value):
     return f"{level}. Stupeň"
 
 
+@register.filter
+def percent(value, decimals=0):
+    try:
+        number = float(value)
+        precision = int(decimals)
+    except (TypeError, ValueError):
+        return value
+    formatted = f"{number * 100:.{precision}f}".replace(".", ",")
+    return f"{formatted} %"
+
+
+@register.simple_tag
+def positive_ratio_percent(positive, negative, decimals=0):
+    try:
+        positive_count = int(positive or 0)
+        negative_count = int(negative or 0)
+        precision = int(decimals)
+    except (TypeError, ValueError):
+        return "0 %"
+    total = positive_count + negative_count
+    ratio = positive_count / total if total else 0
+    return percent(ratio, precision)
+
+
 @register.simple_tag(takes_context=True)
 def sort_url(context, key):
     request = context["request"]

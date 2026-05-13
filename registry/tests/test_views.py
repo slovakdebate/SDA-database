@@ -10,6 +10,7 @@ from django.utils import timezone
 from registry.models import (
     AccreditationEvent,
     AccreditationProposal,
+    AccreditationReviewCase,
     AssessorAuthorization,
     Feedback,
     FeedbackAnswer,
@@ -18,6 +19,7 @@ from registry.models import (
     Tournament,
     UserTwoFactorConfig,
 )
+from registry.services import get_or_create_current_cycle
 from registry.tests.test_api import sample_payload
 from registry.two_factor import counter_for_time, generate_totp_secret, totp_code
 
@@ -43,6 +45,7 @@ class DataViewAccessTests(TestCase):
             reverse("dashboard"),
             reverse("judge_list"),
             reverse("accreditation_proposal_list"),
+            reverse("accreditation_review_list"),
             reverse("bulk_accreditation_actions"),
             reverse("assessor_authorization_list"),
             reverse("judge_detail", args=[self.feedback.judge_profile.public_id]),
@@ -319,6 +322,89 @@ class DataViewAccessTests(TestCase):
             {1, 2, 3},
         )
 
+    def test_assessor_authorization_page_shows_given_assessment_stats(self):
+        user = get_user_model().objects.create_user("assessor-stats", password="secret")
+        permission = Permission.objects.get(
+            content_type__app_label="registry",
+            codename="manage_accreditation",
+        )
+        user.user_permissions.add(permission)
+        self.client.login(username="assessor-stats", password="secret")
+        assessor = JudgeProfile.objects.create(
+            name="Assessor Stats",
+            accreditation_level=3,
+        )
+        target = JudgeProfile.objects.create(name="Target Judge")
+        tournament = Tournament.objects.get()
+        for index, assessment in enumerate(
+            [Feedback.ASSESSMENT_POSITIVE, Feedback.ASSESSMENT_NEGATIVE],
+            start=1,
+        ):
+            Feedback.objects.create(
+                source_system="manual",
+                source_feedback_id=f"assessor-stats-{index}",
+                idempotency_key=f"manual:assessor-stats:{index}",
+                judge_profile=target,
+                source_judge_profile=assessor,
+                tournament=tournament,
+                source_type=Feedback.SOURCE_ADJUDICATOR,
+                adjudicator_assessment=assessment,
+                confirmed=True,
+                confirmed_at=timezone.now(),
+                raw_payload_hash=f"assessor-stats-hash-{index}",
+            )
+
+        response = self.client.get(reverse("assessor_authorization_list"))
+
+        self.assertContains(response, "Udelené posudky")
+        self.assertContains(response, "+1")
+        self.assertContains(response, "-1")
+
+    def test_judge_profile_uses_negative_assessments_and_percent_ratio(self):
+        user = get_user_model().objects.create_user("profile-summary", password="secret")
+        self.client.login(username="profile-summary", password="secret")
+        judge = JudgeProfile.objects.create(name="Ratio Judge", accreditation_level=0)
+        assessor = JudgeProfile.objects.create(name="Ratio Assessor", accreditation_level=3)
+        cycle = get_or_create_current_cycle(judge)
+        tournament = Tournament.objects.get()
+        expires_at = timezone.now() + timedelta(days=30)
+        for index, assessment in enumerate(
+            [Feedback.ASSESSMENT_POSITIVE, Feedback.ASSESSMENT_NEGATIVE],
+            start=1,
+        ):
+            Feedback.objects.create(
+                source_system="manual",
+                source_feedback_id=f"profile-ratio-{index}",
+                idempotency_key=f"manual:profile-ratio:{index}",
+                judge_profile=judge,
+                source_judge_profile=assessor,
+                tournament=tournament,
+                source_type=Feedback.SOURCE_ADJUDICATOR,
+                adjudicator_assessment=assessment,
+                assessment_cycle=cycle,
+                assessment_target_level=1,
+                assessment_expires_at=expires_at,
+                assessment_counts_toward_accreditation=True,
+                confirmed=True,
+                confirmed_at=timezone.now(),
+                raw_payload_hash=f"profile-ratio-hash-{index}",
+            )
+
+        response = self.client.get(reverse("judge_detail", args=[judge.public_id]))
+
+        self.assertContains(response, "Negatívne posudky")
+        self.assertContains(response, "50 %")
+        self.assertNotContains(response, "Sťažnosti za rok")
+
+    def test_level_three_judge_profile_hides_current_cycle(self):
+        user = get_user_model().objects.create_user("level-three-profile", password="secret")
+        self.client.login(username="level-three-profile", password="secret")
+        judge = JudgeProfile.objects.create(name="Third Level", accreditation_level=3)
+
+        response = self.client.get(reverse("judge_detail", args=[judge.public_id]))
+
+        self.assertNotContains(response, "Aktuálny cyklus")
+
     def test_judge_list_sorting_toggles_expected_columns(self):
         user = get_user_model().objects.create_user("sorting-viewer", password="secret")
         permissions = Permission.objects.filter(
@@ -555,6 +641,14 @@ class DataViewAccessTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Posudky na cieľový stupeň")
 
+    def test_authenticated_user_without_decider_permission_cannot_see_review(self):
+        get_user_model().objects.create_user("review-viewer", password="secret")
+        self.client.login(username="review-viewer", password="secret")
+
+        response = self.client.get(reverse("accreditation_review_list"))
+
+        self.assertEqual(response.status_code, 403)
+
     def test_rejecting_proposal_requires_comment_and_shows_rejection_on_profile(self):
         decider = get_user_model().objects.create_user("reject-decider", password="secret")
         permission = Permission.objects.get(
@@ -587,6 +681,10 @@ class DataViewAccessTests(TestCase):
         self.assertEqual(proposal.status, AccreditationProposal.STATUS_REJECTED)
         self.assertEqual(proposal.decided_by, decider)
         self.assertEqual(proposal.decision_note, "Chýba tretí pozitívny posudok.")
+        review_case = AccreditationReviewCase.objects.get(source_proposal=proposal)
+        self.assertEqual(review_case.kind, AccreditationReviewCase.KIND_REJECTED_INCREASE)
+        self.assertEqual(review_case.status, AccreditationReviewCase.STATUS_OPEN)
+        self.assertEqual(review_case.target_level, proposal.target_level)
 
         response = self.client.get(
             reverse(
@@ -595,6 +693,224 @@ class DataViewAccessTests(TestCase):
             )
         )
         self.assertContains(response, "Chýba tretí pozitívny posudok.")
+
+    def test_profile_suspend_opens_review_case_without_suspending_judge(self):
+        user = get_user_model().objects.create_user("suspend-review", password="secret")
+        permissions = Permission.objects.filter(
+            content_type__app_label="registry",
+            codename__in=["manage_accreditation", "decide_accreditationproposal"],
+        )
+        user.user_permissions.set(permissions)
+        self.client.login(username="suspend-review", password="secret")
+        judge = self.feedback.judge_profile
+
+        response = self.client.post(
+            reverse("judge_suspend_accreditation", args=[judge.public_id]),
+            {"note": "Treba posúdiť po sťažnostiach."},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        judge.refresh_from_db()
+        self.assertEqual(judge.accreditation_status, JudgeProfile.ACCREDITATION_ACTIVE)
+        review_case = AccreditationReviewCase.objects.get(judge_profile=judge)
+        self.assertEqual(review_case.kind, AccreditationReviewCase.KIND_SUSPENSION_REVIEW)
+        self.assertEqual(review_case.status, AccreditationReviewCase.STATUS_OPEN)
+        self.assertEqual(response["Location"], reverse("accreditation_review_detail", args=[review_case.id]))
+
+    def test_complaint_threshold_opens_single_suspension_review_case(self):
+        user = get_user_model().objects.create_user("complaint-review", password="secret")
+        permission = Permission.objects.get(
+            content_type__app_label="registry",
+            codename="add_complaint",
+        )
+        user.user_permissions.add(permission)
+        self.client.login(username="complaint-review", password="secret")
+        judge = self.feedback.judge_profile
+        url = reverse("judge_add_complaint", args=[judge.public_id])
+        today = timezone.now().date()
+
+        self.client.post(
+            url,
+            {
+                "club": "Klub A",
+                "complaint_date": today.isoformat(),
+                "description": "Prvá sťažnosť",
+                "status": "open",
+            },
+        )
+        self.client.post(
+            url,
+            {
+                "club": "Klub B",
+                "complaint_date": today.isoformat(),
+                "description": "Druhá sťažnosť",
+                "status": "open",
+            },
+        )
+        self.client.post(
+            url,
+            {
+                "club": "Klub C",
+                "complaint_date": today.isoformat(),
+                "description": "Tretia sťažnosť",
+                "status": "open",
+            },
+        )
+
+        self.assertEqual(
+            AccreditationReviewCase.objects.filter(
+                judge_profile=judge,
+                kind=AccreditationReviewCase.KIND_SUSPENSION_REVIEW,
+                status=AccreditationReviewCase.STATUS_OPEN,
+            ).count(),
+            1,
+        )
+
+    def test_review_detail_counts_only_new_non_ignored_assessments(self):
+        decider = get_user_model().objects.create_user("review-counts", password="secret")
+        permission = Permission.objects.get(
+            content_type__app_label="registry",
+            codename="decide_accreditationproposal",
+        )
+        decider.user_permissions.add(permission)
+        self.client.login(username="review-counts", password="secret")
+        judge = self.feedback.judge_profile
+        assessor = JudgeProfile.objects.create(name="Review Assessor")
+        tournament = Tournament.objects.get()
+        opened_at = timezone.now()
+        review_case = AccreditationReviewCase.objects.create(
+            judge_profile=judge,
+            kind=AccreditationReviewCase.KIND_REJECTED_INCREASE,
+            target_level=1,
+            opened_at=opened_at,
+        )
+        for index, (created_at, ignored) in enumerate(
+            [
+                (opened_at - timedelta(days=1), False),
+                (opened_at + timedelta(minutes=1), False),
+                (opened_at + timedelta(minutes=2), True),
+            ],
+            start=1,
+        ):
+            Feedback.objects.create(
+                source_system="manual",
+                source_feedback_id=f"review-count-{index}",
+                idempotency_key=f"manual:review-count:{index}",
+                judge_profile=judge,
+                source_judge_profile=assessor,
+                tournament=tournament,
+                source_type=Feedback.SOURCE_ADJUDICATOR,
+                adjudicator_assessment=Feedback.ASSESSMENT_POSITIVE,
+                assessment_target_level=1,
+                source_created_at=created_at,
+                ignored=ignored,
+                confirmed=True,
+                confirmed_at=created_at,
+                raw_payload_hash=f"review-count-hash-{index}",
+            )
+
+        response = self.client.get(reverse("accreditation_review_detail", args=[review_case.id]))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "1/2 čaká")
+        self.assertContains(response, "Chýbajú dva nové posudky")
+        self.assertContains(response, "Ignorované")
+
+    def test_review_reject_requires_comment(self):
+        decider = get_user_model().objects.create_user("review-reject", password="secret")
+        permission = Permission.objects.get(
+            content_type__app_label="registry",
+            codename="decide_accreditationproposal",
+        )
+        decider.user_permissions.add(permission)
+        self.client.login(username="review-reject", password="secret")
+        review_case = AccreditationReviewCase.objects.create(
+            judge_profile=self.feedback.judge_profile,
+            kind=AccreditationReviewCase.KIND_REJECTED_INCREASE,
+            target_level=1,
+        )
+
+        self.client.post(
+            reverse("accreditation_review_reject_increase", args=[review_case.id]),
+            {"decision_note": ""},
+        )
+        review_case.refresh_from_db()
+        self.assertEqual(review_case.status, AccreditationReviewCase.STATUS_OPEN)
+
+        self.client.post(
+            reverse("accreditation_review_reject_increase", args=[review_case.id]),
+            {"decision_note": "Stále chýbajú nové posudky."},
+        )
+
+        review_case.refresh_from_db()
+        self.assertEqual(review_case.status, AccreditationReviewCase.STATUS_INCREASE_REJECTED)
+        self.assertEqual(review_case.decision_note, "Stále chýbajú nové posudky.")
+
+    def test_review_approve_increase_and_suspend_actions_close_case(self):
+        decider = get_user_model().objects.create_user("review-actions", password="secret")
+        permission = Permission.objects.get(
+            content_type__app_label="registry",
+            codename="decide_accreditationproposal",
+        )
+        decider.user_permissions.add(permission)
+        self.client.login(username="review-actions", password="secret")
+        increase_case = AccreditationReviewCase.objects.create(
+            judge_profile=self.feedback.judge_profile,
+            kind=AccreditationReviewCase.KIND_REJECTED_INCREASE,
+            target_level=1,
+        )
+
+        self.client.post(
+            reverse("accreditation_review_approve_increase", args=[increase_case.id]),
+            {"decision_note": "Schválené po review."},
+        )
+        increase_case.refresh_from_db()
+        self.feedback.judge_profile.refresh_from_db()
+        self.assertEqual(increase_case.status, AccreditationReviewCase.STATUS_INCREASE_APPROVED)
+        self.assertEqual(self.feedback.judge_profile.accreditation_level, 1)
+
+        suspend_case = AccreditationReviewCase.objects.create(
+            judge_profile=self.feedback.judge_profile,
+            kind=AccreditationReviewCase.KIND_SUSPENSION_REVIEW,
+            target_level=1,
+        )
+        self.client.post(
+            reverse("accreditation_review_suspend", args=[suspend_case.id]),
+            {"decision_note": "Pozastavené po review."},
+        )
+
+        suspend_case.refresh_from_db()
+        self.feedback.judge_profile.refresh_from_db()
+        self.assertEqual(suspend_case.status, AccreditationReviewCase.STATUS_SUSPENDED)
+        self.assertEqual(
+            self.feedback.judge_profile.accreditation_status,
+            JudgeProfile.ACCREDITATION_SUSPENDED,
+        )
+
+    def test_review_cancel_closes_suspension_case_without_status_change(self):
+        decider = get_user_model().objects.create_user("review-cancel", password="secret")
+        permission = Permission.objects.get(
+            content_type__app_label="registry",
+            codename="decide_accreditationproposal",
+        )
+        decider.user_permissions.add(permission)
+        self.client.login(username="review-cancel", password="secret")
+        judge = self.feedback.judge_profile
+        review_case = AccreditationReviewCase.objects.create(
+            judge_profile=judge,
+            kind=AccreditationReviewCase.KIND_SUSPENSION_REVIEW,
+            target_level=judge.accreditation_level,
+        )
+
+        self.client.post(
+            reverse("accreditation_review_cancel", args=[review_case.id]),
+            {"decision_note": "Nie je dôvod pokračovať."},
+        )
+
+        review_case.refresh_from_db()
+        judge.refresh_from_db()
+        self.assertEqual(review_case.status, AccreditationReviewCase.STATUS_CANCELLED)
+        self.assertEqual(judge.accreditation_status, JudgeProfile.ACCREDITATION_ACTIVE)
 
     def test_rejected_judge_can_be_proposed_again_and_approval_hides_old_rejections(self):
         proposer = get_user_model().objects.create_user("second-proposer", password="secret")

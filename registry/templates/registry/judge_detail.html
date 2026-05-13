@@ -4,7 +4,7 @@
 {% block title %}{{ judge.name }} | SDA Judges{% endblock %}
 
 {% block content %}
-<section class="page-header">
+<section class="page-header profile-page-header">
   <div>
     <h1>{{ judge.name }}</h1>
     <p>
@@ -37,14 +37,87 @@
   </div>
 </section>
 
-<section class="profile-grid">
+<section class="mobile-profile-dashboard" aria-label="Prehľad rozhodcu">
+  <div class="mobile-profile-card">
+    <div class="mobile-profile-main">
+      <div>
+        <h1>{{ judge.name }}</h1>
+        <p>{{ judge.primary_email|default:"Bez primárneho emailu" }}</p>
+      </div>
+      <div class="mobile-profile-badges">
+        <span class="status status-info">{{ judge.get_accreditation_level_display }}</span>
+        {% if judge.accreditation_status == "suspended" %}
+          <span class="status status-failed">Pozastavená</span>
+        {% else %}
+          <span class="status status-imported">Aktívna</span>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if judge.accreditation_level < 3 %}
+      <div class="mobile-profile-cycle">
+        <span>Cyklus</span>
+        <strong>{{ cycle.start_level|accreditation_level_label }} → {{ cycle.target_level|accreditation_level_label }}</strong>
+      </div>
+    {% endif %}
+
+    <div class="mobile-profile-stats">
+      <div>
+        <span>Pozitívne</span>
+        <strong>{{ summary.positive_count }}</strong>
+      </div>
+      <div>
+        <span>Posudzovatelia</span>
+        <strong>{{ summary.assessor_count }}</strong>
+      </div>
+      <div>
+        <span>Pomer</span>
+        <strong>{{ summary.ratio|percent }}</strong>
+      </div>
+      <div>
+        <span>Negatívne</span>
+        <strong>{{ summary.negative_count }}</strong>
+      </div>
+    </div>
+
+    <div class="mobile-profile-state">
+      {% if summary.must_recommend %}
+        <span class="status status-imported">Treba navrhnúť zvýšenie</span>
+      {% elif summary.can_recommend %}
+        <span class="status status-received">Možno navrhnúť zvýšenie</span>
+      {% else %}
+        <span class="status status-replayed">Zatiaľ nespĺňa pravidlá</span>
+      {% endif %}
+      {% if summary.complaint_must_review %}
+        <span class="status status-failed">Povinné posúdenie</span>
+      {% elif summary.complaint_should_review %}
+        <span class="status status-replayed">Možné posúdenie</span>
+      {% endif %}
+    </div>
+
+    <details class="mobile-profile-details">
+      <summary>Detaily profilu</summary>
+      <dl class="details">
+        <dt>Ďalšie emaily</dt><dd>{{ judge.additional_emails|compact_json|default:"–" }}</dd>
+        <dt>Stav profilu</dt><dd>{% if judge.active %}Aktívny{% else %}Neaktívny{% endif %}</dd>
+        {% if judge.external_id %}<dt>Externé ID</dt><dd class="mono">{{ judge.external_id }}</dd>{% endif %}
+        <dt>Interné ID</dt><dd class="mono">{{ judge.public_id }}</dd>
+        <dt>Poznámky</dt><dd>{{ judge.notes|linebreaksbr|default:"–" }}</dd>
+      </dl>
+    </details>
+  </div>
+</section>
+
+<section class="profile-grid profile-overview-grid">
   <div class="panel">
     <h2>Profil</h2>
     <dl class="details">
       <dt>Primárny email</dt><dd>{{ judge.primary_email|default:"–" }}</dd>
       <dt>Ďalšie emaily</dt><dd>{{ judge.additional_emails|compact_json|default:"–" }}</dd>
       <dt>Akreditácia</dt><dd>{{ judge.get_accreditation_level_display }} · {{ judge.get_accreditation_status_display }}</dd>
-      <dt>Aktuálny cyklus</dt><dd>{{ cycle.start_level|accreditation_level_label }} → {{ cycle.target_level|accreditation_level_label }}</dd>
+      {% if judge.accreditation_level < 3 %}
+        <dt>Aktuálny cyklus</dt><dd>{{ cycle.start_level|accreditation_level_label }} → {{ cycle.target_level|accreditation_level_label }}</dd>
+      {% endif %}
       <dt>Stav profilu</dt><dd>{% if judge.active %}Aktívny{% else %}Neaktívny{% endif %}</dd>
       <dt>Interné ID</dt><dd class="mono">{{ judge.public_id }}</dd>
       <dt>Poznámky</dt><dd>{{ judge.notes|linebreaksbr|default:"–" }}</dd>
@@ -55,8 +128,9 @@
     <h2>Akreditačný stav</h2>
     <dl class="details">
       <dt>Pozitívne posudky</dt><dd>{{ summary.positive_count }}</dd>
+      <dt>Negatívne posudky</dt><dd>{{ summary.negative_count }}</dd>
       <dt>Rôzni posudzovatelia</dt><dd>{{ summary.assessor_count }}</dd>
-      <dt>Pomer pozitívnych</dt><dd>{{ summary.ratio|floatformat:2 }}</dd>
+      <dt>Pomer pozitívnych</dt><dd>{{ summary.ratio|percent }}</dd>
       <dt>Odporúčanie</dt>
       <dd>
         {% if summary.must_recommend %}
@@ -67,89 +141,135 @@
           <span class="status status-replayed">Zatiaľ nespĺňa pravidlá</span>
         {% endif %}
       </dd>
-      <dt>Sťažnosti za rok</dt>
-      <dd>
-        {{ summary.complaint_count }} z {{ summary.complaint_club_count }} klubov
-        {% if summary.complaint_must_review %}
-          <span class="status status-failed">Povinné posúdenie</span>
-        {% elif summary.complaint_should_review %}
-          <span class="status status-replayed">Možné posúdenie</span>
-        {% endif %}
-      </dd>
     </dl>
   </div>
 </section>
 
 <section class="profile-workspace">
-  <aside class="category-rail" aria-label="Kategórie profilu">
-    <div class="rail-header">
-      <h2>Kategórie</h2>
-      <p class="muted">Sekcie profilu sa načítajú vedľa bez zmeny URL.</p>
-    </div>
-
-    <div class="rail-group">
-      <h3>Posudky o rozhodcovi</h3>
-      <div class="rail-links">
-        <a class="category-link" href="{% url 'judge_detail_section' judge.public_id 'received-current' %}" data-section-url="{% url 'judge_detail_section' judge.public_id 'received-current' %}" data-section="received-current">
-          <span>Aktuálne</span>
-          <strong>{{ current_assessments|length }}</strong>
-        </a>
-        <a class="category-link" href="{% url 'judge_detail_section' judge.public_id 'received-expired' %}" data-section-url="{% url 'judge_detail_section' judge.public_id 'received-expired' %}" data-section="received-expired">
+  <nav class="mobile-section-switcher" aria-label="Sekcie profilu">
+    <a class="mobile-section-link" href="{% url 'judge_detail_section' judge.public_id 'received-current' %}" data-section-url="{% url 'judge_detail_section' judge.public_id 'received-current' %}" data-section="received-current">
+      <span>Aktuálne</span>
+      <strong>{{ current_assessments|length }}</strong>
+    </a>
+    <a class="mobile-section-link" href="{% url 'judge_detail_section' judge.public_id 'received-all' %}" data-section-url="{% url 'judge_detail_section' judge.public_id 'received-all' %}" data-section="received-all">
+      <span>Všetky</span>
+      <strong>{{ all_assessments|length }}</strong>
+    </a>
+    <a class="mobile-section-link" href="{% url 'judge_detail_section' judge.public_id 'team' %}" data-section-url="{% url 'judge_detail_section' judge.public_id 'team' %}" data-section="team">
+      <span>Feedbacky</span>
+      <strong>{{ team_feedbacks|length }}</strong>
+    </a>
+    <a class="mobile-section-link" href="{% url 'judge_detail_section' judge.public_id 'given' %}" data-section-url="{% url 'judge_detail_section' judge.public_id 'given' %}" data-section="given">
+      <span>Dal</span>
+      <strong>{{ given_assessments|length }}</strong>
+    </a>
+    <details class="mobile-section-more">
+      <summary>Viac</summary>
+      <div class="mobile-section-more-list">
+        <a class="mobile-section-link" href="{% url 'judge_detail_section' judge.public_id 'received-expired' %}" data-section-url="{% url 'judge_detail_section' judge.public_id 'received-expired' %}" data-section="received-expired">
           <span>Expirované</span>
           <strong>{{ expired_assessments|length }}</strong>
         </a>
-        <a class="category-link" href="{% url 'judge_detail_section' judge.public_id 'received-archived' %}" data-section-url="{% url 'judge_detail_section' judge.public_id 'received-archived' %}" data-section="received-archived">
+        <a class="mobile-section-link" href="{% url 'judge_detail_section' judge.public_id 'received-archived' %}" data-section-url="{% url 'judge_detail_section' judge.public_id 'received-archived' %}" data-section="received-archived">
           <span>Archivované</span>
           <strong>{{ archived_assessments|length }}</strong>
         </a>
-        <a class="category-link" href="{% url 'judge_detail_section' judge.public_id 'received-all' %}" data-section-url="{% url 'judge_detail_section' judge.public_id 'received-all' %}" data-section="received-all">
-          <span>Všetky</span>
-          <strong>{{ all_assessments|length }}</strong>
+        <a class="mobile-section-link" href="{% url 'judge_detail_section' judge.public_id 'complaints' %}" data-section-url="{% url 'judge_detail_section' judge.public_id 'complaints' %}" data-section="complaints">
+          <span>Sťažnosti</span>
+          <strong>{{ complaints|length }}</strong>
         </a>
-        {% if perms.registry.add_feedback %}
-          <a class="rail-action" href="{% url 'judge_feedback_create' judge.public_id 'adjudicator' %}">Pridať posudok</a>
-        {% endif %}
-      </div>
-    </div>
-
-    <div class="rail-group">
-      <h3>Feedbacky</h3>
-      <div class="rail-links">
-        <a class="category-link" href="{% url 'judge_detail_section' judge.public_id 'team' %}" data-section-url="{% url 'judge_detail_section' judge.public_id 'team' %}" data-section="team">
-          <span>Feedbacky</span>
-          <strong>{{ team_feedbacks|length }}</strong>
+        <a class="mobile-section-link" href="{% url 'judge_detail_section' judge.public_id 'history' %}" data-section-url="{% url 'judge_detail_section' judge.public_id 'history' %}" data-section="history">
+          <span>História</span>
+          <strong>{{ events|length }}</strong>
         </a>
-        {% if perms.registry.add_feedback %}
-          <a class="rail-action" href="{% url 'judge_feedback_create' judge.public_id 'team' %}">Pridať feedback</a>
-        {% endif %}
-        <a class="category-link" href="{% url 'judge_detail_section' judge.public_id 'given' %}" data-section-url="{% url 'judge_detail_section' judge.public_id 'given' %}" data-section="given">
-          <span>Posudky, ktoré dal</span>
-          <strong>{{ given_assessments|length }}</strong>
+        <a class="mobile-section-link" href="{% url 'judge_detail_section' judge.public_id 'actions' %}" data-section-url="{% url 'judge_detail_section' judge.public_id 'actions' %}" data-section="actions">
+          <span>Akcie akreditácie</span>
         </a>
-      </div>
-    </div>
-
-    {% if request.user.is_authenticated %}
-      <div class="rail-group">
-        <h3>Správa</h3>
-        <div class="rail-links">
-          <a class="category-link" href="{% url 'judge_detail_section' judge.public_id 'complaints' %}" data-section-url="{% url 'judge_detail_section' judge.public_id 'complaints' %}" data-section="complaints">
-            <span>Sťažnosti</span>
-            <strong>{{ complaints|length }}</strong>
+        {% if perms.registry.merge_judgeprofile %}
+          <a class="mobile-section-link" href="{% url 'judge_merge' judge.public_id %}">
+            <span>Spojiť profil</span>
           </a>
-          <a class="category-link" href="{% url 'judge_detail_section' judge.public_id 'history' %}" data-section-url="{% url 'judge_detail_section' judge.public_id 'history' %}" data-section="history">
-            <span>História</span>
-            <strong>{{ events|length }}</strong>
+        {% endif %}
+      </div>
+    </details>
+  </nav>
+
+  <aside class="category-rail" aria-label="Kategórie profilu">
+    <details class="category-disclosure" data-mobile-section-menu open>
+      <summary>
+        <span data-mobile-section-summary>Vyber kategóriu</span>
+        <span aria-hidden="true">▾</span>
+      </summary>
+
+      <div class="rail-header">
+        <h2>Kategórie</h2>
+        <p class="muted">Sekcie profilu sa načítajú vedľa bez zmeny URL.</p>
+      </div>
+
+      <div class="rail-group">
+        <h3>Posudky o rozhodcovi</h3>
+        <div class="rail-links">
+          <a class="category-link" href="{% url 'judge_detail_section' judge.public_id 'received-current' %}" data-section-url="{% url 'judge_detail_section' judge.public_id 'received-current' %}" data-section="received-current">
+            <span>Aktuálne</span>
+            <strong>{{ current_assessments|length }}</strong>
+          </a>
+          <a class="category-link" href="{% url 'judge_detail_section' judge.public_id 'received-expired' %}" data-section-url="{% url 'judge_detail_section' judge.public_id 'received-expired' %}" data-section="received-expired">
+            <span>Expirované</span>
+            <strong>{{ expired_assessments|length }}</strong>
+          </a>
+          <a class="category-link" href="{% url 'judge_detail_section' judge.public_id 'received-archived' %}" data-section-url="{% url 'judge_detail_section' judge.public_id 'received-archived' %}" data-section="received-archived">
+            <span>Archivované</span>
+            <strong>{{ archived_assessments|length }}</strong>
+          </a>
+          <a class="category-link" href="{% url 'judge_detail_section' judge.public_id 'received-all' %}" data-section-url="{% url 'judge_detail_section' judge.public_id 'received-all' %}" data-section="received-all">
+            <span>Všetky</span>
+            <strong>{{ all_assessments|length }}</strong>
+          </a>
+          {% if perms.registry.add_feedback %}
+            <a class="rail-action" href="{% url 'judge_feedback_create' judge.public_id 'adjudicator' %}">Pridať posudok</a>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="rail-group">
+        <h3>Feedbacky</h3>
+        <div class="rail-links">
+          <a class="category-link" href="{% url 'judge_detail_section' judge.public_id 'team' %}" data-section-url="{% url 'judge_detail_section' judge.public_id 'team' %}" data-section="team">
+            <span>Feedbacky</span>
+            <strong>{{ team_feedbacks|length }}</strong>
+          </a>
+          {% if perms.registry.add_feedback %}
+            <a class="rail-action" href="{% url 'judge_feedback_create' judge.public_id 'team' %}">Pridať feedback</a>
+          {% endif %}
+          <a class="category-link" href="{% url 'judge_detail_section' judge.public_id 'given' %}" data-section-url="{% url 'judge_detail_section' judge.public_id 'given' %}" data-section="given">
+            <span>Posudky, ktoré dal</span>
+            <strong>{{ given_assessments|length }}</strong>
           </a>
         </div>
       </div>
-    {% endif %}
+
+      {% if request.user.is_authenticated %}
+        <div class="rail-group">
+          <h3>Správa</h3>
+          <div class="rail-links">
+            <a class="category-link" href="{% url 'judge_detail_section' judge.public_id 'complaints' %}" data-section-url="{% url 'judge_detail_section' judge.public_id 'complaints' %}" data-section="complaints">
+              <span>Sťažnosti</span>
+              <strong>{{ complaints|length }}</strong>
+            </a>
+            <a class="category-link" href="{% url 'judge_detail_section' judge.public_id 'history' %}" data-section-url="{% url 'judge_detail_section' judge.public_id 'history' %}" data-section="history">
+              <span>História</span>
+              <strong>{{ events|length }}</strong>
+            </a>
+          </div>
+        </div>
+      {% endif %}
+    </details>
   </aside>
 
   <section id="profile-dynamic-panel" class="dynamic-panel" data-dynamic-panel aria-live="polite">
     <div class="panel empty-panel">
       <h2>Vyber kategóriu profilu</h2>
-      <p class="muted">Posudky, feedbacky, sťažnosti, história aj akcie sú oddelené, aby landing page ostala čistá.</p>
+      <p class="muted">Zvoľ kategóriu vľavo a zobrazia sa ti príslušné informácie o rozhodcovi.</p>
     </div>
   </section>
 </section>

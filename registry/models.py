@@ -230,6 +230,82 @@ class AccreditationProposal(TimeStampedModel):
             raise ValidationError("Odmietnutie musí mať komentár.")
 
 
+class AccreditationReviewCase(TimeStampedModel):
+    KIND_REJECTED_INCREASE = "rejected_increase"
+    KIND_SUSPENSION_REVIEW = "suspension_review"
+    KIND_CHOICES = [
+        (KIND_REJECTED_INCREASE, "Zamietnuté zvýšenie"),
+        (KIND_SUSPENSION_REVIEW, "Posúdenie pozastavenia"),
+    ]
+
+    STATUS_OPEN = "open"
+    STATUS_INCREASE_APPROVED = "increase_approved"
+    STATUS_INCREASE_REJECTED = "increase_rejected"
+    STATUS_SUSPENDED = "suspended"
+    STATUS_CANCELLED = "cancelled"
+    STATUS_CHOICES = [
+        (STATUS_OPEN, "Otvorené"),
+        (STATUS_INCREASE_APPROVED, "Zvýšenie potvrdené"),
+        (STATUS_INCREASE_REJECTED, "Zvýšenie zamietnuté"),
+        (STATUS_SUSPENDED, "Akreditácia pozastavená"),
+        (STATUS_CANCELLED, "Návrh zrušený"),
+    ]
+
+    judge_profile = models.ForeignKey(
+        JudgeProfile, on_delete=models.CASCADE, related_name="accreditation_review_cases"
+    )
+    kind = models.CharField(max_length=40, choices=KIND_CHOICES)
+    status = models.CharField(max_length=40, choices=STATUS_CHOICES, default=STATUS_OPEN)
+    target_level = models.PositiveSmallIntegerField(
+        choices=JudgeProfile.ACCREDITATION_LEVEL_CHOICES
+    )
+    source_proposal = models.ForeignKey(
+        AccreditationProposal,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="review_cases",
+    )
+    opened_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="accreditation_review_cases_opened",
+    )
+    decided_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="accreditation_review_cases_decided",
+    )
+    opened_at = models.DateTimeField(default=timezone.now)
+    decided_at = models.DateTimeField(null=True, blank=True)
+    opening_note = models.TextField(blank=True)
+    decision_note = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["-opened_at", "-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["judge_profile", "kind", "target_level"],
+                condition=Q(status="open"),
+                name="unique_open_accreditation_review_case",
+            )
+        ]
+        indexes = [
+            models.Index(fields=["status", "kind", "opened_at"]),
+            models.Index(fields=["judge_profile", "status"]),
+        ]
+
+    def __str__(self):
+        return (
+            f"{self.judge_profile} / {self.get_kind_display()} / "
+            f"{accreditation_level_label(self.target_level)}"
+        )
+
+
 class AssessorAuthorization(TimeStampedModel):
     TARGET_LEVEL_CHOICES = [
         (1, "1. Stupeň"),

@@ -40,7 +40,7 @@
       <dt>Negatívne</dt><dd>{{ negative_count }}</dd>
       <dt>Neutrálne</dt><dd>{{ neutral_count }}</dd>
       <dt>Rôzni posudzovatelia</dt><dd>{{ assessor_count }}</dd>
-      <dt>Pomer pozitívnych</dt><dd>{{ positive_ratio|floatformat:2 }}</dd>
+      <dt>Pomer pozitívnych</dt><dd>{{ positive_ratio|percent }}</dd>
     </dl>
   </div>
 </section>
@@ -98,9 +98,9 @@
     <tbody>
       {% for rejection in previous_rejections %}
         <tr>
-          <td>{{ rejection.decided_at|date:"Y-m-d H:i" }}</td>
-          <td>{{ rejection.decided_by|default:"–" }}</td>
-          <td>{{ rejection.decision_note|linebreaksbr }}</td>
+          <td data-label="Dátum">{{ rejection.decided_at|date:"Y-m-d H:i" }}</td>
+          <td data-label="Rozhodol">{{ rejection.decided_by|default:"–" }}</td>
+          <td data-label="Komentár">{{ rejection.decision_note|linebreaksbr }}</td>
         </tr>
       {% empty %}
         <tr><td colspan="3" class="muted">Bez predchádzajúcich viditeľných odmietnutí.</td></tr>

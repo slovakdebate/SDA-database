@@ -14,6 +14,7 @@ from .models import (
     AccreditationCycle,
     AccreditationEvent,
     AccreditationProposal,
+    AccreditationReviewCase,
     AssessorAuthorization,
     Complaint,
     Feedback,
@@ -1033,6 +1034,186 @@ def set_accreditation_status(judge, status, user=None, note=""):
     )
 
 
+def open_accreditation_review_case(
+    judge,
+    kind,
+    target_level,
+    user=None,
+    note="",
+    source_proposal=None,
+):
+    review_case, created = AccreditationReviewCase.objects.get_or_create(
+        judge_profile=judge,
+        kind=kind,
+        target_level=target_level,
+        status=AccreditationReviewCase.STATUS_OPEN,
+        defaults={
+            "source_proposal": source_proposal,
+            "opened_by": user,
+            "opening_note": note,
+        },
+    )
+    changed_fields = []
+    if source_proposal and review_case.source_proposal_id is None:
+        review_case.source_proposal = source_proposal
+        changed_fields.append("source_proposal")
+    if note and not review_case.opening_note:
+        review_case.opening_note = note
+        changed_fields.append("opening_note")
+    if changed_fields:
+        review_case.save(update_fields=[*changed_fields, "updated_at"])
+    return review_case, created
+
+
+def relevant_review_assessments(review_case):
+    opened_at = review_case.opened_at
+    return (
+        review_case.judge_profile.feedbacks.select_related(
+            "tournament", "source_judge_profile", "assessment_cycle"
+        )
+        .prefetch_related("answers")
+        .filter(
+            source_type=Feedback.SOURCE_ADJUDICATOR,
+            assessment_target_level=review_case.target_level,
+        )
+        .filter(
+            Q(source_created_at__gte=opened_at)
+            | Q(source_created_at__isnull=True, created_at__gte=opened_at)
+        )
+    )
+
+
+def review_case_assessment_counts(review_case):
+    assessments = relevant_review_assessments(review_case)
+    included = assessments.filter(ignored=False)
+    return {
+        "total": included.count(),
+        "positive": included.filter(
+            adjudicator_assessment=Feedback.ASSESSMENT_POSITIVE
+        ).count(),
+        "neutral": included.filter(
+            adjudicator_assessment=Feedback.ASSESSMENT_NEUTRAL
+        ).count(),
+        "negative": included.filter(
+            adjudicator_assessment=Feedback.ASSESSMENT_NEGATIVE
+        ).count(),
+        "remaining": max(0, 2 - included.count()),
+    }
+
+
+def close_review_case(review_case, status, user=None, note=""):
+    review_case = (
+        AccreditationReviewCase.objects.select_for_update()
+        .select_related("judge_profile")
+        .get(pk=review_case.pk)
+    )
+    if review_case.status != AccreditationReviewCase.STATUS_OPEN:
+        raise ValueError("Review case už nie je otvorený.")
+    review_case.status = status
+    review_case.decided_by = user
+    review_case.decided_at = timezone.now()
+    review_case.decision_note = note
+    review_case.save(
+        update_fields=[
+            "status",
+            "decided_by",
+            "decided_at",
+            "decision_note",
+            "updated_at",
+        ]
+    )
+    return review_case
+
+
+@transaction.atomic
+def approve_increase_review_case(review_case, user=None, note=""):
+    review_case = (
+        AccreditationReviewCase.objects.select_for_update()
+        .select_related("judge_profile")
+        .get(pk=review_case.pk)
+    )
+    if review_case.kind != AccreditationReviewCase.KIND_REJECTED_INCREASE:
+        raise ValueError("Tento review case nie je návrh na zvýšenie.")
+    if review_case.status != AccreditationReviewCase.STATUS_OPEN:
+        raise ValueError("Review case už nie je otvorený.")
+    judge = JudgeProfile.objects.select_for_update().get(pk=review_case.judge_profile_id)
+    if judge.next_accreditation_level != review_case.target_level:
+        raise ValueError("Cieľ review už nezodpovedá aktuálnemu stupňu rozhodcu.")
+    increase_accreditation(judge, user=user, note=note or review_case.opening_note)
+    AccreditationProposal.objects.filter(
+        judge_profile_id=review_case.judge_profile_id,
+        target_level=review_case.target_level,
+        status=AccreditationProposal.STATUS_REJECTED,
+        hidden_after_approval=False,
+    ).update(hidden_after_approval=True, updated_at=timezone.now())
+    return close_review_case(
+        review_case,
+        AccreditationReviewCase.STATUS_INCREASE_APPROVED,
+        user=user,
+        note=note,
+    )
+
+
+@transaction.atomic
+def reject_increase_review_case(review_case, user=None, note=""):
+    note = (note or "").strip()
+    if not note:
+        raise ValueError("Zamietnutie musí mať komentár.")
+    if review_case.kind != AccreditationReviewCase.KIND_REJECTED_INCREASE:
+        raise ValueError("Tento review case nie je návrh na zvýšenie.")
+    return close_review_case(
+        review_case,
+        AccreditationReviewCase.STATUS_INCREASE_REJECTED,
+        user=user,
+        note=note,
+    )
+
+
+@transaction.atomic
+def suspend_review_case(review_case, user=None, note=""):
+    if review_case.kind != AccreditationReviewCase.KIND_SUSPENSION_REVIEW:
+        raise ValueError("Tento review case nie je návrh na pozastavenie.")
+    if review_case.status != AccreditationReviewCase.STATUS_OPEN:
+        raise ValueError("Review case už nie je otvorený.")
+    set_accreditation_status(
+        review_case.judge_profile,
+        JudgeProfile.ACCREDITATION_SUSPENDED,
+        user=user,
+        note=note or review_case.opening_note,
+    )
+    return close_review_case(
+        review_case,
+        AccreditationReviewCase.STATUS_SUSPENDED,
+        user=user,
+        note=note,
+    )
+
+
+@transaction.atomic
+def cancel_review_case(review_case, user=None, note=""):
+    if review_case.kind != AccreditationReviewCase.KIND_SUSPENSION_REVIEW:
+        raise ValueError("Zrušiť sa dá iba návrh na pozastavenie.")
+    return close_review_case(
+        review_case,
+        AccreditationReviewCase.STATUS_CANCELLED,
+        user=user,
+        note=note,
+    )
+
+
+def maybe_open_suspension_review_case(judge, user=None, note=""):
+    summary = accreditation_summary(judge)
+    if not (summary["complaint_should_review"] or summary["complaint_must_review"]):
+        return None, False
+    return open_accreditation_review_case(
+        judge,
+        AccreditationReviewCase.KIND_SUSPENSION_REVIEW,
+        judge.accreditation_level,
+        user=user,
+        note=note or "Automaticky otvorené po sťažnostiach.",
+    )
+
+
 @transaction.atomic
 def propose_accreditation_increase(judge, user=None, note=""):
     judge = JudgeProfile.objects.select_for_update().get(pk=judge.pk)
@@ -1110,5 +1291,13 @@ def reject_accreditation_proposal(proposal, user=None, note=""):
             "decision_note",
             "updated_at",
         ]
+    )
+    open_accreditation_review_case(
+        proposal.judge_profile,
+        AccreditationReviewCase.KIND_REJECTED_INCREASE,
+        proposal.target_level,
+        user=user,
+        note=note,
+        source_proposal=proposal,
     )
     return proposal

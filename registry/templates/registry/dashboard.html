@@ -1,4 +1,5 @@
 {% extends "registry/base.html" %}
+{% load registry_extras %}
 
 {% block title %}Dashboard | SDA Judges{% endblock %}
 
@@ -23,10 +24,11 @@
       <tbody>
         {% for row in by_season %}
           <tr>
-            <td>{{ row.tournament__season|default:"Nezaradené" }}</td>
-            <td>{{ row.adjudicator_count }}</td>
-            <td>{{ row.team_count }}</td>
-            <td>
+            <td data-label="Sezóna">{{ row.tournament__season|default:"Nezaradené" }}</td>
+            <td data-label="Posudky">{{ row.adjudicator_count }}</td>
+            <td data-label="Feedbacky">{{ row.team_count }}</td>
+            <td data-label="Pomer">
+              <strong>{% positive_ratio_percent row.positive_count row.negative_count %}</strong>
               <span class="assessment assessment-positive">+{{ row.positive_count }}</span>
               <span class="assessment assessment-negative">-{{ row.negative_count }}</span>
             </td>
@@ -51,9 +53,9 @@
         <tbody>
           {% for event in recent_imports %}
             <tr>
-              <td><span class="status status-{{ event.status }}">{{ event.get_status_display }}</span></td>
-              <td class="mono">{{ event.idempotency_key }}</td>
-              <td>{{ event.updated_at|date:"Y-m-d H:i" }}</td>
+              <td data-label="Status"><span class="status status-{{ event.status }}">{{ event.get_status_display }}</span></td>
+              <td class="mono" data-label="Idempotency key">{{ event.idempotency_key }}</td>
+              <td data-label="Čas">{{ event.updated_at|date:"Y-m-d H:i" }}</td>
             </tr>
           {% empty %}
             <tr><td colspan="3" class="muted">Zatiaľ žiadne importy.</td></tr>
@@ -76,18 +78,18 @@
     <tbody>
       {% for feedback in recent_feedback %}
         <tr>
-          <td><a href="{% url 'judge_detail' feedback.judge_profile.public_id %}">{{ feedback.judge_profile.name }}</a></td>
-          <td>{{ feedback.tournament }}</td>
-          <td>{{ feedback.get_source_type_display }}</td>
-          <td>
+          <td data-label="Rozhodca"><a href="{% url 'judge_detail' feedback.judge_profile.public_id %}">{{ feedback.judge_profile.name }}</a></td>
+          <td data-label="Turnaj">{{ feedback.tournament }}</td>
+          <td data-label="Typ">{{ feedback.get_source_type_display }}</td>
+          <td data-label="Zdroj">
             {% if feedback.source_judge_profile %}
               <a href="{% url 'judge_detail' feedback.source_judge_profile.public_id %}">{{ feedback.source_judge_profile.name }}</a>
             {% else %}
               {{ feedback.source_display_name|default:"–" }}
             {% endif %}
           </td>
-          <td>{% if feedback.adjudicator_assessment %}<span class="assessment assessment-{{ feedback.adjudicator_assessment }}">{{ feedback.get_adjudicator_assessment_display }}</span>{% else %}–{% endif %}</td>
-          <td>{% if feedback.ignored %}<span class="status status-failed">Ignorované</span>{% else %}<span class="status status-imported">Zaradené</span>{% endif %}</td>
+          <td data-label="Posudok">{% if feedback.adjudicator_assessment %}<span class="assessment assessment-{{ feedback.adjudicator_assessment }}">{{ feedback.get_adjudicator_assessment_display }}</span>{% else %}–{% endif %}</td>
+          <td data-label="Stav">{% if feedback.ignored %}<span class="status status-failed">Ignorované</span>{% else %}<span class="status status-imported">Zaradené</span>{% endif %}</td>
         </tr>
       {% empty %}
         <tr><td colspan="6" class="muted">Zatiaľ žiadne záznamy.</td></tr>

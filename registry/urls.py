@@ -19,6 +19,36 @@ urlpatterns = [
         name="accreditation_proposal_list",
     ),
     path(
+        "accreditation/reviews/",
+        views.accreditation_review_list,
+        name="accreditation_review_list",
+    ),
+    path(
+        "accreditation/reviews/<int:review_id>/",
+        views.accreditation_review_detail,
+        name="accreditation_review_detail",
+    ),
+    path(
+        "accreditation/reviews/<int:review_id>/approve-increase/",
+        views.accreditation_review_approve_increase,
+        name="accreditation_review_approve_increase",
+    ),
+    path(
+        "accreditation/reviews/<int:review_id>/reject-increase/",
+        views.accreditation_review_reject_increase,
+        name="accreditation_review_reject_increase",
+    ),
+    path(
+        "accreditation/reviews/<int:review_id>/suspend/",
+        views.accreditation_review_suspend,
+        name="accreditation_review_suspend",
+    ),
+    path(
+        "accreditation/reviews/<int:review_id>/cancel/",
+        views.accreditation_review_cancel,
+        name="accreditation_review_cancel",
+    ),
+    path(
         "accreditation/<int:proposal_id>/",
         views.accreditation_proposal_detail,
         name="accreditation_proposal_detail",

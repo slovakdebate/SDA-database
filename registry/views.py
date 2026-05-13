@@ -1,6 +1,7 @@
 import json
 import uuid
 from base64 import b64encode
+from datetime import timedelta
 from io import BytesIO
 
 from django.conf import settings
@@ -31,6 +32,7 @@ from .forms import (
 from .middleware import TWO_FACTOR_SESSION_KEY
 from .models import (
     AccreditationProposal,
+    AccreditationReviewCase,
     AssessorAuthorization,
     Complaint,
     Feedback,
@@ -44,20 +46,28 @@ from .services import (
     PayloadConflictError,
     PayloadValidationError,
     accreditation_summary,
+    approve_increase_review_case,
     approve_accreditation_proposal,
     build_assessment_metadata,
+    cancel_review_case,
     decrease_accreditation,
     feedback_counting_status,
     get_or_create_current_cycle,
     increase_accreditation,
     import_feedback_payload,
+    maybe_open_suspension_review_case,
     merge_judge_profiles,
+    open_accreditation_review_case,
     payload_hash,
     propose_accreditation_increase,
     record_failed_import,
+    reject_increase_review_case,
     reject_accreditation_proposal,
     replace_answers,
+    review_case_assessment_counts,
+    relevant_review_assessments,
     set_accreditation_status,
+    suspend_review_case,
 )
 from .two_factor import generate_totp_secret, otpauth_uri, verify_totp_code
 
@@ -678,7 +688,93 @@ def accreditation_proposal_list(request):
             "page_obj": paginate(request, queryset, 30),
             "query": query,
             "target_level_choices": AssessorAuthorization.TARGET_LEVEL_CHOICES,
+            "open_review_count": AccreditationReviewCase.objects.filter(
+                status=AccreditationReviewCase.STATUS_OPEN
+            ).count(),
         },
+    )
+
+
+def accreditation_review_context(review_case):
+    now = timezone.now()
+    assessments = list(relevant_review_assessments(review_case))
+    decorate_feedback_records(assessments, now)
+    counts = review_case_assessment_counts(review_case)
+    complaints = []
+    if review_case.kind == AccreditationReviewCase.KIND_SUSPENSION_REVIEW:
+        complaints = list(
+            review_case.judge_profile.complaints.exclude(
+                status=Complaint.STATUS_DISMISSED
+            ).filter(
+                complaint_date__gte=review_case.opened_at.date() - timedelta(days=365)
+            )[:100]
+        )
+    return {
+        "review_case": review_case,
+        "judge": review_case.judge_profile,
+        "assessments": assessments,
+        "assessment_counts": counts,
+        "has_required_assessments": counts["total"] >= 2,
+        "complaints": complaints,
+        "decision_form": AccreditationProposalDecisionForm(),
+    }
+
+
+@permission_required("registry.decide_accreditationproposal", raise_exception=True)
+def accreditation_review_list(request):
+    queryset = AccreditationReviewCase.objects.select_related(
+        "judge_profile", "opened_by", "source_proposal"
+    ).filter(status=AccreditationReviewCase.STATUS_OPEN)
+    query = request.GET.get("q", "").strip()
+    kind = request.GET.get("kind", "")
+
+    if query:
+        queryset = queryset.filter(
+            Q(judge_profile__name__icontains=query)
+            | Q(judge_profile__primary_email__icontains=query)
+            | Q(judge_profile__external_id__icontains=query)
+        )
+    valid_kinds = {value for value, _label in AccreditationReviewCase.KIND_CHOICES}
+    if kind in valid_kinds:
+        queryset = queryset.filter(kind=kind)
+
+    page_obj = paginate(request, queryset, 30)
+    rows = []
+    for review_case in page_obj:
+        rows.append(
+            {
+                "case": review_case,
+                "counts": review_case_assessment_counts(review_case),
+            }
+        )
+
+    return render(
+        request,
+        "registry/accreditation_review_list.html",
+        {
+            "page_obj": page_obj,
+            "rows": rows,
+            "query": query,
+            "kind_choices": AccreditationReviewCase.KIND_CHOICES,
+            "proposal_count": AccreditationProposal.objects.filter(
+                status=AccreditationProposal.STATUS_PENDING
+            ).count(),
+        },
+    )
+
+
+@permission_required("registry.decide_accreditationproposal", raise_exception=True)
+def accreditation_review_detail(request, review_id):
+    review_case = get_object_or_404(
+        AccreditationReviewCase.objects.select_related(
+            "judge_profile", "opened_by", "decided_by", "source_proposal"
+        ),
+        pk=review_id,
+    )
+    return render(
+        request,
+        "registry/accreditation_review_detail.html",
+        accreditation_review_context(review_case),
     )
 
 
@@ -731,10 +827,84 @@ def accreditation_proposal_reject(request, proposal_id):
                 proposal, request.user, form.cleaned_data["decision_note"]
             )
             messages.success(request, "Návrh bol odmietnutý.")
+            review_case = proposal.review_cases.filter(
+                kind=AccreditationReviewCase.KIND_REJECTED_INCREASE,
+                status=AccreditationReviewCase.STATUS_OPEN,
+            ).first()
+            if review_case:
+                return redirect("accreditation_review_detail", review_id=review_case.id)
             return redirect("accreditation_proposal_list")
         except ValueError as exc:
             messages.error(request, str(exc))
     return redirect("accreditation_proposal_detail", proposal_id=proposal.id)
+
+
+@permission_required("registry.decide_accreditationproposal", raise_exception=True)
+@require_POST
+def accreditation_review_approve_increase(request, review_id):
+    review_case = get_object_or_404(AccreditationReviewCase, pk=review_id)
+    form = AccreditationProposalDecisionForm(request.POST)
+    if form.is_valid():
+        try:
+            approve_increase_review_case(
+                review_case, request.user, form.cleaned_data["decision_note"]
+            )
+            messages.success(request, "Akreditácia bola zvýšená.")
+            return redirect("accreditation_review_list")
+        except ValueError as exc:
+            messages.error(request, str(exc))
+    return redirect("accreditation_review_detail", review_id=review_case.id)
+
+
+@permission_required("registry.decide_accreditationproposal", raise_exception=True)
+@require_POST
+def accreditation_review_reject_increase(request, review_id):
+    review_case = get_object_or_404(AccreditationReviewCase, pk=review_id)
+    form = AccreditationProposalDecisionForm(request.POST)
+    if form.is_valid():
+        try:
+            reject_increase_review_case(
+                review_case, request.user, form.cleaned_data["decision_note"]
+            )
+            messages.success(request, "Review bol uzavretý bez zvýšenia.")
+            return redirect("accreditation_review_list")
+        except ValueError as exc:
+            messages.error(request, str(exc))
+    return redirect("accreditation_review_detail", review_id=review_case.id)
+
+
+@permission_required("registry.decide_accreditationproposal", raise_exception=True)
+@require_POST
+def accreditation_review_suspend(request, review_id):
+    review_case = get_object_or_404(AccreditationReviewCase, pk=review_id)
+    form = AccreditationProposalDecisionForm(request.POST)
+    if form.is_valid():
+        try:
+            suspend_review_case(
+                review_case, request.user, form.cleaned_data["decision_note"]
+            )
+            messages.success(request, "Akreditácia bola pozastavená.")
+            return redirect("accreditation_review_list")
+        except ValueError as exc:
+            messages.error(request, str(exc))
+    return redirect("accreditation_review_detail", review_id=review_case.id)
+
+
+@permission_required("registry.decide_accreditationproposal", raise_exception=True)
+@require_POST
+def accreditation_review_cancel(request, review_id):
+    review_case = get_object_or_404(AccreditationReviewCase, pk=review_id)
+    form = AccreditationProposalDecisionForm(request.POST)
+    if form.is_valid():
+        try:
+            cancel_review_case(
+                review_case, request.user, form.cleaned_data["decision_note"]
+            )
+            messages.success(request, "Návrh na pozastavenie bol zrušený.")
+            return redirect("accreditation_review_list")
+        except ValueError as exc:
+            messages.error(request, str(exc))
+    return redirect("accreditation_review_detail", review_id=review_case.id)
 
 
 @permission_required("registry.manage_accreditation", raise_exception=True)
@@ -841,6 +1011,25 @@ def assessor_authorization_list(request):
     queryset = JudgeProfile.objects.filter(
         active=True,
         accreditation_status=JudgeProfile.ACCREDITATION_ACTIVE,
+    ).annotate(
+        given_positive_assessment_count=Count(
+            "feedbacks_given",
+            filter=Q(
+                feedbacks_given__ignored=False,
+                feedbacks_given__source_type=Feedback.SOURCE_ADJUDICATOR,
+                feedbacks_given__adjudicator_assessment=Feedback.ASSESSMENT_POSITIVE,
+            ),
+            distinct=True,
+        ),
+        given_negative_assessment_count=Count(
+            "feedbacks_given",
+            filter=Q(
+                feedbacks_given__ignored=False,
+                feedbacks_given__source_type=Feedback.SOURCE_ADJUDICATOR,
+                feedbacks_given__adjudicator_assessment=Feedback.ASSESSMENT_NEGATIVE,
+            ),
+            distinct=True,
+        ),
     ).order_by("name", "primary_email")
     if query:
         queryset = queryset.filter(
@@ -1309,13 +1498,19 @@ def judge_suspend_accreditation(request, public_id):
     judge = get_object_or_404(JudgeProfile, public_id=public_id)
     form = AccreditationActionForm(request.POST)
     if form.is_valid():
-        set_accreditation_status(
+        review_case, created = open_accreditation_review_case(
             judge,
-            JudgeProfile.ACCREDITATION_SUSPENDED,
-            request.user,
-            form.cleaned_data["note"],
+            AccreditationReviewCase.KIND_SUSPENSION_REVIEW,
+            judge.accreditation_level,
+            user=request.user,
+            note=form.cleaned_data["note"],
         )
-        messages.success(request, "Akreditácia bola pozastavená.")
+        if created:
+            messages.success(request, "Návrh na pozastavenie bol otvorený na review.")
+        else:
+            messages.info(request, "Tento návrh na pozastavenie už je v review.")
+        if request.user.has_perm("registry.decide_accreditationproposal"):
+            return redirect("accreditation_review_detail", review_id=review_case.id)
     return redirect("judge_detail", public_id=judge.public_id)
 
 
@@ -1344,7 +1539,18 @@ def judge_add_complaint(request, public_id):
         complaint = form.save(commit=False)
         complaint.judge_profile = judge
         complaint.save()
-        messages.success(request, "Sťažnosť bola uložená.")
+        review_case, created = maybe_open_suspension_review_case(
+            judge,
+            user=request.user,
+            note="Automaticky otvorené po sťažnostiach.",
+        )
+        if created:
+            messages.success(
+                request,
+                "Sťažnosť bola uložená a review pozastavenia bolo otvorené.",
+            )
+        else:
+            messages.success(request, "Sťažnosť bola uložená.")
     else:
         messages.error(request, "Sťažnosť sa nepodarilo uložiť. Skontroluj formulár.")
     return redirect("judge_detail", public_id=judge.public_id)
