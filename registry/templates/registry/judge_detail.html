@@ -67,16 +67,16 @@
         <strong>{{ summary.positive_count }}</strong>
       </div>
       <div>
-        <span>Posudzovatelia</span>
-        <strong>{{ summary.assessor_count }}</strong>
+        <span>Negatívne</span>
+        <strong>{{ summary.negative_count }}</strong>
       </div>
       <div>
         <span>Pomer</span>
         <strong>{{ summary.ratio|percent }}</strong>
       </div>
       <div>
-        <span>Negatívne</span>
-        <strong>{{ summary.negative_count }}</strong>
+        <span>Posudzovatelia</span>
+        <strong>{{ summary.assessor_count }}</strong>
       </div>
     </div>
 
@@ -124,25 +124,27 @@
     </dl>
   </div>
 
-  <div class="panel">
-    <h2>Akreditačný stav</h2>
-    <dl class="details">
-      <dt>Pozitívne posudky</dt><dd>{{ summary.positive_count }}</dd>
-      <dt>Negatívne posudky</dt><dd>{{ summary.negative_count }}</dd>
-      <dt>Rôzni posudzovatelia</dt><dd>{{ summary.assessor_count }}</dd>
-      <dt>Pomer pozitívnych</dt><dd>{{ summary.ratio|percent }}</dd>
-      <dt>Odporúčanie</dt>
-      <dd>
-        {% if summary.must_recommend %}
-          <span class="status status-imported">Treba navrhnúť zvýšenie</span>
-        {% elif summary.can_recommend %}
-          <span class="status status-received">Možno navrhnúť zvýšenie</span>
-        {% else %}
-          <span class="status status-replayed">Zatiaľ nespĺňa pravidlá</span>
-        {% endif %}
-      </dd>
-    </dl>
-  </div>
+  {% if judge.accreditation_level < 3 %}
+    <div class="panel">
+      <h2>Akreditačný stav</h2>
+      <dl class="details">
+        <dt>Pozitívne posudky</dt><dd>{{ summary.positive_count }}</dd>
+        <dt>Negatívne posudky</dt><dd>{{ summary.negative_count }}</dd>
+        <dt>Rôzni posudzovatelia</dt><dd>{{ summary.assessor_count }}</dd>
+        <dt>Pomer pozitívnych</dt><dd>{{ summary.ratio|percent }}</dd>
+        <dt>Odporúčanie</dt>
+        <dd>
+          {% if summary.must_recommend %}
+            <span class="status status-imported">Treba navrhnúť zvýšenie</span>
+          {% elif summary.can_recommend %}
+            <span class="status status-received">Možno navrhnúť zvýšenie</span>
+          {% else %}
+            <span class="status status-replayed">Zatiaľ nespĺňa pravidlá</span>
+          {% endif %}
+        </dd>
+      </dl>
+    </div>
+  {% endif %}
 </section>
 
 <section class="profile-workspace">
