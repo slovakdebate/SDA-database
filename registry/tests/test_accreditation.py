@@ -1,5 +1,6 @@
 import copy
 import json
+from datetime import timedelta
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
@@ -12,8 +13,14 @@ from registry.models import (
     Complaint,
     Feedback,
     JudgeProfile,
+    Tournament,
 )
-from registry.services import accreditation_summary, decrease_accreditation, increase_accreditation
+from registry.services import (
+    accreditation_summary,
+    decrease_accreditation,
+    increase_accreditation,
+    merge_judge_profiles,
+)
 from registry.tests.test_api import sample_payload
 
 
@@ -118,6 +125,60 @@ class AccreditationWorkflowTests(TestCase):
         self.assertEqual(event.action, AccreditationEvent.ACTION_LEVEL_DECREASED)
         self.assertEqual(event.from_level, 2)
         self.assertEqual(event.to_level, 1)
+
+    def test_merge_judge_profiles_moves_feedback_and_current_cycle(self):
+        source = JudgeProfile.objects.create(name="Duplicate Judge")
+        target = JudgeProfile.objects.create(name="Canonical Judge")
+        source_cycle = source.accreditation_cycles.get(ended_at__isnull=True)
+        target_cycle = target.accreditation_cycles.get(ended_at__isnull=True)
+        tournament = Tournament.objects.create(
+            source_system="test",
+            tabbycat_id=1,
+            slug="test",
+            name="Test tournament",
+        )
+        received = Feedback.objects.create(
+            source_system="legacy",
+            source_feedback_id="received",
+            idempotency_key="received",
+            judge_profile=source,
+            tournament=tournament,
+            source_type=Feedback.SOURCE_ADJUDICATOR,
+            adjudicator_assessment=Feedback.ASSESSMENT_POSITIVE,
+            assessment_cycle=source_cycle,
+            assessment_target_level=1,
+            assessment_expires_at=timezone.now() + timedelta(days=30),
+            assessment_counts_toward_accreditation=True,
+            confirmed=True,
+            raw_payload_hash="received",
+        )
+        given = Feedback.objects.create(
+            source_system="legacy",
+            source_feedback_id="given",
+            idempotency_key="given",
+            judge_profile=target,
+            source_judge_profile=source,
+            tournament=tournament,
+            source_type=Feedback.SOURCE_ADJUDICATOR,
+            adjudicator_assessment=Feedback.ASSESSMENT_NEGATIVE,
+            assessment_target_level=1,
+            confirmed=True,
+            raw_payload_hash="given",
+        )
+
+        result = merge_judge_profiles(source, target)
+
+        source.refresh_from_db()
+        received.refresh_from_db()
+        given.refresh_from_db()
+        self.assertFalse(source.active)
+        self.assertEqual(result.moved_received, 1)
+        self.assertEqual(result.moved_given, 1)
+        self.assertEqual(received.judge_profile, target)
+        self.assertEqual(received.assessment_cycle, target_cycle)
+        self.assertEqual(given.source_judge_profile, target)
+        self.assertEqual(source.feedbacks.count(), 0)
+        self.assertEqual(source.feedbacks_given.count(), 0)
 
     def test_higher_accreditation_does_not_authorize_other_targets_automatically(self):
         JudgeProfile.objects.create(

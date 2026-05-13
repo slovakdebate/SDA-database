@@ -3,6 +3,7 @@ from datetime import timezone as datetime_timezone
 from datetime import timedelta
 import hashlib
 import json
+import re
 
 from django.db import transaction
 from django.db.models import Q
@@ -36,6 +37,9 @@ class ImportResult:
     status: str
     feedback: Feedback
     import_event: ImportEvent
+
+
+MERGED_INTO_RE = re.compile(r"Merged into ([0-9a-fA-F-]{36})")
 
 
 SENSITIVE_KEY_PARTS = ("url", "ip_address", "remote_addr", "admin_user")
@@ -239,6 +243,31 @@ def derive_season(created_at):
     return f"{year - 1}/{year}"
 
 
+def resolve_merged_judge_profile(judge, cache=None):
+    if judge is None or judge.active:
+        return judge
+    cache = cache if cache is not None else {}
+    seen = set()
+    current = judge
+    while current is not None and not current.active:
+        if current.pk in seen:
+            return judge
+        seen.add(current.pk)
+        match = MERGED_INTO_RE.search(current.notes or "")
+        if not match:
+            return current
+        public_id = match.group(1)
+        if public_id in cache:
+            next_judge = cache[public_id]
+        else:
+            next_judge = JudgeProfile.objects.filter(public_id=public_id).first()
+            cache[public_id] = next_judge
+        if next_judge is None or next_judge.pk == current.pk:
+            return current
+        current = next_judge
+    return current or judge
+
+
 def find_or_update_judge(target):
     external_id = clean_string(
         target.get("judge_profile_id"), "target.judge_profile_id", 128
@@ -263,6 +292,7 @@ def find_or_update_judge(target):
     else:
         judge = JudgeProfile.objects.create(name=name)
 
+    judge = resolve_merged_judge_profile(judge)
     changed_fields = []
     if name and judge.name != name:
         judge.name = name
@@ -754,6 +784,149 @@ def feedback_counting_status(feedback, at=None):
     if not feedback.assessment_counts_toward_accreditation:
         return False, feedback.assessment_ineligibility_reason or "Neráta sa"
     return True, "Ráta sa"
+
+
+@dataclass
+class JudgeMergeResult:
+    moved_received: int = 0
+    moved_given: int = 0
+    moved_cycles: int = 0
+    moved_events: int = 0
+    moved_complaints: int = 0
+    moved_proposals: int = 0
+    skipped_proposals: int = 0
+    merged_authorizations: int = 0
+
+
+@transaction.atomic
+def merge_judge_profiles(source, target, user=None):
+    if source.pk == target.pk:
+        raise ValueError("Cannot merge a profile into itself.")
+    source = JudgeProfile.objects.select_for_update().get(pk=source.pk)
+    target = JudgeProfile.objects.select_for_update().get(pk=target.pk)
+    now = timezone.now()
+    result = JudgeMergeResult()
+
+    target_cycle = get_or_create_current_cycle(target, started_at=now)
+    source_open_cycles = list(source.accreditation_cycles.filter(ended_at__isnull=True))
+
+    result.moved_received = Feedback.objects.filter(judge_profile=source).update(
+        judge_profile=target
+    )
+    result.moved_given = Feedback.objects.filter(source_judge_profile=source).update(
+        source_judge_profile=target
+    )
+
+    for cycle in source_open_cycles:
+        Feedback.objects.filter(assessment_cycle=cycle, judge_profile=target).update(
+            assessment_cycle=target_cycle
+        )
+        if not cycle.feedbacks.exists() and not cycle.events.exists():
+            cycle.delete()
+        else:
+            cycle.ended_at = now
+            cycle.end_reason = AccreditationCycle.END_MERGED
+            cycle.notes = (
+                cycle.notes
+                + f"\nMerged into {target.public_id} ({target.name}) on "
+                + now.date().isoformat()
+            ).strip()
+            cycle.save(update_fields=["ended_at", "end_reason", "notes", "updated_at"])
+
+    result.moved_cycles = source.accreditation_cycles.filter(
+        ended_at__isnull=False
+    ).update(judge_profile=target)
+    result.moved_events = AccreditationEvent.objects.filter(judge_profile=source).update(
+        judge_profile=target
+    )
+    result.moved_complaints = Complaint.objects.filter(judge_profile=source).update(
+        judge_profile=target
+    )
+
+    for proposal in list(source.accreditation_proposals.all()):
+        conflict = (
+            proposal.status == AccreditationProposal.STATUS_PENDING
+            and AccreditationProposal.objects.filter(
+                judge_profile=target,
+                target_level=proposal.target_level,
+                status=AccreditationProposal.STATUS_PENDING,
+            ).exists()
+        )
+        if conflict:
+            proposal.hidden_after_approval = True
+            proposal.decision_note = (
+                proposal.decision_note
+                + f"\nSkipped during merge into {target.public_id} ({target.name}) "
+                + "because the target profile already has a pending proposal."
+            ).strip()
+            proposal.save(
+                update_fields=[
+                    "hidden_after_approval",
+                    "decision_note",
+                    "updated_at",
+                ]
+            )
+            result.skipped_proposals += 1
+            continue
+        proposal.judge_profile = target
+        proposal.save(update_fields=["judge_profile", "updated_at"])
+        result.moved_proposals += 1
+
+    for authorization in list(source.assessor_authorizations.all()):
+        target_auth = AssessorAuthorization.objects.filter(
+            judge_profile=target,
+            target_level=authorization.target_level,
+        ).first()
+        if target_auth:
+            if authorization.active and not target_auth.active:
+                target_auth.active = True
+            target_auth.notes = (
+                target_auth.notes
+                + f"\nMerged authorization from {source.name} on "
+                + now.date().isoformat()
+            ).strip()
+            target_auth.save(update_fields=["active", "notes", "updated_at"])
+            authorization.delete()
+        else:
+            authorization.judge_profile = target
+            authorization.save(update_fields=["judge_profile", "updated_at"])
+        result.merged_authorizations += 1
+
+    emails = list(target.additional_emails or [])
+    source_emails = [source.primary_email, *(source.additional_emails or [])]
+    if not target.primary_email and source.primary_email:
+        target.primary_email = source.primary_email
+    else:
+        for email in source_emails:
+            if (
+                email
+                and email.lower() != (target.primary_email or "").lower()
+                and email not in emails
+            ):
+                emails.append(email)
+    target.additional_emails = emails
+    source_external_id = source.external_id
+    if source_external_id and not target.external_id:
+        target.external_id = source_external_id
+        source.external_id = None
+        source.save(update_fields=["external_id", "updated_at"])
+    target.notes = (
+        target.notes
+        + f"\nMerged profile {source.public_id} ({source.name}) on "
+        + now.date().isoformat()
+    ).strip()
+    target.save()
+
+    source.active = False
+    if source_external_id:
+        source.external_id = None
+    source.notes = (
+        source.notes
+        + f"\nMerged into {target.public_id} ({target.name}) on "
+        + now.date().isoformat()
+    ).strip()
+    source.save(update_fields=["active", "external_id", "notes", "updated_at"])
+    return result
 
 
 @transaction.atomic

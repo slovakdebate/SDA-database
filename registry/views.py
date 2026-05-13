@@ -51,6 +51,7 @@ from .services import (
     get_or_create_current_cycle,
     increase_accreditation,
     import_feedback_payload,
+    merge_judge_profiles,
     payload_hash,
     propose_accreditation_increase,
     record_failed_import,
@@ -1359,41 +1360,11 @@ def judge_merge(request, public_id):
             target = JudgeProfile.objects.select_for_update().get(
                 pk=form.cleaned_data["target"].pk
             )
-            moved_received = Feedback.objects.filter(judge_profile=source).update(
-                judge_profile=target
-            )
-            moved_given = Feedback.objects.filter(source_judge_profile=source).update(
-                source_judge_profile=target
-            )
-
-            emails = list(target.additional_emails or [])
-            source_emails = [source.primary_email, *(source.additional_emails or [])]
-            if not target.primary_email and source.primary_email:
-                target.primary_email = source.primary_email
-            else:
-                for email in source_emails:
-                    if email and email.lower() != target.primary_email.lower() and email not in emails:
-                        emails.append(email)
-            target.additional_emails = emails
-            if not target.external_id and source.external_id:
-                target.external_id = source.external_id
-            target.notes = (
-                target.notes
-                + f"\nMerged profile {source.public_id} ({source.name}) on "
-                + timezone.now().date().isoformat()
-            ).strip()
-            target.save()
-
-            source.active = False
-            source.notes = (
-                source.notes
-                + f"\nMerged into {target.public_id} ({target.name}) on "
-                + timezone.now().date().isoformat()
-            ).strip()
-            source.save(update_fields=["active", "notes", "updated_at"])
+            result = merge_judge_profiles(source, target, request.user)
             messages.success(
                 request,
-                f"Merged {moved_received} received and {moved_given} given feedback records into {target.name}.",
+                f"Merged {result.moved_received} received and "
+                f"{result.moved_given} given feedback records into {target.name}.",
             )
             return redirect("judge_detail", public_id=target.public_id)
     else:
