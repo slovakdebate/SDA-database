@@ -24,6 +24,7 @@ from registry.models import (
 from registry.services import (
     accreditation_summary,
     automatic_deactivation_candidates,
+    calculate_judge_last_activity,
     deactivate_inactive_judges,
     get_or_create_current_cycle,
 )
@@ -500,6 +501,29 @@ class DataViewAccessTests(TestCase):
         self.assertIn(level_one_due, candidate_judges)
         self.assertNotIn(protected_by_baseline, candidate_judges)
         self.assertNotIn(recent, candidate_judges)
+
+    def test_ignored_assessments_count_as_judge_activity(self):
+        created_at = timezone.now() - timedelta(days=30)
+        target = JudgeProfile.objects.create(name="Ignored Activity Target")
+        assessor = JudgeProfile.objects.create(name="Ignored Activity Assessor")
+        Feedback.objects.create(
+            source_system="manual",
+            source_feedback_id="ignored-activity-assessment",
+            idempotency_key="manual:ignored-activity-assessment",
+            judge_profile=target,
+            source_judge_profile=assessor,
+            tournament=Tournament.objects.get(),
+            source_type=Feedback.SOURCE_ADJUDICATOR,
+            adjudicator_assessment=Feedback.ASSESSMENT_NEGATIVE,
+            ignored=True,
+            confirmed=True,
+            confirmed_at=created_at,
+            source_created_at=created_at,
+            raw_payload_hash="ignored-activity-hash",
+        )
+
+        self.assertEqual(calculate_judge_last_activity(target), created_at)
+        self.assertEqual(calculate_judge_last_activity(assessor), created_at)
 
     def test_deactivate_inactive_judges_dry_run_and_commit(self):
         now = timezone.now()

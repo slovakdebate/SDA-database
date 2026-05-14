@@ -149,7 +149,7 @@ class TabbycatFeedbackApiTests(TestCase):
         self.assertTrue(assessor.active)
         self.assertEqual(assessor.last_activity_at.date().isoformat(), "2026-05-05")
 
-    def test_ignored_import_does_not_reactivate_or_update_activity(self):
+    def test_ignored_team_feedback_does_not_reactivate_or_update_activity(self):
         judge = JudgeProfile.objects.create(
             name="Ignored Anna",
             primary_email="anna@example.com",
@@ -167,6 +167,50 @@ class TabbycatFeedbackApiTests(TestCase):
         judge.refresh_from_db()
         self.assertFalse(judge.active)
         self.assertIsNone(judge.last_activity_at)
+
+    def test_ignored_adjudicator_assessment_reactivates_judges(self):
+        target = JudgeProfile.objects.create(
+            name="Ignored Assessment Target",
+            primary_email="anna@example.com",
+            external_id="judge-42",
+            active=False,
+        )
+        assessor = JudgeProfile.objects.create(
+            name="Ignored Assessment Assessor",
+            primary_email="peter@example.com",
+            external_id="judge-77",
+            active=False,
+        )
+        payload = sample_payload()
+        payload["feedback_id"] = 336
+        payload["idempotency_key"] = "tabbycat-sda:feedback:336:v1"
+        payload["ignored"] = True
+        payload["source"] = {
+            "type": "adjudicator",
+            "local_id": 77,
+            "display_name": "Ignored Assessment Assessor",
+            "judge_profile_id": "judge-77",
+            "email": "peter@example.com",
+        }
+        payload["answers"] = [
+            {
+                "question_reference": "assessment",
+                "question_text": "Aký posudok dostal rozhodca?",
+                "answer_type": "choice",
+                "raw_value": "Negatívny",
+                "value": "Negatívny",
+            }
+        ]
+
+        response = self.post_payload(payload)
+
+        self.assertEqual(response.status_code, 201)
+        target.refresh_from_db()
+        assessor.refresh_from_db()
+        self.assertTrue(target.active)
+        self.assertTrue(assessor.active)
+        self.assertEqual(target.last_activity_at.date().isoformat(), "2026-05-05")
+        self.assertEqual(assessor.last_activity_at.date().isoformat(), "2026-05-05")
 
     def test_repeated_payload_does_not_create_duplicate_feedback(self):
         first = self.post_payload()

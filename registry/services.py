@@ -299,7 +299,9 @@ def update_judge_activity(judge, activity_at=None, activate=True):
 
 
 def record_feedback_activity(feedback):
-    if feedback is None or feedback.ignored:
+    if feedback is None:
+        return
+    if feedback.ignored and feedback.source_type != Feedback.SOURCE_ADJUDICATOR:
         return
     activity_at = feedback_activity_datetime(feedback)
     update_judge_activity(feedback.judge_profile, activity_at)
@@ -313,13 +315,13 @@ def record_feedback_activity(feedback):
 def calculate_judge_last_activity(judge):
     activity_expr = Coalesce("source_created_at", "confirmed_at", "created_at")
     received_at = (
-        Feedback.objects.filter(ignored=False, judge_profile=judge)
+        Feedback.objects.filter(judge_profile=judge)
+        .filter(Q(ignored=False) | Q(source_type=Feedback.SOURCE_ADJUDICATOR))
         .annotate(activity_at=activity_expr)
         .aggregate(last_activity=Max("activity_at"))["last_activity"]
     )
     given_at = (
         Feedback.objects.filter(
-            ignored=False,
             source_type=Feedback.SOURCE_ADJUDICATOR,
             source_judge_profile=judge,
         )
