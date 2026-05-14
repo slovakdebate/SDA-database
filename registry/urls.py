@@ -79,6 +79,11 @@ urlpatterns = [
         views.assessor_authorization_list,
         name="assessor_authorization_list",
     ),
+    path(
+        "judges/activity/",
+        views.judge_activity_management,
+        name="judge_activity_management",
+    ),
     path("judges/<uuid:public_id>/", views.judge_detail, name="judge_detail"),
     path(
         "judges/<uuid:public_id>/section/<slug:section>/",

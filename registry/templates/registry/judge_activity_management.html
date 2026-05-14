@@ -1,0 +1,184 @@
+{% extends "registry/base.html" %}
+{% load registry_extras %}
+
+{% block title %}Aktívni rozhodcovia | SDA Judges{% endblock %}
+
+{% block content %}
+<section class="page-header">
+  <div>
+    <h1>Aktívni rozhodcovia</h1>
+    <p>Admin manuálne určuje, ktoré profily rozhodcov sú aktívne alebo neaktívne.</p>
+  </div>
+</section>
+
+<details class="mobile-disclosure filters-disclosure" data-mobile-disclosure open>
+  <summary>
+    <span>Filtre</span>
+    <span class="mobile-disclosure-meta" data-filter-count>0 aktívne</span>
+  </summary>
+  <form method="get" class="filters">
+    <label>
+      Hľadať
+      <input type="search" name="q" value="{{ query }}" placeholder="Meno, email, externé ID">
+    </label>
+    <label>
+      Stav
+      <select name="active">
+        <option value="active" {% if active == "active" %}selected{% endif %}>Aktívni</option>
+        <option value="inactive" {% if active == "inactive" %}selected{% endif %}>Neaktívni</option>
+        <option value="all" {% if active == "all" %}selected{% endif %}>Všetci</option>
+      </select>
+    </label>
+    <button type="submit">Filtrovať</button>
+  </form>
+</details>
+
+<form method="post" class="bulk-form" data-activity-manager>
+  {% csrf_token %}
+  <section class="panel bulk-action-panel activity-action-panel">
+    <div class="activity-toolbar">
+      <label class="activity-live-filter">
+        Rýchly filter v zozname
+        <input type="search" data-activity-live-filter placeholder="Začni písať meno alebo email">
+      </label>
+      <div class="activity-stats" aria-live="polite">
+        <span>Načítané <strong data-total-count>{{ judges|length }}</strong></span>
+        <span>Viditeľné <strong data-visible-count>{{ judges|length }}</strong></span>
+        <span>Aktívni <strong data-active-count>0</strong></span>
+        <span>Zmenené <strong data-changed-count>0</strong></span>
+      </div>
+      <div class="activity-actions">
+        <button type="button" class="secondary-button" data-set-visible-active="false">Viditeľných označiť ako neaktívnych</button>
+        <button type="button" class="secondary-button" data-set-visible-active="true">Viditeľných označiť ako aktívnych</button>
+        <button type="button" class="secondary-button" data-invert-visible>Invertovať viditeľných</button>
+        <button type="submit">Uložiť zmeny</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel activity-panel">
+    <div class="panel-title">
+      <h2>Profily rozhodcov</h2>
+      <span class="muted">Prepínač určuje stav profilu po uložení.</span>
+    </div>
+    <table class="activity-table">
+      <thead>
+        <tr>
+          <th>Meno</th>
+          <th>Email</th>
+          <th>Akreditácia</th>
+          <th>Aktuálny stav</th>
+          <th>Aktívny</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for judge in judges %}
+          <tr data-activity-row data-filter-text="{{ judge.name }} {{ judge.primary_email }} {{ judge.external_id|default:'' }}">
+            <td data-label="Meno">
+              <input type="hidden" name="judge_ids" value="{{ judge.pk }}">
+              <a href="{% url 'judge_detail' judge.public_id %}">{{ judge.name }}</a>
+            </td>
+            <td data-label="Email">{{ judge.primary_email|default:"–" }}</td>
+            <td data-label="Akreditácia">
+              {{ judge.accreditation_level|accreditation_level_label }}
+              {% if judge.accreditation_status == "suspended" %}
+                <span class="status status-failed">Pozastavená</span>
+              {% endif %}
+            </td>
+            <td data-label="Aktuálny stav">
+              {% if judge.active %}
+                <span class="status status-imported">Aktívny</span>
+              {% else %}
+                <span class="status status-replayed">Neaktívny</span>
+              {% endif %}
+            </td>
+            <td class="checkbox-cell" data-label="Aktívny">
+              <input
+                type="checkbox"
+                name="active_judges"
+                value="{{ judge.pk }}"
+                aria-label="{{ judge.name }} je aktívny"
+                data-activity-checkbox
+                data-initial-active="{% if judge.active %}true{% else %}false{% endif %}"
+                {% if judge.active %}checked{% endif %}
+              >
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="5" class="muted">Nenašli sa žiadni rozhodcovia.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+</form>
+{% endblock %}
+
+{% block extra_scripts %}
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      const manager = document.querySelector("[data-activity-manager]");
+      if (!manager) return;
+
+      const rows = [...manager.querySelectorAll("[data-activity-row]")];
+      const checkboxes = rows.map((row) => row.querySelector("[data-activity-checkbox]"));
+      const liveFilter = manager.querySelector("[data-activity-live-filter]");
+      const activeCount = manager.querySelector("[data-active-count]");
+      const visibleCount = manager.querySelector("[data-visible-count]");
+      const changedCount = manager.querySelector("[data-changed-count]");
+
+      const rowIsVisible = (row) => !row.hidden;
+      const checkboxChanged = (checkbox) => checkbox.checked !== (checkbox.dataset.initialActive === "true");
+
+      const sync = () => {
+        let visible = 0;
+        let active = 0;
+        let changed = 0;
+        rows.forEach((row) => {
+          const checkbox = row.querySelector("[data-activity-checkbox]");
+          const isChanged = checkboxChanged(checkbox);
+          row.classList.toggle("is-inactive", !checkbox.checked);
+          row.classList.toggle("is-changed", isChanged);
+          if (rowIsVisible(row)) visible += 1;
+          if (checkbox.checked) active += 1;
+          if (isChanged) changed += 1;
+        });
+        visibleCount.textContent = visible;
+        activeCount.textContent = active;
+        changedCount.textContent = changed;
+      };
+
+      const visibleCheckboxes = () => rows
+        .filter(rowIsVisible)
+        .map((row) => row.querySelector("[data-activity-checkbox]"));
+
+      liveFilter?.addEventListener("input", () => {
+        const needle = liveFilter.value.trim().toLocaleLowerCase("sk");
+        rows.forEach((row) => {
+          const text = (row.dataset.filterText || "").toLocaleLowerCase("sk");
+          row.hidden = needle && !text.includes(needle);
+        });
+        sync();
+      });
+
+      manager.querySelectorAll("[data-set-visible-active]").forEach((button) => {
+        button.addEventListener("click", () => {
+          const checked = button.dataset.setVisibleActive === "true";
+          visibleCheckboxes().forEach((checkbox) => {
+            checkbox.checked = checked;
+          });
+          sync();
+        });
+      });
+
+      manager.querySelector("[data-invert-visible]")?.addEventListener("click", () => {
+        visibleCheckboxes().forEach((checkbox) => {
+          checkbox.checked = !checkbox.checked;
+        });
+        sync();
+      });
+
+      checkboxes.forEach((checkbox) => checkbox.addEventListener("change", sync));
+      sync();
+    });
+  </script>
+{% endblock %}

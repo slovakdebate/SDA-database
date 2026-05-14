@@ -1157,6 +1157,7 @@ def assessor_authorization_list(request):
     queryset = JudgeProfile.objects.filter(
         active=True,
         accreditation_status=JudgeProfile.ACCREDITATION_ACTIVE,
+        accreditation_level__gte=2,
     ).annotate(
         given_positive_assessment_count=Count(
             "feedbacks_given",
@@ -1189,7 +1190,23 @@ def assessor_authorization_list(request):
         judge_ids = request.POST.getlist("judge_ids")
         changed_count = 0
         with transaction.atomic():
-            judges = JudgeProfile.objects.select_for_update().filter(pk__in=judge_ids)
+            judges = list(JudgeProfile.objects.select_for_update().filter(
+                pk__in=judge_ids,
+                active=True,
+                accreditation_status=JudgeProfile.ACCREDITATION_ACTIVE,
+                accreditation_level__gte=2,
+            ))
+            judge_ids = [judge.pk for judge in judges]
+            existing_authorizations = {
+                (authorization.judge_profile_id, authorization.target_level): authorization
+                for authorization in AssessorAuthorization.objects.filter(
+                    judge_profile_id__in=judge_ids,
+                    target_level__in=[value for value, _ in AssessorAuthorization.TARGET_LEVEL_CHOICES],
+                )
+            }
+            to_create = []
+            to_update = []
+            updated_at = timezone.now()
             for judge in judges:
                 selected_targets = {
                     int(value)
@@ -1198,25 +1215,33 @@ def assessor_authorization_list(request):
                 }
                 for target_level, _label in AssessorAuthorization.TARGET_LEVEL_CHOICES:
                     should_be_active = target_level in selected_targets
-                    authorization = AssessorAuthorization.objects.filter(
-                        judge_profile=judge,
-                        target_level=target_level,
-                    ).first()
+                    authorization = existing_authorizations.get((judge.pk, target_level))
                     if should_be_active:
                         if authorization is None:
-                            AssessorAuthorization.objects.create(
-                                judge_profile=judge,
-                                target_level=target_level,
+                            to_create.append(
+                                AssessorAuthorization(
+                                    judge_profile=judge,
+                                    target_level=target_level,
+                                )
                             )
                             changed_count += 1
                         elif not authorization.active:
                             authorization.active = True
-                            authorization.save(update_fields=["active", "updated_at"])
+                            authorization.updated_at = updated_at
+                            to_update.append(authorization)
                             changed_count += 1
                     elif authorization and authorization.active:
                         authorization.active = False
-                        authorization.save(update_fields=["active", "updated_at"])
+                        authorization.updated_at = updated_at
+                        to_update.append(authorization)
                         changed_count += 1
+            if to_create:
+                AssessorAuthorization.objects.bulk_create(to_create)
+            if to_update:
+                AssessorAuthorization.objects.bulk_update(
+                    to_update,
+                    ["active", "updated_at"],
+                )
 
         messages.success(
             request,
@@ -1248,6 +1273,53 @@ def assessor_authorization_list(request):
         "target_levels": AssessorAuthorization.TARGET_LEVEL_CHOICES,
     }
     return render(request, "registry/assessor_authorization_list.html", context)
+
+
+@permission_required("registry.manage_accreditation", raise_exception=True)
+def judge_activity_management(request):
+    query = request.GET.get("q", "").strip()
+    active = request.GET.get("active", "active")
+    queryset = JudgeProfile.objects.order_by("name", "primary_email")
+
+    if query:
+        queryset = queryset.filter(
+            Q(name__icontains=query)
+            | Q(primary_email__icontains=query)
+            | Q(external_id__icontains=query)
+        )
+    if active == "inactive":
+        queryset = queryset.filter(active=False)
+    elif active == "all":
+        pass
+    else:
+        active = "active"
+        queryset = queryset.filter(active=True)
+
+    if request.method == "POST":
+        judge_ids = request.POST.getlist("judge_ids")
+        active_judge_ids = set(request.POST.getlist("active_judges"))
+        changed_count = 0
+        with transaction.atomic():
+            judges = JudgeProfile.objects.select_for_update().filter(pk__in=judge_ids)
+            for judge in judges:
+                should_be_active = str(judge.pk) in active_judge_ids
+                if judge.active != should_be_active:
+                    judge.active = should_be_active
+                    judge.save(update_fields=["active", "updated_at"])
+                    changed_count += 1
+
+        messages.success(
+            request,
+            f"Aktivita rozhodcov bola uložená. Zmenené profily: {changed_count}.",
+        )
+        return redirect(request.get_full_path())
+
+    context = {
+        "judges": queryset,
+        "query": query,
+        "active": active,
+    }
+    return render(request, "registry/judge_activity_management.html", context)
 
 
 def judge_detail(request, public_id):

@@ -49,6 +49,7 @@ class DataViewAccessTests(TestCase):
             reverse("accreditation_review_list"),
             reverse("bulk_accreditation_actions"),
             reverse("assessor_authorization_list"),
+            reverse("judge_activity_management"),
             reverse("judge_detail", args=[self.feedback.judge_profile.public_id]),
             reverse(
                 "judge_feedback_create",
@@ -172,6 +173,10 @@ class DataViewAccessTests(TestCase):
             self.client.get(reverse("assessor_authorization_list")).status_code,
             403,
         )
+        self.assertEqual(
+            self.client.get(reverse("judge_activity_management")).status_code,
+            403,
+        )
 
     def test_bulk_accreditation_increases_multiple_judges(self):
         user = get_user_model().objects.create_user("bulk-admin", password="secret")
@@ -272,6 +277,97 @@ class DataViewAccessTests(TestCase):
         self.assertEqual(anna.accreditation_status, JudgeProfile.ACCREDITATION_ACTIVE)
         self.assertEqual(beata.accreditation_status, JudgeProfile.ACCREDITATION_ACTIVE)
 
+    def test_judge_activity_management_page_is_available_to_accreditation_admin(self):
+        user = get_user_model().objects.create_user("activity-admin", password="secret")
+        permission = Permission.objects.get(
+            content_type__app_label="registry",
+            codename="manage_accreditation",
+        )
+        user.user_permissions.add(permission)
+        self.client.login(username="activity-admin", password="secret")
+        JudgeProfile.objects.create(name="Activity Visible", active=True)
+
+        response = self.client.get(reverse("judge_activity_management"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Aktívni rozhodcovia")
+        self.assertContains(response, reverse("judge_activity_management"))
+        self.assertContains(response, "Activity Visible")
+
+    def test_judge_activity_management_updates_visible_profiles_only(self):
+        user = get_user_model().objects.create_user("activity-editor", password="secret")
+        permission = Permission.objects.get(
+            content_type__app_label="registry",
+            codename="manage_accreditation",
+        )
+        user.user_permissions.add(permission)
+        self.client.login(username="activity-editor", password="secret")
+        stays_active = JudgeProfile.objects.create(name="Stays Active", active=True)
+        becomes_inactive = JudgeProfile.objects.create(name="Becomes Inactive", active=True)
+        becomes_active = JudgeProfile.objects.create(name="Becomes Active", active=False)
+        untouched = JudgeProfile.objects.create(name="Untouched Inactive", active=False)
+
+        response = self.client.post(
+            reverse("judge_activity_management") + "?active=all",
+            {
+                "judge_ids": [
+                    stays_active.pk,
+                    becomes_inactive.pk,
+                    becomes_active.pk,
+                ],
+                "active_judges": [stays_active.pk, becomes_active.pk],
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], reverse("judge_activity_management") + "?active=all")
+        stays_active.refresh_from_db()
+        becomes_inactive.refresh_from_db()
+        becomes_active.refresh_from_db()
+        untouched.refresh_from_db()
+        self.assertTrue(stays_active.active)
+        self.assertFalse(becomes_inactive.active)
+        self.assertTrue(becomes_active.active)
+        self.assertFalse(untouched.active)
+        self.assertEqual(AccreditationEvent.objects.count(), 0)
+
+    def test_judge_activity_management_filters_profiles(self):
+        user = get_user_model().objects.create_user("activity-filter", password="secret")
+        permission = Permission.objects.get(
+            content_type__app_label="registry",
+            codename="manage_accreditation",
+        )
+        user.user_permissions.add(permission)
+        self.client.login(username="activity-filter", password="secret")
+        active_judge = JudgeProfile.objects.create(
+            name="Filter Active",
+            primary_email="active-filter@example.com",
+            active=True,
+        )
+        inactive_judge = JudgeProfile.objects.create(
+            name="Filter Inactive",
+            primary_email="inactive-filter@example.com",
+            active=False,
+        )
+
+        response = self.client.get(reverse("judge_activity_management"))
+        self.assertContains(response, active_judge.name)
+        self.assertNotContains(response, inactive_judge.name)
+
+        response = self.client.get(reverse("judge_activity_management") + "?active=inactive")
+        self.assertNotContains(response, active_judge.name)
+        self.assertContains(response, inactive_judge.name)
+
+        response = self.client.get(reverse("judge_activity_management") + "?active=all")
+        self.assertContains(response, active_judge.name)
+        self.assertContains(response, inactive_judge.name)
+
+        response = self.client.get(
+            reverse("judge_activity_management") + "?active=all&q=inactive-filter"
+        )
+        self.assertNotContains(response, active_judge.name)
+        self.assertContains(response, inactive_judge.name)
+
     def test_assessor_authorization_page_updates_targets(self):
         user = get_user_model().objects.create_user("assessor-admin", password="secret")
         permission = Permission.objects.get(
@@ -281,8 +377,16 @@ class DataViewAccessTests(TestCase):
         user.user_permissions.add(permission)
         self.client.login(username="assessor-admin", password="secret")
         level_zero = JudgeProfile.objects.create(name="Level Zero", accreditation_level=0)
+        level_one = JudgeProfile.objects.create(name="Level One", accreditation_level=1)
         level_two = JudgeProfile.objects.create(name="Level Two", accreditation_level=2)
         level_three = JudgeProfile.objects.create(name="Level Three", accreditation_level=3)
+
+        response = self.client.get(reverse("assessor_authorization_list"))
+
+        self.assertNotContains(response, "Level Zero")
+        self.assertNotContains(response, "Level One")
+        self.assertContains(response, "Level Two")
+        self.assertContains(response, "Level Three")
 
         response = self.client.post(
             reverse("assessor_authorization_list"),
@@ -302,7 +406,7 @@ class DataViewAccessTests(TestCase):
                     active=True,
                 ).values_list("target_level", flat=True)
             ),
-            {3},
+            set(),
         )
         self.assertEqual(
             set(
