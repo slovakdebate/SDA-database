@@ -1,7 +1,7 @@
 {% extends "registry/base.html" %}
 {% load registry_extras %}
 
-{% block title %}Návrh akreditácie | SDA Judges{% endblock %}
+{% block title %}Návrh akreditácie | SDA rozhodcovská databáza{% endblock %}
 
 {% block content %}
 <section class="page-header">
@@ -24,7 +24,7 @@
       <span class="status status-received">{{ proposal.get_status_display }}</span>
     </div>
     <dl class="details">
-      <dt>Navrhol</dt><dd>{{ proposal.proposed_by|default:"–" }}</dd>
+      <dt>Návrh od</dt><dd>{{ proposal.proposed_by|default:"–" }}</dd>
       <dt>Dátum návrhu</dt><dd>{{ proposal.proposed_at|date:"Y-m-d H:i" }}</dd>
       <dt>Poznámka</dt><dd>{{ proposal.proposal_note|linebreaksbr|default:"–" }}</dd>
     </dl>
@@ -39,7 +39,7 @@
       <dt>Pozitívne</dt><dd>{{ positive_count }}</dd>
       <dt>Negatívne</dt><dd>{{ negative_count }}</dd>
       <dt>Neutrálne</dt><dd>{{ neutral_count }}</dd>
-      <dt>Rôzni posudzovatelia</dt><dd>{{ assessor_count }}</dd>
+      <dt>Rôzne zdroje posudkov</dt><dd>{{ assessor_count }}</dd>
       <dt>Pomer pozitívnych</dt><dd>{{ positive_ratio|percent }}</dd>
     </dl>
   </div>
@@ -94,12 +94,12 @@
     <h2>Predchádzajúce odmietnutia</h2>
   </div>
   <table>
-    <thead><tr><th>Dátum</th><th>Rozhodol</th><th>Komentár</th></tr></thead>
+    <thead><tr><th>Dátum</th><th>Rozhodnutie od</th><th>Komentár</th></tr></thead>
     <tbody>
       {% for rejection in previous_rejections %}
         <tr>
           <td data-label="Dátum">{{ rejection.decided_at|date:"Y-m-d H:i" }}</td>
-          <td data-label="Rozhodol">{{ rejection.decided_by|default:"–" }}</td>
+          <td data-label="Rozhodnutie od">{{ rejection.decided_by|default:"–" }}</td>
           <td data-label="Komentár">{{ rejection.decision_note|linebreaksbr }}</td>
         </tr>
       {% empty %}

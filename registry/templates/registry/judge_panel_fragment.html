@@ -5,7 +5,7 @@
       <h2>{{ section_title }}</h2>
       {% if perms.registry.add_feedback %}
         {% if active_section == "team" %}
-          <a class="record-action mobile-section-action" href="{% url 'judge_feedback_create' judge.public_id 'team' %}">Pridať feedback</a>
+          <a class="record-action mobile-section-action" href="{% url 'judge_feedback_create' judge.public_id 'team' %}">Pridať spätnú väzbu</a>
         {% elif section_is_assessment %}
           <a class="record-action mobile-section-action" href="{% url 'judge_feedback_create' judge.public_id 'adjudicator' %}">Pridať posudok</a>
         {% endif %}
@@ -49,11 +49,11 @@
     <div class="proposal-history">
       <h3>Návrhy a rozhodnutia</h3>
       <table>
-        <thead><tr><th>Status</th><th>Cieľ</th><th>Komentár</th><th>Dátum</th></tr></thead>
+        <thead><tr><th>Stav</th><th>Cieľ</th><th>Komentár</th><th>Dátum</th></tr></thead>
         <tbody>
           {% for proposal in visible_proposals %}
             <tr>
-              <td data-label="Status">{{ proposal.get_status_display }}</td>
+              <td data-label="Stav">{{ proposal.get_status_display }}</td>
               <td data-label="Cieľ">{{ proposal.target_level|accreditation_level_label }}</td>
               <td data-label="Komentár">
                 {% if proposal.status == "rejected" %}
@@ -87,13 +87,13 @@
       </form>
     {% endif %}
     <table>
-      <thead><tr><th>Dátum</th><th>Klub</th><th>Status</th><th>Popis</th></tr></thead>
+      <thead><tr><th>Dátum</th><th>Klub</th><th>Stav</th><th>Popis</th></tr></thead>
       <tbody>
         {% for complaint in complaints %}
           <tr>
             <td data-label="Dátum">{{ complaint.complaint_date|date:"Y-m-d" }}</td>
             <td data-label="Klub">{{ complaint.club }}</td>
-            <td data-label="Status">{{ complaint.get_status_display }}</td>
+            <td data-label="Stav">{{ complaint.get_status_display }}</td>
             <td data-label="Popis">{{ complaint.description|default:"–" }}</td>
           </tr>
         {% empty %}

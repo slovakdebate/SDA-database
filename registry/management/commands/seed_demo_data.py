@@ -53,7 +53,7 @@ def assessment_answers(value, comment):
     return [
         {
             "question_reference": "assessment",
-            "question_text": "Aký posudok dostal rozhodca?",
+            "question_text": "Aký je výsledok posudku?",
             "answer_type": "choice",
             "raw_value": value,
             "value": value,
@@ -72,7 +72,7 @@ def team_answers(clarity, structure, comment):
     return [
         {
             "question_reference": "clarity",
-            "question_text": "Ako zrozumiteľne rozhodca vysvetlil verdikt?",
+            "question_text": "Ako zrozumiteľné bolo vysvetlenie verdiktu?",
             "answer_type": "integer",
             "raw_value": clarity,
             "value": clarity,
@@ -159,7 +159,7 @@ DEMO_JUDGES = [
 
 
 class Command(BaseCommand):
-    help = "Seed demo judges and feedback records for local UI review."
+    help = "Vytvorí demo profily a spätné väzby na lokálnu kontrolu UI."
 
     def handle(self, *args, **options):
         for external_id, name, email, level in DEMO_JUDGES:
@@ -182,4 +182,4 @@ class Command(BaseCommand):
             import_feedback_payload(payload, payload["idempotency_key"])
             imported += 1
 
-        self.stdout.write(self.style.SUCCESS(f"Seeded {imported} demo feedback records."))
+        self.stdout.write(self.style.SUCCESS(f"Vytvorených demo záznamov: {imported}."))

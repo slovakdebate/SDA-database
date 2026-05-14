@@ -1,7 +1,7 @@
 {% extends "registry/base.html" %}
 {% load registry_extras %}
 
-{% block title %}Hromadné akreditačné akcie | SDA Judges{% endblock %}
+{% block title %}Hromadné akreditačné akcie | SDA rozhodcovská databáza{% endblock %}
 
 {% block content %}
 <section class="page-header">
@@ -22,11 +22,11 @@
       <input type="search" name="q" value="{{ request.GET.q }}" placeholder="Meno, email, externé ID">
     </label>
     <label>
-      Aktívny profil
+      Aktivita profilu
       <select name="active">
-        <option value="active" {% if request.GET.active == "active" or not request.GET.active %}selected{% endif %}>Aktívni</option>
-        <option value="inactive" {% if request.GET.active == "inactive" %}selected{% endif %}>Neaktívni</option>
-        <option value="all" {% if request.GET.active == "all" %}selected{% endif %}>Všetci</option>
+        <option value="active" {% if request.GET.active == "active" or not request.GET.active %}selected{% endif %}>Aktívne</option>
+        <option value="inactive" {% if request.GET.active == "inactive" %}selected{% endif %}>Neaktívne</option>
+        <option value="all" {% if request.GET.active == "all" %}selected{% endif %}>Všetky</option>
       </select>
     </label>
     <label>
@@ -77,13 +77,13 @@
 
   <section class="panel">
     <div class="panel-title">
-      <h2>Rozhodcovia</h2>
+      <h2>Profily</h2>
       <span class="muted">{{ judges|length }} profilov vo výbere</span>
     </div>
     <table>
       <thead>
         <tr>
-          <th class="checkbox-cell"><input type="checkbox" data-select-all aria-label="Vybrať všetkých rozhodcov"></th>
+          <th class="checkbox-cell"><input type="checkbox" data-select-all aria-label="Vybrať všetky profily"></th>
           <th>Meno</th>
           <th>Email</th>
           <th>Akreditácia</th>
@@ -103,14 +103,14 @@
             <td data-label="Akreditácia">{{ judge.accreditation_level|accreditation_level_label }}</td>
             <td data-label="Stav">
               {% if judge.accreditation_status == "suspended" %}
-                <span class="status status-failed">Pozastavená</span>
+                <span class="status status-failed">Akreditácia pozastavená</span>
               {% else %}
-                <span class="status status-imported">Aktívna</span>
+                <span class="status status-imported">Akreditácia aktívna</span>
               {% endif %}
             </td>
           </tr>
         {% empty %}
-          <tr><td colspan="5" class="muted">Nenašli sa žiadni rozhodcovia.</td></tr>
+          <tr><td colspan="5" class="muted">Nenašli sa žiadne profily.</td></tr>
         {% endfor %}
       </tbody>
     </table>

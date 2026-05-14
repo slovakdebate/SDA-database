@@ -37,7 +37,7 @@ class AccountProfileForm(forms.ModelForm):
         model = get_user_model()
         fields = ["username", "first_name", "last_name", "email"]
         labels = {
-            "username": "Používateľské meno",
+            "username": "Prihlasovacie meno",
             "first_name": "Meno",
             "last_name": "Priezvisko",
             "email": "Email účtu",
@@ -57,7 +57,7 @@ class AccountProfileForm(forms.ModelForm):
             .filter(username__iexact=username)
             .exists()
         ):
-            raise forms.ValidationError("Toto používateľské meno už používa iný účet.")
+            raise forms.ValidationError("Toto prihlasovacie meno už používa iný účet.")
         return username
 
     def clean_email(self):
@@ -92,13 +92,13 @@ class AccountPasswordChangeForm(PasswordChangeForm):
 
 
 class JudgeMergeForm(forms.Form):
-    target_public_id = forms.UUIDField(label="Target judge profile UUID")
+    target_public_id = forms.UUIDField(label="UUID cieľového profilu")
 
     def __init__(self, *args, source_judge=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.source_judge = source_judge
         self.fields["target_public_id"].widget.attrs.update(
-            {"placeholder": "Paste target judge UUID"}
+            {"placeholder": "Vlož UUID cieľového profilu"}
         )
 
     def clean_target_public_id(self):
@@ -106,9 +106,9 @@ class JudgeMergeForm(forms.Form):
         try:
             target = JudgeProfile.objects.get(public_id=target_public_id)
         except JudgeProfile.DoesNotExist as exc:
-            raise forms.ValidationError("Target judge profile does not exist.") from exc
+            raise forms.ValidationError("Cieľový profil neexistuje.") from exc
         if self.source_judge and target.pk == self.source_judge.pk:
-            raise forms.ValidationError("Choose a different target profile.")
+            raise forms.ValidationError("Vyber iný cieľový profil.")
         self.cleaned_data["target"] = target
         return target_public_id
 
@@ -141,7 +141,7 @@ class JudgeProfileForm(forms.ModelForm):
             "name": "Meno",
             "primary_email": "Primárny email",
             "external_id": "Externé ID",
-            "active": "Aktívny profil",
+            "active": "Aktivita profilu",
             "accreditation_status": "Stav akreditácie",
             "notes": "Poznámky",
         }
@@ -230,9 +230,9 @@ class BulkAccreditationForm(forms.Form):
     ]
 
     judges = forms.ModelMultipleChoiceField(
-        label="Rozhodcovia",
+        label="Profily",
         queryset=JudgeProfile.objects.none(),
-        error_messages={"required": "Vyber aspoň jedného rozhodcu."},
+        error_messages={"required": "Vyber aspoň jeden záznam."},
     )
     action = forms.ChoiceField(label="Akcia", choices=ACTION_CHOICES)
     note = forms.CharField(
@@ -266,7 +266,7 @@ class ComplaintForm(forms.ModelForm):
 
 class ManualFeedbackForm(forms.Form):
     source_created_at = forms.DateTimeField(
-        label="Dátum feedbacku",
+        label="Dátum záznamu",
         input_formats=["%Y-%m-%dT%H:%M", "%Y-%m-%d %H:%M:%S", "%Y-%m-%d"],
         widget=forms.DateTimeInput(attrs={"type": "datetime-local"}),
     )
@@ -277,13 +277,13 @@ class ManualFeedbackForm(forms.Form):
     round_abbreviation = forms.CharField(label="Kolo skratka", required=False)
     round_name = forms.CharField(label="Kolo názov", required=False)
     debate_id = forms.IntegerField(label="Debate ID", required=False)
-    target_judge_role = forms.CharField(label="Rola rozhodcu", required=False)
+    target_judge_role = forms.CharField(label="Rola hodnoteného profilu", required=False)
     source_judge_profile = forms.ModelChoiceField(
-        label="Posudzovateľ",
+        label="Profil pre posudzovanie",
         queryset=JudgeProfile.objects.none(),
         required=False,
         error_messages={
-            "invalid_choice": "Vybraný posudzovateľ nemá oprávnenie na cieľový stupeň.",
+            "invalid_choice": "Vybraný profil nemá oprávnenie na cieľový stupeň.",
         },
     )
     source_display_name = forms.CharField(
@@ -351,7 +351,7 @@ class ManualFeedbackForm(forms.Form):
             )
             self.fields[
                 "source_judge_profile"
-            ].help_text = f"Zobrazení sú iba posudzovatelia oprávnení na {target_label}."
+            ].help_text = f"Zobrazujú sa iba profily s oprávnením na {target_label}."
         else:
             self.fields["source_display_name"].required = True
             self.fields["source_judge_profile"].widget = forms.HiddenInput()
@@ -400,11 +400,11 @@ class ManualFeedbackForm(forms.Form):
             and source_judge
             and source_judge.pk == self.judge.pk
         ):
-            self.add_error("source_judge_profile", "Posudzovateľ nemôže byť rovnaký ako cieľový rozhodca.")
+            self.add_error("source_judge_profile", "Profil pre posudzovanie nemôže byť rovnaký ako hodnotený profil.")
         if self.source_type == Feedback.SOURCE_ADJUDICATOR and not self.assessment_target_level:
             self.add_error(
                 "source_judge_profile",
-                "Rozhodca je už na najvyššom stupni, preto nemá cieľový stupeň pre nový posudok.",
+                "Profil je už na najvyššom stupni, preto nemá cieľový stupeň pre nový posudok.",
             )
         if not cleaned.get("answers_json") and not cleaned.get("comment"):
             self.add_error("comment", "Vyplň komentár alebo odpovede JSON.")

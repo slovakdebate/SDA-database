@@ -13,11 +13,11 @@
               {% if feedback.source_judge_profile %}
                 <a href="{% url 'judge_detail' feedback.source_judge_profile.public_id %}">{{ feedback.source_judge_profile.name }}</a>
               {% else %}
-                {{ feedback.source_display_name|default:"Neznámy rozhodca" }}
+                {{ feedback.source_display_name|default:"Neznámy profil" }}
               {% endif %}
               → <a href="{% url 'judge_detail' feedback.judge_profile.public_id %}">{{ feedback.judge_profile.name }}</a>
             {% else %}
-              {{ feedback.source_display_name|default:feedback.get_source_type_display }}
+              {{ feedback.source_display_name|default:feedback.source_type|source_type_label }}
               → <a href="{% url 'judge_detail' feedback.judge_profile.public_id %}">{{ feedback.judge_profile.name }}</a>
             {% endif %}
           </div>

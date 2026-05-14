@@ -1,7 +1,7 @@
 {% extends "registry/base.html" %}
 {% load registry_extras %}
 
-{% block title %}Review akreditácie | SDA Judges{% endblock %}
+{% block title %}Kontrola akreditácie | SDA rozhodcovská databáza{% endblock %}
 
 {% block content %}
 <section class="page-header">
@@ -15,7 +15,7 @@
     </p>
   </div>
   <div class="header-actions">
-    <a class="secondary-button" href="{% url 'accreditation_review_list' %}">Späť na review</a>
+    <a class="secondary-button" href="{% url 'accreditation_review_list' %}">Späť na kontroly</a>
   </div>
 </section>
 
@@ -27,8 +27,8 @@
     </div>
     <dl class="details">
       <dt>Email</dt><dd>{{ judge.primary_email|default:"–" }}</dd>
-      <dt>Akreditácia</dt><dd>{{ judge.get_accreditation_level_display }} · {{ judge.get_accreditation_status_display }}</dd>
-      <dt>Cieľ review</dt><dd>{{ review_case.target_level|accreditation_level_label }}</dd>
+      <dt>Akreditácia</dt><dd>{{ judge.get_accreditation_level_display }} · {{ judge.accreditation_status|accreditation_status_label }}</dd>
+      <dt>Cieľ kontroly</dt><dd>{{ review_case.target_level|accreditation_level_label }}</dd>
       <dt>Otvorené</dt><dd>{{ review_case.opened_at|date:"Y-m-d H:i" }}</dd>
       <dt>Dôvod</dt><dd>{{ review_case.opening_note|linebreaksbr|default:"–" }}</dd>
     </dl>
@@ -108,10 +108,10 @@
 <section class="grid-two">
   <div class="panel">
     <div class="panel-title">
-      <h2>Nové posudky od otvorenia review</h2>
+      <h2>Nové posudky od otvorenia kontroly</h2>
       <span class="muted">{{ assessments|length }} záznamov</span>
     </div>
-    {% include "registry/feedback_record_list.html" with feedback_rows=assessments empty_message="Zatiaľ neboli pridané žiadne nové posudky pre tento review." %}
+    {% include "registry/feedback_record_list.html" with feedback_rows=assessments empty_message="Zatiaľ neboli pridané žiadne nové posudky pre túto kontrolu." %}
   </div>
 
   <div class="panel">
@@ -121,12 +121,12 @@
       </div>
       {% if review_case.source_proposal %}
         <dl class="details">
-          <dt>Rozhodol</dt><dd>{{ review_case.source_proposal.decided_by|default:"–" }}</dd>
+          <dt>Rozhodnutie od</dt><dd>{{ review_case.source_proposal.decided_by|default:"–" }}</dd>
           <dt>Dátum</dt><dd>{{ review_case.source_proposal.decided_at|date:"Y-m-d H:i" }}</dd>
           <dt>Komentár</dt><dd>{{ review_case.source_proposal.decision_note|linebreaksbr|default:"–" }}</dd>
         </dl>
       {% else %}
-        <p class="muted">Review nemá priradený pôvodný návrh.</p>
+        <p class="muted">Kontrola nemá priradený pôvodný návrh.</p>
       {% endif %}
     {% else %}
       <div class="panel-title">
@@ -134,13 +134,13 @@
         <span class="muted">{{ complaints|length }} záznamov</span>
       </div>
       <table>
-        <thead><tr><th>Dátum</th><th>Klub</th><th>Status</th><th>Popis</th></tr></thead>
+        <thead><tr><th>Dátum</th><th>Klub</th><th>Stav</th><th>Popis</th></tr></thead>
         <tbody>
           {% for complaint in complaints %}
             <tr>
               <td data-label="Dátum">{{ complaint.complaint_date|date:"Y-m-d" }}</td>
               <td data-label="Klub">{{ complaint.club }}</td>
-              <td data-label="Status">{{ complaint.get_status_display }}</td>
+              <td data-label="Stav">{{ complaint.get_status_display }}</td>
               <td data-label="Popis">{{ complaint.description|default:"–" }}</td>
             </tr>
           {% empty %}

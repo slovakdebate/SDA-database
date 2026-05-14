@@ -1,13 +1,13 @@
 {% extends "registry/base.html" %}
 {% load registry_extras %}
 
-{% block title %}Rozhodcovia | SDA Judges{% endblock %}
+{% block title %}Profily | SDA rozhodcovská databáza{% endblock %}
 
 {% block content %}
 <section class="page-header">
   <div>
-    <h1>Rozhodcovia</h1>
-    <p>Centrálne profily rozhodcov spájané podľa externého ID a emailu.</p>
+    <h1>Profily</h1>
+    <p>Centrálne profily spájané podľa externého ID a emailu.</p>
   </div>
 </section>
 
@@ -24,9 +24,9 @@
     <label>
       Stav
       <select name="active">
-        <option value="active" {% if request.GET.active == "active" or not request.GET.active %}selected{% endif %}>Aktívni</option>
-        <option value="inactive" {% if request.GET.active == "inactive" %}selected{% endif %}>Neaktívni</option>
-        <option value="all" {% if request.GET.active == "all" %}selected{% endif %}>Všetci</option>
+        <option value="active" {% if request.GET.active == "active" or not request.GET.active %}selected{% endif %}>Aktívne</option>
+        <option value="inactive" {% if request.GET.active == "inactive" %}selected{% endif %}>Neaktívne</option>
+        <option value="all" {% if request.GET.active == "all" %}selected{% endif %}>Všetky</option>
       </select>
     </label>
     <button type="submit">Filtrovať</button>
@@ -37,7 +37,7 @@
   <summary>
     <span>Zoradenie</span>
     <span class="mobile-disclosure-meta">
-      {% if sort == "name" %}Meno{% elif sort == "email" %}Email{% elif sort == "accreditation" %}Akreditácia{% elif sort == "assessments" %}Posudky{% elif sort == "feedbacks" %}Feedbacky{% else %}Stav{% endif %}
+      {% if sort == "name" %}Meno{% elif sort == "email" %}Email{% elif sort == "accreditation" %}Akreditácia{% elif sort == "assessments" %}Posudky{% elif sort == "feedbacks" %}Spätné väzby{% elif sort == "activity" %}Debaty{% else %}Stav{% endif %}
       {% if sort_direction == "asc" %}↑{% else %}↓{% endif %}
     </span>
   </summary>
@@ -55,8 +55,12 @@
       <strong>{% sort_indicator 'assessments' %}</strong>
     </a>
     <a class="mobile-sort-link {% if sort == 'feedbacks' %}active{% endif %}" href="{% sort_url 'feedbacks' %}">
-      <span>Feedbacky</span>
+      <span>Spätné väzby</span>
       <strong>{% sort_indicator 'feedbacks' %}</strong>
+    </a>
+    <a class="mobile-sort-link {% if sort == 'activity' %}active{% endif %}" href="{% sort_url 'activity' %}">
+      <span>Debaty</span>
+      <strong>{% sort_indicator 'activity' %}</strong>
     </a>
     <a class="mobile-sort-link {% if sort == 'email' %}active{% endif %}" href="{% sort_url 'email' %}">
       <span>Email</span>
@@ -71,7 +75,7 @@
 
 <section class="panel">
   <div class="panel-title">
-    <h2>Profily rozhodcov</h2>
+    <h2>Profily</h2>
     <span class="muted">{{ page_obj.paginator.count }} záznamov</span>
   </div>
   <table class="judge-directory-table">
@@ -98,8 +102,13 @@
           </a>
         </th>
         <th>
-          <a class="sort-link" href="{% sort_url 'feedbacks' %}" aria-label="{% sort_aria_label 'feedbacks' 'feedbacky' %}">
-            Feedbacky <span>{% sort_indicator 'feedbacks' %}</span>
+          <a class="sort-link" href="{% sort_url 'feedbacks' %}" aria-label="{% sort_aria_label 'feedbacks' 'spätné väzby' %}">
+            Spätné väzby <span>{% sort_indicator 'feedbacks' %}</span>
+          </a>
+        </th>
+        <th>
+          <a class="sort-link" href="{% sort_url 'activity' %}" aria-label="{% sort_aria_label 'activity' 'debát' %}">
+            Debaty <span>{% sort_indicator 'activity' %}</span>
           </a>
         </th>
         <th>
@@ -117,7 +126,7 @@
           <td data-label="Akreditácia">
             {{ judge.accreditation_level|accreditation_level_label }}
             {% if judge.accreditation_status == "suspended" %}
-              <span class="status status-failed">Pozastavená</span>
+              <span class="status status-failed">Akreditácia pozastavená</span>
             {% endif %}
           </td>
           <td data-label="Posudky">
@@ -127,11 +136,15 @@
               <span class="assessment assessment-negative">-{{ judge.negative_assessment_count }}</span>
             </span>
           </td>
-          <td data-label="Feedbacky">{{ judge.team_feedback_count }}</td>
-          <td data-label="Stav">{% if judge.active %}<span class="status status-imported">Aktívny</span>{% else %}<span class="status status-replayed">Neaktívny</span>{% endif %}</td>
+          <td data-label="Spätné väzby">{{ judge.team_feedback_count }}</td>
+          <td data-label="Debaty">
+            <strong class="judge-count">{{ judge.activity_total_count }}</strong>
+            <span class="muted">C {{ judge.activity_chair_count }} · P {{ judge.activity_panellist_count }} · T {{ judge.activity_trainee_count }}</span>
+          </td>
+          <td data-label="Stav">{% if judge.active %}<span class="status status-imported">Aktívne</span>{% else %}<span class="status status-replayed">Neaktívne</span>{% endif %}</td>
         </tr>
       {% empty %}
-        <tr><td colspan="6" class="muted">Nenašli sa žiadni rozhodcovia.</td></tr>
+        <tr><td colspan="7" class="muted">Nenašli sa žiadne profily.</td></tr>
       {% endfor %}
     </tbody>
   </table>

@@ -69,7 +69,7 @@ class AccreditationWorkflowTests(TestCase):
         payload["answers"] = [
             {
                 "question_reference": "assessment",
-                "question_text": "Aký posudok dostal rozhodca?",
+                "question_text": "Aký je výsledok posudku?",
                 "answer_type": "choice",
                 "raw_value": "Pozitívny",
                 "value": "Pozitívny",

@@ -2,7 +2,7 @@
 <table>
   <thead>
     <tr>
-      <th>Rozhodca</th>
+      <th>Profil</th>
       <th>Turnaj</th>
       <th>Kolo</th>
       <th>Typ</th>
@@ -15,10 +15,10 @@
   <tbody>
     {% for feedback in page_obj %}
       <tr>
-        <td data-label="Rozhodca"><a href="{% url 'judge_detail' feedback.judge_profile.public_id %}">{{ feedback.judge_profile.name }}</a></td>
+        <td data-label="Profil"><a href="{% url 'judge_detail' feedback.judge_profile.public_id %}">{{ feedback.judge_profile.name }}</a></td>
         <td data-label="Turnaj">{{ feedback.tournament }}</td>
         <td data-label="Kolo">{{ feedback.round_abbreviation|default:feedback.round_name|default:"–" }}</td>
-        <td data-label="Typ">{{ feedback.get_source_type_display }}</td>
+        <td data-label="Typ">{{ feedback.source_type|source_type_label }}</td>
         <td data-label="Zdroj">
           {% if feedback.source_judge_profile %}
             <a href="{% url 'judge_detail' feedback.source_judge_profile.public_id %}">{{ feedback.source_judge_profile.name }}</a>
@@ -40,7 +40,7 @@
         </td>
       </tr>
     {% empty %}
-      <tr><td colspan="8" class="muted">Nenašli sa žiadne feedbacky.</td></tr>
+      <tr><td colspan="8" class="muted">Nenašli sa žiadne záznamy.</td></tr>
     {% endfor %}
   </tbody>
 </table>

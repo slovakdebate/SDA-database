@@ -1,12 +1,12 @@
 {% extends "registry/base.html" %}
 {% load registry_extras %}
 
-{% block title %}Dashboard | SDA Judges{% endblock %}
+{% block title %}Prehľad | SDA rozhodcovská databáza{% endblock %}
 
 {% block content %}
 <section class="page-header">
   <div>
-    <h1>Dashboard</h1>
+    <h1>Prehľad</h1>
     <p>Pracovný prehľad importov, sezón a najnovších záznamov z Tabbycat turnajov.</p>
   </div>
 </section>
@@ -19,14 +19,14 @@
     </div>
     <table>
       <thead>
-        <tr><th>Sezóna</th><th>Posudky</th><th>Feedbacky</th><th>Pomer</th></tr>
+        <tr><th>Sezóna</th><th>Posudky</th><th>Spätné väzby</th><th>Pomer</th></tr>
       </thead>
       <tbody>
         {% for row in by_season %}
           <tr>
             <td data-label="Sezóna">{{ row.tournament__season|default:"Nezaradené" }}</td>
             <td data-label="Posudky">{{ row.adjudicator_count }}</td>
-            <td data-label="Feedbacky">{{ row.team_count }}</td>
+            <td data-label="Spätné väzby">{{ row.team_count }}</td>
             <td data-label="Pomer">
               <strong>{% positive_ratio_percent row.positive_count row.negative_count %}</strong>
               <span class="assessment assessment-positive">+{{ row.positive_count }}</span>
@@ -34,7 +34,7 @@
             </td>
           </tr>
         {% empty %}
-          <tr><td colspan="4" class="muted">Zatiaľ nie sú importované feedbacky.</td></tr>
+          <tr><td colspan="4" class="muted">Zatiaľ nie sú importované žiadne spätné väzby.</td></tr>
         {% endfor %}
       </tbody>
     </table>
@@ -48,13 +48,13 @@
       </div>
       <table>
         <thead>
-          <tr><th>Status</th><th>Idempotency key</th><th>Čas</th></tr>
+          <tr><th>Stav</th><th>Idempotentný kľúč</th><th>Čas</th></tr>
         </thead>
         <tbody>
           {% for event in recent_imports %}
             <tr>
-              <td data-label="Status"><span class="status status-{{ event.status }}">{{ event.get_status_display }}</span></td>
-              <td class="mono" data-label="Idempotency key">{{ event.idempotency_key }}</td>
+              <td data-label="Stav"><span class="status status-{{ event.status }}">{{ event.get_status_display }}</span></td>
+              <td class="mono" data-label="Idempotentný kľúč">{{ event.idempotency_key }}</td>
               <td data-label="Čas">{{ event.updated_at|date:"Y-m-d H:i" }}</td>
             </tr>
           {% empty %}
@@ -73,14 +73,14 @@
   </div>
   <table>
     <thead>
-      <tr><th>Rozhodca</th><th>Turnaj</th><th>Typ</th><th>Zdroj</th><th>Posudok</th><th>Stav</th></tr>
+      <tr><th>Profil</th><th>Turnaj</th><th>Typ</th><th>Zdroj</th><th>Posudok</th><th>Stav</th></tr>
     </thead>
     <tbody>
       {% for feedback in recent_feedback %}
         <tr>
-          <td data-label="Rozhodca"><a href="{% url 'judge_detail' feedback.judge_profile.public_id %}">{{ feedback.judge_profile.name }}</a></td>
+          <td data-label="Profil"><a href="{% url 'judge_detail' feedback.judge_profile.public_id %}">{{ feedback.judge_profile.name }}</a></td>
           <td data-label="Turnaj">{{ feedback.tournament }}</td>
-          <td data-label="Typ">{{ feedback.get_source_type_display }}</td>
+          <td data-label="Typ">{{ feedback.source_type|source_type_label }}</td>
           <td data-label="Zdroj">
             {% if feedback.source_judge_profile %}
               <a href="{% url 'judge_detail' feedback.source_judge_profile.public_id %}">{{ feedback.source_judge_profile.name }}</a>

@@ -1,18 +1,18 @@
 {% extends "registry/base.html" %}
 {% load registry_extras %}
 
-{% block title %}Review akreditácií | SDA Judges{% endblock %}
+{% block title %}Kontroly akreditácií | SDA rozhodcovská databáza{% endblock %}
 
 {% block content %}
 <section class="page-header">
   <div>
     <h1>Akreditácie</h1>
-    <p>Review prípady, pri ktorých čakáme na ďalšie dva posudky alebo finálne rozhodnutie.</p>
+    <p>Kontrolné prípady, pri ktorých sa čaká na ďalšie dva posudky alebo finálne rozhodnutie.</p>
   </div>
   <div class="header-actions">
     <a class="secondary-button" href="{% url 'accreditation_proposal_list' %}">Návrhy{% if proposal_count %} · {{ proposal_count }}{% endif %}</a>
-    <a class="secondary-button" href="{% url 'accreditation_candidate_list' %}">Kandidáti{% if candidate_count %} · {{ candidate_count }}{% endif %}</a>
-    <a class="primary-button" href="{% url 'accreditation_review_list' %}">Review</a>
+    <a class="secondary-button" href="{% url 'accreditation_candidate_list' %}">Kandidatúry{% if candidate_count %} · {{ candidate_count }}{% endif %}</a>
+    <a class="primary-button" href="{% url 'accreditation_review_list' %}">Kontroly</a>
   </div>
 </section>
 
@@ -27,7 +27,7 @@
       <input type="search" name="q" value="{{ query }}" placeholder="Meno, email, externé ID">
     </label>
     <label>
-      Typ review
+      Typ kontroly
       <select name="kind">
         <option value="">Všetky</option>
         {% for value, label in kind_choices %}
@@ -41,13 +41,13 @@
 
 <section class="panel">
   <div class="panel-title">
-    <h2>Otvorené review</h2>
+    <h2>Otvorené kontroly</h2>
     <span class="muted">{{ page_obj.paginator.count }} prípadov</span>
   </div>
   <table>
     <thead>
       <tr>
-        <th>Rozhodca</th>
+        <th>Profil</th>
         <th>Typ</th>
         <th>Cieľ</th>
         <th>Posudky</th>
@@ -58,7 +58,7 @@
     <tbody>
       {% for row in rows %}
         <tr>
-          <td data-label="Rozhodca"><a href="{% url 'judge_detail' row.case.judge_profile.public_id %}">{{ row.case.judge_profile.name }}</a></td>
+          <td data-label="Profil"><a href="{% url 'judge_detail' row.case.judge_profile.public_id %}">{{ row.case.judge_profile.name }}</a></td>
           <td data-label="Typ">{{ row.case.get_kind_display }}</td>
           <td data-label="Cieľ">{{ row.case.target_level|accreditation_level_label }}</td>
           <td data-label="Posudky">
@@ -72,7 +72,7 @@
           <td data-label="Akcia"><a class="record-action" href="{% url 'accreditation_review_detail' row.case.id %}">Otvoriť</a></td>
         </tr>
       {% empty %}
-        <tr><td colspan="6" class="muted">Žiadne review prípady nie sú otvorené.</td></tr>
+        <tr><td colspan="6" class="muted">Žiadne kontroly nie sú otvorené.</td></tr>
       {% endfor %}
     </tbody>
   </table>

@@ -1,13 +1,13 @@
 {% extends "registry/base.html" %}
 {% load registry_extras %}
 
-{% block title %}Import log | SDA Judges{% endblock %}
+{% block title %}Záznam importov | SDA rozhodcovská databáza{% endblock %}
 
 {% block content %}
 <section class="page-header">
   <div>
-    <h1>Import log</h1>
-    <p>Status API importov, vrátane opakovaných idempotentných requestov.</p>
+    <h1>Záznam importov</h1>
+    <p>Stav API importov vrátane opakovaných idempotentných požiadaviek.</p>
   </div>
 </section>
 
@@ -19,10 +19,10 @@
   <form method="get" class="filters">
     <label>
       Hľadať
-      <input type="search" name="q" value="{{ request.GET.q }}" placeholder="Idempotency key, feedback ID, chyba">
+      <input type="search" name="q" value="{{ request.GET.q }}" placeholder="Idempotentný kľúč, ID spätnej väzby, chyba">
     </label>
     <label>
-      Status
+      Stav
       <select name="status">
         <option value="">Všetky</option>
         {% for value, label in statuses %}
@@ -41,16 +41,16 @@
   </div>
   <table>
     <thead>
-      <tr><th>Status</th><th>Idempotency key</th><th>Feedback</th><th>Chyba</th><th>Payload</th><th>Čas</th></tr>
+      <tr><th>Stav</th><th>Idempotentný kľúč</th><th>Záznam</th><th>Chyba</th><th>Dáta</th><th>Čas</th></tr>
     </thead>
     <tbody>
       {% for event in page_obj %}
         <tr>
-          <td data-label="Status"><span class="status status-{{ event.status }}">{{ event.get_status_display }}</span></td>
-          <td class="mono" data-label="Idempotency key">{{ event.idempotency_key }}</td>
-          <td data-label="Feedback">{{ event.source_system }} / {{ event.source_feedback_id|default:"–" }}</td>
+          <td data-label="Stav"><span class="status status-{{ event.status }}">{{ event.get_status_display }}</span></td>
+          <td class="mono" data-label="Idempotentný kľúč">{{ event.idempotency_key }}</td>
+          <td data-label="Záznam">{{ event.source_system }} / {{ event.source_feedback_id|default:"–" }}</td>
           <td data-label="Chyba">{{ event.error_message|default:"–" }}</td>
-          <td data-label="Payload"><details><summary>Zobraziť</summary><pre>{{ event.received_payload|compact_json }}</pre></details></td>
+          <td data-label="Dáta"><details><summary>Zobraziť</summary><pre>{{ event.received_payload|compact_json }}</pre></details></td>
           <td data-label="Čas">{{ event.updated_at|date:"Y-m-d H:i:s" }}</td>
         </tr>
       {% empty %}

@@ -1,7 +1,7 @@
 {% extends "registry/base.html" %}
 {% load static registry_extras %}
 
-{% block title %}{{ judge.name }} | SDA Judges{% endblock %}
+{% block title %}{{ judge.name }} | SDA rozhodcovská databáza{% endblock %}
 
 {% block content %}
 <section class="page-header profile-page-header">
@@ -15,9 +15,9 @@
   <div class="header-actions">
     <span class="status status-info">{{ judge.get_accreditation_level_display }}</span>
     {% if judge.accreditation_status == "suspended" %}
-      <span class="status status-failed">Pozastavená</span>
+      <span class="status status-failed">Akreditácia pozastavená</span>
     {% else %}
-      <span class="status status-imported">Aktívna</span>
+      <span class="status status-imported">Akreditácia aktívna</span>
     {% endif %}
     {% if request.user.is_authenticated %}
       <div class="profile-menu" data-profile-menu>
@@ -50,7 +50,7 @@
   </div>
 </section>
 
-<section class="mobile-profile-dashboard" aria-label="Prehľad rozhodcu">
+<section class="mobile-profile-dashboard" aria-label="Prehľad profilu">
   <div class="mobile-profile-card">
     <div class="mobile-profile-main">
       <div>
@@ -60,9 +60,9 @@
       <div class="mobile-profile-badges">
         <span class="status status-info">{{ judge.get_accreditation_level_display }}</span>
         {% if judge.accreditation_status == "suspended" %}
-          <span class="status status-failed">Pozastavená</span>
+          <span class="status status-failed">Akreditácia pozastavená</span>
         {% else %}
-          <span class="status status-imported">Aktívna</span>
+          <span class="status status-imported">Akreditácia aktívna</span>
         {% endif %}
       </div>
     </div>
@@ -88,10 +88,47 @@
         <strong>{{ summary.ratio|percent }}</strong>
       </div>
       <div>
-        <span>Posudzovatelia</span>
+        <span>Zdroje posudkov</span>
         <strong>{{ summary.assessor_count }}</strong>
       </div>
     </div>
+
+    <section class="mobile-debate-stats" aria-label="Odrozhodované debaty">
+      <div class="mobile-debate-stats-header">
+        <span>Odrozhodované debaty</span>
+        <strong>{{ activity_totals.total_count }}</strong>
+      </div>
+      <div class="mobile-debate-role-grid">
+        <div>
+          <span>Chair</span>
+          <strong>{{ activity_totals.chair_count }}</strong>
+        </div>
+        <div>
+          <span>Panel</span>
+          <strong>{{ activity_totals.panellist_count }}</strong>
+        </div>
+        <div>
+          <span>Trainee</span>
+          <strong>{{ activity_totals.trainee_count }}</strong>
+        </div>
+      </div>
+      {% if activity_stats %}
+        <details class="mobile-debate-details">
+          <summary>Turnaje</summary>
+          <div class="mobile-debate-list">
+            {% for stat in activity_stats %}
+              <div class="mobile-debate-row">
+                <span>{{ stat.activity_tournament.tournament_short_name|default:stat.activity_tournament.tournament_name }}</span>
+                <strong>{{ stat.total_count }}</strong>
+                <small>C {{ stat.chair_count }} · P {{ stat.panellist_count }} · T {{ stat.trainee_count }}</small>
+              </div>
+            {% endfor %}
+          </div>
+        </details>
+      {% else %}
+        <p class="mobile-debate-empty">Zatiaľ bez importovaných debát.</p>
+      {% endif %}
+    </section>
 
     <div class="mobile-profile-state">
       {% if summary.must_recommend %}
@@ -112,7 +149,7 @@
       <summary>Detaily profilu</summary>
       <dl class="details">
         <dt>Ďalšie emaily</dt><dd>{{ judge.additional_emails|compact_json|default:"–" }}</dd>
-        <dt>Stav profilu</dt><dd>{% if judge.active %}Aktívny{% else %}Neaktívny{% endif %}</dd>
+        <dt>Stav profilu</dt><dd>{% if judge.active %}Aktívne{% else %}Neaktívne{% endif %}</dd>
         {% if judge.external_id %}<dt>Externé ID</dt><dd class="mono">{{ judge.external_id }}</dd>{% endif %}
         <dt>Interné ID</dt><dd class="mono">{{ judge.public_id }}</dd>
         <dt>Poznámky</dt><dd>{{ judge.notes|linebreaksbr|default:"–" }}</dd>
@@ -127,14 +164,50 @@
     <dl class="details">
       <dt>Primárny email</dt><dd>{{ judge.primary_email|default:"–" }}</dd>
       <dt>Ďalšie emaily</dt><dd>{{ judge.additional_emails|compact_json|default:"–" }}</dd>
-      <dt>Akreditácia</dt><dd>{{ judge.get_accreditation_level_display }} · {{ judge.get_accreditation_status_display }}</dd>
+      <dt>Akreditácia</dt><dd>{{ judge.get_accreditation_level_display }} · {{ judge.accreditation_status|accreditation_status_label }}</dd>
       {% if judge.accreditation_level < 3 %}
         <dt>Aktuálny cyklus</dt><dd>{{ cycle.start_level|accreditation_level_label }} → {{ cycle.target_level|accreditation_level_label }}</dd>
       {% endif %}
-      <dt>Stav profilu</dt><dd>{% if judge.active %}Aktívny{% else %}Neaktívny{% endif %}</dd>
+      <dt>Stav profilu</dt><dd>{% if judge.active %}Aktívne{% else %}Neaktívne{% endif %}</dd>
       <dt>Interné ID</dt><dd class="mono">{{ judge.public_id }}</dd>
       <dt>Poznámky</dt><dd>{{ judge.notes|linebreaksbr|default:"–" }}</dd>
     </dl>
+  </div>
+
+  <div class="panel">
+    <h2>Odrozhodované debaty</h2>
+    <dl class="details">
+      <dt>Spolu</dt><dd>{{ activity_totals.total_count }}</dd>
+      <dt>Chair</dt><dd>{{ activity_totals.chair_count }}</dd>
+      <dt>Panel</dt><dd>{{ activity_totals.panellist_count }}</dd>
+      <dt>Trainee</dt><dd>{{ activity_totals.trainee_count }}</dd>
+    </dl>
+    {% if activity_stats %}
+      <table class="compact-table">
+        <thead>
+          <tr>
+            <th>Turnaj</th>
+            <th>Chair</th>
+            <th>Panel</th>
+            <th>Trainee</th>
+            <th>Spolu</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for stat in activity_stats %}
+            <tr>
+              <td data-label="Turnaj">{{ stat.activity_tournament.tournament_short_name|default:stat.activity_tournament.tournament_name }}</td>
+              <td data-label="Chair">{{ stat.chair_count }}</td>
+              <td data-label="Panel">{{ stat.panellist_count }}</td>
+              <td data-label="Trainee">{{ stat.trainee_count }}</td>
+              <td data-label="Spolu">{{ stat.total_count }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="muted">Zatiaľ nemáme importované odrozhodované debaty.</p>
+    {% endif %}
   </div>
 
   {% if judge.accreditation_level < 3 %}
@@ -143,7 +216,7 @@
       <dl class="details">
         <dt>Pozitívne posudky</dt><dd>{{ summary.positive_count }}</dd>
         <dt>Negatívne posudky</dt><dd>{{ summary.negative_count }}</dd>
-        <dt>Rôzni posudzovatelia</dt><dd>{{ summary.assessor_count }}</dd>
+        <dt>Rôzne zdroje posudkov</dt><dd>{{ summary.assessor_count }}</dd>
         <dt>Pomer pozitívnych</dt><dd>{{ summary.ratio|percent }}</dd>
         <dt>Odporúčanie</dt>
         <dd>
@@ -171,11 +244,11 @@
       <strong>{{ all_assessments|length }}</strong>
     </a>
     <a class="mobile-section-link" href="{% url 'judge_detail_section' judge.public_id 'team' %}" data-section-url="{% url 'judge_detail_section' judge.public_id 'team' %}" data-section="team">
-      <span>Feedbacky</span>
+      <span>Spätné väzby</span>
       <strong>{{ team_feedbacks|length }}</strong>
     </a>
     <a class="mobile-section-link" href="{% url 'judge_detail_section' judge.public_id 'given' %}" data-section-url="{% url 'judge_detail_section' judge.public_id 'given' %}" data-section="given">
-      <span>Dal</span>
+      <span>Udelené</span>
       <strong>{{ given_assessments|length }}</strong>
     </a>
     <details class="mobile-section-more">
@@ -218,11 +291,11 @@
 
       <div class="rail-header">
         <h2>Kategórie</h2>
-        <p class="muted">Vyber, ktoré údaje o rozhodcovi chceš zobraziť.</p>
+        <p class="muted">Vyber, ktoré údaje o profile chceš zobraziť.</p>
       </div>
 
       <div class="rail-group">
-        <h3>Posudky o rozhodcovi</h3>
+        <h3>Posudky o profile</h3>
         <div class="rail-links">
           <a class="category-link" href="{% url 'judge_detail_section' judge.public_id 'received-current' %}" data-section-url="{% url 'judge_detail_section' judge.public_id 'received-current' %}" data-section="received-current">
             <span>Aktuálne</span>
@@ -247,17 +320,17 @@
       </div>
 
       <div class="rail-group">
-        <h3>Feedbacky</h3>
+        <h3>Spätné väzby</h3>
         <div class="rail-links">
           <a class="category-link" href="{% url 'judge_detail_section' judge.public_id 'team' %}" data-section-url="{% url 'judge_detail_section' judge.public_id 'team' %}" data-section="team">
-            <span>Feedbacky</span>
+            <span>Spätné väzby</span>
             <strong>{{ team_feedbacks|length }}</strong>
           </a>
           {% if perms.registry.add_feedback %}
-            <a class="rail-action" href="{% url 'judge_feedback_create' judge.public_id 'team' %}">Pridať feedback</a>
+            <a class="rail-action" href="{% url 'judge_feedback_create' judge.public_id 'team' %}">Pridať spätnú väzbu</a>
           {% endif %}
           <a class="category-link" href="{% url 'judge_detail_section' judge.public_id 'given' %}" data-section-url="{% url 'judge_detail_section' judge.public_id 'given' %}" data-section="given">
-            <span>Posudky, ktoré dal</span>
+            <span>Udelené posudky</span>
             <strong>{{ given_assessments|length }}</strong>
           </a>
         </div>
@@ -284,7 +357,7 @@
   <section id="profile-dynamic-panel" class="dynamic-panel" data-dynamic-panel aria-live="polite">
     <div class="panel empty-panel">
       <h2>Vyber kategóriu profilu</h2>
-      <p class="muted">Zvoľ kategóriu vľavo a zobrazia sa ti príslušné informácie o rozhodcovi.</p>
+      <p class="muted">Zvoľ kategóriu vľavo a zobrazia sa príslušné informácie o profile.</p>
     </div>
   </section>
 </section>

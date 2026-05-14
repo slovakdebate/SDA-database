@@ -203,7 +203,7 @@ class LegacyPosudkyImportTests(TestCase):
         with report.open(encoding="utf-8") as handle:
             rows = list(csv.DictReader(handle))
         self.assertEqual(
-            rows[0]["problem"].split(":")[0], "nejednoznačný posudzovateľ"
+            rows[0]["problem"].split(":")[0], "nejednoznačný profil pre posudzovanie"
         )
 
     def test_known_assessor_alias_is_resolved(self):

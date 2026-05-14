@@ -10,6 +10,9 @@ from .models import (
     Feedback,
     FeedbackAnswer,
     ImportEvent,
+    JudgeActivityImportEvent,
+    JudgeActivityStat,
+    JudgeActivityTournament,
     JudgeProfile,
     Tournament,
     UserTwoFactorConfig,
@@ -191,6 +194,80 @@ class ImportEventAdmin(admin.ModelAdmin):
         "payload_hash",
         "error_message",
         "feedback",
+        "created_at",
+        "updated_at",
+    ]
+
+
+class JudgeActivityStatInline(admin.TabularInline):
+    model = JudgeActivityStat
+    extra = 0
+    readonly_fields = [
+        "judge_profile",
+        "source_judge_profile_id",
+        "local_adjudicator_id",
+        "source_name",
+        "source_email",
+        "chair_count",
+        "panellist_count",
+        "trainee_count",
+        "total_count",
+        "created_at",
+        "updated_at",
+    ]
+    can_delete = False
+
+
+@admin.register(JudgeActivityTournament)
+class JudgeActivityTournamentAdmin(admin.ModelAdmin):
+    list_display = [
+        "season_name",
+        "tournament_short_name",
+        "tournament_name",
+        "source_system",
+        "frozen_at",
+        "updated_at",
+    ]
+    list_filter = ["season_name", "league", "source_system", "counts_for_break"]
+    search_fields = ["season_name", "tournament_name", "tournament_short_name", "tournament_slug"]
+    readonly_fields = ["created_at", "updated_at"]
+    inlines = [JudgeActivityStatInline]
+
+
+@admin.register(JudgeActivityStat)
+class JudgeActivityStatAdmin(admin.ModelAdmin):
+    list_display = [
+        "judge_profile",
+        "activity_tournament",
+        "chair_count",
+        "panellist_count",
+        "trainee_count",
+        "total_count",
+    ]
+    list_filter = ["activity_tournament__season_name", "activity_tournament__league"]
+    search_fields = [
+        "judge_profile__name",
+        "judge_profile__primary_email",
+        "source_name",
+        "source_email",
+    ]
+    readonly_fields = ["created_at", "updated_at"]
+
+
+@admin.register(JudgeActivityImportEvent)
+class JudgeActivityImportEventAdmin(admin.ModelAdmin):
+    list_display = ["idempotency_key", "status", "source_system", "source_activity_id", "updated_at"]
+    list_filter = ["status", "source_system"]
+    search_fields = ["idempotency_key", "source_activity_id", "error_message"]
+    readonly_fields = [
+        "idempotency_key",
+        "source_system",
+        "source_activity_id",
+        "status",
+        "received_payload",
+        "payload_hash",
+        "error_message",
+        "activity_tournament",
         "created_at",
         "updated_at",
     ]

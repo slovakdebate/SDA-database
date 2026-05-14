@@ -10,6 +10,11 @@ urlpatterns = [
         views.tabbycat_feedback_api,
         name="tabbycat_feedback_api",
     ),
+    path(
+        "api/tabbycat/adjudicator-stats/",
+        views.tabbycat_adjudicator_stats_api,
+        name="tabbycat_adjudicator_stats_api",
+    ),
     path("accounts/profile/", views.account_profile, name="account_profile"),
     path("accounts/2fa/", views.two_factor_setup, name="two_factor_setup"),
     path("accounts/2fa/verify/", views.two_factor_verify, name="two_factor_verify"),

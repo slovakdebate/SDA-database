@@ -235,9 +235,9 @@ def assessment_from_code(code, fallback_target_level):
 
 def issue_from_assessor_resolution(resolution):
     if resolution == "ambiguous":
-        return "nejednoznačný posudzovateľ"
+        return "nejednoznačný profil pre posudzovanie"
     if resolution == "missing":
-        return "nenájdený posudzovateľ"
+        return "nenájdený profil pre posudzovanie"
     return ""
 
 
@@ -284,7 +284,7 @@ def parse_workbook(path, now=None):
     try:
         from openpyxl import load_workbook
     except ImportError as exc:
-        raise RuntimeError("openpyxl is required for legacy XLSX imports") from exc
+        raise RuntimeError("Na import starších XLSX súborov je potrebné openpyxl.") from exc
 
     now = now or timezone.now()
     workbook = load_workbook(path, read_only=True, data_only=True)
@@ -457,7 +457,7 @@ class LegacyPosudkyImporter:
                             raw_value_for_report(assessment.raw_date),
                             raw_value_for_report(assessment.raw_code),
                             raw_value_for_report(assessment.raw_assessor),
-                            "nenájdený cieľový rozhodca",
+                            "nenájdený cieľový profil",
                             "preskočené",
                         )
                     )
@@ -540,7 +540,7 @@ class LegacyPosudkyImporter:
             feedback.source_judge_profile = source_judge
             feedback.tournament = tournament
             feedback.round_seq = assessment.assessment_number
-            feedback.round_name = "Legacy posudok"
+            feedback.round_name = "Starší posudok"
             feedback.round_abbreviation = f"P{assessment.assessment_number}"
             feedback.debate_id = None
             feedback.source_type = Feedback.SOURCE_ADJUDICATOR
@@ -579,10 +579,10 @@ class LegacyPosudkyImporter:
         slug_season = slugify(season.replace("/", "-")) or "unknown"
         defaults = {
             "slug": f"legacy-posudky-{slug_season}",
-            "name": f"Legacy posudky {season}",
-            "short_name": f"Legacy {season}"[:80],
+            "name": f"Staršie posudky {season}",
+            "short_name": f"Staršie {season}"[:80],
             "season": "" if season == UNKNOWN_SEASON else season,
-            "league_format": "Legacy",
+            "league_format": "Staršie dáta",
         }
         tournament, created = Tournament.objects.update_or_create(
             source_system=SOURCE_SYSTEM,
@@ -637,7 +637,7 @@ class LegacyPosudkyImporter:
         cycle.ended_at = ended_at
         cycle.end_reason = "" if process.is_open else AccreditationCycle.END_MANUAL
         cycle.notes = (
-            f"Legacy import posudky row {process.row_number}; "
+            f"Import starších posudkov, riadok {process.row_number}; "
             f"status={process.status}; current={process.current_level}; "
             f"start={process.start_level}"
         )
@@ -692,7 +692,7 @@ class LegacyPosudkyImporter:
     def _answers(self, process, assessment):
         label = ASSESSMENT_LABELS[assessment.adjudicator_assessment]
         comment = (
-            f"Legacy záznam zo sheetu posudky, riadok {assessment.row_number}, "
+            f"Starší záznam zo sheetu posudky, riadok {assessment.row_number}, "
             f"posudok {assessment.assessment_number}, stav {process.status}."
         )
         return [
@@ -705,7 +705,7 @@ class LegacyPosudkyImporter:
             },
             {
                 "question_reference": "assessment_comment",
-                "question_text": "Poznámka k legacy importu",
+                "question_text": "Poznámka k staršiemu importu",
                 "answer_type": "text",
                 "raw_value": comment,
                 "value": comment,
@@ -722,7 +722,7 @@ def write_issues_report(path, issues):
             fieldnames=[
                 "riadok",
                 "cislo_posudku",
-                "rozhodca",
+                "profil",
                 "stav_procesu",
                 "raw_datum",
                 "raw_kod",
@@ -737,7 +737,7 @@ def write_issues_report(path, issues):
                 {
                     "riadok": issue.row_number,
                     "cislo_posudku": issue.assessment_number,
-                    "rozhodca": issue.judge_name,
+                    "profil": issue.judge_name,
                     "stav_procesu": issue.status,
                     "raw_datum": issue.raw_date,
                     "raw_kod": issue.raw_code,

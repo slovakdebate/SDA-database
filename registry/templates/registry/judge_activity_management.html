@@ -1,13 +1,13 @@
 {% extends "registry/base.html" %}
 {% load registry_extras %}
 
-{% block title %}Aktívni rozhodcovia | SDA Judges{% endblock %}
+{% block title %}Aktívne profily | SDA rozhodcovská databáza{% endblock %}
 
 {% block content %}
 <section class="page-header">
   <div>
-    <h1>Aktívni rozhodcovia</h1>
-    <p>Admin manuálne určuje, ktoré profily rozhodcov sú aktívne alebo neaktívne.</p>
+    <h1>Aktívne profily</h1>
+    <p>Administrácia manuálne určuje, ktoré profily sú aktívne alebo neaktívne.</p>
   </div>
   <div class="header-actions">
     <a class="primary-button" href="{% url 'judge_activity_management' %}">Manuálne nastavenie</a>
@@ -28,9 +28,9 @@
     <label>
       Stav
       <select name="active">
-        <option value="active" {% if active == "active" %}selected{% endif %}>Aktívni</option>
-        <option value="inactive" {% if active == "inactive" %}selected{% endif %}>Neaktívni</option>
-        <option value="all" {% if active == "all" %}selected{% endif %}>Všetci</option>
+        <option value="active" {% if active == "active" %}selected{% endif %}>Aktívne</option>
+        <option value="inactive" {% if active == "inactive" %}selected{% endif %}>Neaktívne</option>
+        <option value="all" {% if active == "all" %}selected{% endif %}>Všetky</option>
       </select>
     </label>
     <button type="submit">Filtrovať</button>
@@ -49,13 +49,13 @@
       <div class="activity-stats" aria-live="polite">
         <span>Načítané <strong data-total-count>{{ judges|length }}</strong></span>
         <span>Viditeľné <strong data-visible-count>{{ judges|length }}</strong></span>
-        <span>Aktívni <strong data-active-count>0</strong></span>
+        <span>Aktívne <strong data-active-count>0</strong></span>
         <span>Zmenené <strong data-changed-count>0</strong></span>
       </div>
       <div class="activity-actions">
-        <button type="button" class="secondary-button" data-set-visible-active="false">Viditeľných označiť ako neaktívnych</button>
-        <button type="button" class="secondary-button" data-set-visible-active="true">Viditeľných označiť ako aktívnych</button>
-        <button type="button" class="secondary-button" data-invert-visible>Invertovať viditeľných</button>
+        <button type="button" class="secondary-button" data-set-visible-active="false">Viditeľné označiť ako neaktívne</button>
+        <button type="button" class="secondary-button" data-set-visible-active="true">Viditeľné označiť ako aktívne</button>
+        <button type="button" class="secondary-button" data-invert-visible>Invertovať viditeľné</button>
         <button type="submit">Uložiť zmeny</button>
       </div>
     </div>
@@ -63,7 +63,7 @@
 
   <section class="panel activity-panel">
     <div class="panel-title">
-      <h2>Profily rozhodcov</h2>
+      <h2>Profily</h2>
       <span class="muted">Prepínač určuje stav profilu po uložení.</span>
     </div>
     <table class="activity-table">
@@ -73,7 +73,7 @@
           <th>Email</th>
           <th>Akreditácia</th>
           <th>Aktuálny stav</th>
-          <th>Aktívny</th>
+          <th>Aktívne</th>
         </tr>
       </thead>
       <tbody>
@@ -86,21 +86,21 @@
             <td data-label="Akreditácia">
               {{ judge.accreditation_level|accreditation_level_label }}
               {% if judge.accreditation_status == "suspended" %}
-                <span class="status status-failed">Pozastavená</span>
+                <span class="status status-failed">Akreditácia pozastavená</span>
               {% endif %}
             </td>
             <td data-label="Aktuálny stav">
               {% if judge.active %}
-                <span class="status status-imported">Aktívny</span>
+                <span class="status status-imported">Aktívne</span>
               {% else %}
-                <span class="status status-replayed">Neaktívny</span>
+                <span class="status status-replayed">Neaktívne</span>
               {% endif %}
             </td>
-            <td class="checkbox-cell" data-label="Aktívny">
+            <td class="checkbox-cell" data-label="Aktívne">
               <input
                 type="checkbox"
                 value="{{ judge.pk }}"
-                aria-label="{{ judge.name }} je aktívny"
+                aria-label="{{ judge.name }}: aktívny profil"
                 data-activity-checkbox
                 data-initial-active="{% if judge.active %}true{% else %}false{% endif %}"
                 {% if judge.active %}checked{% endif %}
@@ -108,7 +108,7 @@
             </td>
           </tr>
         {% empty %}
-          <tr><td colspan="5" class="muted">Nenašli sa žiadni rozhodcovia.</td></tr>
+          <tr><td colspan="5" class="muted">Nenašli sa žiadne profily.</td></tr>
         {% endfor %}
       </tbody>
     </table>

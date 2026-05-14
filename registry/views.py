@@ -10,7 +10,8 @@ from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.decorators import login_not_required, permission_required
 from django.core.paginator import Paginator
 from django.db import DataError, IntegrityError, transaction
-from django.db.models import Count, Q
+from django.db.models import Count, Q, Sum
+from django.db.models.functions import Coalesce
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -43,6 +44,7 @@ from .models import (
     Feedback,
     FeedbackAnswer,
     ImportEvent,
+    JudgeActivityImportEvent,
     JudgeProfile,
     Tournament,
     UserTwoFactorConfig,
@@ -62,12 +64,14 @@ from .services import (
     get_or_create_current_cycle,
     increase_accreditation,
     import_feedback_payload,
+    import_adjudicator_stats_payload,
     maybe_open_suspension_review_case,
     merge_judge_profiles,
     open_accreditation_review_case,
     payload_hash,
     propose_accreditation_increase,
     record_feedback_activity,
+    record_failed_activity_import,
     record_failed_import,
     reject_increase_review_case,
     reject_accreditation_proposal,
@@ -78,6 +82,19 @@ from .services import (
     suspend_review_case,
 )
 from .two_factor import generate_totp_secret, otpauth_uri, verify_totp_code
+
+
+FEEDBACK_SOURCE_TYPE_LABELS = {
+    Feedback.SOURCE_TEAM: "Spätná väzba",
+    Feedback.SOURCE_ADJUDICATOR: "Posudok",
+    Feedback.SOURCE_UNKNOWN: "Neznámy zdroj",
+}
+
+
+ACCREDITATION_STATUS_LABELS = {
+    JudgeProfile.ACCREDITATION_ACTIVE: "Akreditácia aktívna",
+    JudgeProfile.ACCREDITATION_SUSPENDED: "Akreditácia pozastavená",
+}
 
 
 def paginate(request, queryset, per_page=25):
@@ -135,7 +152,10 @@ def filter_context():
             .values_list("season", flat=True)
             .distinct()
         ),
-        "source_types": Feedback.SOURCE_CHOICES,
+        "source_types": [
+            (value, FEEDBACK_SOURCE_TYPE_LABELS.get(value, label))
+            for value, label in Feedback.SOURCE_CHOICES
+        ],
         "assessment_choices": Feedback.ASSESSMENT_CHOICES,
         "questions": (
             FeedbackAnswer.objects.exclude(question_reference="")
@@ -466,35 +486,35 @@ def healthcheck(request):
 def tabbycat_feedback_api(request):
     expected_token = settings.TABBYCAT_FEEDBACK_API_TOKEN
     if not expected_token:
-        return JsonResponse({"detail": "API token is not configured."}, status=503)
+        return JsonResponse({"detail": "API token nie je nastavený."}, status=503)
 
     auth_header = request.headers.get("Authorization", "")
     if not auth_header.startswith("Bearer "):
         return JsonResponse(
-            {"detail": "Missing bearer token."},
+            {"detail": "Chýba bearer token."},
             status=401,
             headers={"WWW-Authenticate": "Bearer"},
         )
     token = auth_header.removeprefix("Bearer ").strip()
     if not constant_time_compare(token, expected_token):
         return JsonResponse(
-            {"detail": "Invalid bearer token."},
+            {"detail": "Neplatný bearer token."},
             status=401,
             headers={"WWW-Authenticate": "Bearer"},
         )
 
     header_idempotency_key = request.headers.get("Idempotency-Key", "").strip()
     if len(header_idempotency_key) > 255:
-        return JsonResponse({"detail": "Idempotency-Key is too long."}, status=400)
+        return JsonResponse({"detail": "Idempotency-Key je príliš dlhý."}, status=400)
     try:
         payload = json.loads(request.body.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError):
-        record_failed_import({}, header_idempotency_key, "Invalid JSON body")
-        return JsonResponse({"detail": "Invalid JSON body."}, status=400)
+        record_failed_import({}, header_idempotency_key, "Neplatné JSON telo")
+        return JsonResponse({"detail": "Neplatné JSON telo."}, status=400)
 
     if not isinstance(payload, dict):
-        record_failed_import({}, header_idempotency_key, "Payload must be a JSON object")
-        return JsonResponse({"detail": "Payload must be a JSON object."}, status=400)
+        record_failed_import({}, header_idempotency_key, "Dáta musia byť JSON objekt.")
+        return JsonResponse({"detail": "Dáta musia byť JSON objekt."}, status=400)
 
     try:
         result = import_feedback_payload(payload, header_idempotency_key)
@@ -504,14 +524,72 @@ def tabbycat_feedback_api(request):
         record_failed_import(payload, header_idempotency_key, str(exc))
         return JsonResponse({"detail": str(exc)}, status=exc.status_code)
     except (DataError, IntegrityError, TypeError, ValueError):
-        record_failed_import(payload, header_idempotency_key, "Invalid payload")
-        return JsonResponse({"detail": "Invalid payload."}, status=400)
+        record_failed_import(payload, header_idempotency_key, "Neplatné dáta")
+        return JsonResponse({"detail": "Neplatné dáta."}, status=400)
 
     response_status = 200 if result.status == ImportEvent.STATUS_REPLAYED else 201
     return JsonResponse(
         {
             "status": result.status,
             "feedback_id": result.feedback.id,
+            "idempotency_key": result.import_event.idempotency_key,
+        },
+        status=response_status,
+    )
+
+
+@login_not_required
+@csrf_exempt
+@require_POST
+def tabbycat_adjudicator_stats_api(request):
+    expected_token = settings.TABBYCAT_FEEDBACK_API_TOKEN
+    if not expected_token:
+        return JsonResponse({"detail": "API token nie je nastavený."}, status=503)
+
+    auth_header = request.headers.get("Authorization", "")
+    if not auth_header.startswith("Bearer "):
+        return JsonResponse(
+            {"detail": "Chýba bearer token."},
+            status=401,
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    token = auth_header.removeprefix("Bearer ").strip()
+    if not constant_time_compare(token, expected_token):
+        return JsonResponse(
+            {"detail": "Neplatný bearer token."},
+            status=401,
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    header_idempotency_key = request.headers.get("Idempotency-Key", "").strip()
+    if len(header_idempotency_key) > 255:
+        return JsonResponse({"detail": "Idempotency-Key je príliš dlhý."}, status=400)
+    try:
+        payload = json.loads(request.body.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        record_failed_activity_import({}, header_idempotency_key, "Neplatné JSON telo")
+        return JsonResponse({"detail": "Neplatné JSON telo."}, status=400)
+
+    if not isinstance(payload, dict):
+        record_failed_activity_import({}, header_idempotency_key, "Dáta musia byť JSON objekt.")
+        return JsonResponse({"detail": "Dáta musia byť JSON objekt."}, status=400)
+
+    try:
+        result = import_adjudicator_stats_payload(payload, header_idempotency_key)
+    except PayloadConflictError as exc:
+        return JsonResponse({"detail": str(exc)}, status=exc.status_code)
+    except PayloadValidationError as exc:
+        record_failed_activity_import(payload, header_idempotency_key, str(exc))
+        return JsonResponse({"detail": str(exc)}, status=exc.status_code)
+    except (DataError, IntegrityError, TypeError, ValueError):
+        record_failed_activity_import(payload, header_idempotency_key, "Neplatné dáta")
+        return JsonResponse({"detail": "Neplatné dáta."}, status=400)
+
+    response_status = 200 if result.status == JudgeActivityImportEvent.STATUS_REPLAYED else 201
+    return JsonResponse(
+        {
+            "status": result.status,
+            "activity_tournament_id": result.activity_tournament.id,
             "idempotency_key": result.import_event.idempotency_key,
         },
         status=response_status,
@@ -633,6 +711,10 @@ def judge_list(request):
             ),
             distinct=True,
         ),
+        activity_total_count=Coalesce(Sum("activity_stats__total_count"), 0),
+        activity_chair_count=Coalesce(Sum("activity_stats__chair_count"), 0),
+        activity_panellist_count=Coalesce(Sum("activity_stats__panellist_count"), 0),
+        activity_trainee_count=Coalesce(Sum("activity_stats__trainee_count"), 0),
     ).order_by("name", "primary_email")
     query = request.GET.get("q", "").strip()
     active = request.GET.get("active", "active")
@@ -657,6 +739,7 @@ def judge_list(request):
         "accreditation": "desc",
         "assessments": "desc",
         "feedbacks": "desc",
+        "activity": "desc",
         "status": "desc",
     }
     if sort_key not in sort_defaults:
@@ -677,6 +760,7 @@ def judge_list(request):
             "accreditation": "accreditation_level",
             "assessments": "adjudicator_feedback_count",
             "feedbacks": "team_feedback_count",
+            "activity": "activity_total_count",
             "status": "active",
         }
         primary = sort_fields[sort_key]
@@ -1045,7 +1129,7 @@ def accreditation_review_reject_increase(request, review_id):
             reject_increase_review_case(
                 review_case, request.user, form.cleaned_data["decision_note"]
             )
-            messages.success(request, "Review bol uzavretý bez zvýšenia.")
+            messages.success(request, "Kontrola bola uzavretá bez zvýšenia.")
             return redirect("accreditation_review_list")
         except ValueError as exc:
             messages.error(request, str(exc))
@@ -1141,7 +1225,7 @@ def bulk_accreditation_actions(request):
                             note,
                         )
                         if event is None:
-                            skipped.append(f"{judge.name}: už pozastavená")
+                            skipped.append(f"{judge.name}: akreditácia už pozastavená")
                         else:
                             changed_count += 1
                     elif action == BulkAccreditationForm.ACTION_RESTORE:
@@ -1152,7 +1236,7 @@ def bulk_accreditation_actions(request):
                             note,
                         )
                         if event is None:
-                            skipped.append(f"{judge.name}: už aktívna")
+                            skipped.append(f"{judge.name}: akreditácia už aktívna")
                         else:
                             changed_count += 1
                 except ValueError as exc:
@@ -1179,7 +1263,10 @@ def bulk_accreditation_actions(request):
         "selected_judge_ids": selected_judge_ids,
         "query": query,
         "level_choices": JudgeProfile.ACCREDITATION_LEVEL_CHOICES,
-        "status_choices": JudgeProfile.ACCREDITATION_STATUS_CHOICES,
+        "status_choices": [
+            (value, ACCREDITATION_STATUS_LABELS.get(value, label))
+            for value, label in JudgeProfile.ACCREDITATION_STATUS_CHOICES
+        ],
     }
     return render(request, "registry/bulk_accreditation.html", context)
 
@@ -1278,7 +1365,7 @@ def assessor_authorization_list(request):
 
         messages.success(
             request,
-            f"Oprávnenia posudzovateľov boli uložené. Zmenené položky: {changed_count}.",
+            f"Oprávnenia posudzovania boli uložené. Zmenené položky: {changed_count}.",
         )
         return redirect(request.get_full_path())
 
@@ -1339,7 +1426,7 @@ def judge_activity_management(request):
                     if isinstance(row, dict) and row.get("id")
                 }
             except (TypeError, ValueError, KeyError):
-                messages.error(request, "Aktivitu rozhodcov sa nepodarilo spracovať.")
+                messages.error(request, "Aktivitu profilov sa nepodarilo spracovať.")
                 return redirect(request.get_full_path())
         else:
             judge_ids = request.POST.getlist("judge_ids")
@@ -1367,7 +1454,7 @@ def judge_activity_management(request):
 
         messages.success(
             request,
-            f"Aktivita rozhodcov bola uložená. Zmenené profily: {changed_count}.",
+            f"Aktivita profilov bola uložená. Zmenené profily: {changed_count}.",
         )
         return redirect(request.get_full_path())
 
@@ -1423,7 +1510,7 @@ def manual_answers_from_form(form):
         built_answers = [
             {
                 "question_reference": "assessment",
-                "question_text": "Aký posudok dostal rozhodca?",
+                "question_text": "Aký je výsledok posudku?",
                 "answer_type": "choice",
                 "raw_value": assessment_label,
                 "value": assessment_label,
@@ -1535,7 +1622,7 @@ def save_manual_feedback(form, judge, instance=None):
 @permission_required("registry.add_feedback", raise_exception=True)
 def judge_feedback_create(request, public_id, source_type):
     if source_type not in {Feedback.SOURCE_ADJUDICATOR, Feedback.SOURCE_TEAM}:
-        raise Http404("Unknown feedback type")
+        raise Http404("Neznámy typ záznamu")
     judge = get_object_or_404(JudgeProfile, public_id=public_id)
     if request.method == "POST":
         form = ManualFeedbackForm(
@@ -1556,7 +1643,7 @@ def judge_feedback_create(request, public_id, source_type):
             simple_adjudicator=source_type == Feedback.SOURCE_ADJUDICATOR,
             initial={"source_created_at": now, "confirmed": True},
         )
-    title = "Pridať posudok" if source_type == Feedback.SOURCE_ADJUDICATOR else "Pridať feedback"
+    title = "Pridať posudok" if source_type == Feedback.SOURCE_ADJUDICATOR else "Pridať spätnú väzbu"
     return render(
         request,
         "registry/feedback_form.html",
@@ -1620,9 +1707,11 @@ def feedback_delete(request, feedback_id):
         pk=feedback_id,
     )
     judge = feedback.judge_profile
-    label = "Posudok" if feedback.source_type == Feedback.SOURCE_ADJUDICATOR else "Feedback"
     feedback.delete()
-    messages.success(request, f"{label} bol vymazaný.")
+    if feedback.source_type == Feedback.SOURCE_ADJUDICATOR:
+        messages.success(request, "Posudok bol vymazaný.")
+    else:
+        messages.success(request, "Spätná väzba bola vymazaná.")
     return redirect("judge_detail", public_id=judge.public_id)
 
 
@@ -1704,12 +1793,12 @@ def build_judge_detail_context(request, judge, section="overview"):
         "given",
     }
     section_titles = {
-        "received-current": "Aktuálne posudky o rozhodcovi",
-        "received-expired": "Expirované posudky o rozhodcovi",
+        "received-current": "Aktuálne posudky o profile",
+        "received-expired": "Expirované posudky o profile",
         "received-archived": "Archivované posudky z minulých cyklov",
-        "received-all": "Všetky posudky o rozhodcovi",
-        "team": "Feedbacky",
-        "given": "Posudky, ktoré rozhodca dal",
+        "received-all": "Všetky posudky o profile",
+        "team": "Spätné väzby",
+        "given": "Udelené posudky",
         "complaints": "Sťažnosti",
         "history": "História akreditácie",
         "actions": "Akcie akreditácie",
@@ -1733,11 +1822,26 @@ def build_judge_detail_context(request, judge, section="overview"):
         ),
         None,
     )
+    activity_stats = list(
+        judge.activity_stats.select_related("activity_tournament").order_by(
+            "-activity_tournament__frozen_at",
+            "-activity_tournament__updated_at",
+            "activity_tournament__tournament_name",
+        )
+    )
+    activity_totals = judge.activity_stats.aggregate(
+        chair_count=Coalesce(Sum("chair_count"), 0),
+        panellist_count=Coalesce(Sum("panellist_count"), 0),
+        trainee_count=Coalesce(Sum("trainee_count"), 0),
+        total_count=Coalesce(Sum("total_count"), 0),
+    )
 
     return {
         "judge": judge,
         "summary": summary,
         "cycle": cycle,
+        "activity_stats": activity_stats,
+        "activity_totals": activity_totals,
         "active_section": section,
         "current_ignored": request.GET.get("ignored", profile_default_ignored),
         "section_rows": section_rows.get(section, []),
@@ -1816,9 +1920,9 @@ def judge_suspend_accreditation(request, public_id):
             note=form.cleaned_data["note"],
         )
         if created:
-            messages.success(request, "Návrh na pozastavenie bol otvorený na review.")
+            messages.success(request, "Kontrola pozastavenia bola otvorená.")
         else:
-            messages.info(request, "Tento návrh na pozastavenie už je v review.")
+            messages.info(request, "Tento návrh na pozastavenie už je v kontrole.")
         if request.user.has_perm("registry.decide_accreditationproposal"):
             return redirect("accreditation_review_detail", review_id=review_case.id)
     return redirect("judge_detail", public_id=judge.public_id)
@@ -1918,7 +2022,7 @@ def judge_add_complaint(request, public_id):
         if created:
             messages.success(
                 request,
-                "Sťažnosť bola uložená a review pozastavenia bolo otvorené.",
+                "Sťažnosť bola uložená a kontrola pozastavenia bola otvorená.",
             )
         else:
             messages.success(request, "Sťažnosť bola uložená.")
@@ -1940,8 +2044,8 @@ def judge_merge(request, public_id):
             result = merge_judge_profiles(source, target, request.user)
             messages.success(
                 request,
-                f"Merged {result.moved_received} received and "
-                f"{result.moved_given} given feedback records into {target.name}.",
+                f"Do profilu {target.name} bolo presunutých {result.moved_received} prijatých "
+                f"a {result.moved_given} udelených záznamov.",
             )
             return redirect("judge_detail", public_id=target.public_id)
     else:

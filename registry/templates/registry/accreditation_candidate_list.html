@@ -1,18 +1,18 @@
 {% extends "registry/base.html" %}
 {% load registry_extras %}
 
-{% block title %}Kandidáti na akreditáciu | SDA Judges{% endblock %}
+{% block title %}Profily na akreditáciu | SDA rozhodcovská databáza{% endblock %}
 
 {% block content %}
 <section class="page-header">
   <div>
     <h1>Akreditácie</h1>
-    <p>Rozhodcovia, ktorí podľa aktuálnych posudkov môžu alebo musia byť navrhnutí na zvýšenie.</p>
+    <p>Profily, pri ktorých aktuálne posudky umožňujú alebo vyžadujú návrh na zvýšenie.</p>
   </div>
   <div class="header-actions">
     <a class="secondary-button" href="{% url 'accreditation_proposal_list' %}">Návrhy{% if proposal_count %} · {{ proposal_count }}{% endif %}</a>
-    <a class="primary-button" href="{% url 'accreditation_candidate_list' %}">Kandidáti{% if candidate_count %} · {{ candidate_count }}{% endif %}</a>
-    <a class="secondary-button" href="{% url 'accreditation_review_list' %}">Review{% if open_review_count %} · {{ open_review_count }}{% endif %}</a>
+    <a class="primary-button" href="{% url 'accreditation_candidate_list' %}">Kandidatúry{% if candidate_count %} · {{ candidate_count }}{% endif %}</a>
+    <a class="secondary-button" href="{% url 'accreditation_review_list' %}">Kontroly{% if open_review_count %} · {{ open_review_count }}{% endif %}</a>
   </div>
 </section>
 
@@ -29,9 +29,9 @@
     <label>
       Stav
       <select name="status">
-        <option value="">Všetci kandidáti</option>
-        <option value="must" {% if status == "must" %}selected{% endif %}>Musia byť navrhnutí</option>
-        <option value="can" {% if status == "can" %}selected{% endif %}>Môžu byť navrhnutí</option>
+        <option value="">Všetky kandidatúry</option>
+        <option value="must" {% if status == "must" %}selected{% endif %}>Vyžadujú návrh</option>
+        <option value="can" {% if status == "can" %}selected{% endif %}>Možno navrhnúť</option>
       </select>
     </label>
     <label>
@@ -49,18 +49,18 @@
 
 <section class="panel">
   <div class="panel-title">
-    <h2>Kandidáti</h2>
-    <span class="muted">{{ page_obj.paginator.count }} rozhodcov</span>
+    <h2>Kandidatúry</h2>
+    <span class="muted">{{ page_obj.paginator.count }} profilov</span>
   </div>
   <table>
     <thead>
       <tr>
-        <th>Rozhodca</th>
+        <th>Profil</th>
         <th>Stav</th>
         <th>Aktuálne</th>
         <th>Cieľ</th>
         <th>Posudky</th>
-        <th>Posudzovatelia</th>
+        <th>Zdroje posudkov</th>
         <th>Pomer</th>
         <th></th>
       </tr>
@@ -68,12 +68,12 @@
     <tbody>
       {% for row in page_obj %}
         <tr>
-          <td data-label="Rozhodca"><a href="{% url 'judge_detail' row.judge.public_id %}">{{ row.judge.name }}</a></td>
+          <td data-label="Profil"><a href="{% url 'judge_detail' row.judge.public_id %}">{{ row.judge.name }}</a></td>
           <td data-label="Stav">
             {% if row.recommendation == "must" %}
-              <span class="status status-replayed">Musí byť navrhnutý</span>
+              <span class="status status-replayed">Vyžaduje návrh</span>
             {% else %}
-              <span class="status status-imported">Môže byť navrhnutý</span>
+              <span class="status status-imported">Možno navrhnúť</span>
             {% endif %}
           </td>
           <td data-label="Aktuálne">{{ row.judge.accreditation_level|accreditation_level_label }}</td>
@@ -81,7 +81,7 @@
           <td data-label="Posudky">
             +{{ row.positive_count }} / -{{ row.negative_count }}{% if row.neutral_count %} / {{ row.neutral_count }} neutrálnych{% endif %}
           </td>
-          <td data-label="Posudzovatelia">{{ row.assessor_count }}</td>
+          <td data-label="Zdroje posudkov">{{ row.assessor_count }}</td>
           <td data-label="Pomer">{{ row.ratio|percent }}</td>
           <td data-label="Akcia">
             {% if row.pending_proposal %}
@@ -89,14 +89,14 @@
             {% else %}
               <form method="post" action="{% url 'judge_propose_accreditation' row.judge.public_id %}" class="inline-form">
                 {% csrf_token %}
-                <input type="hidden" name="proposal_note" value="Navrhnuté z prehľadu kandidátov.">
+                <input type="hidden" name="proposal_note" value="Navrhnuté z prehľadu kandidatúr.">
                 <button type="submit" class="record-action">Navrhnúť</button>
               </form>
             {% endif %}
           </td>
         </tr>
       {% empty %}
-        <tr><td colspan="8" class="muted">Momentálne tu nie sú žiadni kandidáti podľa vybraných filtrov.</td></tr>
+        <tr><td colspan="8" class="muted">Momentálne tu nie sú žiadne profily podľa vybraných filtrov.</td></tr>
       {% endfor %}
     </tbody>
   </table>

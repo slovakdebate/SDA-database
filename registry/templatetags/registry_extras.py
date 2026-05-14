@@ -33,14 +33,36 @@ def counting_status_label(value):
         "neutral assessment": "Neutrálny posudok",
         "missing assessment result": "Chýba výsledok posudku",
         "missing source created_at": "Chýba dátum posudku",
-        "missing assessor profile": "Chýba profil posudzovateľa",
-        "assessor level is not eligible for target level": "Posudzovateľ nemá oprávnenie",
-        "assessor is not authorized for target level": "Posudzovateľ nemá oprávnenie",
+        "missing assessor profile": "Chýba profil pre posudzovanie",
+        "assessor level is not eligible for target level": "Profil nemá oprávnenie",
+        "assessor is not authorized for target level": "Profil nemá oprávnenie",
+        "legacy abnormality": "Nezrovnalosť v staršom importe",
+        "legacy closed cycle": "Uzatvorený starší cyklus",
+        "legacy not counted": "Neráta sa zo staršieho importu",
         "max accreditation level": "Najvyšší stupeň",
         "Neráta sa": "Neráta sa",
         "Ráta sa": "Ráta sa",
         "Archivovaný cyklus": "Archivovaný cyklus",
         "Expirovaný": "Expirované",
+    }
+    return labels.get(value, value)
+
+
+@register.filter
+def source_type_label(value):
+    labels = {
+        "team": "Spätná väzba",
+        "adjudicator": "Posudok",
+        "unknown": "Neznámy zdroj",
+    }
+    return labels.get(value, value)
+
+
+@register.filter
+def accreditation_status_label(value):
+    labels = {
+        "active": "Akreditácia aktívna",
+        "suspended": "Akreditácia pozastavená",
     }
     return labels.get(value, value)
 
@@ -56,7 +78,7 @@ def querystring_without_page(request):
 @register.filter
 def accreditation_level_label(value):
     if value in ("", None):
-        return "maximum"
+        return "Najvyšší stupeň"
     try:
         level = int(value)
     except (TypeError, ValueError):
@@ -97,6 +119,7 @@ def sort_url(context, key):
         "accreditation": "desc",
         "assessments": "desc",
         "feedbacks": "desc",
+        "activity": "desc",
         "status": "desc",
     }
     params = request.GET.copy()
@@ -123,6 +146,7 @@ def sort_indicator(context, key):
         "accreditation": "desc",
         "assessments": "desc",
         "feedbacks": "desc",
+        "activity": "desc",
         "status": "desc",
     }
     current_sort = request.GET.get("sort", "name")
@@ -141,6 +165,7 @@ def sort_aria_label(context, key, label):
         "accreditation": "desc",
         "assessments": "desc",
         "feedbacks": "desc",
+        "activity": "desc",
         "status": "desc",
     }
     current_sort = request.GET.get("sort", "name")

@@ -1,6 +1,6 @@
 {% extends "registry/base.html" %}
 
-{% block title %}{{ title }} | SDA Judges{% endblock %}
+{% block title %}{{ title }} | SDA rozhodcovská databáza{% endblock %}
 
 {% block content %}
 <section class="page-header">
@@ -8,7 +8,7 @@
     <h1>{{ title }}</h1>
     <p>
       <a href="{% url 'judge_detail' judge.public_id %}">{{ judge.name }}</a>
-      {% if source_type == "adjudicator" %} · posudok rozhodca → rozhodca{% else %} · debaterský feedback{% endif %}
+      {% if source_type == "adjudicator" %} · posudok medzi profilmi{% else %} · debatérska spätná väzba{% endif %}
     </p>
   </div>
 </section>
@@ -32,7 +32,7 @@
 
       <div class="form-intro">
         <strong>Vyplň iba údaje, ktoré sú potrebné pre akreditáciu.</strong>
-        <span>Stačí vybrať turnaj, dátum, posudzovateľa, výsledok posudku a krátke odôvodnenie.</span>
+        <span>Stačí vybrať turnaj, dátum, profil pre posudzovanie, výsledok posudku a krátke odôvodnenie.</span>
       </div>
       <div class="form-grid">
         <label>
@@ -155,11 +155,11 @@
       method="post"
       action="{% url 'feedback_delete' feedback.id %}"
       class="delete-record-form"
-      onsubmit="return confirm('{% if source_type == "adjudicator" %}Naozaj vymazať tento posudok?{% else %}Naozaj vymazať tento feedback?{% endif %}');"
+      onsubmit="return confirm('{% if source_type == "adjudicator" %}Naozaj vymazať tento posudok?{% else %}Naozaj vymazať túto spätnú väzbu?{% endif %}');"
     >
       {% csrf_token %}
       <button type="submit" class="secondary-button danger-action">
-        {% if source_type == "adjudicator" %}Vymazať posudok{% else %}Vymazať feedback{% endif %}
+        {% if source_type == "adjudicator" %}Vymazať posudok{% else %}Vymazať spätnú väzbu{% endif %}
       </button>
     </form>
   {% endif %}

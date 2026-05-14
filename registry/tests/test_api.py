@@ -9,6 +9,9 @@ from registry.models import (
     Feedback,
     FeedbackAnswer,
     ImportEvent,
+    JudgeActivityImportEvent,
+    JudgeActivityStat,
+    JudgeActivityTournament,
     JudgeProfile,
     Tournament,
 )
@@ -61,6 +64,54 @@ def sample_payload():
                 "answer_type": "text",
                 "raw_value": "Very useful oral adjudication.",
                 "value": "Very useful oral adjudication.",
+            },
+        ],
+    }
+
+
+def sample_activity_payload():
+    return {
+        "source_system": "tabbycat-sda",
+        "idempotency_key": "tabbycat-sda:adjudicator-stats:1:12:abc123:v1",
+        "version": 1,
+        "season": {
+            "id": 1,
+            "slug": "sdl-2026-2027",
+            "name": "SDL 2026/2027",
+            "league": "SDL",
+        },
+        "tournament": {
+            "id": 262,
+            "slug": "SS-262",
+            "name": "Slovenská debatná liga",
+            "short_name": "SDL",
+            "season": "2026/2027",
+        },
+        "break_tournament": {
+            "id": 12,
+            "counts_for_break": True,
+            "frozen_at": "2026-05-14T12:00:00Z",
+        },
+        "adjudicators": [
+            {
+                "judge_profile_id": "judge-42",
+                "local_adjudicator_id": 55,
+                "name": "Anna Nováková",
+                "email": "anna@example.com",
+                "chair_count": 2,
+                "panellist_count": 3,
+                "trainee_count": 1,
+                "total_count": 999,
+            },
+            {
+                "judge_profile_id": "judge-77",
+                "local_adjudicator_id": 77,
+                "name": "Peter Kováč",
+                "email": "peter@example.com",
+                "chair_count": 0,
+                "panellist_count": 0,
+                "trainee_count": 2,
+                "total_count": 999,
             },
         ],
     }
@@ -135,7 +186,7 @@ class TabbycatFeedbackApiTests(TestCase):
         payload["answers"] = [
             {
                 "question_reference": "assessment",
-                "question_text": "Aký posudok dostal rozhodca?",
+                "question_text": "Aký je výsledok posudku?",
                 "answer_type": "choice",
                 "raw_value": "Pozitívny",
                 "value": "Pozitívny",
@@ -195,7 +246,7 @@ class TabbycatFeedbackApiTests(TestCase):
         payload["answers"] = [
             {
                 "question_reference": "assessment",
-                "question_text": "Aký posudok dostal rozhodca?",
+                "question_text": "Aký je výsledok posudku?",
                 "answer_type": "choice",
                 "raw_value": "Negatívny",
                 "value": "Negatívny",
@@ -281,7 +332,7 @@ class TabbycatFeedbackApiTests(TestCase):
         payload["answers"] = [
             {
                 "question_reference": "assessment",
-                "question_text": "Aký posudok dostal rozhodca?",
+                "question_text": "Aký je výsledok posudku?",
                 "answer_type": "choice",
                 "raw_value": "Pozitívny",
                 "value": "Pozitívny",
@@ -399,7 +450,7 @@ class TabbycatFeedbackApiTests(TestCase):
         payload["answers"] = [
             {
                 "question_reference": "assessment",
-                "question_text": "Aký posudok dostal rozhodca?",
+                "question_text": "Aký je výsledok posudku?",
                 "answer_type": "choice",
                 "raw_value": "Neutrálny",
                 "value": "Neutrálny",
@@ -414,3 +465,95 @@ class TabbycatFeedbackApiTests(TestCase):
         summary = accreditation_summary(feedback.judge_profile)
         self.assertEqual(summary["positive_count"], 0)
         self.assertEqual(summary["ratio"], 0)
+
+
+@override_settings(TABBYCAT_FEEDBACK_API_TOKEN="secret-token")
+class TabbycatAdjudicatorStatsApiTests(TestCase):
+    def post_payload(self, payload=None, token="secret-token", idempotency_key=None):
+        payload = payload or sample_activity_payload()
+        idempotency_key = idempotency_key or payload["idempotency_key"]
+        return self.client.post(
+            reverse("tabbycat_adjudicator_stats_api"),
+            data=json.dumps(payload),
+            content_type="application/json",
+            HTTP_AUTHORIZATION=f"Bearer {token}",
+            HTTP_IDEMPOTENCY_KEY=idempotency_key,
+        )
+
+    def test_valid_payload_replaces_tournament_snapshot_and_updates_activity(self):
+        response = self.post_payload()
+
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(JudgeActivityTournament.objects.count(), 1)
+        self.assertEqual(JudgeActivityStat.objects.count(), 2)
+        self.assertEqual(JudgeActivityImportEvent.objects.count(), 1)
+
+        anna = JudgeProfile.objects.get(external_id="judge-42")
+        peter = JudgeProfile.objects.get(external_id="judge-77")
+        self.assertEqual(anna.last_activity_at.date().isoformat(), "2026-05-14")
+        self.assertEqual(peter.last_activity_at.date().isoformat(), "2026-05-14")
+
+        anna_stat = JudgeActivityStat.objects.get(judge_profile=anna)
+        peter_stat = JudgeActivityStat.objects.get(judge_profile=peter)
+        self.assertEqual(anna_stat.chair_count, 2)
+        self.assertEqual(anna_stat.panellist_count, 3)
+        self.assertEqual(anna_stat.trainee_count, 1)
+        self.assertEqual(anna_stat.total_count, 5)
+        self.assertEqual(peter_stat.trainee_count, 2)
+        self.assertEqual(peter_stat.total_count, 0)
+
+    def test_repeated_payload_does_not_create_duplicate_activity_stats(self):
+        first = self.post_payload()
+        second = self.post_payload()
+
+        self.assertEqual(first.status_code, 201)
+        self.assertEqual(second.status_code, 200)
+        self.assertEqual(JudgeActivityTournament.objects.count(), 1)
+        self.assertEqual(JudgeActivityStat.objects.count(), 2)
+        self.assertEqual(JudgeActivityImportEvent.objects.count(), 1)
+        self.assertEqual(
+            JudgeActivityImportEvent.objects.get().status,
+            JudgeActivityImportEvent.STATUS_REPLAYED,
+        )
+
+    def test_same_tournament_new_idempotency_key_replaces_old_rows(self):
+        self.assertEqual(self.post_payload().status_code, 201)
+        payload = copy.deepcopy(sample_activity_payload())
+        payload["idempotency_key"] = "tabbycat-sda:adjudicator-stats:1:12:def456:v1"
+        payload["adjudicators"] = [
+            {
+                "judge_profile_id": "judge-42",
+                "local_adjudicator_id": 55,
+                "name": "Anna Nováková",
+                "email": "anna@example.com",
+                "chair_count": 1,
+                "panellist_count": 0,
+                "trainee_count": 0,
+                "total_count": 1,
+            }
+        ]
+
+        response = self.post_payload(payload)
+
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(JudgeActivityTournament.objects.count(), 1)
+        self.assertEqual(JudgeActivityStat.objects.count(), 1)
+        self.assertEqual(JudgeActivityStat.objects.get().total_count, 1)
+        self.assertEqual(JudgeActivityImportEvent.objects.count(), 2)
+
+    def test_idempotency_conflict_returns_409(self):
+        self.assertEqual(self.post_payload().status_code, 201)
+        payload = copy.deepcopy(sample_activity_payload())
+        payload["adjudicators"][0]["chair_count"] = 9
+
+        response = self.post_payload(payload)
+
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(JudgeActivityStat.objects.get(source_judge_profile_id="judge-42").chair_count, 2)
+
+    def test_bad_token_returns_401_and_does_not_store_payload(self):
+        response = self.post_payload(token="wrong")
+
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(JudgeActivityTournament.objects.count(), 0)
+        self.assertEqual(JudgeActivityImportEvent.objects.count(), 0)

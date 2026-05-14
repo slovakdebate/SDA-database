@@ -1715,6 +1715,130 @@ pre {
     line-height: 1;
   }
 
+  .mobile-debate-stats {
+    display: grid;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    background: var(--surface-raised);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+  }
+
+  .mobile-debate-stats-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
+  .mobile-debate-stats-header span,
+  .mobile-debate-role-grid span {
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: var(--weight-heavy);
+    line-height: 1.1;
+    text-transform: uppercase;
+  }
+
+  .mobile-debate-stats-header strong {
+    font-size: var(--font-2xl);
+    line-height: 0.95;
+  }
+
+  .mobile-debate-role-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+
+  .mobile-debate-role-grid div {
+    min-width: 0;
+    padding: var(--space-2);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+  }
+
+  .mobile-debate-role-grid strong {
+    display: block;
+    margin-top: 3px;
+    font-size: var(--font-md);
+    line-height: 1;
+  }
+
+  .mobile-debate-details {
+    border-top: 1px solid var(--line);
+  }
+
+  .mobile-debate-details > summary {
+    display: flex;
+    justify-content: space-between;
+    min-height: 34px;
+    padding-top: var(--space-2);
+    cursor: pointer;
+    color: var(--muted);
+    font-size: var(--font-xs);
+    font-weight: var(--weight-heavy);
+    list-style: none;
+    text-transform: uppercase;
+  }
+
+  .mobile-debate-details > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .mobile-debate-details > summary::after {
+    content: "▾";
+  }
+
+  .mobile-debate-details[open] > summary::after {
+    transform: rotate(180deg);
+  }
+
+  .mobile-debate-list {
+    display: grid;
+    gap: var(--space-2);
+  }
+
+  .mobile-debate-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px var(--space-2);
+    align-items: baseline;
+    padding: var(--space-2) 0;
+    border-top: 1px solid color-mix(in srgb, var(--line) 72%, transparent);
+  }
+
+  .mobile-debate-row:first-child {
+    border-top: 0;
+  }
+
+  .mobile-debate-row span {
+    min-width: 0;
+    font-size: var(--font-sm);
+    font-weight: var(--weight-bold);
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+
+  .mobile-debate-row strong {
+    font-size: var(--font-md);
+    line-height: 1;
+  }
+
+  .mobile-debate-row small {
+    grid-column: 1 / -1;
+    color: var(--muted);
+    font-size: var(--font-xs);
+    line-height: 1.2;
+  }
+
+  .mobile-debate-empty {
+    margin: 0;
+    color: var(--muted);
+    font-size: var(--font-sm);
+  }
+
   .mobile-profile-state {
     justify-content: flex-start;
   }

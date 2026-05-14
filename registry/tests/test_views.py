@@ -17,6 +17,8 @@ from registry.models import (
     Feedback,
     FeedbackAnswer,
     ImportEvent,
+    JudgeActivityStat,
+    JudgeActivityTournament,
     JudgeProfile,
     Tournament,
     UserTwoFactorConfig,
@@ -427,7 +429,7 @@ class DataViewAccessTests(TestCase):
         response = self.client.get(reverse("judge_activity_management"))
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Aktívni rozhodcovia")
+        self.assertContains(response, "Aktívne profily")
         self.assertContains(response, reverse("judge_activity_management"))
         self.assertContains(response, "Activity Visible")
         self.assertContains(response, 'name="activity_payload"')
@@ -814,6 +816,38 @@ class DataViewAccessTests(TestCase):
 
         self.assertNotContains(response, "Aktuálny cyklus")
 
+    def test_judge_profile_mobile_shows_debate_activity_stats(self):
+        user = get_user_model().objects.create_user("mobile-activity", password="secret")
+        self.client.login(username="mobile-activity", password="secret")
+        judge = JudgeProfile.objects.create(name="Mobile Activity")
+        activity_tournament = JudgeActivityTournament.objects.create(
+            source_system="tabbycat",
+            source_season_id="season-2026",
+            source_break_tournament_id="break-2026",
+            source_tournament_id=42,
+            season_slug="season-2026",
+            season_name="Season 2026",
+            tournament_slug="sda-open",
+            tournament_name="SDA Open 2026",
+            tournament_short_name="SDA Open",
+            frozen_at=timezone.now(),
+        )
+        JudgeActivityStat.objects.create(
+            activity_tournament=activity_tournament,
+            judge_profile=judge,
+            chair_count=3,
+            panellist_count=4,
+            trainee_count=2,
+            total_count=7,
+        )
+
+        response = self.client.get(reverse("judge_detail", args=[judge.public_id]))
+
+        self.assertContains(response, 'class="mobile-debate-stats"')
+        self.assertContains(response, "Odrozhodované debaty")
+        self.assertContains(response, "SDA Open")
+        self.assertContains(response, "C 3 · P 4 · T 2")
+
     def test_judge_list_sorting_toggles_expected_columns(self):
         user = get_user_model().objects.create_user("sorting-viewer", password="secret")
         permissions = Permission.objects.filter(
@@ -940,7 +974,7 @@ class DataViewAccessTests(TestCase):
         FeedbackAnswer.objects.create(
             feedback=feedback,
             question_reference="assessment",
-            question_text="Aký posudok dostal rozhodca?",
+            question_text="Aký je výsledok posudku?",
             answer_type="choice",
             normalized_value="Pozitívny",
         )
@@ -963,7 +997,7 @@ class DataViewAccessTests(TestCase):
         self.assertContains(response, "Odôvodnenie")
         self.assertContains(response, "Jasné a vecné rozhodnutie.")
         self.assertNotContains(response, "assessment_comment")
-        self.assertNotContains(response, "Posudzovateľ pri importe")
+        self.assertNotContains(response, "Profil pre posudzovanie pri importe")
 
     def test_profile_management_sections_are_readable_for_authenticated_users(self):
         get_user_model().objects.create_user("profile-viewer", password="secret")
@@ -1246,9 +1280,9 @@ class DataViewAccessTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Can Candidate")
-        self.assertContains(response, "Môže byť navrhnutý")
+        self.assertContains(response, "Možno navrhnúť")
         self.assertContains(response, "Must Candidate")
-        self.assertContains(response, "Musí byť navrhnutý")
+        self.assertContains(response, "Vyžaduje návrh")
         self.assertContains(response, "Návrh čaká")
         self.assertNotContains(response, "Below Threshold")
         content = response.content.decode()
@@ -1689,11 +1723,11 @@ class DataViewAccessTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Dátum posudku")
-        self.assertContains(response, "Posudzovateľ")
+        self.assertContains(response, "Profil pre posudzovanie")
         self.assertContains(response, "Odôvodnenie posudku")
         self.assertNotContains(response, "Debate ID")
         self.assertNotContains(response, "Kolo skratka")
-        self.assertNotContains(response, "Rola rozhodcu")
+        self.assertNotContains(response, "Rola hodnoteného profilu")
         self.assertNotContains(response, "Pokročilé odpovede")
         self.assertNotContains(response, "Ignorované")
         self.assertNotContains(response, "JSON")
@@ -1731,7 +1765,7 @@ class DataViewAccessTests(TestCase):
         self.assertFormError(
             response.context["form"],
             "source_judge_profile",
-            "Vybraný posudzovateľ nemá oprávnenie na cieľový stupeň.",
+            "Vybraný profil nemá oprávnenie na cieľový stupeň.",
         )
         self.assertFalse(Feedback.objects.filter(source_system="manual").exists())
 

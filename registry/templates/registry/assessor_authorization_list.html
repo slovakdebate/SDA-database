@@ -1,13 +1,13 @@
 {% extends "registry/base.html" %}
 {% load registry_extras %}
 
-{% block title %}Posudzovatelia | SDA Judges{% endblock %}
+{% block title %}Oprávnenia posudzovania | SDA rozhodcovská databáza{% endblock %}
 
 {% block content %}
 <section class="page-header assessor-page-header">
   <div>
-    <h1>Posudzovatelia</h1>
-    <p>Admin manuálne určuje, kto môže udeľovať posudky na jednotlivé stupne akreditácie.</p>
+    <h1>Oprávnenia posudzovania</h1>
+    <p>Administrácia manuálne určuje, ktoré profily môžu udeľovať posudky na jednotlivé stupne akreditácie.</p>
   </div>
 </section>
 
@@ -63,7 +63,7 @@
                     type="checkbox"
                     name="targets_{{ row.judge.pk }}"
                     value="{{ target_level }}"
-                    aria-label="{{ row.judge.name }} môže posudzovať na {{ label }}"
+                    aria-label="{{ row.judge.name }}: oprávnenie posudzovať na {{ label }}"
                     {% if target_level in row.active_targets %}checked{% endif %}
                   >
                 </label>
@@ -72,7 +72,7 @@
           </tr>
         {% empty %}
           <tr>
-            <td colspan="4" class="muted">Nenašli sa žiadni aktívni rozhodcovia.</td>
+            <td colspan="4" class="muted">Nenašli sa žiadne aktívne profily.</td>
           </tr>
         {% endfor %}
       </tbody>

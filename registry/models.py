@@ -541,6 +541,110 @@ class ImportEvent(TimeStampedModel):
         return f"{self.status}: {self.idempotency_key}"
 
 
+class JudgeActivityTournament(TimeStampedModel):
+    source_system = models.CharField(max_length=80)
+    source_season_id = models.CharField(max_length=128)
+    source_break_tournament_id = models.CharField(max_length=128)
+    source_tournament_id = models.BigIntegerField()
+    season_slug = models.SlugField(max_length=120)
+    season_name = models.CharField(max_length=120)
+    league = models.CharField(max_length=40, blank=True)
+    tournament_slug = models.SlugField(max_length=120)
+    tournament_name = models.CharField(max_length=255)
+    tournament_short_name = models.CharField(max_length=80, blank=True)
+    tournament_season = models.CharField(max_length=40, blank=True)
+    counts_for_break = models.BooleanField(default=True)
+    frozen_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-frozen_at", "-updated_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["source_system", "source_season_id", "source_break_tournament_id"],
+                name="unique_activity_tournament_per_source",
+            )
+        ]
+        indexes = [
+            models.Index(fields=["source_system", "source_season_id"]),
+            models.Index(fields=["season_slug", "tournament_slug"]),
+        ]
+
+    def __str__(self):
+        return f"{self.season_name} / {self.tournament_short_name or self.tournament_name}"
+
+
+class JudgeActivityStat(TimeStampedModel):
+    activity_tournament = models.ForeignKey(
+        JudgeActivityTournament, on_delete=models.CASCADE, related_name="stats"
+    )
+    judge_profile = models.ForeignKey(
+        JudgeProfile, on_delete=models.CASCADE, related_name="activity_stats"
+    )
+    source_judge_profile_id = models.CharField(max_length=128, blank=True)
+    local_adjudicator_id = models.CharField(max_length=128, blank=True)
+    source_name = models.CharField(max_length=255, blank=True)
+    source_email = models.EmailField(blank=True)
+    chair_count = models.PositiveIntegerField(default=0)
+    panellist_count = models.PositiveIntegerField(default=0)
+    trainee_count = models.PositiveIntegerField(default=0)
+    total_count = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["activity_tournament", "judge_profile__name"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["activity_tournament", "judge_profile"],
+                name="unique_activity_stat_per_tournament_judge",
+            )
+        ]
+        indexes = [
+            models.Index(fields=["judge_profile", "total_count"]),
+        ]
+
+    def __str__(self):
+        return f"{self.judge_profile} / {self.activity_tournament}"
+
+
+class JudgeActivityImportEvent(TimeStampedModel):
+    STATUS_RECEIVED = "received"
+    STATUS_IMPORTED = "imported"
+    STATUS_REPLAYED = "replayed"
+    STATUS_FAILED = "failed"
+    STATUS_CHOICES = [
+        (STATUS_RECEIVED, "Prijaté"),
+        (STATUS_IMPORTED, "Importované"),
+        (STATUS_REPLAYED, "Duplicitné"),
+        (STATUS_FAILED, "Chyba"),
+    ]
+
+    idempotency_key = models.CharField(max_length=255, unique=True)
+    source_system = models.CharField(max_length=80, blank=True)
+    source_activity_id = models.CharField(max_length=255, blank=True)
+    status = models.CharField(
+        max_length=20, choices=STATUS_CHOICES, default=STATUS_RECEIVED
+    )
+    received_payload = models.JSONField(default=dict, blank=True)
+    payload_hash = models.CharField(max_length=64, blank=True)
+    error_message = models.TextField(blank=True)
+    activity_tournament = models.ForeignKey(
+        JudgeActivityTournament,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="imports",
+    )
+
+    class Meta:
+        ordering = ["-updated_at"]
+        indexes = [
+            models.Index(fields=["status", "updated_at"]),
+            models.Index(fields=["source_system", "source_activity_id"]),
+        ]
+
+    def __str__(self):
+        return f"{self.status}: {self.idempotency_key}"
+
+
 class Complaint(TimeStampedModel):
     STATUS_OPEN = "open"
     STATUS_RESOLVED = "resolved"
