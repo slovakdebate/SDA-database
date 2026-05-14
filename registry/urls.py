@@ -10,6 +10,7 @@ urlpatterns = [
         views.tabbycat_feedback_api,
         name="tabbycat_feedback_api",
     ),
+    path("accounts/profile/", views.account_profile, name="account_profile"),
     path("accounts/2fa/", views.two_factor_setup, name="two_factor_setup"),
     path("accounts/2fa/verify/", views.two_factor_verify, name="two_factor_verify"),
     path("accounts/2fa/disable/", views.two_factor_disable, name="two_factor_disable"),
@@ -91,6 +92,11 @@ urlpatterns = [
     ),
     path("judges/<uuid:public_id>/", views.judge_detail, name="judge_detail"),
     path(
+        "judges/<uuid:public_id>/edit/",
+        views.judge_profile_edit,
+        name="judge_profile_edit",
+    ),
+    path(
         "judges/<uuid:public_id>/section/<slug:section>/",
         views.judge_detail_section,
         name="judge_detail_section",
@@ -120,6 +126,11 @@ urlpatterns = [
         "judges/<uuid:public_id>/accreditation/restore/",
         views.judge_restore_accreditation,
         name="judge_restore_accreditation",
+    ),
+    path(
+        "judges/<uuid:public_id>/profile-activity/toggle/",
+        views.judge_toggle_profile_activity,
+        name="judge_toggle_profile_activity",
     ),
     path(
         "judges/<uuid:public_id>/complaints/add/",

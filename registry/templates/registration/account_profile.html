@@ -1,0 +1,136 @@
+{% extends "registry/base.html" %}
+
+{% block title %}Môj profil | SDA rozhodcovská databáza{% endblock %}
+
+{% block content %}
+<section class="page-header">
+  <div>
+    <h1>Môj profil</h1>
+    <p>Účet administrátora, prihlasovanie a dvojfaktorové overenie.</p>
+  </div>
+</section>
+
+<div class="account-settings-grid">
+  <section class="panel">
+    <div class="panel-title">
+      <h2>Účet</h2>
+    </div>
+    <form method="post" class="form-stack">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="profile">
+      {% if account_form.non_field_errors %}
+        <div class="form-error">{{ account_form.non_field_errors }}</div>
+      {% endif %}
+      <label>
+        {{ account_form.username.label }}
+        {{ account_form.username }}
+        {{ account_form.username.errors }}
+      </label>
+      <div class="form-grid">
+        <label>
+          {{ account_form.first_name.label }}
+          {{ account_form.first_name }}
+          {{ account_form.first_name.errors }}
+        </label>
+        <label>
+          {{ account_form.last_name.label }}
+          {{ account_form.last_name }}
+          {{ account_form.last_name.errors }}
+        </label>
+      </div>
+      <label>
+        {{ account_form.email.label }}
+        {{ account_form.email }}
+        {{ account_form.email.errors }}
+      </label>
+      <div class="form-actions">
+        <button type="submit" class="primary-button">Uložiť profil</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="panel">
+    <div class="panel-title">
+      <h2>Heslo</h2>
+    </div>
+    <form method="post" class="form-stack">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="password">
+      {% if password_form.non_field_errors %}
+        <div class="form-error">{{ password_form.non_field_errors }}</div>
+      {% endif %}
+      <label>
+        {{ password_form.old_password.label }}
+        {{ password_form.old_password }}
+        {{ password_form.old_password.errors }}
+      </label>
+      <label>
+        {{ password_form.new_password1.label }}
+        {{ password_form.new_password1 }}
+        {{ password_form.new_password1.errors }}
+      </label>
+      <label>
+        {{ password_form.new_password2.label }}
+        {{ password_form.new_password2 }}
+        {{ password_form.new_password2.errors }}
+      </label>
+      <div class="form-actions">
+        <button type="submit" class="primary-button">Zmeniť heslo</button>
+      </div>
+    </form>
+  </section>
+</div>
+
+<section class="panel account-two-factor-panel">
+  <div class="panel-title">
+    <h2>2FA</h2>
+    {% if config.enabled %}
+      <span class="status status-imported">Zapnuté</span>
+    {% else %}
+      <span class="status status-replayed">Vypnuté</span>
+    {% endif %}
+  </div>
+
+  {% if config.enabled %}
+    <form method="post" action="{% url 'two_factor_disable' %}" class="form-stack account-two-factor-form">
+      {% csrf_token %}
+      <label>
+        Aktuálny 2FA kód
+        {{ two_factor_form.code }}
+        {{ two_factor_form.code.errors }}
+      </label>
+      <div class="form-actions">
+        <button type="submit" class="secondary-button danger-action">Vypnúť 2FA</button>
+      </div>
+    </form>
+  {% else %}
+    <div class="two-factor-grid">
+      {% if qr_code_data_uri %}
+        <img class="two-factor-qr" src="{{ qr_code_data_uri }}" alt="QR kód pre 2FA">
+      {% endif %}
+      <div class="form-stack">
+        <div>
+          <h3>Naskenuj QR kód</h3>
+        </div>
+        <div>
+          <span class="label-text">Manuálny kľúč</span>
+          <code class="secret-key">{{ config.secret }}</code>
+        </div>
+      </div>
+    </div>
+
+    <form method="post" class="form-stack account-two-factor-form">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="enable_2fa">
+      <label>
+        Overovací kód
+        {{ two_factor_form.code }}
+        {{ two_factor_form.code.errors }}
+      </label>
+      <div class="form-actions">
+        <button type="submit" class="primary-button">Zapnúť 2FA</button>
+      </div>
+    </form>
+  {% endif %}
+</section>
+{% endblock %}

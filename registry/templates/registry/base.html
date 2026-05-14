@@ -51,7 +51,7 @@
         </nav>
         <form class="logout" method="post" action="{% url 'logout' %}">
           {% csrf_token %}
-          <a href="{% url 'two_factor_setup' %}">2FA</a>
+          <a href="{% url 'account_profile' %}">Môj profil</a>
           <span>{{ request.user.get_username }}</span>
           <button type="submit">Odhlásiť</button>
         </form>

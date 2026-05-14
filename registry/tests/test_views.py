@@ -60,6 +60,7 @@ class DataViewAccessTests(TestCase):
             reverse("judge_activity_management"),
             reverse("judge_activity_deactivation"),
             reverse("judge_detail", args=[self.feedback.judge_profile.public_id]),
+            reverse("judge_profile_edit", args=[self.feedback.judge_profile.public_id]),
             reverse(
                 "judge_feedback_create",
                 args=[self.feedback.judge_profile.public_id, "team"],
@@ -68,6 +69,8 @@ class DataViewAccessTests(TestCase):
                 "judge_detail_section",
                 args=[self.feedback.judge_profile.public_id, "team"],
             ),
+            reverse("account_profile"),
+            reverse("judge_toggle_profile_activity", args=[self.feedback.judge_profile.public_id]),
             reverse("feedback_edit", args=[self.feedback.id]),
             reverse("feedback_delete", args=[self.feedback.id]),
             reverse("feedback_list"),
@@ -203,21 +206,88 @@ class DataViewAccessTests(TestCase):
         self.assertEqual(response["Location"], reverse("dashboard"))
         self.assertEqual(self.client.get(reverse("dashboard")).status_code, 200)
 
-    def test_user_can_enable_2fa_from_setup_page(self):
+    def test_user_can_edit_account_profile(self):
+        user = get_user_model().objects.create_user(
+            "account-user",
+            password="secret",
+            email="old@example.com",
+            first_name="Old",
+            last_name="Name",
+        )
+        self.client.login(username="account-user", password="secret")
+
+        response = self.client.get(reverse("account_profile"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Môj profil")
+        self.assertContains(response, "Účet")
+        self.assertContains(response, "Heslo")
+        self.assertContains(response, "2FA")
+
+        response = self.client.post(
+            reverse("account_profile"),
+            {
+                "action": "profile",
+                "username": "account-updated",
+                "first_name": "Nové",
+                "last_name": "Meno",
+                "email": "new@example.com",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        user.refresh_from_db()
+        self.assertEqual(user.username, "account-updated")
+        self.assertEqual(user.first_name, "Nové")
+        self.assertEqual(user.last_name, "Meno")
+        self.assertEqual(user.email, "new@example.com")
+
+    def test_user_can_change_own_password_from_account_profile(self):
+        user = get_user_model().objects.create_user("password-user", password="secret")
+        self.client.login(username="password-user", password="secret")
+
+        response = self.client.post(
+            reverse("account_profile"),
+            {
+                "action": "password",
+                "old_password": "secret",
+                "new_password1": "NewStrongPass12345",
+                "new_password2": "NewStrongPass12345",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        user.refresh_from_db()
+        self.assertTrue(user.check_password("NewStrongPass12345"))
+        self.assertEqual(self.client.get(reverse("dashboard")).status_code, 200)
+
+    def test_user_can_enable_2fa_from_account_profile(self):
         user = get_user_model().objects.create_user("setup-2fa", password="secret")
         self.client.login(username="setup-2fa", password="secret")
 
-        response = self.client.get(reverse("two_factor_setup"))
+        response = self.client.get(reverse("account_profile"))
         self.assertEqual(response.status_code, 200)
         config = UserTwoFactorConfig.objects.get(user=user)
         code = totp_code(config.secret, counter_for_time())
 
-        response = self.client.post(reverse("two_factor_setup"), {"code": code})
+        response = self.client.post(
+            reverse("account_profile"),
+            {"action": "enable_2fa", "code": code},
+        )
 
         self.assertEqual(response.status_code, 302)
         config.refresh_from_db()
         self.assertTrue(config.enabled)
         self.assertEqual(self.client.get(reverse("dashboard")).status_code, 200)
+
+    def test_legacy_2fa_setup_url_uses_account_profile(self):
+        user = get_user_model().objects.create_user("legacy-2fa", password="secret")
+        self.client.login(username="legacy-2fa", password="secret")
+
+        response = self.client.get(reverse("two_factor_setup"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Môj profil")
 
     def test_bulk_accreditation_requires_manage_permission(self):
         user = get_user_model().objects.create_user("profile-viewer", password="secret")
@@ -918,6 +988,116 @@ class DataViewAccessTests(TestCase):
         )
         self.assertContains(response, "Navrhnúť zvýšenie")
         self.assertNotContains(response, "Pozastaviť akreditáciu")
+
+        response = self.client.get(
+            reverse("judge_detail", args=[self.feedback.judge_profile.public_id])
+        )
+        self.assertNotContains(response, "Upraviť profil")
+        self.assertNotContains(response, "Deaktivovať profil")
+
+    def test_manage_user_can_activate_and_deactivate_profile_from_profile_menu(self):
+        user = get_user_model().objects.create_user("profile-activity-admin", password="secret")
+        permission = Permission.objects.get(
+            content_type__app_label="registry",
+            codename="manage_accreditation",
+        )
+        user.user_permissions.add(permission)
+        self.client.login(username="profile-activity-admin", password="secret")
+        judge = self.feedback.judge_profile
+
+        response = self.client.get(reverse("judge_detail", args=[judge.public_id]))
+        self.assertContains(response, "Upraviť profil")
+        self.assertContains(response, "Deaktivovať profil")
+
+        response = self.client.post(reverse("judge_toggle_profile_activity", args=[judge.public_id]))
+        self.assertEqual(response.status_code, 302)
+        judge.refresh_from_db()
+        self.assertFalse(judge.active)
+        self.assertTrue(
+            AccreditationEvent.objects.filter(
+                judge_profile=judge,
+                action=AccreditationEvent.ACTION_NOTE,
+                note="Profil bol manuálne deaktivovaný.",
+                created_by=user,
+            ).exists()
+        )
+
+        response = self.client.get(reverse("judge_detail", args=[judge.public_id]))
+        self.assertContains(response, "Aktivovať profil")
+
+        response = self.client.post(reverse("judge_toggle_profile_activity", args=[judge.public_id]))
+        self.assertEqual(response.status_code, 302)
+        judge.refresh_from_db()
+        self.assertTrue(judge.active)
+        self.assertIsNotNone(judge.activity_baseline_at)
+        self.assertTrue(
+            AccreditationEvent.objects.filter(
+                judge_profile=judge,
+                action=AccreditationEvent.ACTION_NOTE,
+                note="Profil bol manuálne aktivovaný.",
+                created_by=user,
+            ).exists()
+        )
+
+    def test_manage_user_can_edit_judge_profile(self):
+        user = get_user_model().objects.create_user("profile-edit-admin", password="secret")
+        permission = Permission.objects.get(
+            content_type__app_label="registry",
+            codename="manage_accreditation",
+        )
+        user.user_permissions.add(permission)
+        self.client.login(username="profile-edit-admin", password="secret")
+        judge = self.feedback.judge_profile
+        judge.active = False
+        judge.save(update_fields=["active", "updated_at"])
+
+        response = self.client.get(reverse("judge_profile_edit", args=[judge.public_id]))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Upraviť profil")
+
+        response = self.client.post(
+            reverse("judge_profile_edit", args=[judge.public_id]),
+            {
+                "name": "Anna Nová",
+                "primary_email": "anna.new@example.com",
+                "additional_emails_text": "anna.alt@example.com\nanna.other@example.com",
+                "external_id": judge.external_id or "",
+                "active": "on",
+                "accreditation_status": JudgeProfile.ACCREDITATION_SUSPENDED,
+                "notes": "Interná poznámka.",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        judge.refresh_from_db()
+        self.assertEqual(judge.name, "Anna Nová")
+        self.assertEqual(judge.primary_email, "anna.new@example.com")
+        self.assertEqual(
+            judge.additional_emails,
+            ["anna.alt@example.com", "anna.other@example.com"],
+        )
+        self.assertTrue(judge.active)
+        self.assertIsNotNone(judge.activity_baseline_at)
+        self.assertEqual(judge.accreditation_status, JudgeProfile.ACCREDITATION_SUSPENDED)
+        self.assertEqual(judge.notes, "Interná poznámka.")
+        self.assertTrue(
+            AccreditationEvent.objects.filter(
+                judge_profile=judge,
+                action=AccreditationEvent.ACTION_NOTE,
+                note="Profil bol manuálne upravený.",
+                created_by=user,
+            ).exists()
+        )
+
+    def test_profile_edit_requires_manage_permission(self):
+        get_user_model().objects.create_user("profile-edit-viewer", password="secret")
+        self.client.login(username="profile-edit-viewer", password="secret")
+
+        response = self.client.get(
+            reverse("judge_profile_edit", args=[self.feedback.judge_profile.public_id])
+        )
+
+        self.assertEqual(response.status_code, 403)
 
     def test_authenticated_user_can_create_accreditation_proposal(self):
         user = get_user_model().objects.create_user("proposer", password="secret")

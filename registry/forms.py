@@ -1,6 +1,9 @@
 import json
+import re
 
 from django import forms
+from django.contrib.auth import get_user_model
+from django.contrib.auth.forms import PasswordChangeForm
 from django.db.models import Q
 from django.utils import timezone
 
@@ -29,6 +32,65 @@ class TwoFactorCodeForm(forms.Form):
         return code
 
 
+class AccountProfileForm(forms.ModelForm):
+    class Meta:
+        model = get_user_model()
+        fields = ["username", "first_name", "last_name", "email"]
+        labels = {
+            "username": "Používateľské meno",
+            "first_name": "Meno",
+            "last_name": "Priezvisko",
+            "email": "Email účtu",
+        }
+        widgets = {
+            "username": forms.TextInput(attrs={"autocomplete": "username"}),
+            "first_name": forms.TextInput(attrs={"autocomplete": "given-name"}),
+            "last_name": forms.TextInput(attrs={"autocomplete": "family-name"}),
+            "email": forms.EmailInput(attrs={"autocomplete": "email"}),
+        }
+
+    def clean_username(self):
+        username = self.cleaned_data["username"].strip()
+        if (
+            get_user_model()
+            .objects.exclude(pk=self.instance.pk)
+            .filter(username__iexact=username)
+            .exists()
+        ):
+            raise forms.ValidationError("Toto používateľské meno už používa iný účet.")
+        return username
+
+    def clean_email(self):
+        email = (self.cleaned_data.get("email") or "").strip()
+        if (
+            email
+            and get_user_model()
+            .objects.exclude(pk=self.instance.pk)
+            .filter(email__iexact=email)
+            .exists()
+        ):
+            raise forms.ValidationError("Tento email už používa iný účet.")
+        return email
+
+
+class AccountPasswordChangeForm(PasswordChangeForm):
+    old_password = forms.CharField(
+        label="Aktuálne heslo",
+        strip=False,
+        widget=forms.PasswordInput(attrs={"autocomplete": "current-password"}),
+    )
+    new_password1 = forms.CharField(
+        label="Nové heslo",
+        strip=False,
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
+    )
+    new_password2 = forms.CharField(
+        label="Nové heslo ešte raz",
+        strip=False,
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
+    )
+
+
 class JudgeMergeForm(forms.Form):
     target_public_id = forms.UUIDField(label="Target judge profile UUID")
 
@@ -49,6 +111,82 @@ class JudgeMergeForm(forms.Form):
             raise forms.ValidationError("Choose a different target profile.")
         self.cleaned_data["target"] = target
         return target_public_id
+
+
+class JudgeProfileForm(forms.ModelForm):
+    additional_emails_text = forms.CharField(
+        label="Ďalšie emaily",
+        required=False,
+        widget=forms.Textarea(
+            attrs={
+                "rows": 4,
+                "placeholder": "Jeden email na riadok, prípadne oddelené čiarkou",
+            }
+        ),
+        help_text="Primárny email sem netreba pridávať.",
+    )
+
+    class Meta:
+        model = JudgeProfile
+        fields = [
+            "name",
+            "primary_email",
+            "additional_emails_text",
+            "external_id",
+            "active",
+            "accreditation_status",
+            "notes",
+        ]
+        labels = {
+            "name": "Meno",
+            "primary_email": "Primárny email",
+            "external_id": "Externé ID",
+            "active": "Aktívny profil",
+            "accreditation_status": "Stav akreditácie",
+            "notes": "Poznámky",
+        }
+        widgets = {
+            "name": forms.TextInput(attrs={"placeholder": "Meno a priezvisko"}),
+            "primary_email": forms.EmailInput(attrs={"placeholder": "email@example.com"}),
+            "external_id": forms.TextInput(attrs={"placeholder": "Externé ID"}),
+            "notes": forms.Textarea(
+                attrs={"rows": 6, "placeholder": "Interné poznámky k profilu"}
+            ),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        additional_emails = self.instance.additional_emails if self.instance.pk else []
+        self.fields["additional_emails_text"].initial = "\n".join(
+            additional_emails or []
+        )
+
+    def clean_additional_emails_text(self):
+        value = self.cleaned_data.get("additional_emails_text", "")
+        raw_emails = [item.strip() for item in re.split(r"[\n,]+", value) if item.strip()]
+        email_field = forms.EmailField()
+        primary_email = (self.cleaned_data.get("primary_email") or "").strip().casefold()
+        emails = []
+        seen = set()
+        for raw_email in raw_emails:
+            email = email_field.clean(raw_email)
+            key = email.casefold()
+            if key == primary_email or key in seen:
+                continue
+            seen.add(key)
+            emails.append(email)
+        return emails
+
+    def clean_external_id(self):
+        return self.cleaned_data.get("external_id") or None
+
+    def save(self, commit=True):
+        instance = super().save(commit=False)
+        instance.additional_emails = self.cleaned_data["additional_emails_text"]
+        if commit:
+            instance.save()
+            self.save_m2m()
+        return instance
 
 
 class AccreditationActionForm(forms.Form):

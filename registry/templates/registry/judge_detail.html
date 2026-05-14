@@ -25,12 +25,25 @@
           Správa <span aria-hidden="true">▾</span>
         </button>
         <div id="profile-management-menu" class="menu-list" hidden>
+          {% if perms.registry.manage_accreditation %}
+            <a href="{% url 'judge_profile_edit' judge.public_id %}">Upraviť profil</a>
+          {% endif %}
           {% if perms.registry.merge_judgeprofile %}
             <a href="{% url 'judge_merge' judge.public_id %}">Spojiť profil</a>
           {% endif %}
           <a href="{% url 'judge_detail_section' judge.public_id 'actions' %}" data-section-url="{% url 'judge_detail_section' judge.public_id 'actions' %}" data-section="actions">Akcie akreditácie</a>
           <a href="{% url 'judge_detail_section' judge.public_id 'complaints' %}" data-section-url="{% url 'judge_detail_section' judge.public_id 'complaints' %}" data-section="complaints">Sťažnosti</a>
           <a href="{% url 'judge_detail_section' judge.public_id 'history' %}" data-section-url="{% url 'judge_detail_section' judge.public_id 'history' %}" data-section="history">História akreditácie</a>
+          {% if perms.registry.manage_accreditation %}
+            <form method="post" action="{% url 'judge_toggle_profile_activity' judge.public_id %}" class="menu-form">
+              {% csrf_token %}
+              {% if judge.active %}
+                <button type="submit" class="menu-action danger-action">Deaktivovať profil</button>
+              {% else %}
+                <button type="submit" class="menu-action">Aktivovať profil</button>
+              {% endif %}
+            </form>
+          {% endif %}
         </div>
       </div>
     {% endif %}

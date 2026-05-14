@@ -6,6 +6,7 @@ from io import BytesIO
 
 from django.conf import settings
 from django.contrib import messages
+from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.decorators import login_not_required, permission_required
 from django.core.paginator import Paginator
 from django.db import DataError, IntegrityError, transaction
@@ -19,18 +20,22 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 
 from .forms import (
+    AccountPasswordChangeForm,
+    AccountProfileForm,
     AccreditationActionForm,
     AccreditationProposalDecisionForm,
     AccreditationProposalForm,
     BulkAccreditationForm,
     ComplaintForm,
     JudgeMergeForm,
+    JudgeProfileForm,
     ManualFeedbackForm,
     TwoFactorCodeForm,
     feedback_form_initial,
 )
 from .middleware import TWO_FACTOR_SESSION_KEY
 from .models import (
+    AccreditationEvent,
     AccreditationProposal,
     AccreditationReviewCase,
     AssessorAuthorization,
@@ -319,44 +324,75 @@ def qr_code_data_uri(uri):
     return f"data:image/svg+xml;base64,{encoded}"
 
 
-def two_factor_setup(request):
+def account_profile(request):
     config = two_factor_config_for(request.user)
-    form = TwoFactorCodeForm(request.POST or None)
-    if request.method == "POST" and not config.enabled and form.is_valid():
-        counter = verify_totp_code(
-            config.secret,
-            form.cleaned_data["code"],
-            config.last_verified_counter,
-        )
-        if counter is None:
-            form.add_error("code", "Kód nesedí. Skús nový kód z aplikácie.")
+    account_form = AccountProfileForm(instance=request.user)
+    password_form = AccountPasswordChangeForm(request.user)
+    two_factor_form = TwoFactorCodeForm()
+
+    if request.method == "POST":
+        action = request.POST.get("action")
+        if action == "profile":
+            account_form = AccountProfileForm(request.POST, instance=request.user)
+            if account_form.is_valid():
+                account_form.save()
+                messages.success(request, "Profil účtu bol uložený.")
+                return redirect("account_profile")
+        elif action == "password":
+            password_form = AccountPasswordChangeForm(request.user, request.POST)
+            if password_form.is_valid():
+                user = password_form.save()
+                update_session_auth_hash(request, user)
+                messages.success(request, "Heslo bolo zmenené.")
+                return redirect("account_profile")
+        elif action == "enable_2fa" or (not action and "code" in request.POST):
+            two_factor_form = TwoFactorCodeForm(request.POST)
+            if not config.enabled and two_factor_form.is_valid():
+                counter = verify_totp_code(
+                    config.secret,
+                    two_factor_form.cleaned_data["code"],
+                    config.last_verified_counter,
+                )
+                if counter is None:
+                    two_factor_form.add_error(
+                        "code", "Kód nesedí. Skús nový kód z aplikácie."
+                    )
+                else:
+                    config.enabled = True
+                    config.confirmed_at = timezone.now()
+                    config.last_verified_counter = counter
+                    config.save(
+                        update_fields=[
+                            "enabled",
+                            "confirmed_at",
+                            "last_verified_counter",
+                            "updated_at",
+                        ]
+                    )
+                    mark_two_factor_verified(request)
+                    messages.success(request, "Dvojfaktorové overenie bolo zapnuté.")
+                    return redirect("account_profile")
         else:
-            config.enabled = True
-            config.confirmed_at = timezone.now()
-            config.last_verified_counter = counter
-            config.save(
-                update_fields=[
-                    "enabled",
-                    "confirmed_at",
-                    "last_verified_counter",
-                    "updated_at",
-                ]
-            )
-            mark_two_factor_verified(request)
-            messages.success(request, "Dvojfaktorové overenie bolo zapnuté.")
-            return redirect("two_factor_setup")
+            messages.error(request, "Neznáma akcia profilu.")
+            return redirect("account_profile")
 
     uri = otpauth_uri(request.user, config.secret)
     return render(
         request,
-        "registration/two_factor_setup.html",
+        "registration/account_profile.html",
         {
+            "account_form": account_form,
+            "password_form": password_form,
+            "two_factor_form": two_factor_form,
             "config": config,
-            "form": form,
             "otpauth_uri": uri,
             "qr_code_data_uri": qr_code_data_uri(uri),
         },
     )
+
+
+def two_factor_setup(request):
+    return account_profile(request)
 
 
 def two_factor_verify(request):
@@ -413,9 +449,9 @@ def two_factor_disable(request):
             )
             request.session.pop(TWO_FACTOR_SESSION_KEY, None)
             messages.success(request, "Dvojfaktorové overenie bolo vypnuté.")
-            return redirect("two_factor_setup")
+            return redirect("account_profile")
     messages.error(request, "2FA sa nepodarilo vypnúť. Skontroluj aktuálny kód.")
-    return redirect("two_factor_setup")
+    return redirect("account_profile")
 
 
 @login_not_required
@@ -1802,6 +1838,67 @@ def judge_restore_accreditation(request, public_id):
         )
         messages.success(request, "Akreditácia bola obnovená.")
     return redirect("judge_detail", public_id=judge.public_id)
+
+
+@permission_required("registry.manage_accreditation", raise_exception=True)
+@require_POST
+def judge_toggle_profile_activity(request, public_id):
+    judge = get_object_or_404(JudgeProfile, public_id=public_id)
+    if judge.active:
+        judge.active = False
+        judge.save(update_fields=["active", "updated_at"])
+        AccreditationEvent.objects.create(
+            judge_profile=judge,
+            action=AccreditationEvent.ACTION_NOTE,
+            note="Profil bol manuálne deaktivovaný.",
+            created_by=request.user,
+        )
+        messages.success(request, "Profil bol deaktivovaný.")
+    else:
+        now = timezone.now()
+        judge.active = True
+        judge.activity_baseline_at = now
+        judge.save(update_fields=["active", "activity_baseline_at", "updated_at"])
+        AccreditationEvent.objects.create(
+            judge_profile=judge,
+            action=AccreditationEvent.ACTION_NOTE,
+            note="Profil bol manuálne aktivovaný.",
+            created_by=request.user,
+        )
+        messages.success(request, "Profil bol aktivovaný.")
+    return redirect("judge_detail", public_id=judge.public_id)
+
+
+@permission_required("registry.manage_accreditation", raise_exception=True)
+def judge_profile_edit(request, public_id):
+    judge = get_object_or_404(JudgeProfile, public_id=public_id)
+    was_active = judge.active
+    if request.method == "POST":
+        form = JudgeProfileForm(request.POST, instance=judge)
+        if form.is_valid():
+            judge = form.save(commit=False)
+            if not was_active and judge.active:
+                judge.activity_baseline_at = timezone.now()
+            judge.save()
+            AccreditationEvent.objects.create(
+                judge_profile=judge,
+                action=AccreditationEvent.ACTION_NOTE,
+                note="Profil bol manuálne upravený.",
+                created_by=request.user,
+            )
+            messages.success(request, "Profil bol uložený.")
+            return redirect("judge_detail", public_id=judge.public_id)
+    else:
+        form = JudgeProfileForm(instance=judge)
+    return render(
+        request,
+        "registry/judge_profile_form.html",
+        {
+            "form": form,
+            "judge": judge,
+            "title": "Upraviť profil",
+        },
+    )
 
 
 @permission_required("registry.add_complaint", raise_exception=True)

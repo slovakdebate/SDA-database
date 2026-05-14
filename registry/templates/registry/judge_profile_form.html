@@ -1,0 +1,69 @@
+{% extends "registry/base.html" %}
+
+{% block title %}{{ title }} | SDA Judges{% endblock %}
+
+{% block content %}
+<section class="page-header">
+  <div>
+    <h1>{{ title }}</h1>
+    <p><a href="{% url 'judge_detail' judge.public_id %}">{{ judge.name }}</a> · profil rozhodcu</p>
+  </div>
+</section>
+
+<section class="panel narrow">
+  <form method="post" class="form-stack">
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+      <div class="form-error">{{ form.non_field_errors }}</div>
+    {% endif %}
+
+    <div class="form-grid">
+      <label>
+        {{ form.name.label }}
+        {{ form.name }}
+        {{ form.name.errors }}
+      </label>
+      <label>
+        {{ form.primary_email.label }}
+        {{ form.primary_email }}
+        {{ form.primary_email.errors }}
+      </label>
+    </div>
+
+    <label>
+      {{ form.additional_emails_text.label }}
+      {{ form.additional_emails_text }}
+      {% if form.additional_emails_text.help_text %}<span class="muted">{{ form.additional_emails_text.help_text }}</span>{% endif %}
+      {{ form.additional_emails_text.errors }}
+    </label>
+
+    <div class="form-grid">
+      <label>
+        {{ form.external_id.label }}
+        {{ form.external_id }}
+        {{ form.external_id.errors }}
+      </label>
+      <label>
+        {{ form.accreditation_status.label }}
+        {{ form.accreditation_status }}
+        {{ form.accreditation_status.errors }}
+      </label>
+    </div>
+
+    <div class="checkbox-row">
+      <label>{{ form.active }} {{ form.active.label }}</label>
+    </div>
+
+    <label>
+      {{ form.notes.label }}
+      {{ form.notes }}
+      {{ form.notes.errors }}
+    </label>
+
+    <div class="form-actions">
+      <button type="submit" class="primary-button">Uložiť profil</button>
+      <a class="secondary-button" href="{% url 'judge_detail' judge.public_id %}">Zrušiť</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

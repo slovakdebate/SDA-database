@@ -380,6 +380,21 @@ h3 {
   border-top: 1px solid var(--line);
 }
 
+.account-settings-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-5);
+  margin-bottom: var(--space-5);
+}
+
+.account-two-factor-panel {
+  margin-top: 0;
+}
+
+.account-two-factor-form {
+  max-width: 420px;
+}
+
 .profile-menu {
   position: relative;
 }
@@ -422,9 +437,36 @@ h3 {
   font-weight: var(--weight-bold);
 }
 
-.menu-list a:hover {
+.menu-list a:hover,
+.menu-action:hover {
   background: var(--surface-muted);
   text-decoration: none;
+}
+
+.menu-form {
+  display: block;
+  margin: 0;
+}
+
+.menu-action {
+  display: block;
+  width: 100%;
+  min-height: 0;
+  padding: var(--space-3);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-size: var(--font-sm);
+  font-weight: var(--weight-bold);
+  line-height: 1.2;
+  text-align: left;
+}
+
+.menu-action.danger-action {
+  background: transparent;
+  border: 0;
+  color: var(--danger);
 }
 
 .panel,
@@ -1858,11 +1900,20 @@ pre {
 
   .grid-two,
   .dashboard-grid,
+  .account-settings-grid,
   .profile-grid,
   .profile-workspace,
   .bulk-form {
     gap: var(--space-4);
     margin-bottom: var(--space-4);
+  }
+
+  .account-settings-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .account-two-factor-form {
+    max-width: none;
   }
 
   .details {
