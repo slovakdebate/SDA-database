@@ -177,7 +177,7 @@ ACTIVITY_ROLE_LABELS = {
     "all": "Všetky",
     "chair": "Chair",
     "panel": "Panel",
-    "trainee": "Trainee",
+    "trainee": "Shadow",
 }
 
 
@@ -749,6 +749,7 @@ def dashboard(request):
 def debate_activity_list(request):
     seasons = list(activity_season_options())
     selected_season = request.GET.get("season", "all").strip() or "all"
+    query = request.GET.get("q", "").strip()
     if selected_season != "all" and selected_season not in seasons:
         selected_season = "all"
 
@@ -757,8 +758,19 @@ def debate_activity_list(request):
     )
     if selected_season != "all":
         activity_stats = activity_stats.filter(activity_tournament__season=selected_season)
+    if query:
+        activity_stats = activity_stats.filter(
+            Q(judge_profile__name__icontains=query)
+            | Q(judge_profile__primary_email__icontains=query)
+            | Q(judge_profile__external_id__icontains=query)
+            | Q(activity_tournament__tournament_name__icontains=query)
+            | Q(activity_tournament__tournament_short_name__icontains=query)
+            | Q(activity_tournament__tournament_slug__icontains=query)
+            | Q(activity_tournament__season__icontains=query)
+            | Q(activity_tournament__season_name__icontains=query)
+        )
 
-    rows = list(
+    rows = (
         activity_stats.values(
             "judge_profile_id",
             judge_public_id=F("judge_profile__public_id"),
@@ -780,9 +792,12 @@ def debate_activity_list(request):
             "judge_name",
         )
     )
+    page_obj = paginate(request, rows, 30)
 
     context = {
         "rows": rows,
+        "page_obj": page_obj,
+        "query": query,
         "seasons": seasons,
         "selected_season": selected_season,
         "selected_season_label": (
@@ -1835,9 +1850,11 @@ def judge_activity_detail(request, public_id):
         "-activity_tournament__updated_at",
         "activity_tournament__tournament_name",
     )
+    page_obj = paginate(request, activity_stats, 30)
     context = {
         "judge": judge,
         "activity_stats": activity_stats,
+        "page_obj": page_obj,
         "activity_totals": aggregate_activity_stats(activity_stats),
         "activity_all_totals": aggregate_activity_stats(all_stats),
         "activity_seasons": activity_season_options(

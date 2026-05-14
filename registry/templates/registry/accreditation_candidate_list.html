@@ -11,7 +11,7 @@
   </div>
   <div class="header-actions">
     <a class="secondary-button" href="{% url 'accreditation_proposal_list' %}">Návrhy{% if proposal_count %} · {{ proposal_count }}{% endif %}</a>
-    <a class="primary-button" href="{% url 'accreditation_candidate_list' %}">Kandidatúry{% if candidate_count %} · {{ candidate_count }}{% endif %}</a>
+    <a class="primary-button" href="{% url 'accreditation_candidate_list' %}">Odporúčania{% if candidate_count %} · {{ candidate_count }}{% endif %}</a>
     <a class="secondary-button" href="{% url 'accreditation_review_list' %}">Kontroly{% if open_review_count %} · {{ open_review_count }}{% endif %}</a>
   </div>
 </section>
@@ -29,7 +29,7 @@
     <label>
       Stav
       <select name="status">
-        <option value="">Všetky kandidatúry</option>
+        <option value="">Všetky odporúčania</option>
         <option value="must" {% if status == "must" %}selected{% endif %}>Vyžadujú návrh</option>
         <option value="can" {% if status == "can" %}selected{% endif %}>Možno navrhnúť</option>
       </select>
@@ -49,7 +49,7 @@
 
 <section class="panel">
   <div class="panel-title">
-    <h2>Kandidatúry</h2>
+    <h2>Odporúčania</h2>
     <span class="muted">{{ page_obj.paginator.count }} profilov</span>
   </div>
   <table>

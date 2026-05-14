@@ -47,7 +47,7 @@
     </div>
     <table>
       <thead>
-        <tr><th>Sezóna</th><th>Turnaje</th><th>Profily</th><th>Chair</th><th>Panel</th><th>Trainee</th><th>Spolu</th></tr>
+        <tr><th>Sezóna</th><th>Turnaje</th><th>Profily</th><th>Chair</th><th>Panel</th><th>Shadow</th><th>Spolu</th></tr>
       </thead>
       <tbody>
         {% for row in activity_by_season %}
@@ -57,7 +57,7 @@
             <td data-label="Profily">{{ row.judge_count }}</td>
             <td data-label="Chair">{{ row.chair_count }}</td>
             <td data-label="Panel">{{ row.panellist_count }}</td>
-            <td data-label="Trainee">{{ row.trainee_count }}</td>
+            <td data-label="Shadow">{{ row.trainee_count }}</td>
             <td data-label="Spolu">{{ row.total_count }}</td>
           </tr>
         {% empty %}

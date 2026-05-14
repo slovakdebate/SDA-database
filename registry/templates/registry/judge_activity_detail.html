@@ -16,7 +16,7 @@
 <details class="mobile-disclosure filters-disclosure" data-mobile-disclosure open>
   <summary>
     <span>Filtre</span>
-    <span class="mobile-disclosure-meta">{{ activity_stats|length }} záznamov</span>
+    <span class="mobile-disclosure-meta">{{ page_obj.paginator.count }} záznamov</span>
   </summary>
   <form method="get" class="filters">
     <label>
@@ -58,7 +58,7 @@
     <strong>{{ activity_totals.panellist_count }}</strong>
   </div>
   <div>
-    <span>Trainee</span>
+    <span>Shadow</span>
     <strong>{{ activity_totals.trainee_count }}</strong>
   </div>
 </section>
@@ -76,12 +76,12 @@
         <th>Dátum importu</th>
         <th>Chair</th>
         <th>Panel</th>
-        <th>Trainee</th>
+        <th>Shadow</th>
         <th>Spolu</th>
       </tr>
     </thead>
     <tbody>
-      {% for stat in activity_stats %}
+      {% for stat in page_obj %}
         <tr>
           <td data-label="Turnaj">
             <strong>{{ stat.activity_tournament.tournament_short_name|default:stat.activity_tournament.tournament_name }}</strong>
@@ -99,7 +99,7 @@
           </td>
           <td data-label="Chair">{{ stat.chair_count }}</td>
           <td data-label="Panel">{{ stat.panellist_count }}</td>
-          <td data-label="Trainee">{{ stat.trainee_count }}</td>
+          <td data-label="Shadow">{{ stat.trainee_count }}</td>
           <td data-label="Spolu"><strong>{{ stat.total_count }}</strong></td>
         </tr>
       {% empty %}
@@ -108,4 +108,6 @@
     </tbody>
   </table>
 </section>
+
+{% include "registry/pagination.html" %}
 {% endblock %}
