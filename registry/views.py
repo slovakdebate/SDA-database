@@ -46,10 +46,12 @@ from .services import (
     PayloadConflictError,
     PayloadValidationError,
     accreditation_summary,
+    automatic_deactivation_candidates,
     approve_increase_review_case,
     approve_accreditation_proposal,
     build_assessment_metadata,
     cancel_review_case,
+    deactivate_inactive_judges,
     decrease_accreditation,
     feedback_counting_status,
     get_or_create_current_cycle,
@@ -60,6 +62,7 @@ from .services import (
     open_accreditation_review_case,
     payload_hash,
     propose_accreditation_increase,
+    record_feedback_activity,
     record_failed_import,
     reject_increase_review_case,
     reject_accreditation_proposal,
@@ -1310,6 +1313,7 @@ def judge_activity_management(request):
             }
 
         changed_count = 0
+        now = timezone.now()
         with transaction.atomic():
             judges = JudgeProfile.objects.select_for_update().filter(
                 pk__in=active_by_judge_id.keys()
@@ -1317,8 +1321,12 @@ def judge_activity_management(request):
             for judge in judges:
                 should_be_active = active_by_judge_id[str(judge.pk)]
                 if judge.active != should_be_active:
+                    update_fields = ["active", "updated_at"]
+                    if should_be_active:
+                        judge.activity_baseline_at = now
+                        update_fields.append("activity_baseline_at")
                     judge.active = should_be_active
-                    judge.save(update_fields=["active", "updated_at"])
+                    judge.save(update_fields=update_fields)
                     changed_count += 1
 
         messages.success(
@@ -1333,6 +1341,24 @@ def judge_activity_management(request):
         "active": active,
     }
     return render(request, "registry/judge_activity_management.html", context)
+
+
+@permission_required("registry.manage_accreditation", raise_exception=True)
+def judge_activity_deactivation(request):
+    if request.method == "POST":
+        deactivated = deactivate_inactive_judges(commit=True, user=request.user)
+        messages.success(
+            request,
+            f"Automatická deaktivácia dokončená. Deaktivované profily: {len(deactivated)}.",
+        )
+        return redirect("judge_activity_deactivation")
+
+    candidates = automatic_deactivation_candidates()
+    context = {
+        "candidates": candidates,
+        "candidate_count": len(candidates),
+    }
+    return render(request, "registry/judge_activity_deactivation.html", context)
 
 
 def judge_detail(request, public_id):
@@ -1392,6 +1418,7 @@ def manual_answers_from_form(form):
 
 @transaction.atomic
 def save_manual_feedback(form, judge, instance=None):
+    is_new = instance is None
     source_type = form.source_type
     source_created_at = form.cleaned_data["source_created_at"]
     if timezone.is_naive(source_created_at):
@@ -1464,6 +1491,8 @@ def save_manual_feedback(form, judge, instance=None):
         setattr(feedback, field, value)
     feedback.save()
     replace_answers(feedback, answers)
+    if is_new:
+        record_feedback_activity(feedback)
     return feedback
 
 

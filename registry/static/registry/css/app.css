@@ -360,6 +360,10 @@ h3 {
   color: var(--muted);
 }
 
+.block {
+  display: block;
+}
+
 .header-actions,
 .form-actions {
   display: flex;

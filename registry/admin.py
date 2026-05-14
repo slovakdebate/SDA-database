@@ -32,11 +32,18 @@ class JudgeProfileAdmin(admin.ModelAdmin):
         "accreditation_level",
         "accreditation_status",
         "active",
+        "last_activity_at",
         "updated_at",
     ]
     list_filter = ["active", "accreditation_level", "accreditation_status"]
     search_fields = ["name", "primary_email", "external_id"]
-    readonly_fields = ["public_id", "created_at", "updated_at"]
+    readonly_fields = [
+        "public_id",
+        "last_activity_at",
+        "activity_baseline_at",
+        "created_at",
+        "updated_at",
+    ]
 
 
 @admin.register(AccreditationCycle)

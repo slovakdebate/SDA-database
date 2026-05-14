@@ -1,8 +1,10 @@
 import json
 from datetime import timedelta
+from io import StringIO
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
+from django.core.management import call_command
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -19,7 +21,12 @@ from registry.models import (
     Tournament,
     UserTwoFactorConfig,
 )
-from registry.services import accreditation_summary, get_or_create_current_cycle
+from registry.services import (
+    accreditation_summary,
+    automatic_deactivation_candidates,
+    deactivate_inactive_judges,
+    get_or_create_current_cycle,
+)
 from registry.tests.test_api import sample_payload
 from registry.two_factor import counter_for_time, generate_totp_secret, totp_code
 
@@ -50,6 +57,7 @@ class DataViewAccessTests(TestCase):
             reverse("bulk_accreditation_actions"),
             reverse("assessor_authorization_list"),
             reverse("judge_activity_management"),
+            reverse("judge_activity_deactivation"),
             reverse("judge_detail", args=[self.feedback.judge_profile.public_id]),
             reverse(
                 "judge_feedback_create",
@@ -231,6 +239,10 @@ class DataViewAccessTests(TestCase):
             self.client.get(reverse("judge_activity_management")).status_code,
             403,
         )
+        self.assertEqual(
+            self.client.get(reverse("judge_activity_deactivation")).status_code,
+            403,
+        )
 
     def test_bulk_accreditation_increases_multiple_judges(self):
         user = get_user_model().objects.create_user("bulk-admin", password="secret")
@@ -387,6 +399,8 @@ class DataViewAccessTests(TestCase):
         self.assertFalse(becomes_inactive.active)
         self.assertTrue(becomes_active.active)
         self.assertFalse(untouched.active)
+        self.assertIsNone(stays_active.activity_baseline_at)
+        self.assertIsNotNone(becomes_active.activity_baseline_at)
         self.assertEqual(AccreditationEvent.objects.count(), 0)
 
     @override_settings(DATA_UPLOAD_MAX_NUMBER_FIELDS=20)
@@ -454,6 +468,115 @@ class DataViewAccessTests(TestCase):
         )
         self.assertNotContains(response, active_judge.name)
         self.assertContains(response, inactive_judge.name)
+
+    def test_automatic_deactivation_candidates_respect_thresholds_and_baseline(self):
+        now = timezone.now()
+        level_zero_due = JudgeProfile.objects.create(
+            name="Level Zero Due",
+            accreditation_level=0,
+            last_activity_at=now - timedelta(days=366),
+        )
+        level_one_due = JudgeProfile.objects.create(
+            name="Level One Due",
+            accreditation_level=1,
+            last_activity_at=now - timedelta(days=731),
+        )
+        protected_by_baseline = JudgeProfile.objects.create(
+            name="Protected Baseline",
+            accreditation_level=2,
+            last_activity_at=now - timedelta(days=900),
+            activity_baseline_at=now - timedelta(days=5),
+        )
+        recent = JudgeProfile.objects.create(
+            name="Recent Activity",
+            accreditation_level=0,
+            last_activity_at=now - timedelta(days=30),
+        )
+
+        candidates = automatic_deactivation_candidates(at=now)
+        candidate_judges = {candidate.judge for candidate in candidates}
+
+        self.assertIn(level_zero_due, candidate_judges)
+        self.assertIn(level_one_due, candidate_judges)
+        self.assertNotIn(protected_by_baseline, candidate_judges)
+        self.assertNotIn(recent, candidate_judges)
+
+    def test_deactivate_inactive_judges_dry_run_and_commit(self):
+        now = timezone.now()
+        due = JudgeProfile.objects.create(
+            name="Commit Due",
+            accreditation_level=3,
+            last_activity_at=now - timedelta(days=731),
+        )
+        recent = JudgeProfile.objects.create(
+            name="Commit Recent",
+            accreditation_level=3,
+            last_activity_at=now - timedelta(days=30),
+        )
+
+        dry_run = deactivate_inactive_judges(commit=False, at=now)
+        due.refresh_from_db()
+        self.assertIn(due, {candidate.judge for candidate in dry_run})
+        self.assertTrue(due.active)
+
+        deactivated = deactivate_inactive_judges(commit=True, at=now)
+        due.refresh_from_db()
+        recent.refresh_from_db()
+        self.assertIn(due, {candidate.judge for candidate in deactivated})
+        self.assertFalse(due.active)
+        self.assertTrue(recent.active)
+        self.assertTrue(
+            AccreditationEvent.objects.filter(
+                judge_profile=due,
+                action=AccreditationEvent.ACTION_NOTE,
+                note__icontains="Automatická deaktivácia",
+            ).exists()
+        )
+
+    def test_deactivate_inactive_judges_command_defaults_to_dry_run(self):
+        now = timezone.now()
+        judge = JudgeProfile.objects.create(
+            name="Command Due",
+            accreditation_level=0,
+            last_activity_at=now - timedelta(days=366),
+        )
+        output = StringIO()
+
+        call_command("deactivate_inactive_judges", stdout=output)
+        judge.refresh_from_db()
+
+        self.assertTrue(judge.active)
+        self.assertIn("DRY-RUN", output.getvalue())
+
+        call_command("deactivate_inactive_judges", "--commit", stdout=StringIO())
+        judge.refresh_from_db()
+        self.assertFalse(judge.active)
+
+    def test_judge_activity_deactivation_page_previews_and_deactivates_candidates(self):
+        user = get_user_model().objects.create_user("activity-deactivate", password="secret")
+        permission = Permission.objects.get(
+            content_type__app_label="registry",
+            codename="manage_accreditation",
+        )
+        user.user_permissions.add(permission)
+        self.client.login(username="activity-deactivate", password="secret")
+        judge = JudgeProfile.objects.create(
+            name="UI Deactivation Due",
+            accreditation_level=0,
+            last_activity_at=timezone.now() - timedelta(days=366),
+        )
+
+        response = self.client.get(reverse("judge_activity_deactivation"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Automatická deaktivácia")
+        self.assertContains(response, "UI Deactivation Due")
+        judge.refresh_from_db()
+        self.assertTrue(judge.active)
+
+        response = self.client.post(reverse("judge_activity_deactivation"))
+        self.assertEqual(response.status_code, 302)
+        judge.refresh_from_db()
+        self.assertFalse(judge.active)
 
     def test_assessor_authorization_page_updates_targets(self):
         user = get_user_model().objects.create_user("assessor-admin", password="secret")
@@ -1290,6 +1413,13 @@ class DataViewAccessTests(TestCase):
         self.assertIsNone(feedback.debate_id)
         self.assertEqual(feedback.target_judge_role, "")
         self.assertEqual(feedback.assessment_expires_at.date().isoformat(), "2027-05-05")
+        self.feedback.judge_profile.refresh_from_db()
+        assessor.refresh_from_db()
+        self.assertEqual(
+            self.feedback.judge_profile.last_activity_at.date().isoformat(),
+            "2026-05-05",
+        )
+        self.assertEqual(assessor.last_activity_at.date().isoformat(), "2026-05-05")
         self.assertTrue(
             FeedbackAnswer.objects.filter(
                 feedback=feedback,
@@ -1297,6 +1427,39 @@ class DataViewAccessTests(TestCase):
                 normalized_value="Manuálne vložený pozitívny posudok.",
             ).exists()
         )
+
+    def test_manual_feedback_create_reactivates_inactive_target_judge(self):
+        user = get_user_model().objects.create_user("reactivation-editor", password="secret")
+        permission = Permission.objects.get(
+            content_type__app_label="registry",
+            codename="add_feedback",
+        )
+        user.user_permissions.add(permission)
+        judge = self.feedback.judge_profile
+        judge.active = False
+        judge.save(update_fields=["active", "updated_at"])
+        self.client.login(username="reactivation-editor", password="secret")
+
+        response = self.client.post(
+            reverse(
+                "judge_feedback_create",
+                args=[judge.public_id, Feedback.SOURCE_TEAM],
+            ),
+            {
+                "tournament": Tournament.objects.get().id,
+                "source_created_at": "2026-05-05T12:00",
+                "source_display_name": "Gymnázium test",
+                "confirmed": "True",
+                "ignored": "False",
+                "answers_json": "",
+                "comment": "Manuálne vložený feedback.",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        judge.refresh_from_db()
+        self.assertTrue(judge.active)
+        self.assertEqual(judge.last_activity_at.date().isoformat(), "2026-05-05")
 
     def test_manual_adjudicator_create_form_hides_technical_fields(self):
         user = get_user_model().objects.create_user("simple-editor", password="secret")
@@ -1376,6 +1539,10 @@ class DataViewAccessTests(TestCase):
         )
         user.user_permissions.set(permissions)
         self.client.login(username="feedback-editor", password="secret")
+        original_activity = timezone.now() - timedelta(days=30)
+        judge = self.feedback.judge_profile
+        judge.last_activity_at = original_activity
+        judge.save(update_fields=["last_activity_at", "updated_at"])
 
         response = self.client.post(
             reverse("feedback_edit", args=[self.feedback.id]),
@@ -1392,9 +1559,11 @@ class DataViewAccessTests(TestCase):
 
         self.assertEqual(response.status_code, 302)
         self.feedback.refresh_from_db()
+        judge.refresh_from_db()
         self.assertEqual(self.feedback.round_abbreviation, "R4")
         self.assertEqual(self.feedback.source_display_name, "Gymnázium 2")
         self.assertTrue(self.feedback.ignored)
+        self.assertEqual(judge.last_activity_at, original_activity)
         self.assertTrue(
             self.feedback.answers.filter(
                 question_reference="comment",

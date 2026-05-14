@@ -41,6 +41,8 @@ class JudgeProfile(TimeStampedModel):
     additional_emails = models.JSONField(default=list, blank=True)
     external_id = models.CharField(max_length=128, blank=True, null=True, unique=True)
     active = models.BooleanField(default=True)
+    last_activity_at = models.DateTimeField(null=True, blank=True)
+    activity_baseline_at = models.DateTimeField(null=True, blank=True)
     accreditation_level = models.PositiveSmallIntegerField(
         choices=ACCREDITATION_LEVEL_CHOICES, default=0
     )

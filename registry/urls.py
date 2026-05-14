@@ -84,6 +84,11 @@ urlpatterns = [
         views.judge_activity_management,
         name="judge_activity_management",
     ),
+    path(
+        "judges/activity/deactivation/",
+        views.judge_activity_deactivation,
+        name="judge_activity_deactivation",
+    ),
     path("judges/<uuid:public_id>/", views.judge_detail, name="judge_detail"),
     path(
         "judges/<uuid:public_id>/section/<slug:section>/",

@@ -98,6 +98,76 @@ class TabbycatFeedbackApiTests(TestCase):
         self.assertEqual(feedback.source_display_name, "Gymnázium 1")
         self.assertFalse(hasattr(feedback, "score"))
 
+    def test_import_reactivates_inactive_target_judge(self):
+        judge = JudgeProfile.objects.create(
+            name="Inactive Anna",
+            primary_email="anna@example.com",
+            external_id="judge-42",
+            active=False,
+        )
+
+        response = self.post_payload()
+
+        self.assertEqual(response.status_code, 201)
+        judge.refresh_from_db()
+        self.assertTrue(judge.active)
+        self.assertEqual(judge.last_activity_at.date().isoformat(), "2026-05-05")
+
+    def test_import_reactivates_inactive_source_judge_for_assessment(self):
+        assessor = JudgeProfile.objects.create(
+            name="Peter Kováč",
+            primary_email="peter@example.com",
+            external_id="judge-77",
+            accreditation_level=2,
+            active=False,
+        )
+        AssessorAuthorization.objects.create(judge_profile=assessor, target_level=1)
+        payload = sample_payload()
+        payload["feedback_id"] = 334
+        payload["idempotency_key"] = "tabbycat-sda:feedback:334:v1"
+        payload["source"] = {
+            "type": "adjudicator",
+            "local_id": 77,
+            "display_name": "Peter Kováč",
+            "judge_profile_id": "judge-77",
+            "email": "peter@example.com",
+        }
+        payload["answers"] = [
+            {
+                "question_reference": "assessment",
+                "question_text": "Aký posudok dostal rozhodca?",
+                "answer_type": "choice",
+                "raw_value": "Pozitívny",
+                "value": "Pozitívny",
+            }
+        ]
+
+        response = self.post_payload(payload)
+
+        self.assertEqual(response.status_code, 201)
+        assessor.refresh_from_db()
+        self.assertTrue(assessor.active)
+        self.assertEqual(assessor.last_activity_at.date().isoformat(), "2026-05-05")
+
+    def test_ignored_import_does_not_reactivate_or_update_activity(self):
+        judge = JudgeProfile.objects.create(
+            name="Ignored Anna",
+            primary_email="anna@example.com",
+            external_id="judge-42",
+            active=False,
+        )
+        payload = sample_payload()
+        payload["feedback_id"] = 335
+        payload["idempotency_key"] = "tabbycat-sda:feedback:335:v1"
+        payload["ignored"] = True
+
+        response = self.post_payload(payload)
+
+        self.assertEqual(response.status_code, 201)
+        judge.refresh_from_db()
+        self.assertFalse(judge.active)
+        self.assertIsNone(judge.last_activity_at)
+
     def test_repeated_payload_does_not_create_duplicate_feedback(self):
         first = self.post_payload()
         second = self.post_payload()
@@ -126,6 +196,14 @@ class TabbycatFeedbackApiTests(TestCase):
 
         self.assertEqual(response.status_code, 201)
         self.assertTrue(Feedback.objects.get().ignored)
+
+    def test_non_ignored_import_updates_target_activity_timestamp(self):
+        response = self.post_payload()
+
+        self.assertEqual(response.status_code, 201)
+        judge = JudgeProfile.objects.get(external_id="judge-42")
+        self.assertIsNotNone(judge.last_activity_at)
+        self.assertEqual(judge.last_activity_at.date().isoformat(), "2026-05-05")
 
     def test_answers_are_saved(self):
         response = self.post_payload()

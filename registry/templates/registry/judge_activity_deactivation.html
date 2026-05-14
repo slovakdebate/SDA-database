@@ -1,0 +1,76 @@
+{% extends "registry/base.html" %}
+{% load registry_extras %}
+
+{% block title %}Automatická deaktivácia | SDA Judges{% endblock %}
+
+{% block content %}
+<section class="page-header">
+  <div>
+    <h1>Aktívni rozhodcovia</h1>
+    <p>Kontrola profilov bez aktivity podľa akreditačnej lehoty.</p>
+  </div>
+  <div class="header-actions">
+    <a class="secondary-button" href="{% url 'judge_activity_management' %}">Manuálne nastavenie</a>
+    <a class="primary-button" href="{% url 'judge_activity_deactivation' %}">Automatická deaktivácia</a>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="panel-title">
+    <div>
+      <h2>Kandidáti na deaktiváciu</h2>
+      <p class="muted">
+        Level 0 má lehotu 365 dní, level 1–3 majú lehotu 730 dní.
+        Ignorované feedbacky a posudky sa ako aktivita nerátajú.
+      </p>
+    </div>
+    <div class="header-actions">
+      <a class="secondary-button" href="{% url 'judge_activity_deactivation' %}">Skontrolovať kandidátov</a>
+      <form method="post">
+        {% csrf_token %}
+        <button type="submit" {% if not candidates %}disabled{% endif %}>Deaktivovať kandidátov</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="activity-stats">
+    <span>Na deaktiváciu <strong>{{ candidate_count }}</strong></span>
+    <span>Režim <strong>Dry-run náhľad</strong></span>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Rozhodca</th>
+        <th>Akreditácia</th>
+        <th>Posledná aktivita</th>
+        <th>Baseline</th>
+        <th>Termín deaktivácie</th>
+        <th>Lehota</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for candidate in candidates %}
+        <tr>
+          <td data-label="Rozhodca">
+            <a href="{% url 'judge_detail' candidate.judge.public_id %}">{{ candidate.judge.name }}</a>
+            {% if candidate.judge.primary_email %}<span class="muted block">{{ candidate.judge.primary_email }}</span>{% endif %}
+          </td>
+          <td data-label="Akreditácia">{{ candidate.judge.accreditation_level|accreditation_level_label }}</td>
+          <td data-label="Posledná aktivita">
+            {{ candidate.judge.last_activity_at|date:"Y-m-d H:i"|default:"–" }}
+          </td>
+          <td data-label="Baseline">
+            {{ candidate.judge.activity_baseline_at|date:"Y-m-d H:i"|default:"–" }}
+            <span class="muted block">{{ candidate.reference_reason }}</span>
+          </td>
+          <td data-label="Termín deaktivácie">{{ candidate.due_at|date:"Y-m-d H:i" }}</td>
+          <td data-label="Lehota">{{ candidate.limit_days }} dní</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="6" class="muted">Momentálne nie sú žiadne profily na automatickú deaktiváciu.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

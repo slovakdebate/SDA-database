@@ -9,6 +9,10 @@
     <h1>Aktívni rozhodcovia</h1>
     <p>Admin manuálne určuje, ktoré profily rozhodcov sú aktívne alebo neaktívne.</p>
   </div>
+  <div class="header-actions">
+    <a class="primary-button" href="{% url 'judge_activity_management' %}">Manuálne nastavenie</a>
+    <a class="secondary-button" href="{% url 'judge_activity_deactivation' %}">Automatická deaktivácia</a>
+  </div>
 </section>
 
 <details class="mobile-disclosure filters-disclosure" data-mobile-disclosure open>

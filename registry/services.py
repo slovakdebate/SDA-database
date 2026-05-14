@@ -6,7 +6,8 @@ import json
 import re
 
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Max, Q
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
@@ -38,6 +39,15 @@ class ImportResult:
     status: str
     feedback: Feedback
     import_event: ImportEvent
+
+
+@dataclass
+class ActivityDeactivationCandidate:
+    judge: JudgeProfile
+    reference_at: object
+    reference_reason: str
+    due_at: object
+    limit_days: int
 
 
 MERGED_INTO_RE = re.compile(r"Merged into ([0-9a-fA-F-]{36})")
@@ -267,6 +277,142 @@ def resolve_merged_judge_profile(judge, cache=None):
             return current
         current = next_judge
     return current or judge
+
+
+def feedback_activity_datetime(feedback):
+    return feedback.source_created_at or feedback.confirmed_at or feedback.created_at
+
+
+def update_judge_activity(judge, activity_at=None, activate=True):
+    if judge is None or activity_at is None:
+        return judge
+    changed_fields = []
+    if activate and not judge.active:
+        judge.active = True
+        changed_fields.append("active")
+    if judge.last_activity_at is None or activity_at > judge.last_activity_at:
+        judge.last_activity_at = activity_at
+        changed_fields.append("last_activity_at")
+    if changed_fields:
+        judge.save(update_fields=[*changed_fields, "updated_at"])
+    return judge
+
+
+def record_feedback_activity(feedback):
+    if feedback is None or feedback.ignored:
+        return
+    activity_at = feedback_activity_datetime(feedback)
+    update_judge_activity(feedback.judge_profile, activity_at)
+    if (
+        feedback.source_type == Feedback.SOURCE_ADJUDICATOR
+        and feedback.source_judge_profile_id
+    ):
+        update_judge_activity(feedback.source_judge_profile, activity_at)
+
+
+def calculate_judge_last_activity(judge):
+    activity_expr = Coalesce("source_created_at", "confirmed_at", "created_at")
+    received_at = (
+        Feedback.objects.filter(ignored=False, judge_profile=judge)
+        .annotate(activity_at=activity_expr)
+        .aggregate(last_activity=Max("activity_at"))["last_activity"]
+    )
+    given_at = (
+        Feedback.objects.filter(
+            ignored=False,
+            source_type=Feedback.SOURCE_ADJUDICATOR,
+            source_judge_profile=judge,
+        )
+        .annotate(activity_at=activity_expr)
+        .aggregate(last_activity=Max("activity_at"))["last_activity"]
+    )
+    candidates = [value for value in [received_at, given_at] if value is not None]
+    return max(candidates) if candidates else None
+
+
+def judge_activity_reference(judge):
+    candidates = []
+    if judge.last_activity_at:
+        candidates.append((judge.last_activity_at, "posledná aktivita"))
+    if judge.activity_baseline_at:
+        candidates.append((judge.activity_baseline_at, "manuálna aktivácia"))
+    if candidates:
+        return max(candidates, key=lambda item: item[0])
+    return judge.created_at, "vytvorenie profilu"
+
+
+def judge_inactivity_limit_days(judge):
+    return 365 if judge.accreditation_level == 0 else 730
+
+
+def judge_deactivation_due_at(judge):
+    reference_at, _reason = judge_activity_reference(judge)
+    return reference_at + timedelta(days=judge_inactivity_limit_days(judge))
+
+
+def automatic_deactivation_candidates(at=None):
+    at = at or timezone.now()
+    candidates = []
+    for judge in JudgeProfile.objects.filter(active=True).order_by("name", "primary_email"):
+        reference_at, reference_reason = judge_activity_reference(judge)
+        limit_days = judge_inactivity_limit_days(judge)
+        due_at = reference_at + timedelta(days=limit_days)
+        if due_at <= at:
+            candidates.append(
+                ActivityDeactivationCandidate(
+                    judge=judge,
+                    reference_at=reference_at,
+                    reference_reason=reference_reason,
+                    due_at=due_at,
+                    limit_days=limit_days,
+                )
+            )
+    candidates.sort(key=lambda candidate: (candidate.due_at, candidate.judge.name))
+    return candidates
+
+
+@transaction.atomic
+def deactivate_inactive_judges(commit=False, user=None, at=None):
+    at = at or timezone.now()
+    candidates = automatic_deactivation_candidates(at)
+    if not commit:
+        return candidates
+
+    candidate_ids = [candidate.judge.pk for candidate in candidates]
+    locked_judges = {
+        judge.pk: judge
+        for judge in JudgeProfile.objects.select_for_update().filter(
+            pk__in=candidate_ids,
+            active=True,
+        )
+    }
+    deactivated = []
+    for candidate in candidates:
+        judge = locked_judges.get(candidate.judge.pk)
+        if judge is None:
+            continue
+        reference_at, reference_reason = judge_activity_reference(judge)
+        due_at = reference_at + timedelta(days=judge_inactivity_limit_days(judge))
+        if due_at > at:
+            continue
+        judge.active = False
+        judge.save(update_fields=["active", "updated_at"])
+        AccreditationEvent.objects.create(
+            judge_profile=judge,
+            action=AccreditationEvent.ACTION_NOTE,
+            note=(
+                "Automatická deaktivácia pre neaktivitu. "
+                f"Referenčný dátum: {reference_at.date().isoformat()} "
+                f"({reference_reason}), lehota: {judge_inactivity_limit_days(judge)} dní."
+            ),
+            created_by=user if getattr(user, "is_authenticated", False) else None,
+        )
+        candidate.judge = judge
+        candidate.reference_at = reference_at
+        candidate.reference_reason = reference_reason
+        candidate.due_at = due_at
+        deactivated.append(candidate)
+    return deactivated
 
 
 def find_or_update_judge(target):
@@ -682,6 +828,7 @@ def import_feedback_payload(payload, header_idempotency_key):
         feedback.save()
 
     replace_answers(feedback, payload.get("answers"))
+    record_feedback_activity(feedback)
 
     import_event.status = ImportEvent.STATUS_IMPORTED
     import_event.feedback = feedback
