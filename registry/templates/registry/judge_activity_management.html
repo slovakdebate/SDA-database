@@ -35,6 +35,7 @@
 
 <form method="post" class="bulk-form" data-activity-manager>
   {% csrf_token %}
+  <input type="hidden" name="activity_payload" data-activity-payload>
   <section class="panel bulk-action-panel activity-action-panel">
     <div class="activity-toolbar">
       <label class="activity-live-filter">
@@ -73,9 +74,8 @@
       </thead>
       <tbody>
         {% for judge in judges %}
-          <tr data-activity-row data-filter-text="{{ judge.name }} {{ judge.primary_email }} {{ judge.external_id|default:'' }}">
+          <tr data-activity-row data-judge-id="{{ judge.pk }}" data-filter-text="{{ judge.name }} {{ judge.primary_email }} {{ judge.external_id|default:'' }}">
             <td data-label="Meno">
-              <input type="hidden" name="judge_ids" value="{{ judge.pk }}">
               <a href="{% url 'judge_detail' judge.public_id %}">{{ judge.name }}</a>
             </td>
             <td data-label="Email">{{ judge.primary_email|default:"–" }}</td>
@@ -95,7 +95,6 @@
             <td class="checkbox-cell" data-label="Aktívny">
               <input
                 type="checkbox"
-                name="active_judges"
                 value="{{ judge.pk }}"
                 aria-label="{{ judge.name }} je aktívny"
                 data-activity-checkbox
@@ -122,6 +121,7 @@
       const rows = [...manager.querySelectorAll("[data-activity-row]")];
       const checkboxes = rows.map((row) => row.querySelector("[data-activity-checkbox]"));
       const liveFilter = manager.querySelector("[data-activity-live-filter]");
+      const payloadField = manager.querySelector("[data-activity-payload]");
       const activeCount = manager.querySelector("[data-active-count]");
       const visibleCount = manager.querySelector("[data-visible-count]");
       const changedCount = manager.querySelector("[data-changed-count]");
@@ -175,6 +175,16 @@
           checkbox.checked = !checkbox.checked;
         });
         sync();
+      });
+
+      manager.addEventListener("submit", () => {
+        payloadField.value = JSON.stringify(rows.map((row) => {
+          const checkbox = row.querySelector("[data-activity-checkbox]");
+          return {
+            id: row.dataset.judgeId,
+            active: checkbox.checked,
+          };
+        }));
       });
 
       checkboxes.forEach((checkbox) => checkbox.addEventListener("change", sync));

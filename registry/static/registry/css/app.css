@@ -368,6 +368,14 @@ h3 {
   justify-content: flex-end;
 }
 
+.delete-record-form {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--space-5);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--line);
+}
+
 .profile-menu {
   position: relative;
 }
@@ -1706,8 +1714,13 @@ pre {
   .header-actions > button,
   .header-actions .profile-menu,
   .form-actions > a,
-  .form-actions > button {
+  .form-actions > button,
+  .delete-record-form > button {
     flex: 1 1 100%;
+  }
+
+  .delete-record-form {
+    justify-content: stretch;
   }
 
   .profile-menu .menu-trigger {

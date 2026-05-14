@@ -149,5 +149,19 @@
       <a class="secondary-button" href="{% url 'judge_detail' judge.public_id %}">Zrušiť</a>
     </div>
   </form>
+
+  {% if feedback and perms.registry.delete_feedback %}
+    <form
+      method="post"
+      action="{% url 'feedback_delete' feedback.id %}"
+      class="delete-record-form"
+      onsubmit="return confirm('{% if source_type == "adjudicator" %}Naozaj vymazať tento posudok?{% else %}Naozaj vymazať tento feedback?{% endif %}');"
+    >
+      {% csrf_token %}
+      <button type="submit" class="secondary-button danger-action">
+        {% if source_type == "adjudicator" %}Vymazať posudok{% else %}Vymazať feedback{% endif %}
+      </button>
+    </form>
+  {% endif %}
 </section>
 {% endblock %}

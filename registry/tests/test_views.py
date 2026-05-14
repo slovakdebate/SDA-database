@@ -19,7 +19,7 @@ from registry.models import (
     Tournament,
     UserTwoFactorConfig,
 )
-from registry.services import get_or_create_current_cycle
+from registry.services import accreditation_summary, get_or_create_current_cycle
 from registry.tests.test_api import sample_payload
 from registry.two_factor import counter_for_time, generate_totp_secret, totp_code
 
@@ -60,6 +60,7 @@ class DataViewAccessTests(TestCase):
                 args=[self.feedback.judge_profile.public_id, "team"],
             ),
             reverse("feedback_edit", args=[self.feedback.id]),
+            reverse("feedback_delete", args=[self.feedback.id]),
             reverse("feedback_list"),
             reverse("import_log_list"),
         ]
@@ -118,6 +119,59 @@ class DataViewAccessTests(TestCase):
         self.client.login(username="import-viewer", password="secret")
 
         self.assertEqual(self.client.get(reverse("import_log_list")).status_code, 200)
+
+    def test_dashboard_season_ratio_includes_archived_expired_assessments(self):
+        get_user_model().objects.create_user("season-ratio", password="secret")
+        self.client.login(username="season-ratio", password="secret")
+        judge = JudgeProfile.objects.create(name="Legacy Ratio Judge")
+        assessor = JudgeProfile.objects.create(name="Legacy Assessor", accreditation_level=3)
+        tournament = Tournament.objects.create(
+            source_system="legacy",
+            tabbycat_id=2025,
+            slug="legacy-2025",
+            name="Legacy posudky 2024/2025",
+            short_name="Legacy",
+            season="2024/2025",
+        )
+        cycle = get_or_create_current_cycle(judge)
+        cycle.ended_at = timezone.now() - timedelta(days=30)
+        cycle.save(update_fields=["ended_at", "updated_at"])
+        for index, assessment in enumerate(
+            [
+                Feedback.ASSESSMENT_POSITIVE,
+                Feedback.ASSESSMENT_POSITIVE,
+                Feedback.ASSESSMENT_NEGATIVE,
+            ],
+            start=1,
+        ):
+            Feedback.objects.create(
+                source_system="legacy",
+                source_feedback_id=f"legacy-dashboard-{index}",
+                idempotency_key=f"legacy:dashboard:{index}",
+                judge_profile=judge,
+                source_judge_profile=assessor,
+                tournament=tournament,
+                source_type=Feedback.SOURCE_ADJUDICATOR,
+                adjudicator_assessment=assessment,
+                assessment_cycle=cycle,
+                assessment_target_level=1,
+                assessment_expires_at=timezone.now() - timedelta(days=1),
+                assessment_counts_toward_accreditation=False,
+                confirmed=True,
+                confirmed_at=timezone.now() - timedelta(days=400),
+                source_created_at=timezone.now() - timedelta(days=400),
+                raw_payload_hash=f"legacy-dashboard-hash-{index}",
+            )
+
+        response = self.client.get(reverse("dashboard"))
+
+        self.assertContains(response, "2024/2025")
+        self.assertContains(response, "67 %")
+        self.assertContains(response, "+2")
+        self.assertContains(response, "-1")
+        summary = accreditation_summary(judge)
+        self.assertEqual(summary["positive_count"], 0)
+        self.assertEqual(summary["negative_count"], 0)
 
     def test_enabled_2fa_requires_code_after_login(self):
         user = get_user_model().objects.create_user("twofactor", password="secret")
@@ -293,6 +347,9 @@ class DataViewAccessTests(TestCase):
         self.assertContains(response, "Aktívni rozhodcovia")
         self.assertContains(response, reverse("judge_activity_management"))
         self.assertContains(response, "Activity Visible")
+        self.assertContains(response, 'name="activity_payload"')
+        self.assertNotContains(response, 'name="judge_ids"')
+        self.assertNotContains(response, 'name="active_judges"')
 
     def test_judge_activity_management_updates_visible_profiles_only(self):
         user = get_user_model().objects.create_user("activity-editor", password="secret")
@@ -310,12 +367,13 @@ class DataViewAccessTests(TestCase):
         response = self.client.post(
             reverse("judge_activity_management") + "?active=all",
             {
-                "judge_ids": [
-                    stays_active.pk,
-                    becomes_inactive.pk,
-                    becomes_active.pk,
-                ],
-                "active_judges": [stays_active.pk, becomes_active.pk],
+                "activity_payload": json.dumps(
+                    [
+                        {"id": stays_active.pk, "active": True},
+                        {"id": becomes_inactive.pk, "active": False},
+                        {"id": becomes_active.pk, "active": True},
+                    ]
+                )
             },
         )
 
@@ -330,6 +388,35 @@ class DataViewAccessTests(TestCase):
         self.assertTrue(becomes_active.active)
         self.assertFalse(untouched.active)
         self.assertEqual(AccreditationEvent.objects.count(), 0)
+
+    @override_settings(DATA_UPLOAD_MAX_NUMBER_FIELDS=20)
+    def test_judge_activity_management_uses_compact_payload_for_large_lists(self):
+        user = get_user_model().objects.create_user("activity-compact", password="secret")
+        permission = Permission.objects.get(
+            content_type__app_label="registry",
+            codename="manage_accreditation",
+        )
+        user.user_permissions.add(permission)
+        self.client.login(username="activity-compact", password="secret")
+        judges = [
+            JudgeProfile.objects.create(name=f"Compact {index}", active=True)
+            for index in range(30)
+        ]
+        payload = [
+            {"id": judge.pk, "active": index < 5} for index, judge in enumerate(judges)
+        ]
+
+        response = self.client.post(
+            reverse("judge_activity_management") + "?active=all",
+            {"activity_payload": json.dumps(payload)},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(JudgeProfile.objects.filter(name__startswith="Compact", active=True).count(), 5)
+        self.assertEqual(
+            JudgeProfile.objects.filter(name__startswith="Compact", active=False).count(),
+            25,
+        )
 
     def test_judge_activity_management_filters_profiles(self):
         user = get_user_model().objects.create_user("activity-filter", password="secret")
@@ -1312,5 +1399,62 @@ class DataViewAccessTests(TestCase):
             self.feedback.answers.filter(
                 question_reference="comment",
                 normalized_value="Upravený komentár.",
+            ).exists()
+        )
+
+    def test_feedback_delete_button_requires_delete_permission(self):
+        user = get_user_model().objects.create_user("feedback-change-only", password="secret")
+        permission = Permission.objects.get(
+            content_type__app_label="registry",
+            codename="change_feedback",
+        )
+        user.user_permissions.add(permission)
+        self.client.login(username="feedback-change-only", password="secret")
+
+        response = self.client.get(reverse("feedback_edit", args=[self.feedback.id]))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, "Vymazať posudok")
+        self.assertEqual(
+            self.client.post(reverse("feedback_delete", args=[self.feedback.id])).status_code,
+            403,
+        )
+        self.assertTrue(Feedback.objects.filter(pk=self.feedback.pk).exists())
+
+    def test_feedback_can_be_deleted_from_edit_page(self):
+        user = get_user_model().objects.create_user("feedback-deleter", password="secret")
+        permissions = Permission.objects.filter(
+            content_type__app_label="registry",
+            codename__in=["change_feedback", "delete_feedback"],
+        )
+        user.user_permissions.set(permissions)
+        self.client.login(username="feedback-deleter", password="secret")
+        self.feedback.source_type = Feedback.SOURCE_ADJUDICATOR
+        self.feedback.adjudicator_assessment = Feedback.ASSESSMENT_POSITIVE
+        self.feedback.save(update_fields=["source_type", "adjudicator_assessment", "updated_at"])
+        FeedbackAnswer.objects.create(
+            feedback=self.feedback,
+            question_reference="delete-test",
+            question_text="Delete test",
+            answer_type="text",
+            normalized_value="delete me",
+        )
+
+        response = self.client.get(reverse("feedback_edit", args=[self.feedback.id]))
+        self.assertContains(response, "Vymazať posudok")
+
+        response = self.client.post(reverse("feedback_delete", args=[self.feedback.id]))
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            response["Location"],
+            reverse("judge_detail", args=[self.feedback.judge_profile.public_id]),
+        )
+        self.assertFalse(Feedback.objects.filter(pk=self.feedback.pk).exists())
+        self.assertFalse(FeedbackAnswer.objects.filter(question_reference="delete-test").exists())
+        self.assertTrue(
+            ImportEvent.objects.filter(
+                idempotency_key=sample_payload()["idempotency_key"],
+                feedback__isnull=True,
             ).exists()
         )

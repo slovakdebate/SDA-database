@@ -123,5 +123,6 @@ urlpatterns = [
     ),
     path("feedback/", views.feedback_list, name="feedback_list"),
     path("feedback/<int:feedback_id>/edit/", views.feedback_edit, name="feedback_edit"),
+    path("feedback/<int:feedback_id>/delete/", views.feedback_delete, name="feedback_delete"),
     path("imports/", views.import_log_list, name="import_log_list"),
 ]

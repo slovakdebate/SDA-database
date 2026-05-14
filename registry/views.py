@@ -534,20 +534,14 @@ def dashboard(request):
                     "id",
                     filter=Q(
                         source_type=Feedback.SOURCE_ADJUDICATOR,
-                        assessment_cycle__ended_at__isnull=True,
-                        assessment_expires_at__gt=now,
                         adjudicator_assessment=Feedback.ASSESSMENT_POSITIVE,
-                        assessment_counts_toward_accreditation=True,
                     ),
                 ),
                 negative_count=Count(
                     "id",
                     filter=Q(
                         source_type=Feedback.SOURCE_ADJUDICATOR,
-                        assessment_cycle__ended_at__isnull=True,
-                        assessment_expires_at__gt=now,
                         adjudicator_assessment=Feedback.ASSESSMENT_NEGATIVE,
-                        assessment_counts_toward_accreditation=True,
                     ),
                 ),
             )
@@ -1296,13 +1290,32 @@ def judge_activity_management(request):
         queryset = queryset.filter(active=True)
 
     if request.method == "POST":
-        judge_ids = request.POST.getlist("judge_ids")
-        active_judge_ids = set(request.POST.getlist("active_judges"))
+        activity_payload = request.POST.get("activity_payload")
+        if activity_payload:
+            try:
+                activity_rows = json.loads(activity_payload)
+                active_by_judge_id = {
+                    str(row["id"]): bool(row["active"])
+                    for row in activity_rows
+                    if isinstance(row, dict) and row.get("id")
+                }
+            except (TypeError, ValueError, KeyError):
+                messages.error(request, "Aktivitu rozhodcov sa nepodarilo spracovať.")
+                return redirect(request.get_full_path())
+        else:
+            judge_ids = request.POST.getlist("judge_ids")
+            active_judge_ids = set(request.POST.getlist("active_judges"))
+            active_by_judge_id = {
+                str(judge_id): str(judge_id) in active_judge_ids for judge_id in judge_ids
+            }
+
         changed_count = 0
         with transaction.atomic():
-            judges = JudgeProfile.objects.select_for_update().filter(pk__in=judge_ids)
+            judges = JudgeProfile.objects.select_for_update().filter(
+                pk__in=active_by_judge_id.keys()
+            )
             for judge in judges:
-                should_be_active = str(judge.pk) in active_judge_ids
+                should_be_active = active_by_judge_id[str(judge.pk)]
                 if judge.active != should_be_active:
                     judge.active = should_be_active
                     judge.save(update_fields=["active", "updated_at"])
@@ -1532,6 +1545,20 @@ def feedback_edit(request, feedback_id):
             "simple_adjudicator_form": False,
         },
     )
+
+
+@permission_required("registry.delete_feedback", raise_exception=True)
+@require_POST
+def feedback_delete(request, feedback_id):
+    feedback = get_object_or_404(
+        Feedback.objects.select_related("judge_profile"),
+        pk=feedback_id,
+    )
+    judge = feedback.judge_profile
+    label = "Posudok" if feedback.source_type == Feedback.SOURCE_ADJUDICATOR else "Feedback"
+    feedback.delete()
+    messages.success(request, f"{label} bol vymazaný.")
+    return redirect("judge_detail", public_id=judge.public_id)
 
 
 def build_judge_detail_context(request, judge, section="overview"):
