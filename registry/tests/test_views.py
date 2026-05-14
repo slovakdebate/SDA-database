@@ -20,6 +20,7 @@ from registry.models import (
     JudgeActivityStat,
     JudgeActivityTournament,
     JudgeProfile,
+    JudgeProfileMergeIgnore,
     Tournament,
     UserTwoFactorConfig,
 )
@@ -28,10 +29,36 @@ from registry.services import (
     automatic_deactivation_candidates,
     calculate_judge_last_activity,
     deactivate_inactive_judges,
+    duplicate_profile_suggestions,
     get_or_create_current_cycle,
 )
 from registry.tests.test_api import sample_payload
 from registry.two_factor import counter_for_time, generate_totp_secret, totp_code
+
+
+def create_activity_tournament(
+    identifier,
+    *,
+    name,
+    short_name="",
+    season="2026/2027",
+    league="SDL",
+):
+    return JudgeActivityTournament.objects.create(
+        source_system="tabbycat",
+        source_season_id=f"season-{identifier}",
+        source_break_tournament_id=f"break-{identifier}",
+        source_tournament_id=1000 + int(identifier),
+        season_slug=f"season-{identifier}",
+        season_name=f"Import {season}",
+        league=league,
+        tournament_slug=f"activity-{identifier}",
+        tournament_name=name,
+        tournament_short_name=short_name,
+        tournament_season=season,
+        season=season,
+        frozen_at=timezone.now() - timedelta(days=int(identifier)),
+    )
 
 
 @override_settings(TABBYCAT_FEEDBACK_API_TOKEN="secret-token")
@@ -61,7 +88,10 @@ class DataViewAccessTests(TestCase):
             reverse("assessor_authorization_list"),
             reverse("judge_activity_management"),
             reverse("judge_activity_deactivation"),
+            reverse("judge_activity_tournament_management"),
+            reverse("judge_duplicate_profiles"),
             reverse("judge_detail", args=[self.feedback.judge_profile.public_id]),
+            reverse("judge_activity_detail", args=[self.feedback.judge_profile.public_id]),
             reverse("judge_profile_edit", args=[self.feedback.judge_profile.public_id]),
             reverse(
                 "judge_feedback_create",
@@ -104,6 +134,12 @@ class DataViewAccessTests(TestCase):
         self.assertEqual(
             self.client.get(
                 reverse("judge_detail", args=[self.feedback.judge_profile.public_id])
+            ).status_code,
+            200,
+        )
+        self.assertEqual(
+            self.client.get(
+                reverse("judge_activity_detail", args=[self.feedback.judge_profile.public_id])
             ).status_code,
             200,
         )
@@ -186,6 +222,46 @@ class DataViewAccessTests(TestCase):
         summary = accreditation_summary(judge)
         self.assertEqual(summary["positive_count"], 0)
         self.assertEqual(summary["negative_count"], 0)
+
+    def test_dashboard_shows_debate_activity_by_season(self):
+        get_user_model().objects.create_user("activity-dashboard", password="secret")
+        self.client.login(username="activity-dashboard", password="secret")
+        judge = JudgeProfile.objects.create(name="Dashboard Activity Judge")
+        other_judge = JudgeProfile.objects.create(name="Dashboard Other Judge")
+        tournament = create_activity_tournament(
+            1,
+            name="Dashboard Open",
+            short_name="Dashboard",
+            season="2026/2027",
+        )
+        JudgeActivityStat.objects.create(
+            activity_tournament=tournament,
+            judge_profile=judge,
+            chair_count=2,
+            panellist_count=3,
+            trainee_count=1,
+            total_count=5,
+        )
+        JudgeActivityStat.objects.create(
+            activity_tournament=tournament,
+            judge_profile=other_judge,
+            chair_count=1,
+            panellist_count=0,
+            trainee_count=2,
+            total_count=1,
+        )
+
+        response = self.client.get(reverse("dashboard"))
+
+        self.assertContains(response, "Debaty podľa sezóny")
+        self.assertContains(response, "2026/2027")
+        row = response.context["activity_by_season"][0]
+        self.assertEqual(row["tournament_count"], 1)
+        self.assertEqual(row["judge_count"], 2)
+        self.assertEqual(row["chair_count"], 3)
+        self.assertEqual(row["panellist_count"], 3)
+        self.assertEqual(row["trainee_count"], 3)
+        self.assertEqual(row["total_count"], 6)
 
     def test_enabled_2fa_requires_code_after_login(self):
         user = get_user_model().objects.create_user("twofactor", password="secret")
@@ -316,6 +392,79 @@ class DataViewAccessTests(TestCase):
             self.client.get(reverse("judge_activity_deactivation")).status_code,
             403,
         )
+        self.assertEqual(
+            self.client.get(reverse("judge_activity_tournament_management")).status_code,
+            403,
+        )
+
+    def test_duplicate_profile_tool_requires_merge_permission(self):
+        user = get_user_model().objects.create_user("duplicate-viewer", password="secret")
+        self.client.login(username="duplicate-viewer", password="secret")
+
+        self.assertEqual(self.client.get(reverse("judge_duplicate_profiles")).status_code, 403)
+
+    def test_duplicate_profile_suggestions_include_normalized_and_fuzzy_names(self):
+        canonical = JudgeProfile.objects.create(name="Jakub Andrej Filčák")
+        duplicate = JudgeProfile.objects.create(name="Jakub Andrej Filčak")
+        fuzzy = JudgeProfile.objects.create(name="Ksenza")
+        full = JudgeProfile.objects.create(name="Katarína Kšenzakovičová")
+
+        suggestions = duplicate_profile_suggestions()
+
+        pairs = {
+            frozenset([suggestion.source.pk, suggestion.target.pk]): suggestion
+            for suggestion in suggestions
+        }
+        normalized = pairs[frozenset([canonical.pk, duplicate.pk])]
+        fuzzy_match = pairs[frozenset([fuzzy.pk, full.pk])]
+        self.assertEqual(normalized.confidence, "medium")
+        self.assertTrue(normalized.default_selected)
+        self.assertEqual(fuzzy_match.confidence, "low")
+        self.assertFalse(fuzzy_match.default_selected)
+
+    def test_ignored_duplicate_pair_is_hidden_from_default_suggestions(self):
+        first = JudgeProfile.objects.create(name="Anna Duplicitná")
+        second = JudgeProfile.objects.create(name="Anna Duplicitna")
+        pair_key = ":".join(sorted([str(first.public_id), str(second.public_id)]))
+        JudgeProfileMergeIgnore.objects.create(
+            pair_key=pair_key,
+            profile_a_public_id=first.public_id,
+            profile_b_public_id=second.public_id,
+            profile_a_name=first.name,
+            profile_b_name=second.name,
+        )
+
+        visible_pair_keys = {
+            suggestion.pair_key for suggestion in duplicate_profile_suggestions()
+        }
+        all_pair_keys = {
+            suggestion.pair_key
+            for suggestion in duplicate_profile_suggestions(include_ignored=True)
+        }
+        self.assertNotIn(pair_key, visible_pair_keys)
+        self.assertIn(pair_key, all_pair_keys)
+
+    def test_duplicate_profile_page_bulk_merges_selected_pair(self):
+        user = get_user_model().objects.create_user("duplicate-admin", password="secret")
+        permission = Permission.objects.get(
+            content_type__app_label="registry",
+            codename="merge_judgeprofile",
+        )
+        user.user_permissions.add(permission)
+        self.client.login(username="duplicate-admin", password="secret")
+        source = JudgeProfile.objects.create(name="Merge Source", primary_email="same@example.com")
+        target = JudgeProfile.objects.create(name="Merge Target")
+        pair_value = f"{source.public_id}:{target.public_id}"
+
+        response = self.client.post(
+            reverse("judge_duplicate_profiles_merge"),
+            {"merge_pairs": [pair_value]},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(JudgeProfile.objects.filter(pk=source.pk).exists())
+        target.refresh_from_db()
+        self.assertEqual(target.primary_email, "same@example.com")
 
     def test_bulk_accreditation_increases_multiple_judges(self):
         user = get_user_model().objects.create_user("bulk-admin", password="secret")
@@ -541,6 +690,93 @@ class DataViewAccessTests(TestCase):
         )
         self.assertNotContains(response, active_judge.name)
         self.assertContains(response, inactive_judge.name)
+
+    def test_judge_activity_tournament_management_page_is_available_to_accreditation_admin(self):
+        user = get_user_model().objects.create_user("activity-tournament-admin", password="secret")
+        permission = Permission.objects.get(
+            content_type__app_label="registry",
+            codename="manage_accreditation",
+        )
+        user.user_permissions.add(permission)
+        self.client.login(username="activity-tournament-admin", password="secret")
+        create_activity_tournament(1, name="Season Managed Open", short_name="SMO")
+
+        response = self.client.get(reverse("judge_activity_tournament_management"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Sezóny turnajov")
+        self.assertContains(response, "Season Managed Open")
+        self.assertContains(response, reverse("judge_activity_tournament_management"))
+
+    def test_judge_activity_tournament_management_updates_visible_tournaments_only(self):
+        user = get_user_model().objects.create_user("activity-season-editor", password="secret")
+        permission = Permission.objects.get(
+            content_type__app_label="registry",
+            codename="manage_accreditation",
+        )
+        user.user_permissions.add(permission)
+        self.client.login(username="activity-season-editor", password="secret")
+        first = create_activity_tournament(1, name="First Season Open", season="2025/2026")
+        second = create_activity_tournament(2, name="Second Season Open", season="2025/2026")
+        untouched = create_activity_tournament(3, name="Untouched Season Open", season="2024/2025")
+
+        response = self.client.post(
+            reverse("judge_activity_tournament_management") + "?season=2025/2026",
+            {
+                "tournament_ids": [first.pk, second.pk],
+                f"season_{first.pk}": "2026/2027",
+                f"season_{second.pk}": "2025/2026",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            response["Location"],
+            reverse("judge_activity_tournament_management") + "?season=2025/2026",
+        )
+        first.refresh_from_db()
+        second.refresh_from_db()
+        untouched.refresh_from_db()
+        self.assertEqual(first.season, "2026/2027")
+        self.assertEqual(second.season, "2025/2026")
+        self.assertEqual(untouched.season, "2024/2025")
+
+    def test_judge_activity_tournament_management_filters_tournaments(self):
+        user = get_user_model().objects.create_user("activity-season-filter", password="secret")
+        permission = Permission.objects.get(
+            content_type__app_label="registry",
+            codename="manage_accreditation",
+        )
+        user.user_permissions.add(permission)
+        self.client.login(username="activity-season-filter", password="secret")
+        current = create_activity_tournament(
+            1,
+            name="Current League Open",
+            short_name="CLO",
+            season="2026/2027",
+            league="SDL",
+        )
+        old = create_activity_tournament(
+            2,
+            name="Old League Open",
+            short_name="OLO",
+            season="2025/2026",
+            league="KSD",
+        )
+
+        response = self.client.get(
+            reverse("judge_activity_tournament_management") + "?season=2026/2027"
+        )
+        self.assertContains(response, current.tournament_name)
+        self.assertNotContains(response, "Old League Open")
+
+        response = self.client.get(reverse("judge_activity_tournament_management") + "?league=KSD")
+        self.assertNotContains(response, "Current League Open")
+        self.assertContains(response, old.tournament_name)
+
+        response = self.client.get(reverse("judge_activity_tournament_management") + "?q=CLO")
+        self.assertContains(response, "Current League Open")
+        self.assertNotContains(response, "Old League Open")
 
     def test_automatic_deactivation_candidates_respect_thresholds_and_baseline(self):
         now = timezone.now()
@@ -820,17 +1056,10 @@ class DataViewAccessTests(TestCase):
         user = get_user_model().objects.create_user("mobile-activity", password="secret")
         self.client.login(username="mobile-activity", password="secret")
         judge = JudgeProfile.objects.create(name="Mobile Activity")
-        activity_tournament = JudgeActivityTournament.objects.create(
-            source_system="tabbycat",
-            source_season_id="season-2026",
-            source_break_tournament_id="break-2026",
-            source_tournament_id=42,
-            season_slug="season-2026",
-            season_name="Season 2026",
-            tournament_slug="sda-open",
-            tournament_name="SDA Open 2026",
-            tournament_short_name="SDA Open",
-            frozen_at=timezone.now(),
+        activity_tournament = create_activity_tournament(
+            1,
+            name="SDA Open 2026",
+            short_name="SDA Open",
         )
         JudgeActivityStat.objects.create(
             activity_tournament=activity_tournament,
@@ -845,8 +1074,89 @@ class DataViewAccessTests(TestCase):
 
         self.assertContains(response, 'class="mobile-debate-stats"')
         self.assertContains(response, "Odrozhodované debaty")
+        self.assertContains(response, reverse("judge_activity_detail", args=[judge.public_id]))
+        self.assertContains(response, "Zobraziť turnaje")
+        self.assertNotContains(response, "SDA Open")
+        self.assertNotContains(response, "C 3")
+
+    def test_judge_activity_detail_filters_and_counts_visible_tournaments(self):
+        user = get_user_model().objects.create_user("activity-detail", password="secret")
+        self.client.login(username="activity-detail", password="secret")
+        judge = JudgeProfile.objects.create(name="Activity Detail")
+        sda_open = create_activity_tournament(
+            1,
+            name="SDA Open 2027",
+            short_name="SDA Open",
+            season="2026/2027",
+        )
+        old_open = create_activity_tournament(
+            2,
+            name="Old Open",
+            short_name="Old",
+            season="2025/2026",
+        )
+        trainee_open = create_activity_tournament(
+            3,
+            name="Trainee Open",
+            short_name="Trainee",
+            season="2026/2027",
+        )
+        JudgeActivityStat.objects.create(
+            activity_tournament=sda_open,
+            judge_profile=judge,
+            chair_count=3,
+            panellist_count=4,
+            trainee_count=2,
+            total_count=7,
+        )
+        JudgeActivityStat.objects.create(
+            activity_tournament=old_open,
+            judge_profile=judge,
+            chair_count=0,
+            panellist_count=2,
+            trainee_count=0,
+            total_count=2,
+        )
+        JudgeActivityStat.objects.create(
+            activity_tournament=trainee_open,
+            judge_profile=judge,
+            chair_count=0,
+            panellist_count=0,
+            trainee_count=5,
+            total_count=0,
+        )
+
+        response = self.client.get(reverse("judge_activity_detail", args=[judge.public_id]))
+        self.assertEqual(response.status_code, 200)
         self.assertContains(response, "SDA Open")
-        self.assertContains(response, "C 3 · P 4 · T 2")
+        self.assertContains(response, "Old Open")
+        self.assertContains(response, "Trainee Open")
+        self.assertEqual(response.context["activity_totals"]["total_count"], 9)
+        self.assertEqual(response.context["activity_totals"]["trainee_count"], 7)
+
+        response = self.client.get(
+            reverse("judge_activity_detail", args=[judge.public_id]) + "?q=SDA"
+        )
+        self.assertContains(response, "SDA Open")
+        self.assertNotContains(response, "Old Open")
+        self.assertEqual(response.context["activity_totals"]["total_count"], 7)
+
+        response = self.client.get(
+            reverse("judge_activity_detail", args=[judge.public_id]) + "?season=2026/2027"
+        )
+        self.assertContains(response, "SDA Open")
+        self.assertContains(response, "Trainee Open")
+        self.assertNotContains(response, "Old Open")
+        self.assertEqual(response.context["activity_totals"]["total_count"], 7)
+        self.assertEqual(response.context["activity_totals"]["trainee_count"], 7)
+
+        response = self.client.get(
+            reverse("judge_activity_detail", args=[judge.public_id]) + "?role=trainee"
+        )
+        self.assertContains(response, "SDA Open")
+        self.assertContains(response, "Trainee Open")
+        self.assertNotContains(response, "Old Open")
+        self.assertEqual(response.context["activity_totals"]["total_count"], 7)
 
     def test_judge_list_sorting_toggles_expected_columns(self):
         user = get_user_model().objects.create_user("sorting-viewer", password="secret")

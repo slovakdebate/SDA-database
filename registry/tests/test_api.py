@@ -13,6 +13,7 @@ from registry.models import (
     JudgeActivityStat,
     JudgeActivityTournament,
     JudgeProfile,
+    JudgeProfileMergeAlias,
     Tournament,
 )
 from registry.services import accreditation_summary
@@ -501,6 +502,44 @@ class TabbycatAdjudicatorStatsApiTests(TestCase):
         self.assertEqual(anna_stat.total_count, 5)
         self.assertEqual(peter_stat.trainee_count, 2)
         self.assertEqual(peter_stat.total_count, 0)
+        self.assertEqual(JudgeActivityTournament.objects.get().season, "2026/2027")
+
+    def test_activity_import_uses_merge_alias_instead_of_creating_duplicate(self):
+        target = JudgeProfile.objects.create(
+            name="Anna Canonical",
+            primary_email="anna.canonical@example.com",
+        )
+        JudgeProfileMergeAlias.objects.create(
+            target_profile=target,
+            source_public_id="11111111-1111-1111-1111-111111111111",
+            source_name="Anna Nováková",
+            source_primary_email="anna@example.com",
+            source_email_keys=["anna@example.com"],
+            source_external_id="judge-42",
+        )
+
+        response = self.post_payload()
+
+        self.assertEqual(response.status_code, 201)
+        target.refresh_from_db()
+        self.assertEqual(target.external_id, "judge-42")
+        self.assertTrue(JudgeActivityStat.objects.filter(judge_profile=target).exists())
+        self.assertEqual(JudgeProfile.objects.count(), 2)
+
+    def test_reimport_does_not_overwrite_manual_activity_season(self):
+        self.assertEqual(self.post_payload().status_code, 201)
+        activity_tournament = JudgeActivityTournament.objects.get()
+        activity_tournament.season = "Ručná sezóna"
+        activity_tournament.save(update_fields=["season", "updated_at"])
+
+        payload = copy.deepcopy(sample_activity_payload())
+        payload["idempotency_key"] = "tabbycat-sda:adjudicator-stats:1:12:manual-season:v1"
+        payload["tournament"]["season"] = "Importovaná zmena"
+        response = self.post_payload(payload)
+
+        self.assertEqual(response.status_code, 201)
+        activity_tournament.refresh_from_db()
+        self.assertEqual(activity_tournament.season, "Ručná sezóna")
 
     def test_repeated_payload_does_not_create_duplicate_activity_stats(self):
         first = self.post_payload()

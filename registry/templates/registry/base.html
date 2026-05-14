@@ -28,9 +28,9 @@
             <a href="{% url 'accreditation_proposal_list' %}" {% if request.resolver_match.url_name == "accreditation_proposal_list" or request.resolver_match.url_name == "accreditation_proposal_detail" or request.resolver_match.url_name == "accreditation_candidate_list" or request.resolver_match.url_name == "accreditation_review_list" or request.resolver_match.url_name == "accreditation_review_detail" %}aria-current="page"{% endif %}>Akreditácie</a>
           {% endif %}
           <a href="{% url 'feedback_list' %}" {% if request.resolver_match.url_name == "feedback_list" or request.resolver_match.url_name == "feedback_edit" %}aria-current="page"{% endif %}>Spätné väzby</a>
-          {% if perms.registry.view_importevent or perms.registry.manage_accreditation or request.user.is_staff %}
+          {% if perms.registry.view_importevent or perms.registry.manage_accreditation or perms.registry.merge_judgeprofile or request.user.is_staff %}
             <details class="profile-menu nav-menu">
-              <summary class="menu-trigger nav-menu-trigger" {% if request.resolver_match.url_name == "import_log_list" or request.resolver_match.url_name == "bulk_accreditation_actions" or request.resolver_match.url_name == "assessor_authorization_list" or request.resolver_match.url_name == "judge_activity_management" or request.resolver_match.url_name == "judge_activity_deactivation" %}aria-current="page"{% endif %}>
+              <summary class="menu-trigger nav-menu-trigger" {% if request.resolver_match.url_name == "import_log_list" or request.resolver_match.url_name == "bulk_accreditation_actions" or request.resolver_match.url_name == "assessor_authorization_list" or request.resolver_match.url_name == "judge_activity_management" or request.resolver_match.url_name == "judge_activity_deactivation" or request.resolver_match.url_name == "judge_activity_tournament_management" or request.resolver_match.url_name == "judge_duplicate_profiles" %}aria-current="page"{% endif %}>
                 Správa <span aria-hidden="true">▾</span>
               </summary>
               <div id="admin-menu" class="menu-list">
@@ -39,7 +39,13 @@
                 {% endif %}
                 {% if perms.registry.manage_accreditation %}
                   <a href="{% url 'bulk_accreditation_actions' %}" {% if request.resolver_match.url_name == "bulk_accreditation_actions" %}aria-current="page"{% endif %}>Hromadné akreditačné akcie</a>
+                {% endif %}
+                {% if perms.registry.merge_judgeprofile %}
+                  <a href="{% url 'judge_duplicate_profiles' %}" {% if request.resolver_match.url_name == "judge_duplicate_profiles" %}aria-current="page"{% endif %}>Duplicitné profily</a>
+                {% endif %}
+                {% if perms.registry.manage_accreditation %}
                   <a href="{% url 'judge_activity_management' %}" {% if request.resolver_match.url_name == "judge_activity_management" or request.resolver_match.url_name == "judge_activity_deactivation" %}aria-current="page"{% endif %}>Aktívne profily</a>
+                  <a href="{% url 'judge_activity_tournament_management' %}" {% if request.resolver_match.url_name == "judge_activity_tournament_management" %}aria-current="page"{% endif %}>Sezóny turnajov</a>
                   <a href="{% url 'assessor_authorization_list' %}" {% if request.resolver_match.url_name == "assessor_authorization_list" %}aria-current="page"{% endif %}>Oprávnenia posudzovania</a>
                 {% endif %}
                 {% if request.user.is_staff %}

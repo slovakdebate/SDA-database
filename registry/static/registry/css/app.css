@@ -654,6 +654,32 @@ tbody tr:hover {
   --indicator-color: var(--info);
 }
 
+.duplicate-high {
+  --indicator-color: var(--accent);
+}
+
+.duplicate-medium {
+  --indicator-color: var(--warning);
+}
+
+.duplicate-low {
+  --indicator-color: var(--info);
+}
+
+.duplicate-panel {
+  margin-bottom: var(--space-6);
+}
+
+.duplicate-panel .panel-heading {
+  align-items: flex-start;
+}
+
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
 .filters {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
@@ -874,6 +900,50 @@ textarea:focus {
 
 .activity-table tr.is-changed {
   box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.activity-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
+}
+
+.activity-summary-grid div {
+  min-width: 0;
+  padding: var(--space-4);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+
+.activity-summary-grid span {
+  display: block;
+  color: var(--muted);
+  font-size: var(--font-xs);
+  font-weight: var(--weight-heavy);
+  line-height: 1.1;
+  text-transform: uppercase;
+}
+
+.activity-summary-grid strong {
+  display: block;
+  margin-top: var(--space-2);
+  font-size: var(--font-2xl);
+  line-height: 1;
+}
+
+.activity-detail-table td:first-child,
+.activity-season-table td:first-child {
+  min-width: 220px;
+}
+
+.activity-season-table input {
+  min-width: 150px;
+}
+
+.activity-season-toolbar {
+  grid-template-columns: minmax(260px, 1fr) auto;
 }
 
 .assessor-page-header {
@@ -1639,8 +1709,8 @@ pre {
 
   .mobile-profile-main {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: var(--space-3);
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
     align-items: start;
   }
 
@@ -1663,7 +1733,7 @@ pre {
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-1);
-    justify-content: flex-end;
+    justify-content: flex-start;
   }
 
   .mobile-profile-cycle {
@@ -1766,77 +1836,24 @@ pre {
     line-height: 1;
   }
 
-  .mobile-debate-details {
-    border-top: 1px solid var(--line);
-  }
-
-  .mobile-debate-details > summary {
-    display: flex;
-    justify-content: space-between;
-    min-height: 34px;
-    padding-top: var(--space-2);
-    cursor: pointer;
-    color: var(--muted);
-    font-size: var(--font-xs);
-    font-weight: var(--weight-heavy);
-    list-style: none;
-    text-transform: uppercase;
-  }
-
-  .mobile-debate-details > summary::-webkit-details-marker {
-    display: none;
-  }
-
-  .mobile-debate-details > summary::after {
-    content: "▾";
-  }
-
-  .mobile-debate-details[open] > summary::after {
-    transform: rotate(180deg);
-  }
-
-  .mobile-debate-list {
-    display: grid;
-    gap: var(--space-2);
-  }
-
-  .mobile-debate-row {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 2px var(--space-2);
-    align-items: baseline;
-    padding: var(--space-2) 0;
-    border-top: 1px solid color-mix(in srgb, var(--line) 72%, transparent);
-  }
-
-  .mobile-debate-row:first-child {
-    border-top: 0;
-  }
-
-  .mobile-debate-row span {
-    min-width: 0;
-    font-size: var(--font-sm);
-    font-weight: var(--weight-bold);
-    line-height: 1.2;
-    overflow-wrap: anywhere;
-  }
-
-  .mobile-debate-row strong {
-    font-size: var(--font-md);
-    line-height: 1;
-  }
-
-  .mobile-debate-row small {
-    grid-column: 1 / -1;
-    color: var(--muted);
-    font-size: var(--font-xs);
-    line-height: 1.2;
-  }
-
   .mobile-debate-empty {
     margin: 0;
     color: var(--muted);
     font-size: var(--font-sm);
+  }
+
+  .mobile-debate-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 38px;
+    padding: var(--space-2) var(--space-3);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    color: var(--sda-dark-green);
+    font-size: var(--font-sm);
+    font-weight: var(--weight-bold);
   }
 
   .mobile-profile-state {
@@ -2072,6 +2089,20 @@ pre {
   .activity-stats {
     gap: var(--space-1);
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .activity-summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+    margin-bottom: var(--space-4);
+  }
+
+  .activity-summary-grid div {
+    padding: var(--space-3);
+  }
+
+  .activity-summary-grid strong {
+    font-size: var(--font-xl);
   }
 
   .activity-stats span {

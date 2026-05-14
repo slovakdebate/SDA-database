@@ -95,6 +95,36 @@ urlpatterns = [
         views.judge_activity_deactivation,
         name="judge_activity_deactivation",
     ),
+    path(
+        "judges/activity/tournaments/",
+        views.judge_activity_tournament_management,
+        name="judge_activity_tournament_management",
+    ),
+    path(
+        "judges/duplicates/",
+        views.judge_duplicate_profiles,
+        name="judge_duplicate_profiles",
+    ),
+    path(
+        "judges/duplicates/merge/",
+        views.judge_duplicate_profiles_merge,
+        name="judge_duplicate_profiles_merge",
+    ),
+    path(
+        "judges/duplicates/ignore/",
+        views.judge_duplicate_profiles_ignore,
+        name="judge_duplicate_profiles_ignore",
+    ),
+    path(
+        "judges/duplicates/delete-leftover/",
+        views.judge_duplicate_profiles_delete_leftover,
+        name="judge_duplicate_profiles_delete_leftover",
+    ),
+    path(
+        "judges/<uuid:public_id>/activity/",
+        views.judge_activity_detail,
+        name="judge_activity_detail",
+    ),
     path("judges/<uuid:public_id>/", views.judge_detail, name="judge_detail"),
     path(
         "judges/<uuid:public_id>/edit/",

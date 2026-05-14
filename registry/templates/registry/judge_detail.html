@@ -112,19 +112,8 @@
           <strong>{{ activity_totals.trainee_count }}</strong>
         </div>
       </div>
-      {% if activity_stats %}
-        <details class="mobile-debate-details">
-          <summary>Turnaje</summary>
-          <div class="mobile-debate-list">
-            {% for stat in activity_stats %}
-              <div class="mobile-debate-row">
-                <span>{{ stat.activity_tournament.tournament_short_name|default:stat.activity_tournament.tournament_name }}</span>
-                <strong>{{ stat.total_count }}</strong>
-                <small>C {{ stat.chair_count }} · P {{ stat.panellist_count }} · T {{ stat.trainee_count }}</small>
-              </div>
-            {% endfor %}
-          </div>
-        </details>
+      {% if activity_totals.total_count or activity_totals.trainee_count %}
+        <a class="mobile-debate-link" href="{% url 'judge_activity_detail' judge.public_id %}">Zobraziť turnaje</a>
       {% else %}
         <p class="mobile-debate-empty">Zatiaľ bez importovaných debát.</p>
       {% endif %}
@@ -175,37 +164,17 @@
   </div>
 
   <div class="panel">
-    <h2>Odrozhodované debaty</h2>
+    <div class="panel-title">
+      <h2>Odrozhodované debaty</h2>
+      <a href="{% url 'judge_activity_detail' judge.public_id %}">Zobraziť turnaje</a>
+    </div>
     <dl class="details">
       <dt>Spolu</dt><dd>{{ activity_totals.total_count }}</dd>
       <dt>Chair</dt><dd>{{ activity_totals.chair_count }}</dd>
       <dt>Panel</dt><dd>{{ activity_totals.panellist_count }}</dd>
       <dt>Trainee</dt><dd>{{ activity_totals.trainee_count }}</dd>
     </dl>
-    {% if activity_stats %}
-      <table class="compact-table">
-        <thead>
-          <tr>
-            <th>Turnaj</th>
-            <th>Chair</th>
-            <th>Panel</th>
-            <th>Trainee</th>
-            <th>Spolu</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for stat in activity_stats %}
-            <tr>
-              <td data-label="Turnaj">{{ stat.activity_tournament.tournament_short_name|default:stat.activity_tournament.tournament_name }}</td>
-              <td data-label="Chair">{{ stat.chair_count }}</td>
-              <td data-label="Panel">{{ stat.panellist_count }}</td>
-              <td data-label="Trainee">{{ stat.trainee_count }}</td>
-              <td data-label="Spolu">{{ stat.total_count }}</td>
-            </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    {% else %}
+    {% if not activity_totals.total_count and not activity_totals.trainee_count %}
       <p class="muted">Zatiaľ nemáme importované odrozhodované debaty.</p>
     {% endif %}
   </div>

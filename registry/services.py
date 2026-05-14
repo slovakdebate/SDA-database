@@ -1,12 +1,15 @@
 from dataclasses import dataclass
 from datetime import timezone as datetime_timezone
 from datetime import timedelta
+from difflib import SequenceMatcher
 import hashlib
 import json
 import re
+import unicodedata
 
 from django.db import transaction
-from django.db.models import Max, Q
+from django.db.models import Count, Max, Q
+from django.db.models.deletion import ProtectedError
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
@@ -25,6 +28,8 @@ from .models import (
     JudgeActivityStat,
     JudgeActivityTournament,
     JudgeProfile,
+    JudgeProfileMergeAlias,
+    JudgeProfileMergeIgnore,
     Tournament,
 )
 
@@ -58,6 +63,35 @@ class ActivityDeactivationCandidate:
     reference_reason: str
     due_at: object
     limit_days: int
+
+
+@dataclass
+class DuplicateProfileSuggestion:
+    source: JudgeProfile
+    target: JudgeProfile
+    confidence: str
+    score: int
+    reasons: list[str]
+    default_selected: bool
+    pair_key: str
+
+    @property
+    def has_activity_stats(self):
+        return (
+            getattr(self.source, "merge_activity_total", 0)
+            or getattr(self.target, "merge_activity_total", 0)
+        )
+
+    @property
+    def value(self):
+        return f"{self.source.public_id}:{self.target.public_id}"
+
+
+@dataclass
+class LeftoverProfile:
+    judge: JudgeProfile
+    target_public_id: str
+    blockers: list[str]
 
 
 MERGED_INTO_RE = re.compile(r"Merged into ([0-9a-fA-F-]{36})")
@@ -307,6 +341,168 @@ def derive_season(created_at):
     return f"{year - 1}/{year}"
 
 
+def normalize_email(value):
+    return str(value or "").strip().casefold()
+
+
+def judge_email_values(judge):
+    emails = []
+    if judge.primary_email:
+        emails.append(judge.primary_email)
+    emails.extend(judge.additional_emails or [])
+    seen = set()
+    cleaned = []
+    for email in emails:
+        key = normalize_email(email)
+        if key and key not in seen:
+            seen.add(key)
+            cleaned.append(email)
+    return cleaned
+
+
+def judge_email_keys(judge):
+    return [normalize_email(email) for email in judge_email_values(judge)]
+
+
+def normalize_person_name(value):
+    text = unicodedata.normalize("NFKD", str(value or ""))
+    text = "".join(character for character in text if not unicodedata.combining(character))
+    text = re.sub(r"[^0-9A-Za-z]+", " ", text.casefold())
+    return " ".join(text.split())
+
+
+def name_tokens(value):
+    return [token for token in normalize_person_name(value).split() if token]
+
+
+def duplicate_pair_key(first, second):
+    public_ids = sorted([str(first.public_id), str(second.public_id)])
+    return ":".join(public_ids)
+
+
+def profile_merge_rank(judge):
+    total_records = (
+        getattr(judge, "merge_received_count", 0)
+        + getattr(judge, "merge_given_count", 0)
+        + getattr(judge, "merge_activity_stat_count", 0)
+        + getattr(judge, "merge_event_count", 0)
+        + getattr(judge, "merge_complaint_count", 0)
+    )
+    has_identity = bool(judge.primary_email or judge.external_id)
+    created_at = judge.created_at or timezone.now()
+    return (
+        1 if judge.active else 0,
+        total_records,
+        judge.accreditation_level,
+        1 if has_identity else 0,
+        -created_at.timestamp(),
+        -judge.pk,
+    )
+
+
+def choose_merge_target(first, second):
+    if profile_merge_rank(first) >= profile_merge_rank(second):
+        return first, second
+    return second, first
+
+
+def duplicate_similarity(first, second):
+    first_name = normalize_person_name(first.name)
+    second_name = normalize_person_name(second.name)
+    if not first_name or not second_name or first_name == second_name:
+        return 0, []
+    ratio = SequenceMatcher(None, first_name, second_name).ratio()
+    first_tokens = name_tokens(first.name)
+    second_tokens = name_tokens(second.name)
+    first_set = set(first_tokens)
+    second_set = set(second_tokens)
+    overlap = len(first_set & second_set) / max(1, min(len(first_set), len(second_set)))
+    prefix_match = any(
+        len(left) >= 4
+        and len(right) >= 4
+        and (left.startswith(right) or right.startswith(left))
+        for left in first_tokens
+        for right in second_tokens
+    )
+    same_initial = bool(
+        first_tokens
+        and second_tokens
+        and first_tokens[0][:1] == second_tokens[0][:1]
+    )
+    score = int(ratio * 100)
+    if overlap:
+        score += int(overlap * 8)
+    if prefix_match:
+        score += 10
+    if same_initial:
+        score += 3
+    score = min(score, 99)
+    reasons = []
+    if ratio >= 0.86:
+        reasons.append("veľmi podobné meno")
+    if prefix_match:
+        reasons.append("časť mena/priezviska sa zhoduje")
+    if overlap:
+        reasons.append("zhodné časti mena")
+    if not reasons and same_initial:
+        reasons.append("podobný zápis mena")
+    return score, reasons
+
+
+def find_judge_by_email(email):
+    key = normalize_email(email)
+    if not key:
+        return None
+    judge = JudgeProfile.objects.filter(primary_email__iexact=key).first()
+    if judge:
+        return judge
+    for candidate in JudgeProfile.objects.exclude(additional_emails=[]).only(
+        "id", "public_id", "active", "notes", "additional_emails"
+    ):
+        if key in {normalize_email(value) for value in candidate.additional_emails or []}:
+            return candidate
+    return None
+
+
+def find_unique_judge_by_normalized_name(name):
+    normalized = normalize_person_name(name)
+    if not normalized:
+        return None
+    matches = [
+        judge
+        for judge in JudgeProfile.objects.filter(active=True).only(
+            "id", "public_id", "name", "active", "notes"
+        )
+        if normalize_person_name(judge.name) == normalized
+    ]
+    if len(matches) == 1:
+        return matches[0]
+    return None
+
+
+def find_merge_alias_target(external_id=None, email=None, public_id=None):
+    aliases = JudgeProfileMergeAlias.objects.select_related("target_profile")
+    public_id_value = str(public_id or "").strip()
+    external_id_value = str(external_id or "").strip()
+    email_key = normalize_email(email)
+    if public_id_value:
+        alias = aliases.filter(source_public_id=public_id_value).first()
+        if alias:
+            return resolve_merged_judge_profile(alias.target_profile)
+    if external_id_value:
+        alias = aliases.filter(source_external_id__iexact=external_id_value).first()
+        if alias:
+            return resolve_merged_judge_profile(alias.target_profile)
+    if email_key:
+        alias = aliases.filter(source_primary_email__iexact=email_key).first()
+        if alias:
+            return resolve_merged_judge_profile(alias.target_profile)
+        for alias in aliases.exclude(source_email_keys=[]):
+            if email_key in {normalize_email(value) for value in alias.source_email_keys or []}:
+                return resolve_merged_judge_profile(alias.target_profile)
+    return None
+
+
 def resolve_merged_judge_profile(judge, cache=None):
     if judge is None or judge.active:
         return judge
@@ -381,7 +577,20 @@ def calculate_judge_last_activity(judge):
         .annotate(activity_at=activity_expr)
         .aggregate(last_activity=Max("activity_at"))["last_activity"]
     )
-    candidates = [value for value in [received_at, given_at] if value is not None]
+    activity_stats = judge.activity_stats.aggregate(
+        frozen_at=Max("activity_tournament__frozen_at"),
+        updated_at=Max("activity_tournament__updated_at"),
+    )
+    candidates = [
+        value
+        for value in [
+            received_at,
+            given_at,
+            activity_stats["frozen_at"],
+            activity_stats["updated_at"],
+        ]
+        if value is not None
+    ]
     return max(candidates) if candidates else None
 
 
@@ -482,17 +691,24 @@ def find_or_update_judge(target):
         or "Unknown judge"
     )
 
-    if external_id:
+    alias_target = find_merge_alias_target(external_id=external_id, email=email)
+    if alias_target:
+        judge = alias_target
+    elif external_id:
         judge, _ = JudgeProfile.objects.get_or_create(
             external_id=external_id,
             defaults={"name": name, "primary_email": email},
         )
     elif email:
-        judge = JudgeProfile.objects.filter(primary_email__iexact=email).first()
+        judge = find_judge_by_email(email)
+        if judge is None:
+            judge = find_unique_judge_by_normalized_name(name)
         if judge is None:
             judge = JudgeProfile.objects.create(name=name, primary_email=email)
     else:
-        judge = JudgeProfile.objects.create(name=name)
+        judge = find_unique_judge_by_normalized_name(name)
+        if judge is None:
+            judge = JudgeProfile.objects.create(name=name)
 
     judge = resolve_merged_judge_profile(judge)
     changed_fields = []
@@ -504,10 +720,13 @@ def find_or_update_judge(target):
         changed_fields.append("primary_email")
     elif email and judge.primary_email and judge.primary_email.lower() != email.lower():
         additional = list(judge.additional_emails or [])
-        if email not in additional:
+        if normalize_email(email) not in {normalize_email(value) for value in additional}:
             additional.append(email)
             judge.additional_emails = additional
             changed_fields.append("additional_emails")
+    if external_id and not judge.external_id:
+        judge.external_id = external_id
+        changed_fields.append("external_id")
     if changed_fields:
         changed_fields.append("updated_at")
         judge.save(update_fields=changed_fields)
@@ -960,12 +1179,16 @@ def upsert_activity_tournament(payload, source_system):
         "counts_for_break": bool(break_tournament_data.get("counts_for_break", True)),
         "frozen_at": parse_payload_datetime(break_tournament_data.get("frozen_at")),
     }
-    activity_tournament, _ = JudgeActivityTournament.objects.update_or_create(
+    default_season = (defaults["tournament_season"] or defaults["season_name"])[:40]
+    activity_tournament, created = JudgeActivityTournament.objects.update_or_create(
         source_system=source_system,
         source_season_id=source_season_id,
         source_break_tournament_id=source_break_tournament_id,
         defaults=defaults,
     )
+    if created and default_season:
+        activity_tournament.season = default_season
+        activity_tournament.save(update_fields=["season", "updated_at"])
     return activity_tournament
 
 
@@ -1181,6 +1404,282 @@ def feedback_counting_status(feedback, at=None):
     return True, "Ráta sa"
 
 
+def annotated_merge_profiles():
+    return JudgeProfile.objects.prefetch_related("activity_stats").annotate(
+        merge_received_count=Count("feedbacks", distinct=True),
+        merge_given_count=Count("feedbacks_given", distinct=True),
+        merge_activity_stat_count=Count("activity_stats", distinct=True),
+        merge_event_count=Count("accreditation_events", distinct=True),
+        merge_complaint_count=Count("complaints", distinct=True),
+    ).order_by("name", "primary_email")
+
+
+def add_duplicate_candidate(candidates, first, second, confidence, score, reasons):
+    pair_key = duplicate_pair_key(first, second)
+    target, source = choose_merge_target(first, second)
+    confidence_rank = {"high": 3, "medium": 2, "low": 1}
+    existing = candidates.get(pair_key)
+    next_candidate = DuplicateProfileSuggestion(
+        source=source,
+        target=target,
+        confidence=confidence,
+        score=score,
+        reasons=sorted(set(reasons)),
+        default_selected=confidence in {"high", "medium"},
+        pair_key=pair_key,
+    )
+    if existing is None:
+        candidates[pair_key] = next_candidate
+        return
+    existing_rank = confidence_rank.get(existing.confidence, 0)
+    next_rank = confidence_rank.get(confidence, 0)
+    if (next_rank, score) > (existing_rank, existing.score):
+        candidates[pair_key] = next_candidate
+    else:
+        existing.reasons = sorted(set(existing.reasons + reasons))
+
+
+def duplicate_profile_suggestions(include_ignored=False):
+    judges = list(annotated_merge_profiles())
+    for judge in judges:
+        judge.merge_activity_total = sum(
+            stat.total_count for stat in judge.activity_stats.all()
+        )
+    profile_public_ids = {str(judge.public_id) for judge in judges}
+    alias_pair_keys = {
+        ":".join(sorted([str(alias.source_public_id), str(alias.target_profile.public_id)]))
+        for alias in JudgeProfileMergeAlias.objects.select_related("target_profile")
+        if str(alias.source_public_id) in profile_public_ids
+        and str(alias.target_profile.public_id) in profile_public_ids
+    }
+    ignored_keys = set()
+    if not include_ignored:
+        ignored_keys = set(JudgeProfileMergeIgnore.objects.values_list("pair_key", flat=True))
+    candidates = {}
+
+    for index, first in enumerate(judges):
+        first_email_keys = set(judge_email_keys(first))
+        first_external_id = str(first.external_id or "").strip().casefold()
+        first_normalized_name = normalize_person_name(first.name)
+        for second in judges[index + 1 :]:
+            pair_key = duplicate_pair_key(first, second)
+            if pair_key in ignored_keys:
+                continue
+            reasons = []
+            second_email_keys = set(judge_email_keys(second))
+            shared_emails = first_email_keys & second_email_keys
+            if shared_emails:
+                reasons.append("rovnaký email")
+            second_external_id = str(second.external_id or "").strip().casefold()
+            if first_external_id and first_external_id == second_external_id:
+                reasons.append("rovnaké externé ID")
+
+            if pair_key in alias_pair_keys:
+                reasons.append("existujúci merge alias")
+
+            if reasons:
+                add_duplicate_candidate(candidates, first, second, "high", 100, reasons)
+                continue
+
+            second_normalized_name = normalize_person_name(second.name)
+            if first_normalized_name and first_normalized_name == second_normalized_name:
+                add_duplicate_candidate(
+                    candidates,
+                    first,
+                    second,
+                    "medium",
+                    90,
+                    ["rovnaké meno po normalizácii"],
+                )
+                continue
+
+            score, fuzzy_reasons = duplicate_similarity(first, second)
+            if score >= 82 or any("časť mena" in reason for reason in fuzzy_reasons):
+                add_duplicate_candidate(
+                    candidates,
+                    first,
+                    second,
+                    "low",
+                    score,
+                    fuzzy_reasons or ["podobné meno"],
+                )
+
+    order = {"high": 0, "medium": 1, "low": 2}
+    return sorted(
+        candidates.values(),
+        key=lambda candidate: (
+            order.get(candidate.confidence, 99),
+            -candidate.score,
+            candidate.target.name,
+            candidate.source.name,
+        ),
+    )
+
+
+def create_merge_alias(source, target, user=None, reason=""):
+    emails = judge_email_values(source)
+    email_keys = [normalize_email(email) for email in emails]
+    alias, _ = JudgeProfileMergeAlias.objects.update_or_create(
+        source_public_id=source.public_id,
+        defaults={
+            "target_profile": target,
+            "source_name": source.name,
+            "source_primary_email": source.primary_email,
+            "source_additional_emails": list(source.additional_emails or []),
+            "source_email_keys": email_keys,
+            "source_external_id": source.external_id or "",
+            "reason": reason,
+            "created_by": user if getattr(user, "is_authenticated", False) else None,
+        },
+    )
+    return alias
+
+
+def merge_activity_stats(source, target):
+    moved = 0
+    merged = 0
+    for stat in list(source.activity_stats.select_for_update().select_related("activity_tournament")):
+        target_stat = JudgeActivityStat.objects.filter(
+            activity_tournament=stat.activity_tournament,
+            judge_profile=target,
+        ).first()
+        if target_stat:
+            target_stat.chair_count += stat.chair_count
+            target_stat.panellist_count += stat.panellist_count
+            target_stat.trainee_count += stat.trainee_count
+            target_stat.total_count += stat.total_count
+            target_stat.save(
+                update_fields=[
+                    "chair_count",
+                    "panellist_count",
+                    "trainee_count",
+                    "total_count",
+                    "updated_at",
+                ]
+            )
+            stat.delete()
+            merged += 1
+        else:
+            stat.judge_profile = target
+            stat.save(update_fields=["judge_profile", "updated_at"])
+            moved += 1
+    return moved, merged
+
+
+def merge_review_cases(source, target, user=None):
+    moved = 0
+    skipped = 0
+    now = timezone.now()
+    for review_case in list(source.accreditation_review_cases.all()):
+        conflict = (
+            review_case.status == AccreditationReviewCase.STATUS_OPEN
+            and AccreditationReviewCase.objects.filter(
+                judge_profile=target,
+                kind=review_case.kind,
+                target_level=review_case.target_level,
+                status=AccreditationReviewCase.STATUS_OPEN,
+            ).exists()
+        )
+        if conflict:
+            review_case.status = AccreditationReviewCase.STATUS_CANCELLED
+            review_case.decided_at = now
+            review_case.decided_by = user if getattr(user, "is_authenticated", False) else None
+            review_case.decision_note = (
+                review_case.decision_note
+                + f"\nZrušené pri merge do {target.public_id} ({target.name}), "
+                + "pretože cieľový profil už má otvorený rovnaký review case."
+            ).strip()
+            skipped += 1
+        review_case.judge_profile = target
+        review_case.save(
+            update_fields=[
+                "judge_profile",
+                "status",
+                "decided_at",
+                "decided_by",
+                "decision_note",
+                "updated_at",
+            ]
+        )
+        moved += 1
+    return moved, skipped
+
+
+def cleanup_empty_cycles(judge):
+    for cycle in list(judge.accreditation_cycles.all()):
+        if not cycle.feedbacks.exists() and not cycle.events.exists():
+            cycle.delete()
+
+
+def judge_delete_blockers(judge):
+    cleanup_empty_cycles(judge)
+    checks = [
+        ("prijaté feedbacky/posudky", judge.feedbacks),
+        ("udelené posudky", judge.feedbacks_given),
+        ("akreditačné cykly", judge.accreditation_cycles),
+        ("história akreditácie", judge.accreditation_events),
+        ("sťažnosti", judge.complaints),
+        ("návrhy akreditácie", judge.accreditation_proposals),
+        ("review cases", judge.accreditation_review_cases),
+        ("oprávnenia posudzovania", judge.assessor_authorizations),
+        ("odrozhodované debaty", judge.activity_stats),
+    ]
+    blockers = []
+    for label, manager in checks:
+        count = manager.count()
+        if count:
+            blockers.append(f"{label}: {count}")
+    return blockers
+
+
+def try_delete_merged_source(source):
+    blockers = judge_delete_blockers(source)
+    if blockers:
+        return False, ", ".join(blockers)
+    try:
+        source.delete()
+    except ProtectedError as exc:
+        return False, str(exc)
+    return True, ""
+
+
+def delete_leftover_merged_profile(judge, user=None):
+    if not JudgeProfileMergeAlias.objects.filter(source_public_id=judge.public_id).exists():
+        match = MERGED_INTO_RE.search(judge.notes or "")
+        if match:
+            target = JudgeProfile.objects.filter(public_id=match.group(1)).first()
+            if target:
+                create_merge_alias(
+                    judge,
+                    target,
+                    user=user,
+                    reason="Dodatočné čistenie leftover profilu",
+                )
+    return try_delete_merged_source(judge)
+
+
+def leftover_merged_profiles():
+    leftovers = []
+    aliases = {
+        str(alias.source_public_id): alias
+        for alias in JudgeProfileMergeAlias.objects.select_related("target_profile")
+    }
+    for judge in JudgeProfile.objects.filter(active=False).order_by("name", "primary_email"):
+        match = MERGED_INTO_RE.search(judge.notes or "")
+        alias = aliases.get(str(judge.public_id))
+        if not match and not alias:
+            continue
+        target_public_id = str(alias.target_profile.public_id) if alias else match.group(1)
+        leftovers.append(
+            LeftoverProfile(
+                judge=judge,
+                target_public_id=target_public_id,
+                blockers=judge_delete_blockers(judge),
+            )
+        )
+    return leftovers
+
+
 @dataclass
 class JudgeMergeResult:
     moved_received: int = 0
@@ -1190,7 +1689,13 @@ class JudgeMergeResult:
     moved_complaints: int = 0
     moved_proposals: int = 0
     skipped_proposals: int = 0
+    moved_review_cases: int = 0
+    skipped_review_cases: int = 0
     merged_authorizations: int = 0
+    moved_activity_stats: int = 0
+    merged_activity_stat_conflicts: int = 0
+    source_deleted: bool = False
+    leftover_reason: str = ""
 
 
 @transaction.atomic
@@ -1204,6 +1709,12 @@ def merge_judge_profiles(source, target, user=None):
 
     target_cycle = get_or_create_current_cycle(target, started_at=now)
     source_open_cycles = list(source.accreditation_cycles.filter(ended_at__isnull=True))
+    create_merge_alias(
+        source,
+        target,
+        user=user,
+        reason=f"Merge do {target.public_id} ({target.name})",
+    )
 
     result.moved_received = Feedback.objects.filter(judge_profile=source).update(
         judge_profile=target
@@ -1211,6 +1722,10 @@ def merge_judge_profiles(source, target, user=None):
     result.moved_given = Feedback.objects.filter(source_judge_profile=source).update(
         source_judge_profile=target
     )
+    (
+        result.moved_activity_stats,
+        result.merged_activity_stat_conflicts,
+    ) = merge_activity_stats(source, target)
 
     for cycle in source_open_cycles:
         Feedback.objects.filter(assessment_cycle=cycle, judge_profile=target).update(
@@ -1254,18 +1769,31 @@ def merge_judge_profiles(source, target, user=None):
                 + f"\nSkipped during merge into {target.public_id} ({target.name}) "
                 + "because the target profile already has a pending proposal."
             ).strip()
+            result.skipped_proposals += 1
+            proposal.status = AccreditationProposal.STATUS_REJECTED
+            proposal.decided_at = now
+            proposal.decided_by = user if getattr(user, "is_authenticated", False) else None
+            proposal.judge_profile = target
             proposal.save(
                 update_fields=[
+                    "judge_profile",
+                    "status",
+                    "decided_at",
+                    "decided_by",
                     "hidden_after_approval",
                     "decision_note",
                     "updated_at",
                 ]
             )
-            result.skipped_proposals += 1
             continue
         proposal.judge_profile = target
         proposal.save(update_fields=["judge_profile", "updated_at"])
         result.moved_proposals += 1
+
+    (
+        result.moved_review_cases,
+        result.skipped_review_cases,
+    ) = merge_review_cases(source, target, user=user)
 
     for authorization in list(source.assessor_authorizations.all()):
         target_auth = AssessorAuthorization.objects.filter(
@@ -1321,6 +1849,9 @@ def merge_judge_profiles(source, target, user=None):
         + now.date().isoformat()
     ).strip()
     source.save(update_fields=["active", "external_id", "notes", "updated_at"])
+    target.last_activity_at = calculate_judge_last_activity(target)
+    target.save(update_fields=["last_activity_at", "updated_at"])
+    result.source_deleted, result.leftover_reason = try_delete_merged_source(source)
     return result
 
 

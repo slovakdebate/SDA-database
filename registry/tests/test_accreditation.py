@@ -12,7 +12,10 @@ from registry.models import (
     AssessorAuthorization,
     Complaint,
     Feedback,
+    JudgeActivityStat,
+    JudgeActivityTournament,
     JudgeProfile,
+    JudgeProfileMergeAlias,
     Tournament,
 )
 from registry.services import (
@@ -168,17 +171,62 @@ class AccreditationWorkflowTests(TestCase):
 
         result = merge_judge_profiles(source, target)
 
-        source.refresh_from_db()
         received.refresh_from_db()
         given.refresh_from_db()
-        self.assertFalse(source.active)
         self.assertEqual(result.moved_received, 1)
         self.assertEqual(result.moved_given, 1)
+        self.assertTrue(result.source_deleted)
+        self.assertFalse(JudgeProfile.objects.filter(pk=source.pk).exists())
+        self.assertTrue(
+            JudgeProfileMergeAlias.objects.filter(
+                source_public_id=source.public_id,
+                target_profile=target,
+            ).exists()
+        )
         self.assertEqual(received.judge_profile, target)
         self.assertEqual(received.assessment_cycle, target_cycle)
         self.assertEqual(given.source_judge_profile, target)
-        self.assertEqual(source.feedbacks.count(), 0)
-        self.assertEqual(source.feedbacks_given.count(), 0)
+
+    def test_merge_judge_profiles_merges_activity_stats_for_same_tournament(self):
+        source = JudgeProfile.objects.create(name="Duplicate Activity")
+        target = JudgeProfile.objects.create(name="Canonical Activity")
+        activity_tournament = JudgeActivityTournament.objects.create(
+            source_system="tabbycat-sda",
+            source_season_id="season-1",
+            source_break_tournament_id="break-1",
+            source_tournament_id=1,
+            season_slug="season-1",
+            season_name="Season 1",
+            tournament_slug="tournament-1",
+            tournament_name="Tournament 1",
+        )
+        JudgeActivityStat.objects.create(
+            activity_tournament=activity_tournament,
+            judge_profile=source,
+            chair_count=1,
+            panellist_count=2,
+            trainee_count=3,
+            total_count=3,
+        )
+        JudgeActivityStat.objects.create(
+            activity_tournament=activity_tournament,
+            judge_profile=target,
+            chair_count=4,
+            panellist_count=5,
+            trainee_count=6,
+            total_count=9,
+        )
+
+        result = merge_judge_profiles(source, target)
+
+        self.assertTrue(result.source_deleted)
+        self.assertEqual(result.merged_activity_stat_conflicts, 1)
+        stat = JudgeActivityStat.objects.get(judge_profile=target)
+        self.assertEqual(stat.chair_count, 5)
+        self.assertEqual(stat.panellist_count, 7)
+        self.assertEqual(stat.trainee_count, 9)
+        self.assertEqual(stat.total_count, 12)
+        self.assertFalse(JudgeProfile.objects.filter(pk=source.pk).exists())
 
     def test_higher_accreditation_does_not_authorize_other_targets_automatically(self):
         JudgeProfile.objects.create(

@@ -40,6 +40,33 @@
     </table>
   </div>
 
+  <div class="panel">
+    <div class="panel-title">
+      <h2>Debaty podľa sezóny</h2>
+      <span class="muted">{{ activity_by_season|length }} období</span>
+    </div>
+    <table>
+      <thead>
+        <tr><th>Sezóna</th><th>Turnaje</th><th>Profily</th><th>Chair</th><th>Panel</th><th>Trainee</th><th>Spolu</th></tr>
+      </thead>
+      <tbody>
+        {% for row in activity_by_season %}
+          <tr>
+            <td data-label="Sezóna">{{ row.activity_tournament__season|default:"Nezaradené" }}</td>
+            <td data-label="Turnaje">{{ row.tournament_count }}</td>
+            <td data-label="Profily">{{ row.judge_count }}</td>
+            <td data-label="Chair">{{ row.chair_count }}</td>
+            <td data-label="Panel">{{ row.panellist_count }}</td>
+            <td data-label="Trainee">{{ row.trainee_count }}</td>
+            <td data-label="Spolu">{{ row.total_count }}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="7" class="muted">Zatiaľ nie sú importované žiadne odrozhodované debaty.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
   {% if can_view_imports %}
     <div class="panel">
       <div class="panel-title">

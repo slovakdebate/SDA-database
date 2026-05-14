@@ -1,0 +1,172 @@
+{% extends "registry/base.html" %}
+{% load registry_extras %}
+
+{% block title %}Duplicitné profily | SDA rozhodcovská databáza{% endblock %}
+
+{% block content %}
+<section class="page-header">
+  <div>
+    <h1>Duplicitné profily</h1>
+    <p>Návrhy na spojenie rovnakých alebo veľmi podobných rozhodcovských profilov.</p>
+  </div>
+</section>
+
+<form method="get" class="filters">
+  <label>
+    Hľadať
+    <input type="search" name="q" value="{{ query }}" placeholder="Meno, email alebo externé ID">
+  </label>
+  <label>
+    Istota zhody
+    <select name="confidence">
+      <option value="">Všetky</option>
+      <option value="high" {% if confidence == "high" %}selected{% endif %}>Vysoká</option>
+      <option value="medium" {% if confidence == "medium" %}selected{% endif %}>Stredná</option>
+      <option value="low" {% if confidence == "low" %}selected{% endif %}>Nízka</option>
+    </select>
+  </label>
+  <label>
+    Aktivita
+    <select name="active">
+      <option value="all" {% if active == "all" %}selected{% endif %}>Všetky</option>
+      <option value="active" {% if active == "active" %}selected{% endif %}>Oba aktívne</option>
+      <option value="inactive" {% if active == "inactive" %}selected{% endif %}>Aspoň jeden neaktívny</option>
+    </select>
+  </label>
+  <label class="checkbox-label">
+    <input type="checkbox" name="activity" value="1" {% if activity == "1" %}checked{% endif %}>
+    Len s debatnými štatistikami
+  </label>
+  <label class="checkbox-label">
+    <input type="checkbox" name="ignored" value="show" {% if ignored == "show" %}checked{% endif %}>
+    Zobraziť skryté návrhy
+  </label>
+  <button type="submit">Filtrovať</button>
+</form>
+
+<form id="bulk-merge-form" method="post" action="{% url 'judge_duplicate_profiles_merge' %}">
+  {% csrf_token %}
+</form>
+
+<section class="panel duplicate-panel">
+  <div class="panel-heading">
+    <div>
+      <h2>Návrhy na spojenie</h2>
+      <p class="muted">{{ suggestions|length }} návrhov. Nízka istota nie je predvybraná.</p>
+    </div>
+    <button type="submit" form="bulk-merge-form" {% if not suggestions %}disabled{% endif %}>Spojiť vybrané</button>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Vybrať</th>
+        <th>Cieľový profil</th>
+        <th>Zdrojový profil</th>
+        <th>Istota</th>
+        <th>Dôvod</th>
+        <th>Dáta</th>
+        <th>Akcie</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for suggestion in suggestions %}
+        <tr>
+          <td data-label="Vybrať">
+            <input
+              type="checkbox"
+              name="merge_pairs"
+              value="{{ suggestion.value }}"
+              form="bulk-merge-form"
+              {% if suggestion.default_selected %}checked{% endif %}
+            >
+          </td>
+          <td data-label="Cieľový profil">
+            <a href="{% url 'judge_detail' suggestion.target.public_id %}">{{ suggestion.target.name }}</a>
+            <span class="muted block">{{ suggestion.target.primary_email|default:"bez emailu" }}</span>
+            {% if suggestion.target.external_id %}<span class="mono block">{{ suggestion.target.external_id }}</span>{% endif %}
+          </td>
+          <td data-label="Zdrojový profil">
+            <a href="{% url 'judge_detail' suggestion.source.public_id %}">{{ suggestion.source.name }}</a>
+            <span class="muted block">{{ suggestion.source.primary_email|default:"bez emailu" }}</span>
+            {% if suggestion.source.external_id %}<span class="mono block">{{ suggestion.source.external_id }}</span>{% endif %}
+          </td>
+          <td data-label="Istota">
+            <span class="status duplicate-{{ suggestion.confidence }}">
+              {% if suggestion.confidence == "high" %}Vysoká{% elif suggestion.confidence == "medium" %}Stredná{% else %}Nízka{% endif %}
+            </span>
+            <span class="muted block">{{ suggestion.score }} %</span>
+          </td>
+          <td data-label="Dôvod">
+            {{ suggestion.reasons|join:", " }}
+          </td>
+          <td data-label="Dáta">
+            <span class="block">Zdroj: {{ suggestion.source.merge_received_count }} feedbackov · {{ suggestion.source.merge_given_count }} daných · {{ suggestion.source.merge_activity_total }} debát</span>
+            <span class="muted block">Cieľ: {{ suggestion.target.merge_received_count }} feedbackov · {{ suggestion.target.merge_given_count }} daných · {{ suggestion.target.merge_activity_total }} debát</span>
+          </td>
+          <td data-label="Akcie" class="row-actions">
+            <form method="post" action="{% url 'judge_duplicate_profiles_merge' %}">
+              {% csrf_token %}
+              <input type="hidden" name="merge_pairs" value="{{ suggestion.value }}">
+              <button type="submit" class="secondary-button">Spojiť</button>
+            </form>
+            <form method="post" action="{% url 'judge_duplicate_profiles_ignore' %}">
+              {% csrf_token %}
+              <input type="hidden" name="pair" value="{{ suggestion.value }}">
+              <button type="submit" class="secondary-button">Skryť</button>
+            </form>
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="7" class="muted">Pre tieto filtre nie sú žiadne návrhy.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="panel duplicate-panel">
+  <div class="panel-heading">
+    <div>
+      <h2>Leftover profily</h2>
+      <p class="muted">Neaktívne zdrojové profily po merge, ktoré ešte existujú.</p>
+    </div>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th>Profil</th>
+        <th>Cieľ</th>
+        <th>Blokuje zmazanie</th>
+        <th>Akcia</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for leftover in leftovers %}
+        <tr>
+          <td data-label="Profil">
+            <a href="{% url 'judge_detail' leftover.judge.public_id %}">{{ leftover.judge.name }}</a>
+            <span class="muted block">{{ leftover.judge.primary_email|default:"bez emailu" }}</span>
+          </td>
+          <td data-label="Cieľ"><span class="mono">{{ leftover.target_public_id }}</span></td>
+          <td data-label="Blokuje zmazanie">
+            {% if leftover.blockers %}
+              {{ leftover.blockers|join:", " }}
+            {% else %}
+              <span class="muted">Nič, môže sa zmazať.</span>
+            {% endif %}
+          </td>
+          <td data-label="Akcia">
+            <form method="post" action="{% url 'judge_duplicate_profiles_delete_leftover' %}">
+              {% csrf_token %}
+              <input type="hidden" name="public_id" value="{{ leftover.judge.public_id }}">
+              <button type="submit" class="secondary-button">Skúsiť zmazať</button>
+            </form>
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="4" class="muted">Žiadne leftover profily.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

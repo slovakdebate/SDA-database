@@ -14,6 +14,8 @@ from .models import (
     JudgeActivityStat,
     JudgeActivityTournament,
     JudgeProfile,
+    JudgeProfileMergeAlias,
+    JudgeProfileMergeIgnore,
     Tournament,
     UserTwoFactorConfig,
 )
@@ -47,6 +49,32 @@ class JudgeProfileAdmin(admin.ModelAdmin):
         "created_at",
         "updated_at",
     ]
+
+
+@admin.register(JudgeProfileMergeAlias)
+class JudgeProfileMergeAliasAdmin(admin.ModelAdmin):
+    list_display = [
+        "source_name",
+        "source_primary_email",
+        "source_external_id",
+        "target_profile",
+        "created_at",
+    ]
+    search_fields = [
+        "source_name",
+        "source_primary_email",
+        "source_external_id",
+        "target_profile__name",
+        "target_profile__primary_email",
+    ]
+    readonly_fields = ["created_at", "updated_at"]
+
+
+@admin.register(JudgeProfileMergeIgnore)
+class JudgeProfileMergeIgnoreAdmin(admin.ModelAdmin):
+    list_display = ["profile_a_name", "profile_b_name", "created_by", "created_at"]
+    search_fields = ["profile_a_name", "profile_b_name", "note"]
+    readonly_fields = ["created_at", "updated_at"]
 
 
 @admin.register(AccreditationCycle)
@@ -221,6 +249,7 @@ class JudgeActivityStatInline(admin.TabularInline):
 @admin.register(JudgeActivityTournament)
 class JudgeActivityTournamentAdmin(admin.ModelAdmin):
     list_display = [
+        "season",
         "season_name",
         "tournament_short_name",
         "tournament_name",
@@ -228,8 +257,14 @@ class JudgeActivityTournamentAdmin(admin.ModelAdmin):
         "frozen_at",
         "updated_at",
     ]
-    list_filter = ["season_name", "league", "source_system", "counts_for_break"]
-    search_fields = ["season_name", "tournament_name", "tournament_short_name", "tournament_slug"]
+    list_filter = ["season", "season_name", "league", "source_system", "counts_for_break"]
+    search_fields = [
+        "season",
+        "season_name",
+        "tournament_name",
+        "tournament_short_name",
+        "tournament_slug",
+    ]
     readonly_fields = ["created_at", "updated_at"]
     inlines = [JudgeActivityStatInline]
 

@@ -71,6 +71,58 @@ class JudgeProfile(TimeStampedModel):
         return self.accreditation_level + 1
 
 
+class JudgeProfileMergeAlias(TimeStampedModel):
+    target_profile = models.ForeignKey(
+        JudgeProfile, on_delete=models.CASCADE, related_name="merge_aliases"
+    )
+    source_public_id = models.UUIDField(unique=True)
+    source_name = models.CharField(max_length=255)
+    source_primary_email = models.EmailField(blank=True)
+    source_additional_emails = models.JSONField(default=list, blank=True)
+    source_email_keys = models.JSONField(default=list, blank=True)
+    source_external_id = models.CharField(max_length=128, blank=True, db_index=True)
+    reason = models.TextField(blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="judge_profile_merge_aliases_created",
+    )
+
+    class Meta:
+        ordering = ["source_name", "source_primary_email"]
+        indexes = [
+            models.Index(fields=["source_primary_email"]),
+            models.Index(fields=["target_profile", "source_name"]),
+        ]
+
+    def __str__(self):
+        return f"{self.source_name} → {self.target_profile}"
+
+
+class JudgeProfileMergeIgnore(TimeStampedModel):
+    pair_key = models.CharField(max_length=80, unique=True)
+    profile_a_public_id = models.UUIDField()
+    profile_b_public_id = models.UUIDField()
+    profile_a_name = models.CharField(max_length=255)
+    profile_b_name = models.CharField(max_length=255)
+    note = models.TextField(blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="judge_profile_merge_ignores_created",
+    )
+
+    class Meta:
+        ordering = ["profile_a_name", "profile_b_name"]
+
+    def __str__(self):
+        return f"{self.profile_a_name} / {self.profile_b_name}"
+
+
 class AccreditationCycle(TimeStampedModel):
     END_PROMOTED = "promoted"
     END_MANUAL = "manual"
@@ -553,6 +605,7 @@ class JudgeActivityTournament(TimeStampedModel):
     tournament_name = models.CharField(max_length=255)
     tournament_short_name = models.CharField(max_length=80, blank=True)
     tournament_season = models.CharField(max_length=40, blank=True)
+    season = models.CharField(max_length=40, blank=True, db_index=True)
     counts_for_break = models.BooleanField(default=True)
     frozen_at = models.DateTimeField(null=True, blank=True)
 

@@ -1,0 +1,125 @@
+{% extends "registry/base.html" %}
+
+{% block title %}Sezóny turnajov | SDA rozhodcovská databáza{% endblock %}
+
+{% block content %}
+<section class="page-header">
+  <div>
+    <h1>Sezóny turnajov</h1>
+    <p>Priraď importované turnaje k DR sezónam, ktoré sa používajú vo výpočtoch odrozhodovaných debát.</p>
+  </div>
+  <div class="header-actions">
+    <a class="secondary-button" href="{% url 'judge_activity_management' %}">Aktívne profily</a>
+  </div>
+</section>
+
+<details class="mobile-disclosure filters-disclosure" data-mobile-disclosure open>
+  <summary>
+    <span>Filtre</span>
+    <span class="mobile-disclosure-meta">{{ tournaments|length }} turnajov</span>
+  </summary>
+  <form method="get" class="filters">
+    <label>
+      Hľadať
+      <input type="search" name="q" value="{{ query }}" placeholder="Názov, skratka alebo importovaná sezóna">
+    </label>
+    <label>
+      Sezóna
+      <select name="season">
+        <option value="">Všetky sezóny</option>
+        {% for option in seasons %}
+          <option value="{{ option }}" {% if season == option %}selected{% endif %}>{{ option }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>
+      Liga
+      <select name="league">
+        <option value="">Všetky ligy</option>
+        {% for option in leagues %}
+          <option value="{{ option }}" {% if league == option %}selected{% endif %}>{{ option }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button type="submit">Filtrovať</button>
+  </form>
+</details>
+
+<form method="post" class="bulk-form">
+  {% csrf_token %}
+  <datalist id="activity-season-options">
+    {% for option in seasons %}
+      <option value="{{ option }}"></option>
+    {% endfor %}
+  </datalist>
+
+  <section class="panel bulk-action-panel activity-action-panel">
+    <div class="activity-toolbar activity-season-toolbar">
+      <div class="activity-stats" aria-live="polite">
+        <span>Turnaje <strong>{{ tournaments|length }}</strong></span>
+        <span>Sezóny <strong>{{ seasons|length }}</strong></span>
+        <span>Ligy <strong>{{ leagues|length }}</strong></span>
+        <span>Zobrazené <strong>{{ tournaments|length }}</strong></span>
+      </div>
+      <div class="activity-actions">
+        <button type="submit">Uložiť sezóny</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-title">
+      <h2>Turnaje</h2>
+      <span class="muted">Uprav sezónu iba pri zobrazených turnajoch a ulož zmeny.</span>
+    </div>
+    <table class="activity-season-table">
+      <thead>
+        <tr>
+          <th>Turnaj</th>
+          <th>DR sezóna</th>
+          <th>Importovaná sezóna</th>
+          <th>Liga</th>
+          <th>Profily</th>
+          <th>Spolu</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for tournament in tournaments %}
+          <tr>
+            <td data-label="Turnaj">
+              <input type="hidden" name="tournament_ids" value="{{ tournament.pk }}">
+              <strong>{{ tournament.tournament_short_name|default:tournament.tournament_name }}</strong>
+              {% if tournament.tournament_short_name %}
+                <span class="muted block">{{ tournament.tournament_name }}</span>
+              {% endif %}
+            </td>
+            <td data-label="DR sezóna">
+              <input
+                type="text"
+                name="season_{{ tournament.pk }}"
+                value="{{ tournament.season }}"
+                list="activity-season-options"
+                maxlength="40"
+                placeholder="napr. 2026/2027"
+                aria-label="DR sezóna pre {{ tournament.tournament_short_name|default:tournament.tournament_name }}"
+              >
+            </td>
+            <td data-label="Importovaná sezóna">
+              {% if tournament.tournament_season %}
+                {{ tournament.tournament_season }}
+              {% else %}
+                {{ tournament.season_name|default:"–" }}
+              {% endif %}
+            </td>
+            <td data-label="Liga">{{ tournament.league|default:"–" }}</td>
+            <td data-label="Profily">{{ tournament.judge_count }}</td>
+            <td data-label="Spolu">{{ tournament.total_count }}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="6" class="muted">Nenašli sa žiadne turnaje.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+</form>
+{% endblock %}

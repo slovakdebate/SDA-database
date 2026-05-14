@@ -45,7 +45,10 @@ from .models import (
     FeedbackAnswer,
     ImportEvent,
     JudgeActivityImportEvent,
+    JudgeActivityStat,
+    JudgeActivityTournament,
     JudgeProfile,
+    JudgeProfileMergeIgnore,
     Tournament,
     UserTwoFactorConfig,
 )
@@ -60,6 +63,7 @@ from .services import (
     cancel_review_case,
     deactivate_inactive_judges,
     decrease_accreditation,
+    delete_leftover_merged_profile,
     feedback_counting_status,
     get_or_create_current_cycle,
     increase_accreditation,
@@ -69,6 +73,9 @@ from .services import (
     merge_judge_profiles,
     open_accreditation_review_case,
     payload_hash,
+    duplicate_pair_key,
+    duplicate_profile_suggestions,
+    leftover_merged_profiles,
     propose_accreditation_increase,
     record_feedback_activity,
     record_failed_activity_import,
@@ -163,6 +170,65 @@ def filter_context():
             .values_list("question_reference", flat=True)
             .distinct()
         ),
+    }
+
+
+ACTIVITY_ROLE_LABELS = {
+    "all": "Všetky",
+    "chair": "Chair",
+    "panel": "Panel",
+    "trainee": "Trainee",
+}
+
+
+def activity_season_options(queryset=None):
+    if queryset is None:
+        queryset = JudgeActivityTournament.objects.all()
+    return (
+        queryset.exclude(season="")
+        .order_by("-season")
+        .values_list("season", flat=True)
+        .distinct()
+    )
+
+
+def aggregate_activity_stats(queryset):
+    return queryset.aggregate(
+        chair_count=Coalesce(Sum("chair_count"), 0),
+        panellist_count=Coalesce(Sum("panellist_count"), 0),
+        trainee_count=Coalesce(Sum("trainee_count"), 0),
+        total_count=Coalesce(Sum("total_count"), 0),
+    )
+
+
+def filtered_activity_stats(request, queryset):
+    query = request.GET.get("q", "").strip()
+    season = request.GET.get("season", "").strip()
+    role = request.GET.get("role", "all")
+
+    if query:
+        queryset = queryset.filter(
+            Q(activity_tournament__tournament_name__icontains=query)
+            | Q(activity_tournament__tournament_short_name__icontains=query)
+            | Q(activity_tournament__tournament_slug__icontains=query)
+            | Q(activity_tournament__season__icontains=query)
+            | Q(activity_tournament__season_name__icontains=query)
+        )
+    if season:
+        queryset = queryset.filter(activity_tournament__season=season)
+    if role == "chair":
+        queryset = queryset.filter(chair_count__gt=0)
+    elif role == "panel":
+        queryset = queryset.filter(panellist_count__gt=0)
+    elif role == "trainee":
+        queryset = queryset.filter(trainee_count__gt=0)
+    else:
+        role = "all"
+
+    return queryset, {
+        "activity_query": query,
+        "activity_season": season,
+        "activity_role": role,
     }
 
 
@@ -663,6 +729,18 @@ def dashboard(request):
                 ),
             )
             .order_by("-tournament__season")
+        ),
+        "activity_by_season": (
+            JudgeActivityStat.objects.values("activity_tournament__season")
+            .annotate(
+                tournament_count=Count("activity_tournament", distinct=True),
+                judge_count=Count("judge_profile", distinct=True),
+                chair_count=Coalesce(Sum("chair_count"), 0),
+                panellist_count=Coalesce(Sum("panellist_count"), 0),
+                trainee_count=Coalesce(Sum("trainee_count"), 0),
+                total_count=Coalesce(Sum("total_count"), 0),
+            )
+            .order_by("-activity_tournament__season")
         ),
     }
     return render(request, "registry/dashboard.html", context)
@@ -1484,10 +1562,245 @@ def judge_activity_deactivation(request):
     return render(request, "registry/judge_activity_deactivation.html", context)
 
 
+@permission_required("registry.manage_accreditation", raise_exception=True)
+def judge_activity_tournament_management(request):
+    query = request.GET.get("q", "").strip()
+    season = request.GET.get("season", "").strip()
+    league = request.GET.get("league", "").strip()
+    queryset = JudgeActivityTournament.objects.annotate(
+        judge_count=Count("stats__judge_profile", distinct=True),
+        chair_count=Coalesce(Sum("stats__chair_count"), 0),
+        panellist_count=Coalesce(Sum("stats__panellist_count"), 0),
+        trainee_count=Coalesce(Sum("stats__trainee_count"), 0),
+        total_count=Coalesce(Sum("stats__total_count"), 0),
+    ).order_by("-season", "-frozen_at", "tournament_name")
+
+    if query:
+        queryset = queryset.filter(
+            Q(tournament_name__icontains=query)
+            | Q(tournament_short_name__icontains=query)
+            | Q(tournament_slug__icontains=query)
+            | Q(season_name__icontains=query)
+        )
+    if season:
+        queryset = queryset.filter(season=season)
+    if league:
+        queryset = queryset.filter(league=league)
+
+    if request.method == "POST":
+        tournament_ids = request.POST.getlist("tournament_ids")
+        changed_count = 0
+        with transaction.atomic():
+            tournaments = JudgeActivityTournament.objects.select_for_update().filter(
+                pk__in=tournament_ids
+            )
+            for tournament in tournaments:
+                next_season = request.POST.get(f"season_{tournament.pk}", "").strip()[:40]
+                if tournament.season != next_season:
+                    tournament.season = next_season
+                    tournament.save(update_fields=["season", "updated_at"])
+                    changed_count += 1
+
+        messages.success(
+            request,
+            f"Sezóny turnajov boli uložené. Zmenené turnaje: {changed_count}.",
+        )
+        return redirect(request.get_full_path())
+
+    context = {
+        "tournaments": queryset,
+        "query": query,
+        "season": season,
+        "league": league,
+        "seasons": activity_season_options(),
+        "leagues": (
+            JudgeActivityTournament.objects.exclude(league="")
+            .order_by("league")
+            .values_list("league", flat=True)
+            .distinct()
+        ),
+    }
+    return render(request, "registry/judge_activity_tournament_management.html", context)
+
+
+def filter_duplicate_suggestions(request, suggestions):
+    confidence = request.GET.get("confidence", "").strip()
+    query = request.GET.get("q", "").strip().casefold()
+    active = request.GET.get("active", "all")
+    only_activity = request.GET.get("activity", "") == "1"
+
+    if confidence:
+        suggestions = [
+            suggestion
+            for suggestion in suggestions
+            if suggestion.confidence == confidence
+        ]
+    if query:
+        suggestions = [
+            suggestion
+            for suggestion in suggestions
+            if query
+            in " ".join(
+                [
+                    suggestion.source.name,
+                    suggestion.source.primary_email,
+                    suggestion.source.external_id or "",
+                    suggestion.target.name,
+                    suggestion.target.primary_email,
+                    suggestion.target.external_id or "",
+                ]
+            ).casefold()
+        ]
+    if active == "active":
+        suggestions = [
+            suggestion
+            for suggestion in suggestions
+            if suggestion.source.active and suggestion.target.active
+        ]
+    elif active == "inactive":
+        suggestions = [
+            suggestion
+            for suggestion in suggestions
+            if not suggestion.source.active or not suggestion.target.active
+        ]
+    if only_activity:
+        suggestions = [
+            suggestion for suggestion in suggestions if suggestion.has_activity_stats
+        ]
+    return suggestions
+
+
+def parse_duplicate_pair(value):
+    try:
+        source_public_id, target_public_id = value.split(":", 1)
+        source_uuid = uuid.UUID(source_public_id)
+        target_uuid = uuid.UUID(target_public_id)
+    except (TypeError, ValueError):
+        raise Http404("Neplatný merge pár.")
+    source = get_object_or_404(JudgeProfile, public_id=source_uuid)
+    target = get_object_or_404(JudgeProfile, public_id=target_uuid)
+    if source.pk == target.pk:
+        raise Http404("Neplatný merge pár.")
+    return source, target
+
+
+@permission_required("registry.merge_judgeprofile", raise_exception=True)
+def judge_duplicate_profiles(request):
+    suggestions = duplicate_profile_suggestions(
+        include_ignored=request.GET.get("ignored") == "show"
+    )
+    suggestions = filter_duplicate_suggestions(request, suggestions)
+    leftovers = leftover_merged_profiles()
+    context = {
+        "suggestions": suggestions,
+        "leftovers": leftovers,
+        "confidence": request.GET.get("confidence", ""),
+        "query": request.GET.get("q", ""),
+        "active": request.GET.get("active", "all"),
+        "activity": request.GET.get("activity", ""),
+        "ignored": request.GET.get("ignored", ""),
+    }
+    return render(request, "registry/judge_duplicate_profiles.html", context)
+
+
+@permission_required("registry.merge_judgeprofile", raise_exception=True)
+@require_POST
+def judge_duplicate_profiles_merge(request):
+    pair_values = request.POST.getlist("merge_pairs")
+    if not pair_values:
+        messages.error(request, "Vyber aspoň jeden návrh na spojenie.")
+        return redirect("judge_duplicate_profiles")
+
+    merged_count = 0
+    deleted_count = 0
+    leftover_count = 0
+    for pair_value in pair_values:
+        source, target = parse_duplicate_pair(pair_value)
+        result = merge_judge_profiles(source, target, request.user)
+        merged_count += 1
+        if result.source_deleted:
+            deleted_count += 1
+        else:
+            leftover_count += 1
+
+    message = (
+        f"Spojené návrhy: {merged_count}. "
+        f"Zmazané prázdne profily: {deleted_count}."
+    )
+    if leftover_count:
+        message += f" Leftover profily na kontrolu: {leftover_count}."
+        messages.warning(request, message)
+    else:
+        messages.success(request, message)
+    return redirect("judge_duplicate_profiles")
+
+
+@permission_required("registry.merge_judgeprofile", raise_exception=True)
+@require_POST
+def judge_duplicate_profiles_ignore(request):
+    source, target = parse_duplicate_pair(request.POST.get("pair", ""))
+    pair_key = duplicate_pair_key(source, target)
+    public_ids = sorted([str(source.public_id), str(target.public_id)])
+    profile_a = source if str(source.public_id) == public_ids[0] else target
+    profile_b = target if profile_a.pk == source.pk else source
+    JudgeProfileMergeIgnore.objects.update_or_create(
+        pair_key=pair_key,
+        defaults={
+            "profile_a_public_id": profile_a.public_id,
+            "profile_b_public_id": profile_b.public_id,
+            "profile_a_name": profile_a.name,
+            "profile_b_name": profile_b.name,
+            "note": request.POST.get("note", "").strip(),
+            "created_by": request.user,
+        },
+    )
+    messages.success(request, "Návrh bol skrytý ako falošná zhoda.")
+    return redirect("judge_duplicate_profiles")
+
+
+@permission_required("registry.merge_judgeprofile", raise_exception=True)
+@require_POST
+def judge_duplicate_profiles_delete_leftover(request):
+    try:
+        public_id = uuid.UUID(request.POST.get("public_id", ""))
+    except (TypeError, ValueError):
+        raise Http404("Neplatný profil.")
+    judge = get_object_or_404(JudgeProfile, public_id=public_id, active=False)
+    deleted, reason = delete_leftover_merged_profile(judge, request.user)
+    if deleted:
+        messages.success(request, "Leftover profil bol zmazaný.")
+    else:
+        messages.error(request, f"Profil sa nedá zmazať: {reason}")
+    return redirect("judge_duplicate_profiles")
+
+
 def judge_detail(request, public_id):
     judge = get_object_or_404(JudgeProfile, public_id=public_id)
     context = build_judge_detail_context(request, judge)
     return render(request, "registry/judge_detail.html", context)
+
+
+def judge_activity_detail(request, public_id):
+    judge = get_object_or_404(JudgeProfile, public_id=public_id)
+    all_stats = judge.activity_stats.select_related("activity_tournament")
+    activity_stats, filter_values = filtered_activity_stats(request, all_stats)
+    activity_stats = activity_stats.order_by(
+        "-activity_tournament__frozen_at",
+        "-activity_tournament__updated_at",
+        "activity_tournament__tournament_name",
+    )
+    context = {
+        "judge": judge,
+        "activity_stats": activity_stats,
+        "activity_totals": aggregate_activity_stats(activity_stats),
+        "activity_all_totals": aggregate_activity_stats(all_stats),
+        "activity_seasons": activity_season_options(
+            JudgeActivityTournament.objects.filter(stats__judge_profile=judge)
+        ),
+        "activity_roles": ACTIVITY_ROLE_LABELS.items(),
+        **filter_values,
+    }
+    return render(request, "registry/judge_activity_detail.html", context)
 
 
 def judge_detail_section(request, public_id, section):
@@ -1822,25 +2135,12 @@ def build_judge_detail_context(request, judge, section="overview"):
         ),
         None,
     )
-    activity_stats = list(
-        judge.activity_stats.select_related("activity_tournament").order_by(
-            "-activity_tournament__frozen_at",
-            "-activity_tournament__updated_at",
-            "activity_tournament__tournament_name",
-        )
-    )
-    activity_totals = judge.activity_stats.aggregate(
-        chair_count=Coalesce(Sum("chair_count"), 0),
-        panellist_count=Coalesce(Sum("panellist_count"), 0),
-        trainee_count=Coalesce(Sum("trainee_count"), 0),
-        total_count=Coalesce(Sum("total_count"), 0),
-    )
+    activity_totals = aggregate_activity_stats(judge.activity_stats.all())
 
     return {
         "judge": judge,
         "summary": summary,
         "cycle": cycle,
-        "activity_stats": activity_stats,
         "activity_totals": activity_totals,
         "active_section": section,
         "current_ignored": request.GET.get("ignored", profile_default_ignored),
