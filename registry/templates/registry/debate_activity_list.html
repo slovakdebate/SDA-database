@@ -1,0 +1,67 @@
+{% extends "registry/base.html" %}
+
+{% block title %}Debaty | SDA rozhodcovská databáza{% endblock %}
+
+{% block content %}
+<section class="page-header">
+  <div>
+    <h1>Debaty</h1>
+    <p>Prehľad odrozhodovaných debát podľa sezóny.</p>
+  </div>
+</section>
+
+<details class="mobile-disclosure filters-disclosure" data-mobile-disclosure open>
+  <summary>
+    <span>Sezóna</span>
+    <span class="mobile-disclosure-meta">{{ selected_season_label }}</span>
+  </summary>
+  <form method="get" class="filters debate-season-filter">
+    <label>
+      Sezóna
+      <select name="season">
+        <option value="all" {% if selected_season == "all" %}selected{% endif %}>Všetky sezóny</option>
+        {% for season in seasons %}
+          <option value="{{ season }}" {% if selected_season == season %}selected{% endif %}>{{ season }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button type="submit">Zobraziť</button>
+  </form>
+</details>
+
+<section class="panel debate-ranking-panel">
+  <div class="panel-title">
+    <h2>{{ selected_season_label }}</h2>
+    <span class="muted">{{ rows|length }} profilov</span>
+  </div>
+  <table class="debate-ranking-table">
+    <thead>
+      <tr>
+        <th>Rozhodca/rozhodkyňa</th>
+        <th>Predsedanie</th>
+        <th>Panel</th>
+        <th>Tréningové rozhodovanie</th>
+        <th>Súčet</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+        <tr>
+          <td data-label="Rozhodca/rozhodkyňa">
+            <a class="debate-ranking-name" href="{% url 'judge_detail' row.judge_public_id %}">{{ row.judge_name }}</a>
+            {% if row.judge_email %}
+              <span class="muted block">{{ row.judge_email }}</span>
+            {% endif %}
+          </td>
+          <td data-label="Predseda">{{ row.chair_count }}</td>
+          <td data-label="Panel">{{ row.panellist_count }}</td>
+          <td data-label="Tréning">{{ row.trainee_count }}</td>
+          <td data-label="Súčet"><strong>{{ row.total_count }}</strong></td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="5" class="muted">Pre túto sezónu zatiaľ nie sú importované žiadne debaty.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

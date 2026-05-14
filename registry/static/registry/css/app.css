@@ -946,6 +946,42 @@ textarea:focus {
   grid-template-columns: minmax(260px, 1fr) auto;
 }
 
+.debate-season-filter {
+  grid-template-columns: minmax(220px, 320px) auto;
+}
+
+.debate-ranking-panel {
+  padding-inline: var(--space-5);
+}
+
+.debate-ranking-table {
+  font-size: var(--font-md);
+}
+
+.debate-ranking-table th:first-child,
+.debate-ranking-table td:first-child {
+  min-width: 260px;
+}
+
+.debate-ranking-table th:not(:first-child),
+.debate-ranking-table td:not(:first-child) {
+  text-align: center;
+}
+
+.debate-ranking-table td:not(:first-child) {
+  font-size: var(--font-lg);
+  font-weight: var(--weight-semibold);
+}
+
+.debate-ranking-table td:last-child {
+  font-weight: var(--weight-heavy);
+}
+
+.debate-ranking-name {
+  color: var(--text);
+  font-weight: var(--weight-bold);
+}
+
 .assessor-page-header {
   margin-bottom: var(--space-5);
 }
@@ -2077,6 +2113,7 @@ pre {
 
   .bulk-controls,
   .compact-form,
+  .debate-season-filter,
   .activity-toolbar,
   .two-factor-grid {
     grid-template-columns: 1fr;
@@ -2377,6 +2414,55 @@ pre {
 
   tr:last-child td:last-child {
     border-bottom: 0;
+  }
+
+  .debate-ranking-panel {
+    padding: var(--space-3);
+  }
+
+  .debate-ranking-table tbody {
+    gap: var(--space-2);
+  }
+
+  .debate-ranking-table tbody tr {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--space-2);
+    padding: var(--space-3);
+  }
+
+  .debate-ranking-table td {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 2px;
+    padding: var(--space-2);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    text-align: left;
+  }
+
+  .debate-ranking-table td:first-child {
+    grid-column: 1 / -1;
+    min-width: 0;
+    padding: 0 0 var(--space-2);
+    background: transparent;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    border-radius: 0;
+  }
+
+  .debate-ranking-table td:first-child::before {
+    content: none;
+  }
+
+  .debate-ranking-table td:not(:first-child) {
+    font-size: var(--font-lg);
+    text-align: left;
+  }
+
+  .debate-ranking-table td::before {
+    font-size: 10px;
+    line-height: 1.1;
   }
 
   .checkbox-cell {

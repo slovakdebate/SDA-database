@@ -15,6 +15,7 @@ urlpatterns = [
         views.tabbycat_adjudicator_stats_api,
         name="tabbycat_adjudicator_stats_api",
     ),
+    path("debates/", views.debate_activity_list, name="debate_activity_list"),
     path("accounts/profile/", views.account_profile, name="account_profile"),
     path("accounts/2fa/", views.two_factor_setup, name="two_factor_setup"),
     path("accounts/2fa/verify/", views.two_factor_verify, name="two_factor_verify"),

@@ -81,6 +81,7 @@ class DataViewAccessTests(TestCase):
         data_urls = [
             reverse("dashboard"),
             reverse("judge_list"),
+            reverse("debate_activity_list"),
             reverse("accreditation_proposal_list"),
             reverse("accreditation_candidate_list"),
             reverse("accreditation_review_list"),
@@ -131,6 +132,7 @@ class DataViewAccessTests(TestCase):
 
         self.assertEqual(self.client.get(reverse("dashboard")).status_code, 200)
         self.assertEqual(self.client.get(reverse("judge_list")).status_code, 200)
+        self.assertEqual(self.client.get(reverse("debate_activity_list")).status_code, 200)
         self.assertEqual(
             self.client.get(
                 reverse("judge_detail", args=[self.feedback.judge_profile.public_id])
@@ -262,6 +264,133 @@ class DataViewAccessTests(TestCase):
         self.assertEqual(row["panellist_count"], 3)
         self.assertEqual(row["trainee_count"], 3)
         self.assertEqual(row["total_count"], 6)
+
+    def test_debate_activity_list_shows_overall_ranking_descending(self):
+        get_user_model().objects.create_user("debate-overall", password="secret")
+        self.client.login(username="debate-overall", password="secret")
+        anna = JudgeProfile.objects.create(name="Anna Overall", primary_email="anna@example.com")
+        beata = JudgeProfile.objects.create(name="Beata Overall", primary_email="beata@example.com")
+        cyril = JudgeProfile.objects.create(name="Cyril Trainee")
+        no_stats = JudgeProfile.objects.create(name="No Stats")
+        current = create_activity_tournament(
+            10,
+            name="Current Debate Open",
+            season="2026/2027",
+        )
+        old = create_activity_tournament(
+            11,
+            name="Old Debate Open",
+            season="2025/2026",
+        )
+        JudgeActivityStat.objects.create(
+            activity_tournament=current,
+            judge_profile=anna,
+            chair_count=3,
+            panellist_count=2,
+            trainee_count=1,
+            total_count=5,
+        )
+        JudgeActivityStat.objects.create(
+            activity_tournament=old,
+            judge_profile=anna,
+            chair_count=1,
+            panellist_count=3,
+            trainee_count=0,
+            total_count=4,
+        )
+        JudgeActivityStat.objects.create(
+            activity_tournament=current,
+            judge_profile=beata,
+            chair_count=2,
+            panellist_count=0,
+            trainee_count=0,
+            total_count=2,
+        )
+        JudgeActivityStat.objects.create(
+            activity_tournament=old,
+            judge_profile=beata,
+            chair_count=5,
+            panellist_count=0,
+            trainee_count=0,
+            total_count=5,
+        )
+        JudgeActivityStat.objects.create(
+            activity_tournament=current,
+            judge_profile=cyril,
+            chair_count=0,
+            panellist_count=0,
+            trainee_count=9,
+            total_count=0,
+        )
+
+        response = self.client.get(reverse("debate_activity_list"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Debaty")
+        self.assertContains(response, reverse("debate_activity_list"))
+        rows = response.context["rows"]
+        self.assertEqual(
+            [row["judge_name"] for row in rows],
+            ["Anna Overall", "Beata Overall", "Cyril Trainee"],
+        )
+        self.assertEqual(rows[0]["total_count"], 9)
+        self.assertEqual(rows[0]["trainee_count"], 1)
+        self.assertEqual(rows[1]["total_count"], 7)
+        self.assertEqual(rows[2]["total_count"], 0)
+        self.assertEqual(rows[2]["trainee_count"], 9)
+        self.assertNotContains(response, no_stats.name)
+
+    def test_debate_activity_list_filters_by_season_and_keeps_descending_order(self):
+        get_user_model().objects.create_user("debate-season", password="secret")
+        self.client.login(username="debate-season", password="secret")
+        anna = JudgeProfile.objects.create(name="Anna Season")
+        beata = JudgeProfile.objects.create(name="Beata Season")
+        current = create_activity_tournament(
+            12,
+            name="Current Season Open",
+            season="2026/2027",
+        )
+        old = create_activity_tournament(
+            13,
+            name="Old Season Open",
+            season="2025/2026",
+        )
+        JudgeActivityStat.objects.create(
+            activity_tournament=current,
+            judge_profile=anna,
+            chair_count=1,
+            panellist_count=1,
+            trainee_count=0,
+            total_count=2,
+        )
+        JudgeActivityStat.objects.create(
+            activity_tournament=current,
+            judge_profile=beata,
+            chair_count=4,
+            panellist_count=0,
+            trainee_count=2,
+            total_count=4,
+        )
+        JudgeActivityStat.objects.create(
+            activity_tournament=old,
+            judge_profile=anna,
+            chair_count=10,
+            panellist_count=0,
+            trainee_count=0,
+            total_count=10,
+        )
+
+        response = self.client.get(
+            reverse("debate_activity_list") + "?season=2026/2027"
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["selected_season"], "2026/2027")
+        rows = response.context["rows"]
+        self.assertEqual([row["judge_name"] for row in rows], ["Beata Season", "Anna Season"])
+        self.assertEqual(rows[0]["total_count"], 4)
+        self.assertEqual(rows[0]["trainee_count"], 2)
+        self.assertEqual(rows[1]["total_count"], 2)
 
     def test_enabled_2fa_requires_code_after_login(self):
         user = get_user_model().objects.create_user("twofactor", password="secret")
@@ -403,11 +532,13 @@ class DataViewAccessTests(TestCase):
 
         self.assertEqual(self.client.get(reverse("judge_duplicate_profiles")).status_code, 403)
 
-    def test_duplicate_profile_suggestions_include_normalized_and_fuzzy_names(self):
+    def test_duplicate_profile_suggestions_include_diacritics_and_same_surname_only(self):
         canonical = JudgeProfile.objects.create(name="Jakub Andrej Filčák")
         duplicate = JudgeProfile.objects.create(name="Jakub Andrej Filčak")
-        fuzzy = JudgeProfile.objects.create(name="Ksenza")
-        full = JudgeProfile.objects.create(name="Katarína Kšenzakovičová")
+        same_surname = JudgeProfile.objects.create(name="Adela Marková")
+        other_same_surname = JudgeProfile.objects.create(name="Ali Marková")
+        same_first = JudgeProfile.objects.create(name="Alexandra Horkavá")
+        different_surname = JudgeProfile.objects.create(name="Alexandra Chomová")
 
         suggestions = duplicate_profile_suggestions()
 
@@ -416,11 +547,12 @@ class DataViewAccessTests(TestCase):
             for suggestion in suggestions
         }
         normalized = pairs[frozenset([canonical.pk, duplicate.pk])]
-        fuzzy_match = pairs[frozenset([fuzzy.pk, full.pk])]
+        surname_match = pairs[frozenset([same_surname.pk, other_same_surname.pk])]
         self.assertEqual(normalized.confidence, "medium")
         self.assertTrue(normalized.default_selected)
-        self.assertEqual(fuzzy_match.confidence, "low")
-        self.assertFalse(fuzzy_match.default_selected)
+        self.assertEqual(surname_match.confidence, "low")
+        self.assertFalse(surname_match.default_selected)
+        self.assertNotIn(frozenset([same_first.pk, different_surname.pk]), pairs)
 
     def test_ignored_duplicate_pair_is_hidden_from_default_suggestions(self):
         first = JudgeProfile.objects.create(name="Anna Duplicitná")

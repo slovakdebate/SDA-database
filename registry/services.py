@@ -1,7 +1,6 @@
 from dataclasses import dataclass
 from datetime import timezone as datetime_timezone
 from datetime import timedelta
-from difflib import SequenceMatcher
 import hashlib
 import json
 import re
@@ -375,6 +374,14 @@ def name_tokens(value):
     return [token for token in normalize_person_name(value).split() if token]
 
 
+def surname_key(value):
+    tokens = name_tokens(value)
+    if len(tokens) < 2:
+        return ""
+    surname = tokens[-1]
+    return surname if len(surname) >= 3 else ""
+
+
 def duplicate_pair_key(first, second):
     public_ids = sorted([str(first.public_id), str(second.public_id)])
     return ":".join(public_ids)
@@ -404,49 +411,6 @@ def choose_merge_target(first, second):
     if profile_merge_rank(first) >= profile_merge_rank(second):
         return first, second
     return second, first
-
-
-def duplicate_similarity(first, second):
-    first_name = normalize_person_name(first.name)
-    second_name = normalize_person_name(second.name)
-    if not first_name or not second_name or first_name == second_name:
-        return 0, []
-    ratio = SequenceMatcher(None, first_name, second_name).ratio()
-    first_tokens = name_tokens(first.name)
-    second_tokens = name_tokens(second.name)
-    first_set = set(first_tokens)
-    second_set = set(second_tokens)
-    overlap = len(first_set & second_set) / max(1, min(len(first_set), len(second_set)))
-    prefix_match = any(
-        len(left) >= 4
-        and len(right) >= 4
-        and (left.startswith(right) or right.startswith(left))
-        for left in first_tokens
-        for right in second_tokens
-    )
-    same_initial = bool(
-        first_tokens
-        and second_tokens
-        and first_tokens[0][:1] == second_tokens[0][:1]
-    )
-    score = int(ratio * 100)
-    if overlap:
-        score += int(overlap * 8)
-    if prefix_match:
-        score += 10
-    if same_initial:
-        score += 3
-    score = min(score, 99)
-    reasons = []
-    if ratio >= 0.86:
-        reasons.append("veľmi podobné meno")
-    if prefix_match:
-        reasons.append("časť mena/priezviska sa zhoduje")
-    if overlap:
-        reasons.append("zhodné časti mena")
-    if not reasons and same_initial:
-        reasons.append("podobný zápis mena")
-    return score, reasons
 
 
 def find_judge_by_email(email):
@@ -1457,52 +1421,71 @@ def duplicate_profile_suggestions(include_ignored=False):
         ignored_keys = set(JudgeProfileMergeIgnore.objects.values_list("pair_key", flat=True))
     candidates = {}
 
-    for index, first in enumerate(judges):
-        first_email_keys = set(judge_email_keys(first))
-        first_external_id = str(first.external_id or "").strip().casefold()
-        first_normalized_name = normalize_person_name(first.name)
-        for second in judges[index + 1 :]:
-            pair_key = duplicate_pair_key(first, second)
-            if pair_key in ignored_keys:
-                continue
-            reasons = []
-            second_email_keys = set(judge_email_keys(second))
-            shared_emails = first_email_keys & second_email_keys
-            if shared_emails:
-                reasons.append("rovnaký email")
-            second_external_id = str(second.external_id or "").strip().casefold()
-            if first_external_id and first_external_id == second_external_id:
-                reasons.append("rovnaké externé ID")
-
-            if pair_key in alias_pair_keys:
-                reasons.append("existujúci merge alias")
-
-            if reasons:
-                add_duplicate_candidate(candidates, first, second, "high", 100, reasons)
-                continue
-
-            second_normalized_name = normalize_person_name(second.name)
-            if first_normalized_name and first_normalized_name == second_normalized_name:
+    def add_group(group, confidence, score, reason):
+        group = list(group)
+        for index, first in enumerate(group):
+            for second in group[index + 1 :]:
+                pair_key = duplicate_pair_key(first, second)
+                if pair_key in ignored_keys:
+                    continue
                 add_duplicate_candidate(
                     candidates,
                     first,
                     second,
-                    "medium",
-                    90,
-                    ["rovnaké meno po normalizácii"],
-                )
-                continue
-
-            score, fuzzy_reasons = duplicate_similarity(first, second)
-            if score >= 82 or any("časť mena" in reason for reason in fuzzy_reasons):
-                add_duplicate_candidate(
-                    candidates,
-                    first,
-                    second,
-                    "low",
+                    confidence,
                     score,
-                    fuzzy_reasons or ["podobné meno"],
+                    [reason],
                 )
+
+    email_groups = {}
+    external_id_groups = {}
+    normalized_name_groups = {}
+    surname_groups = {}
+
+    for judge in judges:
+        for email_key in judge_email_keys(judge):
+            email_groups.setdefault(email_key, []).append(judge)
+        external_id = str(judge.external_id or "").strip().casefold()
+        if external_id:
+            external_id_groups.setdefault(external_id, []).append(judge)
+        normalized_name = normalize_person_name(judge.name)
+        if normalized_name:
+            normalized_name_groups.setdefault(normalized_name, []).append(judge)
+        surname = surname_key(judge.name)
+        if surname:
+            surname_groups.setdefault(surname, []).append(judge)
+
+    for group in email_groups.values():
+        add_group(group, "high", 100, "rovnaký email")
+
+    for group in external_id_groups.values():
+        add_group(group, "high", 100, "rovnaké externé ID")
+
+    for pair_key in alias_pair_keys - ignored_keys:
+        source_public_id, target_public_id = pair_key.split(":", 1)
+        first = next(
+            (judge for judge in judges if str(judge.public_id) == source_public_id),
+            None,
+        )
+        second = next(
+            (judge for judge in judges if str(judge.public_id) == target_public_id),
+            None,
+        )
+        if first and second:
+            add_duplicate_candidate(
+                candidates,
+                first,
+                second,
+                "high",
+                100,
+                ["existujúci merge alias"],
+            )
+
+    for group in normalized_name_groups.values():
+        add_group(group, "medium", 90, "rovnaké meno po odstránení diakritiky")
+
+    for group in surname_groups.values():
+        add_group(group, "low", 70, "rovnaké priezvisko")
 
     order = {"high": 0, "medium": 1, "low": 2}
     return sorted(

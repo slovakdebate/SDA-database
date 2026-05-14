@@ -10,7 +10,7 @@ from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.decorators import login_not_required, permission_required
 from django.core.paginator import Paginator
 from django.db import DataError, IntegrityError, transaction
-from django.db.models import Count, Q, Sum
+from django.db.models import Count, F, Q, Sum
 from django.db.models.functions import Coalesce
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -744,6 +744,52 @@ def dashboard(request):
         ),
     }
     return render(request, "registry/dashboard.html", context)
+
+
+def debate_activity_list(request):
+    seasons = list(activity_season_options())
+    selected_season = request.GET.get("season", "all").strip() or "all"
+    if selected_season != "all" and selected_season not in seasons:
+        selected_season = "all"
+
+    activity_stats = JudgeActivityStat.objects.select_related(
+        "judge_profile", "activity_tournament"
+    )
+    if selected_season != "all":
+        activity_stats = activity_stats.filter(activity_tournament__season=selected_season)
+
+    rows = list(
+        activity_stats.values(
+            "judge_profile_id",
+            judge_public_id=F("judge_profile__public_id"),
+            judge_name=F("judge_profile__name"),
+            judge_email=F("judge_profile__primary_email"),
+        )
+        .annotate(
+            chair_count=Coalesce(Sum("chair_count"), 0),
+            panellist_count=Coalesce(Sum("panellist_count"), 0),
+            trainee_count=Coalesce(Sum("trainee_count"), 0),
+            total_count=Coalesce(Sum("total_count"), 0),
+        )
+        .filter(Q(total_count__gt=0) | Q(trainee_count__gt=0))
+        .order_by(
+            "-total_count",
+            "-chair_count",
+            "-panellist_count",
+            "-trainee_count",
+            "judge_name",
+        )
+    )
+
+    context = {
+        "rows": rows,
+        "seasons": seasons,
+        "selected_season": selected_season,
+        "selected_season_label": (
+            "Všetky sezóny" if selected_season == "all" else selected_season
+        ),
+    }
+    return render(request, "registry/debate_activity_list.html", context)
 
 
 def judge_list(request):
