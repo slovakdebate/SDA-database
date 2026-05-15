@@ -639,6 +639,7 @@ class JudgeActivityStat(TimeStampedModel):
     source_email = models.EmailField(blank=True)
     chair_count = models.PositiveIntegerField(default=0)
     panellist_count = models.PositiveIntegerField(default=0)
+    unknown_count = models.PositiveIntegerField(default=0)
     trainee_count = models.PositiveIntegerField(default=0)
     total_count = models.PositiveIntegerField(default=0)
 

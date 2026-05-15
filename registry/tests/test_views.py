@@ -262,6 +262,7 @@ class DataViewAccessTests(TestCase):
         self.assertEqual(row["judge_count"], 2)
         self.assertEqual(row["chair_count"], 3)
         self.assertEqual(row["panellist_count"], 3)
+        self.assertEqual(row["unknown_count"], 0)
         self.assertEqual(row["trainee_count"], 3)
         self.assertEqual(row["total_count"], 6)
 
@@ -328,12 +329,14 @@ class DataViewAccessTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Debaty")
         self.assertContains(response, reverse("debate_activity_list"))
+        self.assertContains(response, "<th>Neznáme</th>", html=True)
         rows = response.context["rows"]
         self.assertEqual(
             [row["judge_name"] for row in rows],
             ["Anna Overall", "Beata Overall", "Cyril Trainee"],
         )
         self.assertEqual(rows[0]["total_count"], 9)
+        self.assertEqual(rows[0]["unknown_count"], 0)
         self.assertEqual(rows[0]["trainee_count"], 1)
         self.assertEqual(rows[1]["total_count"], 7)
         self.assertEqual(rows[2]["total_count"], 0)

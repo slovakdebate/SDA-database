@@ -450,7 +450,7 @@ def import_referee_activity_workbook(path, *, commit=False, current_season=DEFAU
                     activity_tournament=activity_tournament,
                     judge_profile=values["profile"],
                     source_name=values["source_name"],
-                    panellist_count=values["count"],
+                    unknown_count=values["count"],
                     total_count=values["count"],
                 )
                 for values in stats_by_profile.values()

@@ -238,6 +238,7 @@ class JudgeActivityStatInline(admin.TabularInline):
         "source_email",
         "chair_count",
         "panellist_count",
+        "unknown_count",
         "trainee_count",
         "total_count",
         "created_at",
@@ -276,6 +277,7 @@ class JudgeActivityStatAdmin(admin.ModelAdmin):
         "activity_tournament",
         "chair_count",
         "panellist_count",
+        "unknown_count",
         "trainee_count",
         "total_count",
     ]

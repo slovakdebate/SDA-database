@@ -108,6 +108,10 @@
           <strong>{{ activity_totals.panellist_count }}</strong>
         </div>
         <div>
+          <span>Neznáme</span>
+          <strong>{{ activity_totals.unknown_count }}</strong>
+        </div>
+        <div>
           <span>Shadow</span>
           <strong>{{ activity_totals.trainee_count }}</strong>
         </div>
@@ -172,6 +176,7 @@
       <dt>Spolu</dt><dd>{{ activity_totals.total_count }}</dd>
       <dt>Chair</dt><dd>{{ activity_totals.chair_count }}</dd>
       <dt>Panel</dt><dd>{{ activity_totals.panellist_count }}</dd>
+      <dt>Neznáme</dt><dd>{{ activity_totals.unknown_count }}</dd>
       <dt>Shadow</dt><dd>{{ activity_totals.trainee_count }}</dd>
     </dl>
     {% if not activity_totals.total_count and not activity_totals.trainee_count %}

@@ -80,6 +80,7 @@
           <th>Importovaná sezóna</th>
           <th>Liga</th>
           <th>Profily</th>
+          <th>Neznáme</th>
           <th>Spolu</th>
         </tr>
       </thead>
@@ -113,10 +114,11 @@
             </td>
             <td data-label="Liga">{{ tournament.league|default:"–" }}</td>
             <td data-label="Profily">{{ tournament.judge_count }}</td>
+            <td data-label="Neznáme">{{ tournament.unknown_count }}</td>
             <td data-label="Spolu">{{ tournament.total_count }}</td>
           </tr>
         {% empty %}
-          <tr><td colspan="6" class="muted">Nenašli sa žiadne turnaje.</td></tr>
+          <tr><td colspan="7" class="muted">Nenašli sa žiadne turnaje.</td></tr>
         {% endfor %}
       </tbody>
     </table>

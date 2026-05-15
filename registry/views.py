@@ -177,6 +177,7 @@ ACTIVITY_ROLE_LABELS = {
     "all": "Všetky",
     "chair": "Chair",
     "panel": "Panel",
+    "unknown": "Neznáme",
     "trainee": "Shadow",
 }
 
@@ -208,6 +209,7 @@ def aggregate_activity_stats(queryset):
     return queryset.aggregate(
         chair_count=Coalesce(Sum("chair_count"), 0),
         panellist_count=Coalesce(Sum("panellist_count"), 0),
+        unknown_count=Coalesce(Sum("unknown_count"), 0),
         trainee_count=Coalesce(Sum("trainee_count"), 0),
         total_count=Coalesce(Sum("total_count"), 0),
     )
@@ -239,6 +241,8 @@ def filtered_activity_stats(request, queryset):
         queryset = queryset.filter(chair_count__gt=0)
     elif role == "panel":
         queryset = queryset.filter(panellist_count__gt=0)
+    elif role == "unknown":
+        queryset = queryset.filter(unknown_count__gt=0)
     elif role == "trainee":
         queryset = queryset.filter(trainee_count__gt=0)
     else:
@@ -757,6 +761,7 @@ def dashboard(request):
                 judge_count=Count("judge_profile", distinct=True),
                 chair_count=Coalesce(Sum("chair_count"), 0),
                 panellist_count=Coalesce(Sum("panellist_count"), 0),
+                unknown_count=Coalesce(Sum("unknown_count"), 0),
                 trainee_count=Coalesce(Sum("trainee_count"), 0),
                 total_count=Coalesce(Sum("total_count"), 0),
             )
@@ -817,6 +822,7 @@ def debate_activity_list(request):
         judge_count=Count("judge_profile", distinct=True),
         chair_count=Coalesce(Sum("chair_count"), 0),
         panellist_count=Coalesce(Sum("panellist_count"), 0),
+        unknown_count=Coalesce(Sum("unknown_count"), 0),
         trainee_count=Coalesce(Sum("trainee_count"), 0),
         total_count=Coalesce(Sum("total_count"), 0),
     )
@@ -836,6 +842,7 @@ def debate_activity_list(request):
         ).annotate(
             chair_count=Coalesce(Sum("chair_count"), 0),
             panellist_count=Coalesce(Sum("panellist_count"), 0),
+            unknown_count=Coalesce(Sum("unknown_count"), 0),
             trainee_count=Coalesce(Sum("trainee_count"), 0),
             total_count=Coalesce(Sum("total_count"), 0),
         )
@@ -850,6 +857,7 @@ def debate_activity_list(request):
                     "judge_email": item["judge_email"],
                     "chair_count": 0,
                     "panellist_count": 0,
+                    "unknown_count": 0,
                     "trainee_count": 0,
                     "total_count": 0,
                     "tournament_counts": {},
@@ -857,6 +865,7 @@ def debate_activity_list(request):
             )
             row["chair_count"] += item["chair_count"]
             row["panellist_count"] += item["panellist_count"]
+            row["unknown_count"] += item["unknown_count"]
             row["trainee_count"] += item["trainee_count"]
             row["total_count"] += item["total_count"]
             row["tournament_counts"][item["activity_tournament_id"]] = item["total_count"]
@@ -880,6 +889,7 @@ def debate_activity_list(request):
                 -row["total_count"],
                 -row["chair_count"],
                 -row["panellist_count"],
+                -row["unknown_count"],
                 -row["trainee_count"],
                 row["judge_name"],
             ),
@@ -895,6 +905,7 @@ def debate_activity_list(request):
             .annotate(
                 chair_count=Coalesce(Sum("chair_count"), 0),
                 panellist_count=Coalesce(Sum("panellist_count"), 0),
+                unknown_count=Coalesce(Sum("unknown_count"), 0),
                 trainee_count=Coalesce(Sum("trainee_count"), 0),
                 total_count=Coalesce(Sum("total_count"), 0),
             )
@@ -903,6 +914,7 @@ def debate_activity_list(request):
                 "-total_count",
                 "-chair_count",
                 "-panellist_count",
+                "-unknown_count",
                 "-trainee_count",
                 "judge_name",
             )
@@ -976,6 +988,7 @@ def judge_list(request):
         activity_total_count=Coalesce(Sum("activity_stats__total_count"), 0),
         activity_chair_count=Coalesce(Sum("activity_stats__chair_count"), 0),
         activity_panellist_count=Coalesce(Sum("activity_stats__panellist_count"), 0),
+        activity_unknown_count=Coalesce(Sum("activity_stats__unknown_count"), 0),
         activity_trainee_count=Coalesce(Sum("activity_stats__trainee_count"), 0),
     ).order_by("name", "primary_email")
     query = request.GET.get("q", "").strip()
@@ -1755,6 +1768,7 @@ def judge_activity_tournament_management(request):
         judge_count=Count("stats__judge_profile", distinct=True),
         chair_count=Coalesce(Sum("stats__chair_count"), 0),
         panellist_count=Coalesce(Sum("stats__panellist_count"), 0),
+        unknown_count=Coalesce(Sum("stats__unknown_count"), 0),
         trainee_count=Coalesce(Sum("stats__trainee_count"), 0),
         total_count=Coalesce(Sum("stats__total_count"), 0),
     ).order_by("-season", "-frozen_at", "tournament_name")

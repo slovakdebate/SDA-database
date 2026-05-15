@@ -179,6 +179,7 @@ SECTION_PAYLOAD_FIELDS = {
         "email",
         "chair_count",
         "panellist_count",
+        "unknown_count",
         "trainee_count",
         "total_count",
     },
@@ -1159,6 +1160,7 @@ def upsert_activity_tournament(payload, source_system):
 def activity_stat_values(row):
     chair_count = clean_int(row.get("chair_count") or 0, "adjudicators.chair_count", positive=True) or 0
     panellist_count = clean_int(row.get("panellist_count") or 0, "adjudicators.panellist_count", positive=True) or 0
+    unknown_count = clean_int(row.get("unknown_count") or 0, "adjudicators.unknown_count", positive=True) or 0
     trainee_count = clean_int(row.get("trainee_count") or 0, "adjudicators.trainee_count", positive=True) or 0
     return {
         "source_judge_profile_id": clean_string(row.get("judge_profile_id"), "adjudicators.judge_profile_id", 128),
@@ -1167,8 +1169,9 @@ def activity_stat_values(row):
         "source_email": clean_string(row.get("email"), "adjudicators.email", 254),
         "chair_count": chair_count,
         "panellist_count": panellist_count,
+        "unknown_count": unknown_count,
         "trainee_count": trainee_count,
-        "total_count": chair_count + panellist_count,
+        "total_count": chair_count + panellist_count + unknown_count,
     }
 
 
@@ -1529,12 +1532,14 @@ def merge_activity_stats(source, target):
         if target_stat:
             target_stat.chair_count += stat.chair_count
             target_stat.panellist_count += stat.panellist_count
+            target_stat.unknown_count += stat.unknown_count
             target_stat.trainee_count += stat.trainee_count
             target_stat.total_count += stat.total_count
             target_stat.save(
                 update_fields=[
                     "chair_count",
                     "panellist_count",
+                    "unknown_count",
                     "trainee_count",
                     "total_count",
                     "updated_at",
