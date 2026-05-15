@@ -391,6 +391,93 @@ class DataViewAccessTests(TestCase):
         self.assertEqual(rows[0]["total_count"], 4)
         self.assertEqual(rows[0]["trainee_count"], 2)
         self.assertEqual(rows[1]["total_count"], 2)
+        self.assertEqual(len(response.context["season_tournament_columns"]), 1)
+        self.assertEqual(rows[0]["tournament_cells"][0]["count"], 4)
+        self.assertNotContains(response, "<th>Chair</th>", html=True)
+        self.assertContains(response, "Current Season Open")
+
+    def test_debate_activity_list_filters_tournaments_only_inside_selected_season(self):
+        get_user_model().objects.create_user("debate-tournament", password="secret")
+        self.client.login(username="debate-tournament", password="secret")
+        anna = JudgeProfile.objects.create(name="Anna Tournament")
+        beata = JudgeProfile.objects.create(name="Beata Tournament")
+        current_first = create_activity_tournament(
+            14,
+            name="Current First",
+            short_name="1Z",
+            season="2026/2027",
+        )
+        current_second = create_activity_tournament(
+            15,
+            name="Current Second",
+            short_name="2Z",
+            season="2026/2027",
+        )
+        old = create_activity_tournament(
+            16,
+            name="Old Tournament",
+            short_name="OLD",
+            season="2025/2026",
+        )
+        JudgeActivityStat.objects.create(
+            activity_tournament=current_first,
+            judge_profile=anna,
+            panellist_count=2,
+            total_count=2,
+        )
+        JudgeActivityStat.objects.create(
+            activity_tournament=current_second,
+            judge_profile=beata,
+            panellist_count=5,
+            total_count=5,
+        )
+        JudgeActivityStat.objects.create(
+            activity_tournament=old,
+            judge_profile=anna,
+            panellist_count=9,
+            total_count=9,
+        )
+
+        response = self.client.get(
+            reverse("debate_activity_list") + f"?season=all&tournament={current_second.pk}"
+        )
+        self.assertEqual(response.context["selected_tournament"], "")
+        self.assertEqual(response.context["activity_summary"]["total_count"], 16)
+
+        response = self.client.get(reverse("debate_activity_list") + "?season=2026/2027")
+        self.assertEqual(
+            [tournament.pk for tournament in response.context["tournament_options"]],
+            [current_first.pk, current_second.pk],
+        )
+        self.assertEqual(
+            [
+                tournament.tournament_short_name
+                for tournament in response.context["season_tournament_columns"]
+            ],
+            ["1Z", "2Z"],
+        )
+        rows = response.context["rows"]
+        self.assertEqual([row["judge_name"] for row in rows], ["Beata Tournament", "Anna Tournament"])
+        self.assertEqual(rows[0]["tournament_cells"], [{"label": "1Z", "count": 0}, {"label": "2Z", "count": 5}])
+        self.assertEqual(rows[1]["tournament_cells"], [{"label": "1Z", "count": 2}, {"label": "2Z", "count": 0}])
+        self.assertEqual(response.context["activity_summary"]["total_count"], 7)
+
+        response = self.client.get(
+            reverse("debate_activity_list")
+            + f"?season=2026/2027&tournament={current_second.pk}"
+        )
+        rows = response.context["rows"]
+        self.assertEqual([row["judge_name"] for row in rows], ["Beata Tournament"])
+        self.assertEqual(
+            [
+                tournament.tournament_short_name
+                for tournament in response.context["season_tournament_columns"]
+            ],
+            ["2Z"],
+        )
+        self.assertEqual(rows[0]["tournament_cells"], [{"label": "2Z", "count": 5}])
+        self.assertEqual(response.context["activity_summary"]["tournament_count"], 1)
+        self.assertEqual(response.context["activity_summary"]["total_count"], 5)
 
     def test_enabled_2fa_requires_code_after_login(self):
         user = get_user_model().objects.create_user("twofactor", password="secret")
@@ -1281,6 +1368,27 @@ class DataViewAccessTests(TestCase):
         self.assertNotContains(response, "Old Open")
         self.assertEqual(response.context["activity_totals"]["total_count"], 7)
         self.assertEqual(response.context["activity_totals"]["trainee_count"], 7)
+        self.assertEqual(
+            [tournament.pk for tournament in response.context["activity_tournaments"]],
+            [sda_open.pk, trainee_open.pk],
+        )
+
+        response = self.client.get(
+            reverse("judge_activity_detail", args=[judge.public_id])
+            + f"?season=2026/2027&tournament={sda_open.pk}"
+        )
+        self.assertContains(response, "SDA Open")
+        self.assertNotContains(response, "Trainee Open")
+        self.assertNotContains(response, "Old Open")
+        self.assertEqual(response.context["activity_totals"]["total_count"], 7)
+        self.assertEqual(response.context["activity_totals"]["trainee_count"], 2)
+
+        response = self.client.get(
+            reverse("judge_activity_detail", args=[judge.public_id])
+            + f"?tournament={old_open.pk}"
+        )
+        self.assertEqual(response.context["activity_tournament"], "")
+        self.assertEqual(response.context["activity_totals"]["total_count"], 9)
 
         response = self.client.get(
             reverse("judge_activity_detail", args=[judge.public_id]) + "?role=trainee"

@@ -33,6 +33,21 @@
       </select>
     </label>
     <label>
+      Turnaj
+      <select name="tournament" {% if not activity_season %}disabled{% endif %}>
+        {% if not activity_season %}
+          <option value="">Najprv vyber sezónu</option>
+        {% else %}
+          <option value="">Všetky turnaje v sezóne</option>
+          {% for tournament in activity_tournaments %}
+            <option value="{{ tournament.pk }}" {% if activity_tournament == tournament.pk|stringformat:"s" %}selected{% endif %}>
+              {{ tournament.tournament_short_name|default:tournament.tournament_name }}
+            </option>
+          {% endfor %}
+        {% endif %}
+      </select>
+    </label>
+    <label>
       Rola
       <select name="role">
         {% for value, label in activity_roles %}

@@ -52,7 +52,13 @@
       <tbody>
         {% for row in activity_by_season %}
           <tr>
-            <td data-label="Sezóna">{{ row.activity_tournament__season|default:"Nezaradené" }}</td>
+            <td data-label="Sezóna">
+              {% if row.activity_tournament__season %}
+                <a href="{% url 'debate_activity_list' %}?season={{ row.activity_tournament__season|urlencode }}">{{ row.activity_tournament__season }}</a>
+              {% else %}
+                Nezaradené
+              {% endif %}
+            </td>
             <td data-label="Turnaje">{{ row.tournament_count }}</td>
             <td data-label="Profily">{{ row.judge_count }}</td>
             <td data-label="Chair">{{ row.chair_count }}</td>

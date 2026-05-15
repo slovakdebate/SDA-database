@@ -947,11 +947,16 @@ textarea:focus {
 }
 
 .debate-season-filter {
-  grid-template-columns: minmax(220px, 320px) auto;
+  grid-template-columns: minmax(220px, 320px) repeat(2, minmax(160px, 220px)) auto;
+}
+
+.debate-summary-grid {
+  margin-top: calc(var(--space-2) * -1);
 }
 
 .debate-ranking-panel {
   padding-inline: var(--space-5);
+  overflow-x: auto;
 }
 
 .debate-ranking-table {
@@ -980,6 +985,16 @@ textarea:focus {
 .debate-ranking-name {
   color: var(--text);
   font-weight: var(--weight-bold);
+}
+
+.season-pivot-table {
+  min-width: 100%;
+  font-size: var(--font-sm);
+}
+
+.season-pivot-table th:not(:first-child),
+.season-pivot-table td:not(:first-child) {
+  min-width: 58px;
 }
 
 .assessor-page-header {

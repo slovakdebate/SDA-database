@@ -192,6 +192,18 @@ def activity_season_options(queryset=None):
     )
 
 
+def activity_tournament_options(season, queryset=None):
+    if not season:
+        return JudgeActivityTournament.objects.none()
+    if queryset is None:
+        queryset = JudgeActivityTournament.objects.all()
+    return (
+        queryset.filter(season=season)
+        .order_by("tournament_short_name", "tournament_name", "pk")
+        .distinct()
+    )
+
+
 def aggregate_activity_stats(queryset):
     return queryset.aggregate(
         chair_count=Coalesce(Sum("chair_count"), 0),
@@ -204,6 +216,9 @@ def aggregate_activity_stats(queryset):
 def filtered_activity_stats(request, queryset):
     query = request.GET.get("q", "").strip()
     season = request.GET.get("season", "").strip()
+    tournament_id = request.GET.get("tournament", "").strip()
+    if tournament_id and not tournament_id.isdigit():
+        tournament_id = ""
     role = request.GET.get("role", "all")
 
     if query:
@@ -216,6 +231,10 @@ def filtered_activity_stats(request, queryset):
         )
     if season:
         queryset = queryset.filter(activity_tournament__season=season)
+        if tournament_id:
+            queryset = queryset.filter(activity_tournament_id=tournament_id)
+    else:
+        tournament_id = ""
     if role == "chair":
         queryset = queryset.filter(chair_count__gt=0)
     elif role == "panel":
@@ -228,6 +247,7 @@ def filtered_activity_stats(request, queryset):
     return queryset, {
         "activity_query": query,
         "activity_season": season,
+        "activity_tournament": tournament_id,
         "activity_role": role,
     }
 
@@ -749,15 +769,37 @@ def dashboard(request):
 def debate_activity_list(request):
     seasons = list(activity_season_options())
     selected_season = request.GET.get("season", "all").strip() or "all"
+    selected_tournament = request.GET.get("tournament", "").strip()
     query = request.GET.get("q", "").strip()
     if selected_season != "all" and selected_season not in seasons:
         selected_season = "all"
+    if selected_season == "all" or not selected_tournament.isdigit():
+        selected_tournament = ""
+
+    tournament_options = []
+    selected_tournament_label = ""
+    if selected_season != "all":
+        tournament_options = list(activity_tournament_options(selected_season))
+        tournament_ids = {str(tournament.pk) for tournament in tournament_options}
+        if selected_tournament not in tournament_ids:
+            selected_tournament = ""
+        else:
+            selected_tournament_label = next(
+                (
+                    tournament.tournament_short_name or tournament.tournament_name
+                    for tournament in tournament_options
+                    if str(tournament.pk) == selected_tournament
+                ),
+                "",
+            )
 
     activity_stats = JudgeActivityStat.objects.select_related(
         "judge_profile", "activity_tournament"
     )
     if selected_season != "all":
         activity_stats = activity_stats.filter(activity_tournament__season=selected_season)
+        if selected_tournament:
+            activity_stats = activity_stats.filter(activity_tournament_id=selected_tournament)
     if query:
         activity_stats = activity_stats.filter(
             Q(judge_profile__name__icontains=query)
@@ -770,28 +812,101 @@ def debate_activity_list(request):
             | Q(activity_tournament__season_name__icontains=query)
         )
 
-    rows = (
-        activity_stats.values(
+    activity_summary = activity_stats.aggregate(
+        tournament_count=Count("activity_tournament", distinct=True),
+        judge_count=Count("judge_profile", distinct=True),
+        chair_count=Coalesce(Sum("chair_count"), 0),
+        panellist_count=Coalesce(Sum("panellist_count"), 0),
+        trainee_count=Coalesce(Sum("trainee_count"), 0),
+        total_count=Coalesce(Sum("total_count"), 0),
+    )
+    season_tournament_columns = []
+    if selected_season != "all":
+        season_tournament_columns = [
+            tournament
+            for tournament in tournament_options
+            if not selected_tournament or str(tournament.pk) == selected_tournament
+        ]
+        raw_rows = activity_stats.values(
             "judge_profile_id",
+            "activity_tournament_id",
             judge_public_id=F("judge_profile__public_id"),
             judge_name=F("judge_profile__name"),
             judge_email=F("judge_profile__primary_email"),
-        )
-        .annotate(
+        ).annotate(
             chair_count=Coalesce(Sum("chair_count"), 0),
             panellist_count=Coalesce(Sum("panellist_count"), 0),
             trainee_count=Coalesce(Sum("trainee_count"), 0),
             total_count=Coalesce(Sum("total_count"), 0),
         )
-        .filter(Q(total_count__gt=0) | Q(trainee_count__gt=0))
-        .order_by(
-            "-total_count",
-            "-chair_count",
-            "-panellist_count",
-            "-trainee_count",
-            "judge_name",
+        row_map = {}
+        for item in raw_rows:
+            row = row_map.setdefault(
+                item["judge_profile_id"],
+                {
+                    "judge_profile_id": item["judge_profile_id"],
+                    "judge_public_id": item["judge_public_id"],
+                    "judge_name": item["judge_name"],
+                    "judge_email": item["judge_email"],
+                    "chair_count": 0,
+                    "panellist_count": 0,
+                    "trainee_count": 0,
+                    "total_count": 0,
+                    "tournament_counts": {},
+                },
+            )
+            row["chair_count"] += item["chair_count"]
+            row["panellist_count"] += item["panellist_count"]
+            row["trainee_count"] += item["trainee_count"]
+            row["total_count"] += item["total_count"]
+            row["tournament_counts"][item["activity_tournament_id"]] = item["total_count"]
+
+        rows = [
+            row
+            for row in row_map.values()
+            if row["total_count"] > 0 or row["trainee_count"] > 0
+        ]
+        for row in rows:
+            row["tournament_cells"] = [
+                {
+                    "label": tournament.tournament_short_name or tournament.tournament_name,
+                    "count": row["tournament_counts"].get(tournament.pk, 0),
+                }
+                for tournament in season_tournament_columns
+            ]
+        rows = sorted(
+            rows,
+            key=lambda row: (
+                -row["total_count"],
+                -row["chair_count"],
+                -row["panellist_count"],
+                -row["trainee_count"],
+                row["judge_name"],
+            ),
         )
-    )
+    else:
+        rows = (
+            activity_stats.values(
+                "judge_profile_id",
+                judge_public_id=F("judge_profile__public_id"),
+                judge_name=F("judge_profile__name"),
+                judge_email=F("judge_profile__primary_email"),
+            )
+            .annotate(
+                chair_count=Coalesce(Sum("chair_count"), 0),
+                panellist_count=Coalesce(Sum("panellist_count"), 0),
+                trainee_count=Coalesce(Sum("trainee_count"), 0),
+                total_count=Coalesce(Sum("total_count"), 0),
+            )
+            .filter(Q(total_count__gt=0) | Q(trainee_count__gt=0))
+            .order_by(
+                "-total_count",
+                "-chair_count",
+                "-panellist_count",
+                "-trainee_count",
+                "judge_name",
+            )
+        )
     page_obj = paginate(request, rows, 30)
 
     context = {
@@ -800,6 +915,14 @@ def debate_activity_list(request):
         "query": query,
         "seasons": seasons,
         "selected_season": selected_season,
+        "selected_tournament": selected_tournament,
+        "selected_tournament_label": selected_tournament_label,
+        "tournament_options": tournament_options,
+        "season_tournament_columns": season_tournament_columns,
+        "season_tournament_colspan": (
+            len(season_tournament_columns) + 2 if season_tournament_columns else 5
+        ),
+        "activity_summary": activity_summary,
         "selected_season_label": (
             "Všetky sezóny" if selected_season == "all" else selected_season
         ),
@@ -1642,6 +1765,8 @@ def judge_activity_tournament_management(request):
             | Q(tournament_short_name__icontains=query)
             | Q(tournament_slug__icontains=query)
             | Q(season_name__icontains=query)
+            | Q(season__icontains=query)
+            | Q(league__icontains=query)
         )
     if season:
         queryset = queryset.filter(season=season)
@@ -1859,6 +1984,10 @@ def judge_activity_detail(request, public_id):
         "activity_all_totals": aggregate_activity_stats(all_stats),
         "activity_seasons": activity_season_options(
             JudgeActivityTournament.objects.filter(stats__judge_profile=judge)
+        ),
+        "activity_tournaments": activity_tournament_options(
+            filter_values["activity_season"],
+            JudgeActivityTournament.objects.filter(stats__judge_profile=judge),
         ),
         "activity_roles": ACTIVITY_ROLE_LABELS.items(),
         **filter_values,
