@@ -443,6 +443,18 @@ def _derived_name(code, season, label, kind, league):
     return f"{code} {season}"
 
 
+def _matches_order(normalized_summary, order):
+    order_tokens = {
+        "1": ("1", "prvy", "prva", "prve"),
+        "2": ("2", "druhy", "druha", "druhe"),
+        "3": ("3", "treti", "tretia", "tretie"),
+    }
+    return any(
+        re.search(rf"\b{re.escape(token)}\b", normalized_summary)
+        for token in order_tokens.get(order, (order,))
+    )
+
+
 def _match_calendar_event(tournament, events):
     by_code = [event for event in events if tournament["code"] in event.codes]
     filtered_code = [
@@ -476,7 +488,7 @@ def _match_calendar_event(tournament, events):
             ordered_candidates = [
                 event
                 for event in candidates
-                if re.search(rf"\b{re.escape(order)}\b", event.normalized_summary)
+                if _matches_order(event.normalized_summary, order)
             ]
             if ordered_candidates:
                 candidates = ordered_candidates
@@ -497,7 +509,7 @@ def _match_calendar_event(tournament, events):
             event
             for event in candidates
             if region_token in event.normalized_summary
-            and (not order or re.search(rf"\b{re.escape(order)}\b", event.normalized_summary))
+            and (not order or _matches_order(event.normalized_summary, order))
             and "debatia" not in event.normalized_summary
             and "jdl" not in event.normalized_summary
         ]

@@ -265,7 +265,7 @@ VERSION:2.0
 BEGIN:VEVENT
 DTSTART;VALUE=DATE:20241004
 DTEND;VALUE=DATE:20241006
-SUMMARY:SDP 1. turnaj sezóny 2024/2025
+SUMMARY:SDP Prvý turnaj sezóny 2024/2025
 END:VEVENT
 END:VCALENDAR
 """
@@ -278,7 +278,7 @@ END:VCALENDAR
         self.assertEqual(invalid_values, [])
         self.assertEqual(tournaments[0].code, "SC241")
         self.assertEqual(tournaments[0].starts_on.isoformat(), "2024-10-04")
-        self.assertEqual(tournaments[0].calendar_summary, "SDP 1. turnaj sezóny 2024/2025")
+        self.assertEqual(tournaments[0].calendar_summary, "SDP Prvý turnaj sezóny 2024/2025")
 
     def test_milestones_count_unmatched_shadow_tournaments_by_sheet_order(self):
         workbook = Workbook()
