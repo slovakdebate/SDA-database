@@ -65,6 +65,10 @@
     <strong>{{ summary.total_count }}</strong>
   </div>
   <div>
+    <span>FSDL</span>
+    <strong>{{ summary.fsdl_count }}</strong>
+  </div>
+  <div>
     <span>Shadow</span>
     <strong>{{ summary.trainee_count }}</strong>
   </div>
@@ -100,7 +104,7 @@
   </div>
   <table class="debate-ranking-table">
     <thead>
-      <tr><th>Rozhodca/rozhodkyňa</th><th>Turnaje</th><th>Debaty</th><th>Shadow</th></tr>
+      <tr><th>Rozhodca/rozhodkyňa</th><th>Turnaje</th><th>Debaty</th><th>FSDL</th><th>Shadow</th></tr>
     </thead>
     <tbody>
       {% for row in page_obj %}
@@ -111,10 +115,11 @@
           </td>
           <td data-label="Turnaje">{{ row.tournament_count }}</td>
           <td data-label="Debaty"><strong>{{ row.total_count }}</strong></td>
+          <td data-label="FSDL">{{ row.fsdl_count }}</td>
           <td data-label="Shadow">{{ row.trainee_count }}</td>
         </tr>
       {% empty %}
-        <tr><td colspan="4" class="muted">Pre tieto filtre zatiaľ nie sú dáta.</td></tr>
+        <tr><td colspan="5" class="muted">Pre tieto filtre zatiaľ nie sú dáta.</td></tr>
       {% endfor %}
     </tbody>
   </table>

@@ -606,6 +606,7 @@ class JudgeActivityTournament(TimeStampedModel):
     tournament_short_name = models.CharField(max_length=80, blank=True)
     tournament_season = models.CharField(max_length=40, blank=True)
     season = models.CharField(max_length=40, blank=True, db_index=True)
+    is_fsdl = models.BooleanField(default=False)
     counts_for_break = models.BooleanField(default=True)
     frozen_at = models.DateTimeField(null=True, blank=True)
 
@@ -640,6 +641,7 @@ class JudgeActivityStat(TimeStampedModel):
     chair_count = models.PositiveIntegerField(default=0)
     panellist_count = models.PositiveIntegerField(default=0)
     unknown_count = models.PositiveIntegerField(default=0)
+    fsdl_count = models.PositiveIntegerField(default=0)
     trainee_count = models.PositiveIntegerField(default=0)
     attendance_count = models.PositiveIntegerField(default=0)
     total_count = models.PositiveIntegerField(default=0)
@@ -729,6 +731,7 @@ class JudgeAccreditationMilestone(TimeStampedModel):
     source_system = models.CharField(max_length=80, default=SOURCE_REFEREE_OFFICIALS)
     source_code = models.CharField(max_length=80, blank=True)
     debates_since_previous_level = models.PositiveIntegerField(default=0)
+    shadow_debates_since_previous_level = models.PositiveIntegerField(default=0)
     cumulative_debates = models.PositiveIntegerField(default=0)
     note = models.TextField(blank=True)
 

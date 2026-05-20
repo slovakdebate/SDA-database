@@ -56,24 +56,28 @@ def add_officials_sheet(workbook):
         "SC241-2",
         "SZ252-1",
         "SZ252-2",
+        "FSDL25-1",
+        "FSDL25-2",
     ]
     sheet.merge_cells("C18:D18")
     sheet["C18"] = "1 celoslovák"
     sheet.merge_cells("E18:F18")
     sheet["E18"] = "3 západ"
+    sheet.merge_cells("G18:H18")
+    sheet["G18"] = "finále"
     for column, header in enumerate(headers, start=1):
         sheet.cell(row=19, column=column, value=header)
     sheet["B20"] = '=COUNT(Roz_master[[#This Row],[SC241-1]:[SZ252-2]])'
     rows = [
-        ("Anna Officials", [0, 0, 1, 1]),
-        ("Beata Officials", [None, None, 1, 2]),
-        ("Cyril Officials", ["x", None, None, None]),
+        ("Anna Officials", [0, 0, 1, 1, 1, 1]),
+        ("Beata Officials", [None, None, 1, 2, None, None]),
+        ("Cyril Officials", ["x", None, None, None, None, None]),
     ]
     for row_number, (name, values) in enumerate(rows, start=20):
         sheet.cell(row=row_number, column=1, value=name)
         for offset, value in enumerate(values, start=3):
             sheet.cell(row=row_number, column=offset, value=value)
-    table = Table(displayName="Roz_master", ref="A19:F22")
+    table = Table(displayName="Roz_master", ref="A19:H22")
     table.tableStyleInfo = TableStyleInfo(name="TableStyleMedium2", showRowStripes=True)
     sheet.add_table(table)
     return sheet
@@ -91,6 +95,11 @@ BEGIN:VEVENT
 DTSTART;VALUE=DATE:20250321
 DTEND;VALUE=DATE:20250323
 SUMMARY:3. západoslovenský regionálny turnaj (SZ252)
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;VALUE=DATE:20250510
+DTEND;VALUE=DATE:20250512
+SUMMARY:Finále Slovenskej debatnej ligy 2024/2025 (FSDL25)
 END:VEVENT
 END:VCALENDAR
 """
@@ -169,7 +178,11 @@ class RefereeActivityImportTests(TestCase):
         self.assertTrue(all(stat.trainee_count == 0 for stat in stats))
         self.assertTrue(all(stat.panellist_count == 0 for stat in stats))
         self.assertTrue(all(stat.unknown_count == stat.total_count for stat in stats))
-        self.assertEqual(sum(stat.total_count for stat in stats), 10)
+        self.assertEqual(sum(stat.total_count for stat in stats), 7)
+        self.assertEqual(sum(stat.fsdl_count for stat in stats), 3)
+        self.assertTrue(
+            JudgeActivityTournament.objects.get(tournament_short_name="FSDL").is_fsdl
+        )
         self.assertTrue(JudgeProfile.objects.get(name="Fresh Current").active)
         self.assertFalse(JudgeProfile.objects.get(name="Old Person").active)
 
@@ -220,9 +233,10 @@ class RefereeOfficialsImportTests(TestCase):
         )
 
         self.assertEqual(invalid_values, [])
-        self.assertEqual([tournament.code for tournament in tournaments], ["SC241", "SZ252"])
+        self.assertEqual([tournament.code for tournament in tournaments], ["SC241", "SZ252", "FSDL25"])
         self.assertEqual(tournaments[0].starts_on.isoformat(), "2024-10-04")
         self.assertEqual(tournaments[1].tournament_short_name, "SZ252 · 3. západ")
+        self.assertEqual(tournaments[2].tournament_short_name, "FSDL25 · finále")
         self.assertEqual(tournaments[0].judged_round_count, 2)
         self.assertEqual(tournaments[0].attendance_count, 1)
 
@@ -284,30 +298,35 @@ class RefereeOfficialsImportTests(TestCase):
 
         self.assertFalse(JudgeActivityTournament.objects.filter(pk=old_overlap.pk).exists())
         self.assertTrue(JudgeActivityTournament.objects.filter(pk=keep_newer.pk).exists())
-        self.assertEqual(JudgeActivityTournament.objects.filter(season="2024/2025").count(), 2)
+        self.assertEqual(JudgeActivityTournament.objects.filter(season="2024/2025").count(), 3)
         anna = JudgeProfile.objects.get(name="Anna Officials")
         beata = JudgeProfile.objects.get(name="Beata Officials")
         cyril = JudgeProfile.objects.get(name="Cyril Officials")
         anna_stats = JudgeActivityStat.objects.filter(judge_profile=anna).aggregate(
             unknown=Sum("unknown_count"),
+            fsdl=Sum("fsdl_count"),
             trainee=Sum("trainee_count"),
             attendance=Sum("attendance_count"),
             total=Sum("total_count"),
         )
         self.assertEqual(anna_stats["unknown"], 2)
+        self.assertEqual(anna_stats["fsdl"], 2)
         self.assertEqual(anna_stats["trainee"], 2)
         self.assertEqual(anna_stats["attendance"], 0)
         self.assertEqual(anna_stats["total"], 2)
+        fsdl_tournament = JudgeActivityTournament.objects.get(source_break_tournament_id="fsdl25")
+        self.assertTrue(fsdl_tournament.is_fsdl)
         cyril_stat = JudgeActivityStat.objects.get(judge_profile=cyril)
         self.assertEqual(cyril_stat.attendance_count, 1)
         self.assertEqual(cyril_stat.total_count, 0)
-        self.assertEqual(JudgeActivityRoundRecord.objects.filter(judge_profile=anna).count(), 4)
+        self.assertEqual(JudgeActivityRoundRecord.objects.filter(judge_profile=anna).count(), 6)
         anna_milestone = JudgeAccreditationMilestone.objects.get(
             judge_profile=anna,
             level=1,
         )
         self.assertEqual(anna_milestone.achieved_on.isoformat(), "2025-03-20")
         self.assertEqual(anna_milestone.debates_since_previous_level, 2)
+        self.assertEqual(anna_milestone.shadow_debates_since_previous_level, 2)
         level_two = JudgeAccreditationMilestone.objects.get(judge_profile=beata, level=2)
         self.assertEqual(level_two.achieved_on.isoformat(), "2025-03-21")
         self.assertEqual(level_two.debates_since_previous_level, 1)

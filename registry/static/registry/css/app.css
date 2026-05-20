@@ -802,8 +802,16 @@ textarea:focus {
   color: var(--text);
 }
 
+.inline-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-weight: var(--weight-semibold);
+}
+
 .checkbox-row input,
-.checkbox-cell input {
+.checkbox-cell input,
+.inline-checkbox input {
   width: 18px;
   min-height: auto;
   height: 18px;
@@ -1201,6 +1209,10 @@ details summary {
 .profile-milestone-list {
   display: grid;
   gap: var(--space-2);
+}
+
+.profile-milestones-panel {
+  grid-column: 1 / -1;
 }
 
 .profile-milestone-row {
@@ -1795,6 +1807,11 @@ pre {
     background: var(--surface);
     border: 1px solid var(--line);
     border-radius: var(--radius-md);
+  }
+
+  .mobile-profile-card h2 {
+    margin: 0;
+    font-size: var(--font-lg);
   }
 
   .mobile-profile-main {

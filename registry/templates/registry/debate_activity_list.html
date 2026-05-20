@@ -68,6 +68,14 @@
     <strong>{{ activity_summary.unknown_count }}</strong>
   </div>
   <div>
+    <span>FSDL</span>
+    <strong>{{ activity_summary.fsdl_count }}</strong>
+  </div>
+  <div>
+    <span>Shadow</span>
+    <strong>{{ activity_summary.trainee_count }}</strong>
+  </div>
+  <div>
     <span>Súčet</span>
     <strong>{{ activity_summary.total_count }}</strong>
   </div>
@@ -86,6 +94,8 @@
           {% for tournament in season_tournament_columns %}
             <th title="{{ tournament.tournament_name }}">{{ tournament.tournament_short_name|default:tournament.tournament_name }}</th>
           {% endfor %}
+          <th>FSDL</th>
+          <th>Shadow</th>
           <th>Súčet</th>
         </tr>
       {% else %}
@@ -94,6 +104,7 @@
           <th>Chair</th>
           <th>Panel</th>
           <th>Neznáme</th>
+          <th>FSDL</th>
           <th>Shadow</th>
           <th>Súčet</th>
         </tr>
@@ -112,10 +123,13 @@
             {% for cell in row.tournament_cells %}
               <td data-label="{{ cell.title|default:cell.label }}">{{ cell.count }}</td>
             {% endfor %}
+            <td data-label="FSDL">{{ row.fsdl_count }}</td>
+            <td data-label="Shadow">{{ row.trainee_count }}</td>
           {% else %}
             <td data-label="Chair">{{ row.chair_count }}</td>
             <td data-label="Panel">{{ row.panellist_count }}</td>
             <td data-label="Neznáme">{{ row.unknown_count }}</td>
+            <td data-label="FSDL">{{ row.fsdl_count }}</td>
             <td data-label="Shadow">{{ row.trainee_count }}</td>
           {% endif %}
           <td data-label="Súčet"><strong>{{ row.total_count }}</strong></td>

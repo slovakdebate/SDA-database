@@ -113,6 +113,10 @@
           <strong>{{ activity_totals.unknown_count }}</strong>
         </div>
         <div>
+          <span>FSDL</span>
+          <strong>{{ activity_totals.fsdl_count }}</strong>
+        </div>
+        <div>
           <span>Shadow</span>
           <strong>{{ activity_totals.trainee_count }}</strong>
         </div>
@@ -144,13 +148,19 @@
       <dl class="details">
         <dt>Ďalšie emaily</dt><dd>{{ judge.additional_emails|compact_json|default:"–" }}</dd>
         <dt>Akreditácia</dt><dd>{{ judge.get_accreditation_level_display }} · {{ judge.accreditation_status|accreditation_status_label }}</dd>
-        <dt>Získanie akreditácie</dt><dd>{% include "registry/profile_accreditation_milestones.html" %}</dd>
         <dt>Stav profilu</dt><dd>{% if judge.active %}Aktívne{% else %}Neaktívne{% endif %}</dd>
         {% if judge.external_id %}<dt>Externé ID</dt><dd class="mono">{{ judge.external_id }}</dd>{% endif %}
         <dt>Interné ID</dt><dd class="mono">{{ judge.public_id }}</dd>
         <dt>Poznámky</dt><dd>{{ judge.notes|linebreaksbr|default:"–" }}</dd>
       </dl>
     </details>
+  </div>
+</section>
+
+<section class="mobile-profile-dashboard mobile-profile-milestones" aria-label="Získanie akreditácie">
+  <div class="mobile-profile-card">
+    <h2>Získanie akreditácie</h2>
+    {% include "registry/profile_accreditation_milestones.html" %}
   </div>
 </section>
 
@@ -161,7 +171,6 @@
       <dt>Primárny email</dt><dd>{{ judge.primary_email|default:"–" }}</dd>
       <dt>Ďalšie emaily</dt><dd>{{ judge.additional_emails|compact_json|default:"–" }}</dd>
       <dt>Akreditácia</dt><dd>{{ judge.get_accreditation_level_display }} · {{ judge.accreditation_status|accreditation_status_label }}</dd>
-      <dt>Získanie akreditácie</dt><dd>{% include "registry/profile_accreditation_milestones.html" %}</dd>
       {% if judge.accreditation_level < 3 %}
         <dt>Aktuálny cyklus</dt><dd>{{ cycle.start_level|accreditation_level_label }} → {{ cycle.target_level|accreditation_level_label }}</dd>
       {% endif %}
@@ -181,11 +190,17 @@
       <dt>Chair</dt><dd>{{ activity_totals.chair_count }}</dd>
       <dt>Panel</dt><dd>{{ activity_totals.panellist_count }}</dd>
       <dt>Neznáme</dt><dd>{{ activity_totals.unknown_count }}</dd>
+      <dt>FSDL</dt><dd>{{ activity_totals.fsdl_count }}</dd>
       <dt>Shadow</dt><dd>{{ activity_totals.trainee_count }}</dd>
     </dl>
     {% if not activity_totals.total_count and not activity_totals.trainee_count %}
       <p class="muted">Zatiaľ nemáme importované odrozhodované debaty.</p>
     {% endif %}
+  </div>
+
+  <div class="panel profile-milestones-panel">
+    <h2>Získanie akreditácie</h2>
+    {% include "registry/profile_accreditation_milestones.html" %}
   </div>
 
   {% if judge.accreditation_level < 3 %}

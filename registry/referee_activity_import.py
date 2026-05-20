@@ -407,6 +407,7 @@ def import_referee_activity_workbook(path, *, commit=False, current_season=DEFAU
                 "tournament_name": tournament_data.tournament_name,
                 "tournament_short_name": tournament_data.code[:80],
                 "tournament_season": tournament_data.season[:40],
+                "is_fsdl": tournament_data.kind == "final",
                 "counts_for_break": True,
                 "frozen_at": _season_activity_datetime(tournament_data.season),
             }
@@ -450,8 +451,9 @@ def import_referee_activity_workbook(path, *, commit=False, current_season=DEFAU
                     activity_tournament=activity_tournament,
                     judge_profile=values["profile"],
                     source_name=values["source_name"],
-                    unknown_count=values["count"],
-                    total_count=values["count"],
+                    unknown_count=0 if tournament_data.kind == "final" else values["count"],
+                    fsdl_count=values["count"] if tournament_data.kind == "final" else 0,
+                    total_count=0 if tournament_data.kind == "final" else values["count"],
                 )
                 for values in stats_by_profile.values()
             ]

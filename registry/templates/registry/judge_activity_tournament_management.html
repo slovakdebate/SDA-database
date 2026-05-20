@@ -62,7 +62,7 @@
         <span>Zobrazené <strong>{{ tournaments|length }}</strong></span>
       </div>
       <div class="activity-actions">
-        <button type="submit">Uložiť sezóny</button>
+        <button type="submit">Uložiť zmeny</button>
       </div>
     </div>
   </section>
@@ -70,17 +70,19 @@
   <section class="panel">
     <div class="panel-title">
       <h2>Turnaje</h2>
-      <span class="muted">Uprav sezónu iba pri zobrazených turnajoch a ulož zmeny.</span>
+      <span class="muted">Uprav sezónu a FSDL označenie iba pri zobrazených turnajoch a ulož zmeny.</span>
     </div>
     <table class="activity-season-table">
       <thead>
         <tr>
           <th>Turnaj</th>
           <th>DR sezóna</th>
+          <th>FSDL</th>
           <th>Importovaná sezóna</th>
           <th>Liga</th>
           <th>Profily</th>
           <th>Neznáme</th>
+          <th>FSDL debaty</th>
           <th>Spolu</th>
         </tr>
       </thead>
@@ -105,6 +107,18 @@
                 aria-label="DR sezóna pre {{ tournament.tournament_short_name|default:tournament.tournament_name }}"
               >
             </td>
+            <td data-label="FSDL">
+              <label class="inline-checkbox">
+                <input
+                  type="checkbox"
+                  name="fsdl_tournament_ids"
+                  value="{{ tournament.pk }}"
+                  {% if tournament.is_fsdl %}checked{% endif %}
+                  aria-label="Označiť {{ tournament.tournament_short_name|default:tournament.tournament_name }} ako FSDL"
+                >
+                FSDL
+              </label>
+            </td>
             <td data-label="Importovaná sezóna">
               {% if tournament.tournament_season %}
                 {{ tournament.tournament_season }}
@@ -114,11 +128,12 @@
             </td>
             <td data-label="Liga">{{ tournament.league|default:"–" }}</td>
             <td data-label="Profily">{{ tournament.judge_count }}</td>
-            <td data-label="Neznáme">{{ tournament.unknown_count }}</td>
-            <td data-label="Spolu">{{ tournament.total_count }}</td>
+            <td data-label="Neznáme">{{ tournament.display_unknown_count }}</td>
+            <td data-label="FSDL debaty">{{ tournament.display_fsdl_count }}</td>
+            <td data-label="Spolu">{{ tournament.display_total_count }}</td>
           </tr>
         {% empty %}
-          <tr><td colspan="7" class="muted">Nenašli sa žiadne turnaje.</td></tr>
+          <tr><td colspan="9" class="muted">Nenašli sa žiadne turnaje.</td></tr>
         {% endfor %}
       </tbody>
     </table>

@@ -45,6 +45,7 @@ def create_activity_tournament(
     short_name="",
     season="2026/2027",
     league="SDL",
+    is_fsdl=False,
 ):
     return JudgeActivityTournament.objects.create(
         source_system="tabbycat",
@@ -59,6 +60,7 @@ def create_activity_tournament(
         tournament_short_name=short_name,
         tournament_season=season,
         season=season,
+        is_fsdl=is_fsdl,
         frozen_at=timezone.now() - timedelta(days=int(identifier)),
     )
 
@@ -287,6 +289,13 @@ class DataViewAccessTests(TestCase):
             name="Old Debate Open",
             season="2025/2026",
         )
+        fsdl = create_activity_tournament(
+            17,
+            name="Final Debate Open",
+            short_name="FSDL27",
+            season="2026/2027",
+            is_fsdl=True,
+        )
         JudgeActivityStat.objects.create(
             activity_tournament=current,
             judge_profile=anna,
@@ -320,6 +329,12 @@ class DataViewAccessTests(TestCase):
             total_count=5,
         )
         JudgeActivityStat.objects.create(
+            activity_tournament=fsdl,
+            judge_profile=beata,
+            unknown_count=4,
+            total_count=4,
+        )
+        JudgeActivityStat.objects.create(
             activity_tournament=current,
             judge_profile=cyril,
             chair_count=0,
@@ -334,6 +349,7 @@ class DataViewAccessTests(TestCase):
         self.assertContains(response, "Debaty")
         self.assertContains(response, reverse("debate_activity_list"))
         self.assertContains(response, "<th>Neznáme</th>", html=True)
+        self.assertContains(response, "<th>FSDL</th>", html=True)
         rows = response.context["rows"]
         self.assertEqual(
             [row["judge_name"] for row in rows],
@@ -343,6 +359,7 @@ class DataViewAccessTests(TestCase):
         self.assertEqual(rows[0]["unknown_count"], 0)
         self.assertEqual(rows[0]["trainee_count"], 1)
         self.assertEqual(rows[1]["total_count"], 7)
+        self.assertEqual(rows[1]["fsdl_count"], 4)
         self.assertEqual(rows[2]["total_count"], 0)
         self.assertEqual(rows[2]["trainee_count"], 9)
         self.assertNotContains(response, no_stats.name)
@@ -361,6 +378,13 @@ class DataViewAccessTests(TestCase):
             13,
             name="Old Season Open",
             season="2025/2026",
+        )
+        fsdl = create_activity_tournament(
+            17,
+            name="Final Season Open",
+            short_name="FSDL27",
+            season="2026/2027",
+            is_fsdl=True,
         )
         JudgeActivityStat.objects.create(
             activity_tournament=current,
@@ -386,6 +410,12 @@ class DataViewAccessTests(TestCase):
             trainee_count=0,
             total_count=10,
         )
+        JudgeActivityStat.objects.create(
+            activity_tournament=fsdl,
+            judge_profile=beata,
+            unknown_count=6,
+            total_count=6,
+        )
 
         response = self.client.get(
             reverse("debate_activity_list") + "?season=2026/2027"
@@ -396,10 +426,12 @@ class DataViewAccessTests(TestCase):
         rows = response.context["rows"]
         self.assertEqual([row["judge_name"] for row in rows], ["Beata Season", "Anna Season"])
         self.assertEqual(rows[0]["total_count"], 4)
+        self.assertEqual(rows[0]["fsdl_count"], 6)
         self.assertEqual(rows[0]["trainee_count"], 2)
         self.assertEqual(rows[1]["total_count"], 2)
         self.assertEqual(len(response.context["season_tournament_columns"]), 1)
         self.assertEqual(rows[0]["tournament_cells"][0]["count"], 4)
+        self.assertEqual(response.context["activity_summary"]["fsdl_count"], 6)
         self.assertNotContains(response, "<th>Chair</th>", html=True)
         self.assertContains(response, "Current Season Open")
 
@@ -541,7 +573,7 @@ class DataViewAccessTests(TestCase):
     def test_profile_statistics_section_shows_milestones_and_pending_current_data(self):
         get_user_model().objects.create_user("profile-stats", password="secret")
         self.client.login(username="profile-stats", password="secret")
-        judge = JudgeProfile.objects.create(name="Profile Stats", accreditation_level=2)
+        judge = JudgeProfile.objects.create(name="Profile Stats", accreditation_level=3)
         tournament = create_activity_tournament(
             19,
             name="Third West",
@@ -569,6 +601,15 @@ class DataViewAccessTests(TestCase):
             debates_since_previous_level=2,
             cumulative_debates=2,
         )
+        JudgeAccreditationMilestone.objects.create(
+            judge_profile=judge,
+            level=2,
+            achieved_on=timezone.now().date(),
+            activity_tournament=tournament,
+            source_code="SZ252",
+            debates_since_previous_level=5,
+            cumulative_debates=7,
+        )
 
         response = self.client.get(
             reverse("judge_detail_section", args=[judge.public_id, "statistics"])
@@ -579,14 +620,17 @@ class DataViewAccessTests(TestCase):
         self.assertContains(response, "SZ252 · 3. západ")
         self.assertContains(response, "Čaká na dáta 2025/2026")
         self.assertContains(response, "2. Stupeň")
+        self.assertContains(response, "3. Stupeň")
 
         response = self.client.get(reverse("judge_detail", args=[judge.public_id]))
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Získanie akreditácie")
         self.assertContains(response, "SZ252 · 3. západ")
+        self.assertContains(response, "Trvalo 2 debát")
+        self.assertContains(response, "Trvalo 5 debát")
         self.assertContains(response, "Čaká na dáta 2025/2026")
-        self.assertContains(response, "2. Stupeň")
+        self.assertContains(response, "3. Stupeň")
 
     def test_enabled_2fa_requires_code_after_login(self):
         user = get_user_model().objects.create_user("twofactor", password="secret")
@@ -1052,6 +1096,7 @@ class DataViewAccessTests(TestCase):
             reverse("judge_activity_tournament_management") + "?season=2025/2026",
             {
                 "tournament_ids": [first.pk, second.pk],
+                "fsdl_tournament_ids": [second.pk],
                 f"season_{first.pk}": "2026/2027",
                 f"season_{second.pk}": "2025/2026",
             },
@@ -1067,7 +1112,10 @@ class DataViewAccessTests(TestCase):
         untouched.refresh_from_db()
         self.assertEqual(first.season, "2026/2027")
         self.assertEqual(second.season, "2025/2026")
+        self.assertFalse(first.is_fsdl)
+        self.assertTrue(second.is_fsdl)
         self.assertEqual(untouched.season, "2024/2025")
+        self.assertFalse(untouched.is_fsdl)
 
     def test_judge_activity_tournament_management_filters_tournaments(self):
         user = get_user_model().objects.create_user("activity-season-filter", password="secret")

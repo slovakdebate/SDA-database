@@ -92,6 +92,10 @@
         <strong>{{ activity_totals.total_count }}</strong>
       </div>
       <div>
+        <span>FSDL</span>
+        <strong>{{ activity_totals.fsdl_count }}</strong>
+      </div>
+      <div>
         <span>Shadow</span>
         <strong>{{ activity_totals.trainee_count }}</strong>
       </div>
@@ -104,14 +108,15 @@
     <h3>Akreditačné míľniky</h3>
     <table>
       <thead>
-        <tr><th>Stupeň</th><th>Dátum</th><th>Debaty od predošlého stupňa</th><th>Debaty celkom pred míľnikom</th><th>Turnaj</th></tr>
+        <tr><th>Stupeň</th><th>Dátum</th><th>Trvalo debát</th><th>Shadow</th><th>Debaty celkom pred míľnikom</th><th>Turnaj</th></tr>
       </thead>
       <tbody>
         {% for milestone in historical_milestones %}
           <tr>
             <td data-label="Stupeň">{{ milestone.level|accreditation_level_label }}</td>
             <td data-label="Dátum">{{ milestone.achieved_on|date:"Y-m-d" }}</td>
-            <td data-label="Debaty od predošlého stupňa">{{ milestone.debates_since_previous_level }}</td>
+            <td data-label="Trvalo debát">{{ milestone.debates_since_previous_level }}</td>
+            <td data-label="Shadow">{{ milestone.shadow_debates_since_previous_level }}</td>
             <td data-label="Debaty celkom">{{ milestone.cumulative_debates }}</td>
             <td data-label="Turnaj">
               {% if milestone.activity_tournament %}
@@ -122,7 +127,7 @@
             </td>
           </tr>
         {% empty %}
-          <tr><td colspan="5" class="muted">Zatiaľ bez odvodených historických míľnikov.</td></tr>
+          <tr><td colspan="6" class="muted">Zatiaľ bez odvodených historických míľnikov.</td></tr>
         {% endfor %}
       </tbody>
     </table>

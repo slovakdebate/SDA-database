@@ -10,6 +10,11 @@
       {% elif milestone.source_code %}
         <small>{{ milestone.source_code }}</small>
       {% endif %}
+      <small>
+        Trvalo {{ milestone.debates_since_previous_level }} debát{% if milestone.shadow_debates_since_previous_level %},
+          z toho Shadow {{ milestone.shadow_debates_since_previous_level }}{% endif %}.
+        Celkovo pred míľnikom {{ milestone.cumulative_debates }}.
+      </small>
     </div>
   {% endfor %}
   {% for level in missing_historical_levels %}

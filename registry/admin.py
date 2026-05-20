@@ -241,6 +241,7 @@ class JudgeActivityStatInline(admin.TabularInline):
         "chair_count",
         "panellist_count",
         "unknown_count",
+        "fsdl_count",
         "trainee_count",
         "total_count",
         "created_at",
@@ -256,11 +257,12 @@ class JudgeActivityTournamentAdmin(admin.ModelAdmin):
         "season_name",
         "tournament_short_name",
         "tournament_name",
+        "is_fsdl",
         "source_system",
         "frozen_at",
         "updated_at",
     ]
-    list_filter = ["season", "season_name", "league", "source_system", "counts_for_break"]
+    list_filter = ["season", "season_name", "league", "source_system", "is_fsdl", "counts_for_break"]
     search_fields = [
         "season",
         "season_name",
@@ -280,10 +282,11 @@ class JudgeActivityStatAdmin(admin.ModelAdmin):
         "chair_count",
         "panellist_count",
         "unknown_count",
+        "fsdl_count",
         "trainee_count",
         "total_count",
     ]
-    list_filter = ["activity_tournament__season_name", "activity_tournament__league"]
+    list_filter = ["activity_tournament__season_name", "activity_tournament__league", "activity_tournament__is_fsdl"]
     search_fields = [
         "judge_profile__name",
         "judge_profile__primary_email",
@@ -322,6 +325,7 @@ class JudgeAccreditationMilestoneAdmin(admin.ModelAdmin):
         "achieved_on",
         "activity_tournament",
         "debates_since_previous_level",
+        "shadow_debates_since_previous_level",
         "cumulative_debates",
     ]
     list_filter = ["level", "source_system", "achieved_on"]

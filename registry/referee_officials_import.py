@@ -688,6 +688,7 @@ def _derive_milestones(tournaments, profiles_by_name):
         profile = profiles_by_name[normalized_name]
         max_level = 0
         debates_since_previous = 0
+        shadow_since_previous = 0
         cumulative_debates = 0
         previous_tournament_code = None
         rows = sorted(
@@ -716,6 +717,9 @@ def _derive_milestones(tournaments, profiles_by_name):
                             "debates_since_previous_level": debates_since_previous
                             if level == first_level
                             else 0,
+                            "shadow_debates_since_previous_level": shadow_since_previous
+                            if level == first_level and level == 1
+                            else 0,
                             "cumulative_debates": cumulative_debates,
                             "source_code": tournament.code,
                             "note": (
@@ -725,9 +729,14 @@ def _derive_milestones(tournaments, profiles_by_name):
                         }
                     )
                     debates_since_previous = 0
+                    shadow_since_previous = 0
                 max_level = row.observed_level
-            cumulative_debates += 1
-            debates_since_previous += 1
+            counts_for_progress = row.observed_level > 0 or max_level == 0
+            if counts_for_progress:
+                cumulative_debates += 1
+                debates_since_previous += 1
+                if row.observed_level == 0:
+                    shadow_since_previous += 1
             previous_tournament_code = tournament.code
     return milestones
 
@@ -856,6 +865,7 @@ def import_referee_officials_workbook(path, *, calendar_ics_path=None, commit=Fa
                 "tournament_short_name": tournament_data.tournament_short_name,
                 "tournament_season": tournament_data.season[:40],
                 "season": tournament_data.season[:40],
+                "is_fsdl": tournament_data.code.upper().startswith("FSDL"),
                 "counts_for_break": True,
                 "frozen_at": _date_to_datetime(tournament_data.starts_on)
                 or _date_to_datetime(_season_fallback_date(tournament_data.season)),
@@ -879,6 +889,7 @@ def import_referee_officials_workbook(path, *, calendar_ics_path=None, commit=Fa
                         "profile": profile,
                         "source_name": row.name,
                         "unknown_count": 0,
+                        "fsdl_count": 0,
                         "trainee_count": 0,
                         "attendance_count": 0,
                     },
@@ -888,7 +899,10 @@ def import_referee_officials_workbook(path, *, calendar_ics_path=None, commit=Fa
                 elif row.observed_level == 0:
                     values["trainee_count"] += 1
                 elif row.observed_level in {1, 2, 3}:
-                    values["unknown_count"] += 1
+                    if tournament_data.code.upper().startswith("FSDL"):
+                        values["fsdl_count"] += 1
+                    else:
+                        values["unknown_count"] += 1
                 round_records.append(
                     JudgeActivityRoundRecord(
                         activity_tournament=activity_tournament,
@@ -911,6 +925,7 @@ def import_referee_officials_workbook(path, *, calendar_ics_path=None, commit=Fa
                     judge_profile=values["profile"],
                     source_name=values["source_name"],
                     unknown_count=values["unknown_count"],
+                    fsdl_count=values["fsdl_count"],
                     trainee_count=values["trainee_count"],
                     attendance_count=values["attendance_count"],
                     total_count=values["unknown_count"],
@@ -923,7 +938,7 @@ def import_referee_officials_workbook(path, *, calendar_ics_path=None, commit=Fa
             summary.written_round_record_count += len(round_records)
 
             for values in stats_by_profile.values():
-                if values["unknown_count"] > 0 or values["trainee_count"] > 0:
+                if values["unknown_count"] > 0 or values["fsdl_count"] > 0 or values["trainee_count"] > 0:
                     update_judge_activity(
                         values["profile"],
                         activity_tournament.frozen_at,
@@ -945,6 +960,9 @@ def import_referee_officials_workbook(path, *, calendar_ics_path=None, commit=Fa
                     source_system=REFEREE_OFFICIALS_SOURCE_SYSTEM,
                     source_code=milestone["source_code"],
                     debates_since_previous_level=milestone["debates_since_previous_level"],
+                    shadow_debates_since_previous_level=milestone[
+                        "shadow_debates_since_previous_level"
+                    ],
                     cumulative_debates=milestone["cumulative_debates"],
                     note=milestone["note"],
                 )

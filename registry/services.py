@@ -182,6 +182,7 @@ SECTION_PAYLOAD_FIELDS = {
         "chair_count",
         "panellist_count",
         "unknown_count",
+        "fsdl_count",
         "trainee_count",
         "attendance_count",
         "total_count",
@@ -1164,6 +1165,7 @@ def activity_stat_values(row):
     chair_count = clean_int(row.get("chair_count") or 0, "adjudicators.chair_count", positive=True) or 0
     panellist_count = clean_int(row.get("panellist_count") or 0, "adjudicators.panellist_count", positive=True) or 0
     unknown_count = clean_int(row.get("unknown_count") or 0, "adjudicators.unknown_count", positive=True) or 0
+    fsdl_count = clean_int(row.get("fsdl_count") or 0, "adjudicators.fsdl_count", positive=True) or 0
     trainee_count = clean_int(row.get("trainee_count") or 0, "adjudicators.trainee_count", positive=True) or 0
     attendance_count = clean_int(row.get("attendance_count") or 0, "adjudicators.attendance_count", positive=True) or 0
     return {
@@ -1174,6 +1176,7 @@ def activity_stat_values(row):
         "chair_count": chair_count,
         "panellist_count": panellist_count,
         "unknown_count": unknown_count,
+        "fsdl_count": fsdl_count,
         "trainee_count": trainee_count,
         "attendance_count": attendance_count,
         "total_count": chair_count + panellist_count + unknown_count,
@@ -1198,7 +1201,7 @@ def replace_activity_stats(activity_tournament, rows, source_system):
                 **values,
             )
         )
-        if values["total_count"] > 0 or values["trainee_count"] > 0:
+        if values["total_count"] > 0 or values["fsdl_count"] > 0 or values["trainee_count"] > 0:
             update_judge_activity(judge, activity_at)
     JudgeActivityStat.objects.bulk_create(stats)
 
@@ -1538,6 +1541,7 @@ def merge_activity_stats(source, target):
             target_stat.chair_count += stat.chair_count
             target_stat.panellist_count += stat.panellist_count
             target_stat.unknown_count += stat.unknown_count
+            target_stat.fsdl_count += stat.fsdl_count
             target_stat.trainee_count += stat.trainee_count
             target_stat.attendance_count += stat.attendance_count
             target_stat.total_count += stat.total_count
@@ -1546,6 +1550,7 @@ def merge_activity_stats(source, target):
                     "chair_count",
                     "panellist_count",
                     "unknown_count",
+                    "fsdl_count",
                     "trainee_count",
                     "attendance_count",
                     "total_count",
@@ -1575,6 +1580,9 @@ def merge_historical_activity_details(source, target):
                 conflict.activity_tournament = milestone.activity_tournament
                 conflict.source_code = milestone.source_code
                 conflict.debates_since_previous_level = milestone.debates_since_previous_level
+                conflict.shadow_debates_since_previous_level = (
+                    milestone.shadow_debates_since_previous_level
+                )
                 conflict.cumulative_debates = milestone.cumulative_debates
                 conflict.note = milestone.note
                 conflict.save(
@@ -1583,6 +1591,7 @@ def merge_historical_activity_details(source, target):
                         "activity_tournament",
                         "source_code",
                         "debates_since_previous_level",
+                        "shadow_debates_since_previous_level",
                         "cumulative_debates",
                         "note",
                         "updated_at",
