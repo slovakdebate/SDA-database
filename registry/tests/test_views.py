@@ -138,7 +138,14 @@ class DataViewAccessTests(TestCase):
         self.assertEqual(self.client.get(reverse("dashboard")).status_code, 200)
         self.assertEqual(self.client.get(reverse("judge_list")).status_code, 200)
         self.assertEqual(self.client.get(reverse("debate_activity_list")).status_code, 200)
-        self.assertEqual(self.client.get(reverse("statistics_dashboard")).status_code, 200)
+        response = self.client.get(reverse("statistics_dashboard"))
+        self.assertEqual(response.status_code, 302)
+        self.assertIn(reverse("debate_activity_list"), response["Location"])
+        self.assertIn("view=stats", response["Location"])
+        self.assertEqual(
+            self.client.get(reverse("statistics_dashboard"), follow=True).status_code,
+            200,
+        )
         self.assertEqual(
             self.client.get(
                 reverse("judge_detail", args=[self.feedback.judge_profile.public_id])
@@ -346,6 +353,9 @@ class DataViewAccessTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Debaty")
         self.assertContains(response, reverse("debate_activity_list"))
+        self.assertContains(response, "Rebríček")
+        self.assertContains(response, "Turnaje v sezóne")
+        self.assertContains(response, "Akreditačný progres")
         self.assertContains(response, "<th>S akreditáciou</th>", html=True)
         self.assertContains(response, "<th>FSDL</th>", html=True)
         rows = response.context["rows"]
@@ -422,6 +432,7 @@ class DataViewAccessTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context["selected_season"], "2026/2027")
+        self.assertEqual(response.context["view_mode"], "ranking")
         rows = response.context["rows"]
         self.assertEqual([row["judge_name"] for row in rows], ["Beata Season", "Anna Season"])
         self.assertEqual(rows[0]["accredited_count"], 4)
@@ -429,15 +440,24 @@ class DataViewAccessTests(TestCase):
         self.assertEqual(rows[0]["trainee_count"], 2)
         self.assertEqual(rows[0]["total_count"], 12)
         self.assertEqual(rows[1]["total_count"], 2)
-        self.assertEqual(len(response.context["season_tournament_columns"]), 1)
-        self.assertEqual(rows[0]["tournament_cells"][0]["count"], 4)
+        self.assertEqual(response.context["season_tournament_columns"], [])
         self.assertEqual(response.context["activity_summary"]["fsdl_count"], 6)
         self.assertNotContains(response, "<th>Chair</th>", html=True)
+        self.assertContains(response, "Current Season Open")
+
+        response = self.client.get(
+            reverse("debate_activity_list") + "?view=tournaments&season=2026/2027"
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["view_mode"], "tournaments")
+        rows = response.context["rows"]
+        self.assertEqual(len(response.context["season_tournament_columns"]), 1)
+        self.assertEqual(rows[0]["tournament_cells"][0]["count"], 4)
         self.assertIn(
             "<th>Súčet</th>",
             response.content.decode().split("<th title=")[0],
         )
-        self.assertContains(response, "Current Season Open")
 
     def test_debate_activity_list_filters_tournaments_only_inside_selected_season(self):
         get_user_model().objects.create_user("debate-tournament", password="secret")
@@ -487,7 +507,9 @@ class DataViewAccessTests(TestCase):
         self.assertEqual(response.context["selected_tournament"], "")
         self.assertEqual(response.context["activity_summary"]["total_count"], 16)
 
-        response = self.client.get(reverse("debate_activity_list") + "?season=2026/2027")
+        response = self.client.get(
+            reverse("debate_activity_list") + "?view=tournaments&season=2026/2027"
+        )
         self.assertEqual(
             [tournament.pk for tournament in response.context["tournament_options"]],
             [current_first.pk, current_second.pk],
@@ -519,7 +541,7 @@ class DataViewAccessTests(TestCase):
 
         response = self.client.get(
             reverse("debate_activity_list")
-            + f"?season=2026/2027&tournament={current_second.pk}"
+            + f"?view=tournaments&season=2026/2027&tournament={current_second.pk}"
         )
         rows = response.context["rows"]
         self.assertEqual([row["judge_name"] for row in rows], ["Beata Tournament"])
@@ -567,7 +589,15 @@ class DataViewAccessTests(TestCase):
 
         response = self.client.get(reverse("statistics_dashboard") + "?q=SZ252")
 
+        self.assertEqual(response.status_code, 302)
+        self.assertIn(reverse("debate_activity_list"), response["Location"])
+        self.assertIn("q=SZ252", response["Location"])
+        self.assertIn("view=stats", response["Location"])
+
+        response = self.client.get(reverse("debate_activity_list") + "?view=stats&q=SZ252")
+
         self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["view_mode"], "stats")
         self.assertContains(response, "Stats Judge")
         self.assertContains(response, "SZ252")
         self.assertContains(response, "3. západ")
@@ -592,10 +622,11 @@ class DataViewAccessTests(TestCase):
         )
 
         response = self.client.get(
-            reverse("debate_activity_list") + "?season=2025/2026&q=SZ262"
+            reverse("debate_activity_list") + "?view=tournaments&season=2025/2026&q=SZ262"
         )
 
         self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["view_mode"], "tournaments")
         self.assertContains(response, "Code Search Judge")
         self.assertContains(response, "SZ262")
         self.assertContains(response, "3. západ")

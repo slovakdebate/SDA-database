@@ -75,6 +75,20 @@ def querystring_without_page(request):
     return f"&{encoded}" if encoded else ""
 
 
+@register.simple_tag(takes_context=True)
+def query_url(context, **updates):
+    request = context["request"]
+    params = request.GET.copy()
+    params.pop("page", None)
+    for key, value in updates.items():
+        if value in ("", None):
+            params.pop(key, None)
+        else:
+            params[key] = value
+    encoded = params.urlencode()
+    return f"?{encoded}" if encoded else "?"
+
+
 @register.filter
 def accreditation_level_label(value):
     if value in ("", None):

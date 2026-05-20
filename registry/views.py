@@ -28,6 +28,7 @@ from django.db.models import (
 from django.db.models.functions import Coalesce
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.crypto import constant_time_compare
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -857,12 +858,17 @@ def dashboard(request):
 
 
 def debate_activity_list(request):
+    view_mode = request.GET.get("view", "ranking").strip() or "ranking"
+    if view_mode not in {"ranking", "tournaments", "stats"}:
+        view_mode = "ranking"
     seasons = list(activity_season_options())
     selected_season = request.GET.get("season", "all").strip() or "all"
     selected_tournament = request.GET.get("tournament", "").strip()
     query = request.GET.get("q", "").strip()
     if selected_season != "all" and selected_season not in seasons:
         selected_season = "all"
+    if view_mode == "tournaments" and selected_season == "all" and seasons:
+        selected_season = seasons[0]
     if selected_season == "all" or not selected_tournament.isdigit():
         selected_tournament = ""
 
@@ -908,7 +914,7 @@ def debate_activity_list(request):
         judge_count=Count("judge_profile", distinct=True),
     ))
     season_tournament_columns = []
-    if selected_season != "all":
+    if view_mode == "tournaments" and selected_season != "all":
         season_tournament_columns = [
             tournament
             for tournament in tournament_options
@@ -985,6 +991,7 @@ def debate_activity_list(request):
                 judge_email=F("judge_profile__primary_email"),
             )
             .annotate(
+                tournament_count=Count("activity_tournament", distinct=True),
                 accredited_count=Coalesce(Sum(accredited_activity_count_expr()), 0),
                 separate_fsdl_count=Coalesce(Sum(fsdl_activity_count_expr()), 0),
                 separate_trainee_count=Coalesce(Sum("trainee_count"), 0),
@@ -1005,11 +1012,48 @@ def debate_activity_list(request):
             )
         )
         rows = [normalize_activity_row(row) for row in rows]
-    page_obj = paginate(request, rows, 30)
+
+    progress_rows = []
+    milestone_rows = []
+    missing_milestone_profiles = []
+    if view_mode == "stats":
+        milestones = JudgeAccreditationMilestone.objects.select_related(
+            "judge_profile", "activity_tournament"
+        )
+        if selected_season != "all":
+            milestones = milestones.filter(activity_tournament__season=selected_season)
+            if selected_tournament:
+                milestones = milestones.filter(activity_tournament_id=selected_tournament)
+        if query:
+            milestone_filter = (
+                Q(judge_profile__name__icontains=query)
+                | Q(judge_profile__primary_email__icontains=query)
+                | Q(judge_profile__external_id__icontains=query)
+                | Q(activity_tournament__tournament_name__icontains=query)
+                | Q(activity_tournament__tournament_short_name__icontains=query)
+                | Q(activity_tournament__tournament_slug__icontains=query)
+                | Q(activity_tournament__season__icontains=query)
+                | Q(activity_tournament__season_name__icontains=query)
+            )
+            milestones = milestones.filter(milestone_filter)
+        milestone_list = list(milestones.order_by("level", "achieved_on"))
+        progress_rows = milestone_progress_summary(milestone_list)
+        milestone_rows = milestone_list[:50]
+        missing_milestone_profiles = missing_historical_milestone_profiles(query)
+
+    page_size = 50 if view_mode == "stats" else 30
+    page_obj = paginate(request, rows, page_size)
 
     context = {
         "rows": rows,
         "page_obj": page_obj,
+        "view_mode": view_mode,
+        "selected_view_label": {
+            "ranking": "Rebríček",
+            "tournaments": "Turnaje v sezóne",
+            "stats": "Akreditačný progres",
+        }[view_mode],
+        "default_tournament_season": seasons[0] if seasons else "all",
         "query": query,
         "seasons": seasons,
         "selected_season": selected_season,
@@ -1018,9 +1062,13 @@ def debate_activity_list(request):
         "tournament_options": tournament_options,
         "season_tournament_columns": season_tournament_columns,
         "season_tournament_colspan": (
-            len(season_tournament_columns) + 4 if season_tournament_columns else 5
+            len(season_tournament_columns) + 4 if view_mode == "tournaments" else 5
         ),
         "activity_summary": activity_summary,
+        "summary": activity_summary,
+        "progress_rows": progress_rows,
+        "milestone_rows": milestone_rows,
+        "missing_milestone_profiles": missing_milestone_profiles,
         "selected_season_label": (
             "Všetky sezóny" if selected_season == "all" else selected_season
         ),
@@ -1080,109 +1128,13 @@ def missing_historical_milestone_profiles(query=""):
 
 
 def statistics_dashboard(request):
-    seasons = list(activity_season_options())
-    selected_season = request.GET.get("season", "all").strip() or "all"
-    selected_tournament = request.GET.get("tournament", "").strip()
-    query = request.GET.get("q", "").strip()
-    if selected_season != "all" and selected_season not in seasons:
-        selected_season = "all"
-    if selected_season == "all" or not selected_tournament.isdigit():
-        selected_tournament = ""
-
-    tournament_options = []
-    selected_tournament_label = ""
-    if selected_season != "all":
-        tournament_options = list(activity_tournament_options(selected_season))
-        tournament_ids = {str(tournament.pk) for tournament in tournament_options}
-        if selected_tournament not in tournament_ids:
-            selected_tournament = ""
-        else:
-            selected_tournament_label = next(
-                (
-                    activity_tournament_display(tournament)
-                    for tournament in tournament_options
-                    if str(tournament.pk) == selected_tournament
-                ),
-                "",
-            )
-
-    stats = JudgeActivityStat.objects.select_related("judge_profile", "activity_tournament")
-    milestones = JudgeAccreditationMilestone.objects.select_related(
-        "judge_profile", "activity_tournament"
-    )
-    if selected_season != "all":
-        stats = stats.filter(activity_tournament__season=selected_season)
-        milestones = milestones.filter(activity_tournament__season=selected_season)
-        if selected_tournament:
-            stats = stats.filter(activity_tournament_id=selected_tournament)
-            milestones = milestones.filter(activity_tournament_id=selected_tournament)
-    if query:
-        search_filter = (
-            Q(judge_profile__name__icontains=query)
-            | Q(judge_profile__primary_email__icontains=query)
-            | Q(judge_profile__external_id__icontains=query)
-            | Q(activity_tournament__tournament_name__icontains=query)
-            | Q(activity_tournament__tournament_short_name__icontains=query)
-            | Q(activity_tournament__tournament_slug__icontains=query)
-            | Q(activity_tournament__season__icontains=query)
-        )
-        stats = stats.filter(search_filter)
-        milestones = milestones.filter(search_filter)
-
-    ranking_rows = (
-        stats.values(
-            "judge_profile_id",
-            judge_public_id=F("judge_profile__public_id"),
-            judge_name=F("judge_profile__name"),
-            judge_email=F("judge_profile__primary_email"),
-        )
-        .annotate(
-            tournament_count=Count("activity_tournament", distinct=True),
-            accredited_count=Coalesce(Sum(accredited_activity_count_expr()), 0),
-            separate_fsdl_count=Coalesce(Sum(fsdl_activity_count_expr()), 0),
-            separate_trainee_count=Coalesce(Sum("trainee_count"), 0),
-            overall_total_count=Coalesce(Sum(overall_activity_count_expr()), 0),
-        )
-        .filter(
-            Q(overall_total_count__gt=0)
-            | Q(accredited_count__gt=0)
-            | Q(separate_fsdl_count__gt=0)
-            | Q(separate_trainee_count__gt=0)
-        )
-        .order_by(
-            "-overall_total_count",
-            "-accredited_count",
-            "-separate_fsdl_count",
-            "-separate_trainee_count",
-            "judge_name",
-        )
-    )
-    ranking_rows = [normalize_activity_row(row) for row in ranking_rows]
-    milestone_list = list(milestones.order_by("level", "achieved_on"))
-    summary = aggregate_activity_stats(stats)
-    summary.update(
-        stats.aggregate(
-            tournament_count=Count("activity_tournament", distinct=True),
-            judge_count=Count("judge_profile", distinct=True),
-        )
-    )
-    context = {
-        "page_obj": paginate(request, ranking_rows, 50),
-        "query": query,
-        "seasons": seasons,
-        "selected_season": selected_season,
-        "selected_tournament": selected_tournament,
-        "selected_tournament_label": selected_tournament_label,
-        "selected_season_label": "Všetky sezóny"
-        if selected_season == "all"
-        else selected_season,
-        "tournament_options": tournament_options,
-        "summary": summary,
-        "progress_rows": milestone_progress_summary(milestone_list),
-        "milestone_rows": milestone_list[:50],
-        "missing_milestone_profiles": missing_historical_milestone_profiles(query),
-    }
-    return render(request, "registry/statistics_dashboard.html", context)
+    params = request.GET.copy()
+    params["view"] = "stats"
+    target = reverse("debate_activity_list")
+    querystring = params.urlencode()
+    if querystring:
+        target = f"{target}?{querystring}"
+    return redirect(target)
 
 
 def judge_list(request):
