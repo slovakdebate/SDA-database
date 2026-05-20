@@ -600,7 +600,7 @@ class DataViewAccessTests(TestCase):
         self.assertEqual(response.context["view_mode"], "stats")
         self.assertContains(response, "Stats Judge")
         self.assertContains(response, "SZ252")
-        self.assertContains(response, "3. západ")
+        self.assertNotContains(response, "3. západ")
         self.assertNotContains(response, "Účasť bez rozhodovania")
         self.assertNotContains(response, "attendance")
 
@@ -698,7 +698,7 @@ class DataViewAccessTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Získanie akreditácie")
-        self.assertContains(response, "SZ252 · 3. západ")
+        self.assertNotContains(response, "SZ252 · 3. západ")
         self.assertContains(response, "Trvalo 2 debát")
         self.assertContains(response, "Trvalo 5 debát")
         self.assertContains(response, "Čaká na dáta 2025/2026")

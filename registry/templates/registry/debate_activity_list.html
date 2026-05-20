@@ -159,7 +159,7 @@
     </div>
     <table>
       <thead>
-        <tr><th>Rozhodca/rozhodkyňa</th><th>Stupeň</th><th>Dátum</th><th>Debaty od predošlého stupňa</th><th>Turnaj</th></tr>
+        <tr><th>Rozhodca/rozhodkyňa</th><th>Stupeň</th><th>Dátum</th><th>Debaty od predošlého stupňa</th></tr>
       </thead>
       <tbody>
         {% for milestone in milestone_rows %}
@@ -176,16 +176,9 @@
                 {{ milestone.debates_since_previous_level }}
               {% endif %}
             </td>
-            <td data-label="Turnaj">
-              {% if milestone.activity_tournament %}
-                {{ milestone.activity_tournament.tournament_short_name|default:milestone.activity_tournament.tournament_name }}
-              {% else %}
-                –
-              {% endif %}
-            </td>
           </tr>
         {% empty %}
-          <tr><td colspan="5" class="muted">Zatiaľ bez historických míľnikov.</td></tr>
+          <tr><td colspan="4" class="muted">Zatiaľ bez historických míľnikov.</td></tr>
         {% endfor %}
       </tbody>
     </table>

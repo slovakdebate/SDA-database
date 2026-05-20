@@ -112,7 +112,7 @@
     <h3>Akreditačné míľniky</h3>
     <table>
       <thead>
-        <tr><th>Stupeň</th><th>Dátum</th><th>Trvalo debát</th><th>Shadow</th><th>Debaty celkom pred míľnikom</th><th>Turnaj</th></tr>
+        <tr><th>Stupeň</th><th>Dátum</th><th>Trvalo debát</th><th>Shadow</th><th>Debaty celkom pred míľnikom</th></tr>
       </thead>
       <tbody>
         {% for milestone in historical_milestones %}
@@ -128,16 +128,9 @@
             </td>
             <td data-label="Shadow">{{ milestone.shadow_debates_since_previous_level }}</td>
             <td data-label="Debaty celkom">{{ milestone.cumulative_debates }}</td>
-            <td data-label="Turnaj">
-              {% if milestone.activity_tournament %}
-                {{ milestone.activity_tournament.tournament_short_name|default:milestone.activity_tournament.tournament_name }}
-              {% else %}
-                –
-              {% endif %}
-            </td>
           </tr>
         {% empty %}
-          <tr><td colspan="6" class="muted">Zatiaľ bez odvodených historických míľnikov.</td></tr>
+          <tr><td colspan="5" class="muted">Zatiaľ bez odvodených historických míľnikov.</td></tr>
         {% endfor %}
       </tbody>
     </table>
