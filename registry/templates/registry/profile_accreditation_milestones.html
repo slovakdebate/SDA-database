@@ -1,0 +1,24 @@
+{% load registry_extras %}
+
+<div class="profile-milestone-list">
+  {% for milestone in historical_milestones %}
+    <div class="profile-milestone-row">
+      <span>{{ milestone.level|accreditation_level_label }}</span>
+      <strong>{{ milestone.achieved_on|date:"j. n. Y" }}</strong>
+      {% if milestone.activity_tournament %}
+        <small>{{ milestone.activity_tournament.tournament_short_name|default:milestone.activity_tournament.tournament_name }}</small>
+      {% elif milestone.source_code %}
+        <small>{{ milestone.source_code }}</small>
+      {% endif %}
+    </div>
+  {% endfor %}
+  {% for level in missing_historical_levels %}
+    <div class="profile-milestone-row profile-milestone-pending">
+      <span>{{ level|accreditation_level_label }}</span>
+      <strong>Čaká na dáta 2025/2026</strong>
+    </div>
+  {% endfor %}
+  {% if not historical_milestones and not missing_historical_levels %}
+    <span class="muted">Zatiaľ bez historických dát.</span>
+  {% endif %}
+</div>

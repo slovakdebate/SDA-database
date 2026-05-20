@@ -1198,6 +1198,44 @@ details summary {
   margin: 0;
 }
 
+.profile-milestone-list {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.profile-milestone-row {
+  display: grid;
+  grid-template-columns: minmax(90px, 0.45fr) minmax(110px, 0.55fr);
+  gap: var(--space-1) var(--space-3);
+  align-items: baseline;
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.profile-milestone-row:last-child {
+  border-bottom: 0;
+}
+
+.profile-milestone-row span {
+  color: var(--muted);
+  font-weight: var(--weight-bold);
+}
+
+.profile-milestone-row strong {
+  font-weight: var(--weight-semibold);
+}
+
+.profile-milestone-row small {
+  grid-column: 2;
+  color: var(--muted);
+  font-size: var(--font-xs);
+  line-height: 1.35;
+}
+
+.profile-milestone-pending strong {
+  color: var(--text);
+}
+
 .mobile-profile-dashboard,
 .mobile-section-switcher,
 .mobile-section-action,
@@ -2111,6 +2149,16 @@ pre {
 
   .details {
     gap: var(--space-2);
+  }
+
+  .details .profile-milestone-row {
+    grid-template-columns: minmax(84px, 0.42fr) minmax(0, 0.58fr);
+    gap: 2px var(--space-2);
+    padding: var(--space-1) 0;
+  }
+
+  .details .profile-milestone-row small {
+    grid-column: 1 / -1;
   }
 
   .details dt {

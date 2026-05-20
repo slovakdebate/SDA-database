@@ -580,6 +580,14 @@ class DataViewAccessTests(TestCase):
         self.assertContains(response, "Čaká na dáta 2025/2026")
         self.assertContains(response, "2. Stupeň")
 
+        response = self.client.get(reverse("judge_detail", args=[judge.public_id]))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Získanie akreditácie")
+        self.assertContains(response, "SZ252 · 3. západ")
+        self.assertContains(response, "Čaká na dáta 2025/2026")
+        self.assertContains(response, "2. Stupeň")
+
     def test_enabled_2fa_requires_code_after_login(self):
         user = get_user_model().objects.create_user("twofactor", password="secret")
         secret = generate_totp_secret()

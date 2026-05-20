@@ -143,6 +143,8 @@
       <summary>Detaily profilu</summary>
       <dl class="details">
         <dt>Ďalšie emaily</dt><dd>{{ judge.additional_emails|compact_json|default:"–" }}</dd>
+        <dt>Akreditácia</dt><dd>{{ judge.get_accreditation_level_display }} · {{ judge.accreditation_status|accreditation_status_label }}</dd>
+        <dt>Získanie akreditácie</dt><dd>{% include "registry/profile_accreditation_milestones.html" %}</dd>
         <dt>Stav profilu</dt><dd>{% if judge.active %}Aktívne{% else %}Neaktívne{% endif %}</dd>
         {% if judge.external_id %}<dt>Externé ID</dt><dd class="mono">{{ judge.external_id }}</dd>{% endif %}
         <dt>Interné ID</dt><dd class="mono">{{ judge.public_id }}</dd>
@@ -159,6 +161,7 @@
       <dt>Primárny email</dt><dd>{{ judge.primary_email|default:"–" }}</dd>
       <dt>Ďalšie emaily</dt><dd>{{ judge.additional_emails|compact_json|default:"–" }}</dd>
       <dt>Akreditácia</dt><dd>{{ judge.get_accreditation_level_display }} · {{ judge.accreditation_status|accreditation_status_label }}</dd>
+      <dt>Získanie akreditácie</dt><dd>{% include "registry/profile_accreditation_milestones.html" %}</dd>
       {% if judge.accreditation_level < 3 %}
         <dt>Aktuálny cyklus</dt><dd>{{ cycle.start_level|accreditation_level_label }} → {{ cycle.target_level|accreditation_level_label }}</dd>
       {% endif %}
