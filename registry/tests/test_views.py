@@ -1643,6 +1643,60 @@ class DataViewAccessTests(TestCase):
         response = self.client.get(reverse("judge_list"), {"sort": "assessments"})
         self.assertEqual(response.context["page_obj"][0].name, "Beata")
 
+    def test_judge_list_activity_counts_are_not_multiplied_by_feedback_rows(self):
+        get_user_model().objects.create_user("profile-activity", password="secret")
+        self.client.login(username="profile-activity", password="secret")
+        judge = JudgeProfile.objects.create(name="Activity Join Judge")
+        tournament = Tournament.objects.get()
+        expires_at = timezone.now() + timedelta(days=30)
+        for index in range(3):
+            Feedback.objects.create(
+                source_system="manual",
+                source_feedback_id=f"activity-join-{index}",
+                idempotency_key=f"manual:activity-join:{index}",
+                judge_profile=judge,
+                tournament=tournament,
+                source_type=Feedback.SOURCE_ADJUDICATOR,
+                assessment_expires_at=expires_at,
+                raw_payload_hash=f"activity-join-hash-{index}",
+            )
+        activity_tournament = create_activity_tournament(
+            21,
+            name="Activity Join Open",
+            short_name="SZ262 · 3. západ",
+            season="2025/2026",
+        )
+        fsdl_tournament = create_activity_tournament(
+            22,
+            name="Activity Join Final",
+            short_name="FSDL26 · finále",
+            season="2025/2026",
+            is_fsdl=True,
+        )
+        JudgeActivityStat.objects.create(
+            activity_tournament=activity_tournament,
+            judge_profile=judge,
+            unknown_count=5,
+            trainee_count=1,
+            total_count=5,
+        )
+        JudgeActivityStat.objects.create(
+            activity_tournament=fsdl_tournament,
+            judge_profile=judge,
+            fsdl_count=2,
+            total_count=0,
+        )
+
+        response = self.client.get(reverse("judge_list"), {"q": "Activity Join Judge"})
+
+        self.assertEqual(response.status_code, 200)
+        result = response.context["page_obj"][0]
+        self.assertEqual(result.activity_accredited_count, 5)
+        self.assertEqual(result.activity_fsdl_count, 2)
+        self.assertEqual(result.activity_trainee_count, 1)
+        self.assertEqual(result.activity_total_count, 8)
+        self.assertContains(response, "S akreditáciou 5 · FSDL 2 · Shadow 1")
+
     def test_judge_landing_page_does_not_render_feedback_records(self):
         user = get_user_model().objects.create_user("landing-viewer", password="secret")
         permissions = Permission.objects.filter(

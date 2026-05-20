@@ -18,8 +18,10 @@ from django.db.models import (
     F,
     IntegerField,
     Max,
+    OuterRef,
     Q,
     Sum,
+    Subquery,
     Value,
     When,
 )
@@ -271,6 +273,21 @@ def aggregate_activity_stats(queryset):
         "trainee_count": totals["separate_trainee_count"],
         "total_count": totals["overall_total_count"],
     }
+
+
+def activity_stat_sum_subquery(expression):
+    queryset = (
+        JudgeActivityStat.objects.filter(judge_profile=OuterRef("pk"))
+        .order_by()
+        .values("judge_profile")
+        .annotate(total=Sum(expression))
+        .values("total")
+    )
+    return Coalesce(
+        Subquery(queryset, output_field=IntegerField()),
+        Value(0),
+        output_field=IntegerField(),
+    )
 
 
 def normalize_activity_row(row):
@@ -1211,14 +1228,10 @@ def judge_list(request):
             ),
             distinct=True,
         ),
-        activity_total_count=Coalesce(
-            Sum(overall_activity_count_expr("activity_stats__")), 0
-        ),
-        activity_accredited_count=Coalesce(
-            Sum(accredited_activity_count_expr("activity_stats__")), 0
-        ),
-        activity_fsdl_count=Coalesce(Sum(fsdl_activity_count_expr("activity_stats__")), 0),
-        activity_trainee_count=Coalesce(Sum("activity_stats__trainee_count"), 0),
+        activity_total_count=activity_stat_sum_subquery(overall_activity_count_expr()),
+        activity_accredited_count=activity_stat_sum_subquery(accredited_activity_count_expr()),
+        activity_fsdl_count=activity_stat_sum_subquery(fsdl_activity_count_expr()),
+        activity_trainee_count=activity_stat_sum_subquery("trainee_count"),
     ).order_by("name", "primary_email")
     query = request.GET.get("q", "").strip()
     active = request.GET.get("active", "active")
