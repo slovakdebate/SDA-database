@@ -1211,10 +1211,6 @@ details summary {
   gap: var(--space-2);
 }
 
-.profile-milestones-panel {
-  grid-column: 1 / -1;
-}
-
 .profile-milestone-row {
   display: grid;
   grid-template-columns: minmax(90px, 0.45fr) minmax(110px, 0.55fr);
