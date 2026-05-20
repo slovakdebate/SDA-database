@@ -315,6 +315,52 @@ END:VCALENDAR
         self.assertEqual(anna_milestone.shadow_debates_since_previous_level, 2)
         self.assertEqual(anna_milestone.cumulative_debates, 2)
 
+    def test_milestones_prefer_calendar_dates_over_sheet_order(self):
+        workbook = Workbook()
+        sheet = add_officials_sheet(workbook)
+        sheet["C20"] = 1
+        sheet["D20"] = 1
+        sheet["E20"] = 0
+        sheet["F20"] = 0
+        sheet["G20"] = None
+        sheet["H20"] = None
+        path = save_workbook(workbook)
+        calendar_path = save_text(
+            """BEGIN:VCALENDAR
+VERSION:2.0
+BEGIN:VEVENT
+DTSTART;VALUE=DATE:20250321
+DTEND;VALUE=DATE:20250323
+SUMMARY:Celoslovenský debatný turnaj (SC241)
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;VALUE=DATE:20241004
+DTEND;VALUE=DATE:20241006
+SUMMARY:3. západoslovenský regionálny turnaj (SZ252)
+END:VEVENT
+END:VCALENDAR
+"""
+        )
+
+        call_command(
+            "import_referee_officials_xlsx",
+            str(path),
+            "--calendar-ics",
+            str(calendar_path),
+            "--commit",
+            stdout=StringIO(),
+        )
+
+        anna = JudgeProfile.objects.get(name="Anna Officials")
+        anna_milestone = JudgeAccreditationMilestone.objects.get(
+            judge_profile=anna,
+            level=1,
+        )
+        self.assertEqual(anna_milestone.achieved_on.isoformat(), "2025-03-20")
+        self.assertEqual(anna_milestone.debates_since_previous_level, 2)
+        self.assertEqual(anna_milestone.shadow_debates_since_previous_level, 2)
+        self.assertEqual(anna_milestone.cumulative_debates, 2)
+
     def test_command_imports_rounds_stats_milestones_and_preserves_newer_season(self):
         workbook = Workbook()
         add_officials_sheet(workbook)

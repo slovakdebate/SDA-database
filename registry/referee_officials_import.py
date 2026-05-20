@@ -455,6 +455,52 @@ def _matches_order(normalized_summary, order):
     )
 
 
+def _tournament_chronology_dates(tournaments):
+    tournaments_by_season = defaultdict(list)
+    for order, tournament in enumerate(tournaments):
+        tournaments_by_season[tournament.season].append((order, tournament))
+
+    chronology_dates = {}
+    for season, season_tournaments in tournaments_by_season.items():
+        index = 0
+        while index < len(season_tournaments):
+            _order, tournament = season_tournaments[index]
+            key = (tournament.season, tournament.code)
+            if tournament.starts_on:
+                chronology_dates[key] = tournament.starts_on
+                index += 1
+                continue
+
+            run_start = index
+            while index < len(season_tournaments) and season_tournaments[index][1].starts_on is None:
+                index += 1
+            missing_run = season_tournaments[run_start:index]
+            previous_date = None
+            if run_start > 0:
+                previous_tournament = season_tournaments[run_start - 1][1]
+                previous_date = chronology_dates.get(
+                    (previous_tournament.season, previous_tournament.code)
+                )
+            next_date = None
+            if index < len(season_tournaments):
+                next_date = season_tournaments[index][1].starts_on
+
+            if next_date:
+                first_date = next_date - timedelta(days=len(missing_run))
+                if previous_date and first_date <= previous_date:
+                    first_date = previous_date + timedelta(days=1)
+            elif previous_date:
+                first_date = previous_date + timedelta(days=1)
+            else:
+                first_date = _season_fallback_date(season)
+
+            for offset, (_missing_order, missing_tournament) in enumerate(missing_run):
+                chronology_dates[(missing_tournament.season, missing_tournament.code)] = (
+                    first_date + timedelta(days=offset)
+                )
+    return chronology_dates
+
+
 def _match_calendar_event(tournament, events):
     by_code = [event for event in events if tournament["code"] in event.codes]
     filtered_code = [
@@ -688,8 +734,10 @@ def _resolve_profile_plan(tournaments):
 
 def _derive_milestones(tournaments, profiles_by_name):
     rounds_by_profile = defaultdict(list)
+    chronology_dates = _tournament_chronology_dates(tournaments)
     tournament_order = {
-        tournament.code: index for index, tournament in enumerate(tournaments)
+        (tournament.season, tournament.code): index
+        for index, tournament in enumerate(tournaments)
     }
     for tournament in tournaments:
         for row in tournament.rounds:
@@ -709,15 +757,21 @@ def _derive_milestones(tournaments, profiles_by_name):
             rows,
             key=lambda item: (
                 item[0].season,
-                tournament_order.get(item[0].code, 99999),
-                item[0].starts_on or _season_fallback_date(item[0].season),
+                chronology_dates.get(
+                    (item[0].season, item[0].code),
+                    item[0].starts_on or _season_fallback_date(item[0].season),
+                ),
+                tournament_order.get((item[0].season, item[0].code), 99999),
                 item[1].round_number,
                 item[1].row_number,
             ),
         )
         for tournament, row in rows:
             if row.observed_level > max_level:
-                starts_on = tournament.starts_on or _season_fallback_date(tournament.season)
+                starts_on = tournament.starts_on or chronology_dates.get(
+                    (tournament.season, tournament.code),
+                    _season_fallback_date(tournament.season),
+                )
                 achieved_on = starts_on
                 if previous_tournament_code != tournament.code:
                     achieved_on = starts_on - timedelta(days=1)
