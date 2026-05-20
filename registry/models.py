@@ -711,6 +711,7 @@ class JudgeActivityRoundRecord(TimeStampedModel):
 
 class JudgeAccreditationMilestone(TimeStampedModel):
     SOURCE_REFEREE_OFFICIALS = "referee-officials-xlsx"
+    SOURCE_LIVE = "live-accreditation"
 
     judge_profile = models.ForeignKey(
         JudgeProfile,
@@ -731,6 +732,7 @@ class JudgeAccreditationMilestone(TimeStampedModel):
     source_system = models.CharField(max_length=80, default=SOURCE_REFEREE_OFFICIALS)
     source_code = models.CharField(max_length=80, blank=True)
     debates_since_previous_level = models.PositiveIntegerField(default=0)
+    debates_since_previous_level_pending = models.BooleanField(default=False)
     shadow_debates_since_previous_level = models.PositiveIntegerField(default=0)
     cumulative_debates = models.PositiveIntegerField(default=0)
     note = models.TextField(blank=True)

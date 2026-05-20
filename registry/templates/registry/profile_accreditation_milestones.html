@@ -11,7 +11,11 @@
         <small>{{ milestone.source_code }}</small>
       {% endif %}
       <small>
-        Trvalo {{ milestone.debates_since_previous_level }} debát.
+        {% if milestone.debates_since_previous_level_pending %}
+          Trvalo: Čaká na dáta 2025/2026.
+        {% else %}
+          Trvalo {{ milestone.debates_since_previous_level }} debát.
+        {% endif %}
         Celkovo pred míľnikom {{ milestone.cumulative_debates }}.
       </small>
     </div>

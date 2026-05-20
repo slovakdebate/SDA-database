@@ -1,3 +1,4 @@
+from django import forms
 from django.contrib import admin
 
 from .models import (
@@ -21,6 +22,7 @@ from .models import (
     Tournament,
     UserTwoFactorConfig,
 )
+from .services import increase_accreditation
 
 
 class FeedbackAnswerInline(admin.TabularInline):
@@ -30,8 +32,28 @@ class FeedbackAnswerInline(admin.TabularInline):
     can_delete = False
 
 
+class JudgeProfileAdminForm(forms.ModelForm):
+    class Meta:
+        model = JudgeProfile
+        fields = "__all__"
+
+    def clean_accreditation_level(self):
+        level = self.cleaned_data["accreditation_level"]
+        if self.instance.pk:
+            current_level = JudgeProfile.objects.only("accreditation_level").get(
+                pk=self.instance.pk
+            ).accreditation_level
+            if level != current_level and level != current_level + 1:
+                raise forms.ValidationError(
+                    "V administrácii je podporené iba zvýšenie o 1 stupeň. "
+                    "Zníženie alebo väčší skok sprav cez aplikačný workflow."
+                )
+        return level
+
+
 @admin.register(JudgeProfile)
 class JudgeProfileAdmin(admin.ModelAdmin):
+    form = JudgeProfileAdminForm
     list_display = [
         "name",
         "primary_email",
@@ -51,6 +73,21 @@ class JudgeProfileAdmin(admin.ModelAdmin):
         "created_at",
         "updated_at",
     ]
+
+    def save_model(self, request, obj, form, change):
+        if change and "accreditation_level" in form.changed_data:
+            previous_level = JudgeProfile.objects.only("accreditation_level").get(
+                pk=obj.pk
+            ).accreditation_level
+            obj.accreditation_level = previous_level
+            super().save_model(request, obj, form, change)
+            increase_accreditation(
+                obj,
+                user=request.user,
+                note="Zvýšenie cez Django administráciu.",
+            )
+            return
+        super().save_model(request, obj, form, change)
 
 
 @admin.register(JudgeProfileMergeAlias)

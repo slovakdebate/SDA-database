@@ -12,18 +12,11 @@ from django.contrib.auth.decorators import login_not_required, permission_requir
 from django.core.paginator import Paginator
 from django.db import DataError, IntegrityError, transaction
 from django.db.models import (
-    Case,
     Count,
-    ExpressionWrapper,
     F,
-    IntegerField,
     Max,
-    OuterRef,
     Q,
     Sum,
-    Subquery,
-    Value,
-    When,
 )
 from django.db.models.functions import Coalesce
 from django.http import Http404, JsonResponse
@@ -35,6 +28,14 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 
+from .activity_counts import (
+    accredited_activity_count_expr,
+    activity_stat_sum_subquery,
+    aggregate_activity_stats,
+    fsdl_activity_count_expr,
+    normalize_activity_row,
+    overall_activity_count_expr,
+)
 from .forms import (
     AccountPasswordChangeForm,
     AccountProfileForm,
@@ -231,71 +232,6 @@ def activity_tournament_display(tournament):
     if short_name and name and short_name != name and name not in short_name:
         return f"{short_name} · {name}"
     return short_name or name
-
-
-def accredited_activity_count_expr(prefix=""):
-    return Case(
-        When(**{f"{prefix}activity_tournament__is_fsdl": True}, then=Value(0)),
-        default=F(f"{prefix}total_count") + F(f"{prefix}fsdl_count"),
-        output_field=IntegerField(),
-    )
-
-
-def fsdl_activity_count_expr(prefix=""):
-    return Case(
-        When(
-            Q(**{f"{prefix}activity_tournament__is_fsdl": True}),
-            then=F(f"{prefix}total_count") + F(f"{prefix}fsdl_count"),
-        ),
-        default=Value(0),
-        output_field=IntegerField(),
-    )
-
-
-def overall_activity_count_expr(prefix=""):
-    return ExpressionWrapper(
-        accredited_activity_count_expr(prefix)
-        + fsdl_activity_count_expr(prefix)
-        + F(f"{prefix}trainee_count"),
-        output_field=IntegerField(),
-    )
-
-
-def aggregate_activity_stats(queryset):
-    totals = queryset.aggregate(
-        accredited_count=Coalesce(Sum(accredited_activity_count_expr()), 0),
-        separate_fsdl_count=Coalesce(Sum(fsdl_activity_count_expr()), 0),
-        separate_trainee_count=Coalesce(Sum("trainee_count"), 0),
-        overall_total_count=Coalesce(Sum(overall_activity_count_expr()), 0),
-    )
-    return {
-        "accredited_count": totals["accredited_count"],
-        "fsdl_count": totals["separate_fsdl_count"],
-        "trainee_count": totals["separate_trainee_count"],
-        "total_count": totals["overall_total_count"],
-    }
-
-
-def activity_stat_sum_subquery(expression):
-    queryset = (
-        JudgeActivityStat.objects.filter(judge_profile=OuterRef("pk"))
-        .order_by()
-        .values("judge_profile")
-        .annotate(total=Sum(expression))
-        .values("total")
-    )
-    return Coalesce(
-        Subquery(queryset, output_field=IntegerField()),
-        Value(0),
-        output_field=IntegerField(),
-    )
-
-
-def normalize_activity_row(row):
-    row["fsdl_count"] = row.pop("separate_fsdl_count")
-    row["trainee_count"] = row.pop("separate_trainee_count")
-    row["total_count"] = row.pop("overall_total_count")
-    return row
 
 
 def filtered_activity_stats(request, queryset):
@@ -1080,6 +1016,8 @@ def milestone_progress_summary(milestones):
     values_by_level = {1: [], 2: [], 3: []}
     cumulative_by_level = {1: [], 2: [], 3: []}
     for milestone in milestones:
+        if milestone.debates_since_previous_level_pending:
+            continue
         values_by_level[milestone.level].append(milestone.debates_since_previous_level)
         cumulative_by_level[milestone.level].append(milestone.cumulative_debates)
     rows = []

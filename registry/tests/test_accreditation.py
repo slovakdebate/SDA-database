@@ -12,6 +12,7 @@ from registry.models import (
     AssessorAuthorization,
     Complaint,
     Feedback,
+    JudgeAccreditationMilestone,
     JudgeActivityStat,
     JudgeActivityTournament,
     JudgeProfile,
@@ -29,6 +30,22 @@ from registry.tests.test_api import sample_payload
 
 @override_settings(TABBYCAT_FEEDBACK_API_TOKEN="secret-token")
 class AccreditationWorkflowTests(TestCase):
+    def activity_tournament(self, identifier, days_ago=10, is_fsdl=False):
+        return JudgeActivityTournament.objects.create(
+            source_system="test",
+            source_season_id=f"season-{identifier}",
+            source_break_tournament_id=f"break-{identifier}",
+            source_tournament_id=1000 + int(identifier),
+            season_slug=f"season-{identifier}",
+            season_name="Test season",
+            tournament_slug=f"activity-{identifier}",
+            tournament_name=f"Activity {identifier}",
+            tournament_short_name=f"T{identifier}",
+            season="2025/2026",
+            is_fsdl=is_fsdl,
+            frozen_at=timezone.now() - timedelta(days=days_ago),
+        )
+
     def post_payload(self, payload):
         return self.client.post(
             reverse("tabbycat_feedback_api"),
@@ -109,6 +126,13 @@ class AccreditationWorkflowTests(TestCase):
             judge.feedbacks.filter(assessment_cycle__ended_at__isnull=False).count(), 1
         )
         self.assertEqual(accreditation_summary(judge)["positive_count"], 0)
+        milestone = judge.historical_accreditation_milestones.get(level=1)
+        self.assertEqual(
+            milestone.source_system,
+            JudgeAccreditationMilestone.SOURCE_LIVE,
+        )
+        self.assertEqual(milestone.achieved_on, timezone.localdate())
+        self.assertFalse(milestone.debates_since_previous_level_pending)
 
     def test_level_decrease_closes_cycle_and_opens_new_cycle(self):
         judge = JudgeProfile.objects.create(
@@ -128,6 +152,144 @@ class AccreditationWorkflowTests(TestCase):
         self.assertEqual(event.action, AccreditationEvent.ACTION_LEVEL_DECREASED)
         self.assertEqual(event.from_level, 2)
         self.assertEqual(event.to_level, 1)
+        self.assertFalse(
+            judge.historical_accreditation_milestones.filter(
+                source_system=JudgeAccreditationMilestone.SOURCE_LIVE
+            ).exists()
+        )
+
+    def test_level_increase_records_live_milestone_debate_counts(self):
+        judge = JudgeProfile.objects.create(name="Live Count", accreditation_level=1)
+        previous_date = timezone.localdate() - timedelta(days=30)
+        JudgeAccreditationMilestone.objects.create(
+            judge_profile=judge,
+            level=1,
+            achieved_on=previous_date,
+            debates_since_previous_level=2,
+            cumulative_debates=2,
+        )
+        before_previous = self.activity_tournament(910, days_ago=40)
+        between = self.activity_tournament(911, days_ago=10)
+        fsdl = self.activity_tournament(912, days_ago=8, is_fsdl=True)
+        JudgeActivityStat.objects.create(
+            activity_tournament=before_previous,
+            judge_profile=judge,
+            unknown_count=10,
+            total_count=10,
+        )
+        JudgeActivityStat.objects.create(
+            activity_tournament=between,
+            judge_profile=judge,
+            unknown_count=5,
+            trainee_count=1,
+            total_count=5,
+        )
+        JudgeActivityStat.objects.create(
+            activity_tournament=fsdl,
+            judge_profile=judge,
+            unknown_count=2,
+            total_count=2,
+        )
+
+        increase_accreditation(judge, note="Live promotion")
+
+        milestone = judge.historical_accreditation_milestones.get(level=2)
+        self.assertEqual(milestone.achieved_on, timezone.localdate())
+        self.assertEqual(milestone.debates_since_previous_level, 8)
+        self.assertEqual(milestone.shadow_debates_since_previous_level, 1)
+        self.assertEqual(milestone.cumulative_debates, 18)
+        self.assertFalse(milestone.debates_since_previous_level_pending)
+
+    def test_level_increase_marks_debate_count_pending_without_previous_milestone(self):
+        judge = JudgeProfile.objects.create(name="Missing Previous", accreditation_level=2)
+        tournament = self.activity_tournament(920, days_ago=5)
+        JudgeActivityStat.objects.create(
+            activity_tournament=tournament,
+            judge_profile=judge,
+            unknown_count=4,
+            total_count=4,
+        )
+
+        increase_accreditation(judge, note="Live promotion")
+
+        milestone = judge.historical_accreditation_milestones.get(level=3)
+        self.assertEqual(milestone.achieved_on, timezone.localdate())
+        self.assertTrue(milestone.debates_since_previous_level_pending)
+        self.assertEqual(milestone.debates_since_previous_level, 0)
+        self.assertEqual(milestone.cumulative_debates, 4)
+
+    def test_level_increase_does_not_duplicate_existing_milestone(self):
+        judge = JudgeProfile.objects.create(name="Existing Milestone", accreditation_level=0)
+        JudgeAccreditationMilestone.objects.create(
+            judge_profile=judge,
+            level=1,
+            achieved_on=timezone.localdate() - timedelta(days=20),
+            debates_since_previous_level=3,
+            cumulative_debates=3,
+        )
+
+        increase_accreditation(judge, note="Live promotion")
+
+        self.assertEqual(judge.historical_accreditation_milestones.filter(level=1).count(), 1)
+
+    def test_admin_level_increase_uses_live_accreditation_flow(self):
+        admin = get_user_model().objects.create_superuser(
+            "admin-level", "admin@example.com", "secret"
+        )
+        self.client.force_login(admin)
+        judge = JudgeProfile.objects.create(name="Admin Increase", accreditation_level=0)
+
+        response = self.client.post(
+            reverse("admin:registry_judgeprofile_change", args=[judge.pk]),
+            {
+                "name": judge.name,
+                "primary_email": "",
+                "additional_emails": "[]",
+                "external_id": "",
+                "active": "on",
+                "accreditation_level": "1",
+                "accreditation_status": JudgeProfile.ACCREDITATION_ACTIVE,
+                "notes": "",
+                "_save": "Save",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        judge.refresh_from_db()
+        self.assertEqual(judge.accreditation_level, 1)
+        self.assertTrue(
+            judge.historical_accreditation_milestones.filter(
+                level=1,
+                source_system=JudgeAccreditationMilestone.SOURCE_LIVE,
+            ).exists()
+        )
+
+    def test_admin_rejects_multi_level_accreditation_jump(self):
+        admin = get_user_model().objects.create_superuser(
+            "admin-jump", "jump@example.com", "secret"
+        )
+        self.client.force_login(admin)
+        judge = JudgeProfile.objects.create(name="Admin Jump", accreditation_level=0)
+
+        response = self.client.post(
+            reverse("admin:registry_judgeprofile_change", args=[judge.pk]),
+            {
+                "name": judge.name,
+                "primary_email": "",
+                "additional_emails": "[]",
+                "external_id": "",
+                "active": "on",
+                "accreditation_level": "2",
+                "accreditation_status": JudgeProfile.ACCREDITATION_ACTIVE,
+                "notes": "",
+                "_save": "Save",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "podporené iba zvýšenie o 1 stupeň")
+        judge.refresh_from_db()
+        self.assertEqual(judge.accreditation_level, 0)
 
     def test_merge_judge_profiles_moves_feedback_and_current_cycle(self):
         source = JudgeProfile.objects.create(name="Duplicate Judge")

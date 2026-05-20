@@ -13,6 +13,7 @@ from django.db.models.functions import Coalesce
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
+from .activity_counts import activity_totals_for_judge_period
 from .models import (
     AccreditationCycle,
     AccreditationEvent,
@@ -1893,6 +1894,51 @@ def merge_judge_profiles(source, target, user=None):
     return result
 
 
+def record_live_accreditation_milestone(judge, level, note=""):
+    if JudgeAccreditationMilestone.objects.filter(
+        judge_profile=judge,
+        level=level,
+    ).exists():
+        return None
+
+    achieved_on = timezone.localdate()
+    previous_milestone = None
+    pending = False
+    if level > 1:
+        previous_milestone = (
+            JudgeAccreditationMilestone.objects.filter(
+                judge_profile=judge,
+                level=level - 1,
+            )
+            .order_by("achieved_on", "created_at")
+            .first()
+        )
+        pending = previous_milestone is None
+
+    cumulative_totals = activity_totals_for_judge_period(judge, achieved_on)
+    period_totals = (
+        {"total_count": 0, "trainee_count": 0}
+        if pending
+        else activity_totals_for_judge_period(
+            judge,
+            achieved_on,
+            start_date=previous_milestone.achieved_on if previous_milestone else None,
+        )
+    )
+    return JudgeAccreditationMilestone.objects.create(
+        judge_profile=judge,
+        level=level,
+        achieved_on=achieved_on,
+        source_system=JudgeAccreditationMilestone.SOURCE_LIVE,
+        source_code=JudgeAccreditationMilestone.SOURCE_LIVE,
+        debates_since_previous_level=period_totals["total_count"],
+        debates_since_previous_level_pending=pending,
+        shadow_debates_since_previous_level=period_totals["trainee_count"],
+        cumulative_debates=cumulative_totals["total_count"],
+        note=note,
+    )
+
+
 @transaction.atomic
 def increase_accreditation(judge, user=None, note=""):
     judge = JudgeProfile.objects.select_for_update().get(pk=judge.pk)
@@ -1927,6 +1973,7 @@ def increase_accreditation(judge, user=None, note=""):
         note=note,
         created_by=user,
     )
+    record_live_accreditation_milestone(judge, new_level, note=note)
     return new_cycle
 
 

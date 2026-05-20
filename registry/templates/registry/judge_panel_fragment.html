@@ -119,7 +119,13 @@
           <tr>
             <td data-label="Stupeň">{{ milestone.level|accreditation_level_label }}</td>
             <td data-label="Dátum">{{ milestone.achieved_on|date:"Y-m-d" }}</td>
-            <td data-label="Trvalo debát">{{ milestone.debates_since_previous_level }}</td>
+            <td data-label="Trvalo debát">
+              {% if milestone.debates_since_previous_level_pending %}
+                Čaká na dáta 2025/2026
+              {% else %}
+                {{ milestone.debates_since_previous_level }}
+              {% endif %}
+            </td>
             <td data-label="Shadow">{{ milestone.shadow_debates_since_previous_level }}</td>
             <td data-label="Debaty celkom">{{ milestone.cumulative_debates }}</td>
             <td data-label="Turnaj">

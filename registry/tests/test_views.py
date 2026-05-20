@@ -671,6 +671,16 @@ class DataViewAccessTests(TestCase):
             debates_since_previous_level=5,
             cumulative_debates=7,
         )
+        JudgeAccreditationMilestone.objects.create(
+            judge_profile=judge,
+            level=3,
+            achieved_on=timezone.now().date(),
+            source_system=JudgeAccreditationMilestone.SOURCE_LIVE,
+            source_code=JudgeAccreditationMilestone.SOURCE_LIVE,
+            debates_since_previous_level=0,
+            debates_since_previous_level_pending=True,
+            cumulative_debates=7,
+        )
 
         response = self.client.get(
             reverse("judge_detail_section", args=[judge.public_id, "statistics"])
@@ -682,6 +692,7 @@ class DataViewAccessTests(TestCase):
         self.assertContains(response, "Čaká na dáta 2025/2026")
         self.assertContains(response, "2. Stupeň")
         self.assertContains(response, "3. Stupeň")
+        self.assertContains(response, timezone.now().date().isoformat())
 
         response = self.client.get(reverse("judge_detail", args=[judge.public_id]))
 
@@ -924,6 +935,12 @@ class DataViewAccessTests(TestCase):
         beata.refresh_from_db()
         self.assertEqual(anna.accreditation_level, 1)
         self.assertEqual(beata.accreditation_level, 2)
+        self.assertEqual(
+            JudgeAccreditationMilestone.objects.filter(
+                source_system=JudgeAccreditationMilestone.SOURCE_LIVE,
+            ).count(),
+            2,
+        )
         self.assertEqual(
             AccreditationEvent.objects.filter(
                 action=AccreditationEvent.ACTION_LEVEL_INCREASED,
@@ -2350,6 +2367,12 @@ class DataViewAccessTests(TestCase):
         self.feedback.judge_profile.refresh_from_db()
         self.assertEqual(increase_case.status, AccreditationReviewCase.STATUS_INCREASE_APPROVED)
         self.assertEqual(self.feedback.judge_profile.accreditation_level, 1)
+        self.assertTrue(
+            self.feedback.judge_profile.historical_accreditation_milestones.filter(
+                level=1,
+                source_system=JudgeAccreditationMilestone.SOURCE_LIVE,
+            ).exists()
+        )
 
         suspend_case = AccreditationReviewCase.objects.create(
             judge_profile=self.feedback.judge_profile,
@@ -2438,6 +2461,12 @@ class DataViewAccessTests(TestCase):
         self.assertEqual(judge.accreditation_level, 1)
         self.assertEqual(pending.status, AccreditationProposal.STATUS_APPROVED)
         self.assertTrue(rejection.hidden_after_approval)
+        self.assertTrue(
+            judge.historical_accreditation_milestones.filter(
+                level=1,
+                source_system=JudgeAccreditationMilestone.SOURCE_LIVE,
+            ).exists()
+        )
 
     def test_import_log_exists_for_successful_import(self):
         self.assertEqual(ImportEvent.objects.count(), 1)
