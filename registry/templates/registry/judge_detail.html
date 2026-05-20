@@ -32,6 +32,7 @@
             <a href="{% url 'judge_merge' judge.public_id %}">Spojiť profil</a>
           {% endif %}
           <a href="{% url 'judge_detail_section' judge.public_id 'actions' %}" data-section-url="{% url 'judge_detail_section' judge.public_id 'actions' %}" data-section="actions">Akcie akreditácie</a>
+          <a href="{% url 'judge_detail_section' judge.public_id 'statistics' %}" data-section-url="{% url 'judge_detail_section' judge.public_id 'statistics' %}" data-section="statistics">Štatistiky</a>
           <a href="{% url 'judge_detail_section' judge.public_id 'complaints' %}" data-section-url="{% url 'judge_detail_section' judge.public_id 'complaints' %}" data-section="complaints">Sťažnosti</a>
           <a href="{% url 'judge_detail_section' judge.public_id 'history' %}" data-section-url="{% url 'judge_detail_section' judge.public_id 'history' %}" data-section="history">História akreditácie</a>
           {% if perms.registry.manage_accreditation %}
@@ -244,6 +245,10 @@
           <span>História</span>
           <strong>{{ events|length }}</strong>
         </a>
+        <a class="mobile-section-link" href="{% url 'judge_detail_section' judge.public_id 'statistics' %}" data-section-url="{% url 'judge_detail_section' judge.public_id 'statistics' %}" data-section="statistics">
+          <span>Štatistiky</span>
+          <strong>{{ historical_milestones|length }}</strong>
+        </a>
         <a class="mobile-section-link" href="{% url 'judge_detail_section' judge.public_id 'actions' %}" data-section-url="{% url 'judge_detail_section' judge.public_id 'actions' %}" data-section="actions">
           <span>Akcie akreditácie</span>
         </a>
@@ -321,6 +326,10 @@
             <a class="category-link" href="{% url 'judge_detail_section' judge.public_id 'history' %}" data-section-url="{% url 'judge_detail_section' judge.public_id 'history' %}" data-section="history">
               <span>História</span>
               <strong>{{ events|length }}</strong>
+            </a>
+            <a class="category-link" href="{% url 'judge_detail_section' judge.public_id 'statistics' %}" data-section-url="{% url 'judge_detail_section' judge.public_id 'statistics' %}" data-section="statistics">
+              <span>Štatistiky</span>
+              <strong>{{ historical_milestones|length }}</strong>
             </a>
           </div>
         </div>

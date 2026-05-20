@@ -23,7 +23,9 @@ from .models import (
     Feedback,
     FeedbackAnswer,
     ImportEvent,
+    JudgeAccreditationMilestone,
     JudgeActivityImportEvent,
+    JudgeActivityRoundRecord,
     JudgeActivityStat,
     JudgeActivityTournament,
     JudgeProfile,
@@ -181,6 +183,7 @@ SECTION_PAYLOAD_FIELDS = {
         "panellist_count",
         "unknown_count",
         "trainee_count",
+        "attendance_count",
         "total_count",
     },
 }
@@ -1162,6 +1165,7 @@ def activity_stat_values(row):
     panellist_count = clean_int(row.get("panellist_count") or 0, "adjudicators.panellist_count", positive=True) or 0
     unknown_count = clean_int(row.get("unknown_count") or 0, "adjudicators.unknown_count", positive=True) or 0
     trainee_count = clean_int(row.get("trainee_count") or 0, "adjudicators.trainee_count", positive=True) or 0
+    attendance_count = clean_int(row.get("attendance_count") or 0, "adjudicators.attendance_count", positive=True) or 0
     return {
         "source_judge_profile_id": clean_string(row.get("judge_profile_id"), "adjudicators.judge_profile_id", 128),
         "local_adjudicator_id": clean_string(row.get("local_adjudicator_id"), "adjudicators.local_adjudicator_id", 128),
@@ -1171,6 +1175,7 @@ def activity_stat_values(row):
         "panellist_count": panellist_count,
         "unknown_count": unknown_count,
         "trainee_count": trainee_count,
+        "attendance_count": attendance_count,
         "total_count": chair_count + panellist_count + unknown_count,
     }
 
@@ -1534,6 +1539,7 @@ def merge_activity_stats(source, target):
             target_stat.panellist_count += stat.panellist_count
             target_stat.unknown_count += stat.unknown_count
             target_stat.trainee_count += stat.trainee_count
+            target_stat.attendance_count += stat.attendance_count
             target_stat.total_count += stat.total_count
             target_stat.save(
                 update_fields=[
@@ -1541,6 +1547,7 @@ def merge_activity_stats(source, target):
                     "panellist_count",
                     "unknown_count",
                     "trainee_count",
+                    "attendance_count",
                     "total_count",
                     "updated_at",
                 ]
@@ -1552,6 +1559,39 @@ def merge_activity_stats(source, target):
             stat.save(update_fields=["judge_profile", "updated_at"])
             moved += 1
     return moved, merged
+
+
+def merge_historical_activity_details(source, target):
+    JudgeActivityRoundRecord.objects.filter(judge_profile=source).update(judge_profile=target)
+    for milestone in list(source.historical_accreditation_milestones.all()):
+        conflict = JudgeAccreditationMilestone.objects.filter(
+            judge_profile=target,
+            level=milestone.level,
+            source_system=milestone.source_system,
+        ).first()
+        if conflict:
+            if milestone.achieved_on < conflict.achieved_on:
+                conflict.achieved_on = milestone.achieved_on
+                conflict.activity_tournament = milestone.activity_tournament
+                conflict.source_code = milestone.source_code
+                conflict.debates_since_previous_level = milestone.debates_since_previous_level
+                conflict.cumulative_debates = milestone.cumulative_debates
+                conflict.note = milestone.note
+                conflict.save(
+                    update_fields=[
+                        "achieved_on",
+                        "activity_tournament",
+                        "source_code",
+                        "debates_since_previous_level",
+                        "cumulative_debates",
+                        "note",
+                        "updated_at",
+                    ]
+                )
+            milestone.delete()
+        else:
+            milestone.judge_profile = target
+            milestone.save(update_fields=["judge_profile", "updated_at"])
 
 
 def merge_review_cases(source, target, user=None):
@@ -1714,6 +1754,7 @@ def merge_judge_profiles(source, target, user=None):
         result.moved_activity_stats,
         result.merged_activity_stat_conflicts,
     ) = merge_activity_stats(source, target)
+    merge_historical_activity_details(source, target)
 
     for cycle in source_open_cycles:
         Feedback.objects.filter(assessment_cycle=cycle, judge_profile=target).update(

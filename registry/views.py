@@ -3,6 +3,7 @@ import uuid
 from base64 import b64encode
 from datetime import timedelta
 from io import BytesIO
+from statistics import median
 
 from django.conf import settings
 from django.contrib import messages
@@ -10,7 +11,7 @@ from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.decorators import login_not_required, permission_required
 from django.core.paginator import Paginator
 from django.db import DataError, IntegrityError, transaction
-from django.db.models import Count, F, Q, Sum
+from django.db.models import Count, F, Max, Q, Sum
 from django.db.models.functions import Coalesce
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -44,7 +45,9 @@ from .models import (
     Feedback,
     FeedbackAnswer,
     ImportEvent,
+    JudgeAccreditationMilestone,
     JudgeActivityImportEvent,
+    JudgeActivityRoundRecord,
     JudgeActivityStat,
     JudgeActivityTournament,
     JudgeProfile,
@@ -203,6 +206,18 @@ def activity_tournament_options(season, queryset=None):
         .order_by("tournament_short_name", "tournament_name", "pk")
         .distinct()
     )
+
+
+def activity_tournament_display(tournament):
+    if not tournament:
+        return ""
+    short_name = tournament.tournament_short_name or tournament.tournament_name
+    name = tournament.tournament_name or short_name
+    if " · " in short_name:
+        return short_name
+    if short_name and name and short_name != name and name not in short_name:
+        return f"{short_name} · {name}"
+    return short_name or name
 
 
 def aggregate_activity_stats(queryset):
@@ -791,7 +806,7 @@ def debate_activity_list(request):
         else:
             selected_tournament_label = next(
                 (
-                    tournament.tournament_short_name or tournament.tournament_name
+                    activity_tournament_display(tournament)
                     for tournament in tournament_options
                     if str(tournament.pk) == selected_tournament
                 ),
@@ -879,6 +894,7 @@ def debate_activity_list(request):
             row["tournament_cells"] = [
                 {
                     "label": tournament.tournament_short_name or tournament.tournament_name,
+                    "title": activity_tournament_display(tournament),
                     "count": row["tournament_counts"].get(tournament.pk, 0),
                 }
                 for tournament in season_tournament_columns
@@ -940,6 +956,149 @@ def debate_activity_list(request):
         ),
     }
     return render(request, "registry/debate_activity_list.html", context)
+
+
+def milestone_progress_summary(milestones):
+    values_by_level = {1: [], 2: [], 3: []}
+    cumulative_by_level = {1: [], 2: [], 3: []}
+    for milestone in milestones:
+        values_by_level[milestone.level].append(milestone.debates_since_previous_level)
+        cumulative_by_level[milestone.level].append(milestone.cumulative_debates)
+    rows = []
+    for level in [1, 2, 3]:
+        values = values_by_level[level]
+        cumulative = cumulative_by_level[level]
+        rows.append(
+            {
+                "level": level,
+                "count": len(values),
+                "average": round(sum(values) / len(values), 1) if values else None,
+                "median": median(values) if values else None,
+                "cumulative_average": round(sum(cumulative) / len(cumulative), 1)
+                if cumulative
+                else None,
+            }
+        )
+    return rows
+
+
+def missing_historical_milestone_profiles(query=""):
+    queryset = JudgeProfile.objects.prefetch_related("historical_accreditation_milestones")
+    if query:
+        queryset = queryset.filter(
+            Q(name__icontains=query)
+            | Q(primary_email__icontains=query)
+            | Q(external_id__icontains=query)
+        )
+    rows = []
+    for judge in queryset.order_by("name", "primary_email"):
+        if judge.accreditation_level <= 0:
+            continue
+        imported_levels = {
+            milestone.level for milestone in judge.historical_accreditation_milestones.all()
+        }
+        missing_levels = [
+            level
+            for level in range(1, judge.accreditation_level + 1)
+            if level not in imported_levels
+        ]
+        if missing_levels:
+            rows.append({"judge": judge, "missing_levels": missing_levels})
+        if len(rows) >= 50:
+            break
+    return rows
+
+
+def statistics_dashboard(request):
+    seasons = list(activity_season_options())
+    selected_season = request.GET.get("season", "all").strip() or "all"
+    selected_tournament = request.GET.get("tournament", "").strip()
+    query = request.GET.get("q", "").strip()
+    if selected_season != "all" and selected_season not in seasons:
+        selected_season = "all"
+    if selected_season == "all" or not selected_tournament.isdigit():
+        selected_tournament = ""
+
+    tournament_options = []
+    selected_tournament_label = ""
+    if selected_season != "all":
+        tournament_options = list(activity_tournament_options(selected_season))
+        tournament_ids = {str(tournament.pk) for tournament in tournament_options}
+        if selected_tournament not in tournament_ids:
+            selected_tournament = ""
+        else:
+            selected_tournament_label = next(
+                (
+                    activity_tournament_display(tournament)
+                    for tournament in tournament_options
+                    if str(tournament.pk) == selected_tournament
+                ),
+                "",
+            )
+
+    stats = JudgeActivityStat.objects.select_related("judge_profile", "activity_tournament")
+    milestones = JudgeAccreditationMilestone.objects.select_related(
+        "judge_profile", "activity_tournament"
+    )
+    if selected_season != "all":
+        stats = stats.filter(activity_tournament__season=selected_season)
+        milestones = milestones.filter(activity_tournament__season=selected_season)
+        if selected_tournament:
+            stats = stats.filter(activity_tournament_id=selected_tournament)
+            milestones = milestones.filter(activity_tournament_id=selected_tournament)
+    if query:
+        search_filter = (
+            Q(judge_profile__name__icontains=query)
+            | Q(judge_profile__primary_email__icontains=query)
+            | Q(judge_profile__external_id__icontains=query)
+            | Q(activity_tournament__tournament_name__icontains=query)
+            | Q(activity_tournament__tournament_short_name__icontains=query)
+            | Q(activity_tournament__tournament_slug__icontains=query)
+            | Q(activity_tournament__season__icontains=query)
+        )
+        stats = stats.filter(search_filter)
+        milestones = milestones.filter(search_filter)
+
+    ranking_rows = (
+        stats.values(
+            "judge_profile_id",
+            judge_public_id=F("judge_profile__public_id"),
+            judge_name=F("judge_profile__name"),
+            judge_email=F("judge_profile__primary_email"),
+        )
+        .annotate(
+            tournament_count=Count("activity_tournament", distinct=True),
+            unknown_count=Coalesce(Sum("unknown_count"), 0),
+            trainee_count=Coalesce(Sum("trainee_count"), 0),
+            total_count=Coalesce(Sum("total_count"), 0),
+        )
+        .filter(Q(total_count__gt=0) | Q(trainee_count__gt=0))
+        .order_by("-total_count", "-trainee_count", "judge_name")
+    )
+    milestone_list = list(milestones.order_by("level", "achieved_on"))
+    context = {
+        "page_obj": paginate(request, ranking_rows, 50),
+        "query": query,
+        "seasons": seasons,
+        "selected_season": selected_season,
+        "selected_tournament": selected_tournament,
+        "selected_tournament_label": selected_tournament_label,
+        "selected_season_label": "Všetky sezóny"
+        if selected_season == "all"
+        else selected_season,
+        "tournament_options": tournament_options,
+        "summary": stats.aggregate(
+            tournament_count=Count("activity_tournament", distinct=True),
+            judge_count=Count("judge_profile", distinct=True),
+            unknown_count=Coalesce(Sum("unknown_count"), 0),
+            trainee_count=Coalesce(Sum("trainee_count"), 0),
+            total_count=Coalesce(Sum("total_count"), 0),
+        ),
+        "progress_rows": milestone_progress_summary(milestone_list),
+        "milestone_rows": milestone_list[:50],
+        "missing_milestone_profiles": missing_historical_milestone_profiles(query),
+    }
+    return render(request, "registry/statistics_dashboard.html", context)
 
 
 def judge_list(request):
@@ -2017,6 +2176,75 @@ def judge_detail_section(request, public_id, section):
     return render(request, "registry/judge_panel_fragment.html", context)
 
 
+def judge_historical_statistics(judge):
+    milestones = list(
+        judge.historical_accreditation_milestones.select_related("activity_tournament").order_by(
+            "level", "achieved_on"
+        )
+    )
+    imported_levels = {milestone.level for milestone in milestones}
+    missing_levels = [
+        level
+        for level in range(1, judge.accreditation_level + 1)
+        if level not in imported_levels
+    ]
+    season_rows = {}
+    tournament_rows = {}
+    records = (
+        JudgeActivityRoundRecord.objects.filter(judge_profile=judge)
+        .select_related("activity_tournament")
+        .order_by(
+            "-activity_tournament__season",
+            "-activity_tournament__frozen_at",
+            "activity_tournament__tournament_short_name",
+            "round_number",
+        )
+    )
+    for record in records:
+        tournament = record.activity_tournament
+        season = tournament.season or "Nezaradené"
+        season_row = season_rows.setdefault(
+            season,
+            {"season": season, "shadow": 0, "level_one": 0, "level_two": 0, "level_three": 0},
+        )
+        tournament_row = tournament_rows.setdefault(
+            tournament.pk,
+            {
+                "tournament": tournament,
+                "label": activity_tournament_display(tournament),
+                "season": season,
+                "date": tournament.frozen_at,
+                "shadow": 0,
+                "level_one": 0,
+                "level_two": 0,
+                "level_three": 0,
+            },
+        )
+        if record.observed_level == 0:
+            season_row["shadow"] += 1
+            tournament_row["shadow"] += 1
+        elif record.observed_level == 1:
+            season_row["level_one"] += 1
+            tournament_row["level_one"] += 1
+        elif record.observed_level == 2:
+            season_row["level_two"] += 1
+            tournament_row["level_two"] += 1
+        elif record.observed_level == 3:
+            season_row["level_three"] += 1
+            tournament_row["level_three"] += 1
+
+    for row in [*season_rows.values(), *tournament_rows.values()]:
+        row["total"] = row["level_one"] + row["level_two"] + row["level_three"]
+    return {
+        "historical_milestones": milestones,
+        "missing_historical_levels": missing_levels,
+        "historical_season_rows": sorted(
+            season_rows.values(), key=lambda row: row["season"], reverse=True
+        ),
+        "historical_tournament_rows": list(tournament_rows.values())[:100],
+    }
+
+
 def manual_answers_from_form(form):
     answers = form.cleaned_data["answers_json"]
     if answers:
@@ -2318,11 +2546,12 @@ def build_judge_detail_context(request, judge, section="overview"):
         "received-all": "Všetky posudky o profile",
         "team": "Spätné väzby",
         "given": "Udelené posudky",
+        "statistics": "Štatistiky",
         "complaints": "Sťažnosti",
         "history": "História akreditácie",
         "actions": "Akcie akreditácie",
     }
-    if section not in [*section_rows.keys(), "overview", "complaints", "history", "actions"]:
+    if section not in [*section_rows.keys(), "overview", "statistics", "complaints", "history", "actions"]:
         section = "overview"
 
     events = list(judge.accreditation_events.select_related("created_by")[:100])
@@ -2371,6 +2600,7 @@ def build_judge_detail_context(request, judge, section="overview"):
         "action_form": AccreditationActionForm(),
         "proposal_form": AccreditationProposalForm(),
         "complaint_form": ComplaintForm(),
+        **judge_historical_statistics(judge),
         **filter_context(),
     }
 

@@ -20,7 +20,7 @@
   <form method="get" class="filters debate-season-filter">
     <label>
       Hľadať
-      <input type="search" name="q" value="{{ query }}" placeholder="Meno, email alebo turnaj">
+      <input type="search" name="q" value="{{ query }}" placeholder="Meno, email alebo kód turnaja">
     </label>
     <label>
       Sezóna
@@ -110,7 +110,7 @@
           </td>
           {% if season_tournament_columns %}
             {% for cell in row.tournament_cells %}
-              <td data-label="{{ cell.label }}">{{ cell.count }}</td>
+              <td data-label="{{ cell.title|default:cell.label }}">{{ cell.count }}</td>
             {% endfor %}
           {% else %}
             <td data-label="Chair">{{ row.chair_count }}</td>

@@ -71,6 +71,102 @@
       </table>
     </div>
   </div>
+{% elif active_section == "statistics" %}
+  <div class="panel">
+    <div class="panel-title">
+      <h2>{{ section_title }}</h2>
+      <a href="{% url 'judge_activity_detail' judge.public_id %}">Odrozhodované debaty</a>
+    </div>
+
+    {% if missing_historical_levels %}
+      <p class="status status-replayed">Čaká na dáta 2025/2026 pre:
+        {% for level in missing_historical_levels %}
+          {{ level|accreditation_level_label }}{% if not forloop.last %}, {% endif %}
+        {% endfor %}
+      </p>
+    {% endif %}
+
+    <div class="activity-summary-grid debate-summary-grid">
+      <div>
+        <span>Debaty</span>
+        <strong>{{ activity_totals.total_count }}</strong>
+      </div>
+      <div>
+        <span>Shadow</span>
+        <strong>{{ activity_totals.trainee_count }}</strong>
+      </div>
+      <div>
+        <span>Míľniky</span>
+        <strong>{{ historical_milestones|length }}</strong>
+      </div>
+    </div>
+
+    <h3>Akreditačné míľniky</h3>
+    <table>
+      <thead>
+        <tr><th>Stupeň</th><th>Dátum</th><th>Debaty od predošlého stupňa</th><th>Debaty celkom pred míľnikom</th><th>Turnaj</th></tr>
+      </thead>
+      <tbody>
+        {% for milestone in historical_milestones %}
+          <tr>
+            <td data-label="Stupeň">{{ milestone.level|accreditation_level_label }}</td>
+            <td data-label="Dátum">{{ milestone.achieved_on|date:"Y-m-d" }}</td>
+            <td data-label="Debaty od predošlého stupňa">{{ milestone.debates_since_previous_level }}</td>
+            <td data-label="Debaty celkom">{{ milestone.cumulative_debates }}</td>
+            <td data-label="Turnaj">
+              {% if milestone.activity_tournament %}
+                {{ milestone.activity_tournament.tournament_short_name|default:milestone.activity_tournament.tournament_name }}
+              {% else %}
+                –
+              {% endif %}
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="5" class="muted">Zatiaľ bez odvodených historických míľnikov.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <h3>Sezóny</h3>
+    <table>
+      <thead><tr><th>Sezóna</th><th>Shadow</th><th>1. stupeň</th><th>2. stupeň</th><th>3. stupeň</th><th>Spolu</th></tr></thead>
+      <tbody>
+        {% for row in historical_season_rows %}
+          <tr>
+            <td data-label="Sezóna">{{ row.season }}</td>
+            <td data-label="Shadow">{{ row.shadow }}</td>
+            <td data-label="1. stupeň">{{ row.level_one }}</td>
+            <td data-label="2. stupeň">{{ row.level_two }}</td>
+            <td data-label="3. stupeň">{{ row.level_three }}</td>
+            <td data-label="Spolu"><strong>{{ row.total }}</strong></td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="6" class="muted">Zatiaľ bez historických round-level dát.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <h3>Turnaje</h3>
+    <table>
+      <thead><tr><th>Turnaj</th><th>Sezóna</th><th>Dátum</th><th>Shadow</th><th>1.</th><th>2.</th><th>3.</th><th>Spolu</th></tr></thead>
+      <tbody>
+        {% for row in historical_tournament_rows %}
+          <tr>
+            <td data-label="Turnaj">{{ row.label }}</td>
+            <td data-label="Sezóna">{{ row.season }}</td>
+            <td data-label="Dátum">{% if row.date %}{{ row.date|date:"Y-m-d" }}{% else %}–{% endif %}</td>
+            <td data-label="Shadow">{{ row.shadow }}</td>
+            <td data-label="1.">{{ row.level_one }}</td>
+            <td data-label="2.">{{ row.level_two }}</td>
+            <td data-label="3.">{{ row.level_three }}</td>
+            <td data-label="Spolu"><strong>{{ row.total }}</strong></td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="8" class="muted">Zatiaľ bez turnajových historických dát.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
 {% elif active_section == "complaints" %}
   <div class="panel">
     <div class="panel-title">

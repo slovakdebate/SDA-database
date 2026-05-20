@@ -17,6 +17,8 @@ from registry.models import (
     Feedback,
     FeedbackAnswer,
     ImportEvent,
+    JudgeAccreditationMilestone,
+    JudgeActivityRoundRecord,
     JudgeActivityStat,
     JudgeActivityTournament,
     JudgeProfile,
@@ -82,6 +84,7 @@ class DataViewAccessTests(TestCase):
             reverse("dashboard"),
             reverse("judge_list"),
             reverse("debate_activity_list"),
+            reverse("statistics_dashboard"),
             reverse("accreditation_proposal_list"),
             reverse("accreditation_candidate_list"),
             reverse("accreditation_review_list"),
@@ -133,6 +136,7 @@ class DataViewAccessTests(TestCase):
         self.assertEqual(self.client.get(reverse("dashboard")).status_code, 200)
         self.assertEqual(self.client.get(reverse("judge_list")).status_code, 200)
         self.assertEqual(self.client.get(reverse("debate_activity_list")).status_code, 200)
+        self.assertEqual(self.client.get(reverse("statistics_dashboard")).status_code, 200)
         self.assertEqual(
             self.client.get(
                 reverse("judge_detail", args=[self.feedback.judge_profile.public_id])
@@ -461,8 +465,20 @@ class DataViewAccessTests(TestCase):
         )
         rows = response.context["rows"]
         self.assertEqual([row["judge_name"] for row in rows], ["Beata Tournament", "Anna Tournament"])
-        self.assertEqual(rows[0]["tournament_cells"], [{"label": "1Z", "count": 0}, {"label": "2Z", "count": 5}])
-        self.assertEqual(rows[1]["tournament_cells"], [{"label": "1Z", "count": 2}, {"label": "2Z", "count": 0}])
+        self.assertEqual(
+            rows[0]["tournament_cells"],
+            [
+                {"label": "1Z", "title": "1Z · Current First", "count": 0},
+                {"label": "2Z", "title": "2Z · Current Second", "count": 5},
+            ],
+        )
+        self.assertEqual(
+            rows[1]["tournament_cells"],
+            [
+                {"label": "1Z", "title": "1Z · Current First", "count": 2},
+                {"label": "2Z", "title": "2Z · Current Second", "count": 0},
+            ],
+        )
         self.assertEqual(response.context["activity_summary"]["total_count"], 7)
 
         response = self.client.get(
@@ -478,9 +494,91 @@ class DataViewAccessTests(TestCase):
             ],
             ["2Z"],
         )
-        self.assertEqual(rows[0]["tournament_cells"], [{"label": "2Z", "count": 5}])
+        self.assertEqual(
+            rows[0]["tournament_cells"],
+            [{"label": "2Z", "title": "2Z · Current Second", "count": 5}],
+        )
         self.assertEqual(response.context["activity_summary"]["tournament_count"], 1)
         self.assertEqual(response.context["activity_summary"]["total_count"], 5)
+
+    def test_statistics_dashboard_searches_by_tournament_code(self):
+        get_user_model().objects.create_user("stats-dashboard", password="secret")
+        self.client.login(username="stats-dashboard", password="secret")
+        judge = JudgeProfile.objects.create(name="Stats Judge", accreditation_level=1)
+        tournament = create_activity_tournament(
+            18,
+            name="Third West",
+            short_name="SZ252 · 3. západ",
+            season="2024/2025",
+        )
+        JudgeActivityStat.objects.create(
+            activity_tournament=tournament,
+            judge_profile=judge,
+            unknown_count=4,
+            trainee_count=1,
+            attendance_count=7,
+            total_count=4,
+        )
+        JudgeAccreditationMilestone.objects.create(
+            judge_profile=judge,
+            level=1,
+            achieved_on=timezone.now().date(),
+            activity_tournament=tournament,
+            source_code="SZ252",
+            debates_since_previous_level=3,
+            cumulative_debates=3,
+        )
+
+        response = self.client.get(reverse("statistics_dashboard") + "?q=SZ252")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Stats Judge")
+        self.assertContains(response, "SZ252")
+        self.assertContains(response, "3. západ")
+        self.assertNotContains(response, "Účasť bez rozhodovania")
+        self.assertNotContains(response, "attendance")
+
+    def test_profile_statistics_section_shows_milestones_and_pending_current_data(self):
+        get_user_model().objects.create_user("profile-stats", password="secret")
+        self.client.login(username="profile-stats", password="secret")
+        judge = JudgeProfile.objects.create(name="Profile Stats", accreditation_level=2)
+        tournament = create_activity_tournament(
+            19,
+            name="Third West",
+            short_name="SZ252 · 3. západ",
+            season="2024/2025",
+        )
+        JudgeActivityRoundRecord.objects.create(
+            activity_tournament=tournament,
+            judge_profile=judge,
+            source_system="referee-officials-xlsx",
+            source_name=judge.name,
+            round_number=1,
+            raw_value="1",
+            observed_level=1,
+            source_row=20,
+            source_column=5,
+            source_column_header="SZ252-1",
+        )
+        JudgeAccreditationMilestone.objects.create(
+            judge_profile=judge,
+            level=1,
+            achieved_on=timezone.now().date(),
+            activity_tournament=tournament,
+            source_code="SZ252",
+            debates_since_previous_level=2,
+            cumulative_debates=2,
+        )
+
+        response = self.client.get(
+            reverse("judge_detail_section", args=[judge.public_id, "statistics"])
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Štatistiky")
+        self.assertContains(response, "SZ252 · 3. západ")
+        self.assertContains(response, "Čaká na dáta 2025/2026")
+        self.assertContains(response, "2. Stupeň")
 
     def test_enabled_2fa_requires_code_after_login(self):
         user = get_user_model().objects.create_user("twofactor", password="secret")
@@ -1308,7 +1406,7 @@ class DataViewAccessTests(TestCase):
         sda_open = create_activity_tournament(
             1,
             name="SDA Open 2027",
-            short_name="SDA Open",
+            short_name="SZ252 · 3. západ",
             season="2026/2027",
         )
         old_open = create_activity_tournament(
@@ -1359,6 +1457,14 @@ class DataViewAccessTests(TestCase):
         response = self.client.get(
             reverse("judge_activity_detail", args=[judge.public_id]) + "?q=SDA"
         )
+        self.assertContains(response, "SDA Open")
+        self.assertNotContains(response, "Old Open")
+        self.assertEqual(response.context["activity_totals"]["total_count"], 7)
+
+        response = self.client.get(
+            reverse("judge_activity_detail", args=[judge.public_id]) + "?q=SZ252"
+        )
+        self.assertContains(response, "SZ252")
         self.assertContains(response, "SDA Open")
         self.assertNotContains(response, "Old Open")
         self.assertEqual(response.context["activity_totals"]["total_count"], 7)

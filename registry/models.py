@@ -641,6 +641,7 @@ class JudgeActivityStat(TimeStampedModel):
     panellist_count = models.PositiveIntegerField(default=0)
     unknown_count = models.PositiveIntegerField(default=0)
     trainee_count = models.PositiveIntegerField(default=0)
+    attendance_count = models.PositiveIntegerField(default=0)
     total_count = models.PositiveIntegerField(default=0)
 
     class Meta:
@@ -657,6 +658,95 @@ class JudgeActivityStat(TimeStampedModel):
 
     def __str__(self):
         return f"{self.judge_profile} / {self.activity_tournament}"
+
+
+class JudgeActivityRoundRecord(TimeStampedModel):
+    VALUE_SHADOW = "0"
+    VALUE_LEVEL_ONE = "1"
+    VALUE_LEVEL_TWO = "2"
+    VALUE_LEVEL_THREE = "3"
+    VALUE_ATTENDANCE = "x"
+    VALUE_CHOICES = [
+        (VALUE_SHADOW, "Shadow"),
+        (VALUE_LEVEL_ONE, "1. Stupeň"),
+        (VALUE_LEVEL_TWO, "2. Stupeň"),
+        (VALUE_LEVEL_THREE, "3. Stupeň"),
+        (VALUE_ATTENDANCE, "Účasť bez rozhodovania"),
+    ]
+
+    activity_tournament = models.ForeignKey(
+        JudgeActivityTournament, on_delete=models.CASCADE, related_name="round_records"
+    )
+    judge_profile = models.ForeignKey(
+        JudgeProfile, on_delete=models.CASCADE, related_name="activity_round_records"
+    )
+    source_system = models.CharField(max_length=80)
+    source_name = models.CharField(max_length=255, blank=True)
+    round_number = models.PositiveSmallIntegerField()
+    raw_value = models.CharField(max_length=20, choices=VALUE_CHOICES)
+    observed_level = models.PositiveSmallIntegerField(null=True, blank=True)
+    attended_without_judging = models.BooleanField(default=False)
+    source_row = models.PositiveIntegerField()
+    source_column = models.PositiveIntegerField()
+    source_column_header = models.CharField(max_length=80)
+
+    class Meta:
+        ordering = ["activity_tournament", "round_number", "judge_profile__name"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["activity_tournament", "judge_profile", "round_number", "source_row"],
+                name="unique_activity_round_record",
+            )
+        ]
+        indexes = [
+            models.Index(fields=["judge_profile", "observed_level"]),
+            models.Index(fields=["activity_tournament", "round_number"]),
+        ]
+
+    def __str__(self):
+        return f"{self.judge_profile} / {self.activity_tournament} / {self.round_number}"
+
+
+class JudgeAccreditationMilestone(TimeStampedModel):
+    SOURCE_REFEREE_OFFICIALS = "referee-officials-xlsx"
+
+    judge_profile = models.ForeignKey(
+        JudgeProfile,
+        on_delete=models.CASCADE,
+        related_name="historical_accreditation_milestones",
+    )
+    level = models.PositiveSmallIntegerField(
+        choices=[(1, "1. Stupeň"), (2, "2. Stupeň"), (3, "3. Stupeň")]
+    )
+    achieved_on = models.DateField()
+    activity_tournament = models.ForeignKey(
+        JudgeActivityTournament,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="accreditation_milestones",
+    )
+    source_system = models.CharField(max_length=80, default=SOURCE_REFEREE_OFFICIALS)
+    source_code = models.CharField(max_length=80, blank=True)
+    debates_since_previous_level = models.PositiveIntegerField(default=0)
+    cumulative_debates = models.PositiveIntegerField(default=0)
+    note = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["judge_profile__name", "level"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["judge_profile", "level", "source_system"],
+                name="unique_historical_accreditation_milestone",
+            )
+        ]
+        indexes = [
+            models.Index(fields=["source_system", "level"]),
+            models.Index(fields=["achieved_on"]),
+        ]
+
+    def __str__(self):
+        return f"{self.judge_profile} / {accreditation_level_label(self.level)}"
 
 
 class JudgeActivityImportEvent(TimeStampedModel):

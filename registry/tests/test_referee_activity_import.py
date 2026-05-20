@@ -3,11 +3,20 @@ from io import StringIO
 from pathlib import Path
 
 from django.core.management import CommandError, call_command
+from django.db.models import Sum
 from django.test import TestCase
 from openpyxl import Workbook
+from openpyxl.worksheet.table import Table, TableStyleInfo
 
-from registry.models import JudgeActivityStat, JudgeActivityTournament, JudgeProfile
+from registry.models import (
+    JudgeAccreditationMilestone,
+    JudgeActivityRoundRecord,
+    JudgeActivityStat,
+    JudgeActivityTournament,
+    JudgeProfile,
+)
 from registry.referee_activity_import import parse_referee_activity_workbook
+from registry.referee_officials_import import parse_referee_officials_workbook
 
 
 def save_workbook(workbook):
@@ -28,6 +37,63 @@ def add_modern_sheet(workbook, title, rows):
         for code, count in counts.items():
             sheet.cell(row=row_number, column=22 + codes.index(code), value=count)
     return sheet
+
+
+def save_text(content, suffix=".ics"):
+    handle = tempfile.NamedTemporaryFile(suffix=suffix, delete=False, mode="w", encoding="utf-8")
+    handle.write(content)
+    handle.close()
+    return Path(handle.name)
+
+
+def add_officials_sheet(workbook):
+    sheet = workbook.active
+    sheet.title = "hlavná"
+    headers = [
+        "rozhodca",
+        "deb 24_25",
+        "SC241-1",
+        "SC241-2",
+        "SZ252-1",
+        "SZ252-2",
+    ]
+    sheet.merge_cells("C18:D18")
+    sheet["C18"] = "1 celoslovák"
+    sheet.merge_cells("E18:F18")
+    sheet["E18"] = "3 západ"
+    for column, header in enumerate(headers, start=1):
+        sheet.cell(row=19, column=column, value=header)
+    sheet["B20"] = '=COUNT(Roz_master[[#This Row],[SC241-1]:[SZ252-2]])'
+    rows = [
+        ("Anna Officials", [0, 0, 1, 1]),
+        ("Beata Officials", [None, None, 1, 2]),
+        ("Cyril Officials", ["x", None, None, None]),
+    ]
+    for row_number, (name, values) in enumerate(rows, start=20):
+        sheet.cell(row=row_number, column=1, value=name)
+        for offset, value in enumerate(values, start=3):
+            sheet.cell(row=row_number, column=offset, value=value)
+    table = Table(displayName="Roz_master", ref="A19:F22")
+    table.tableStyleInfo = TableStyleInfo(name="TableStyleMedium2", showRowStripes=True)
+    sheet.add_table(table)
+    return sheet
+
+
+def sample_calendar_ics():
+    return """BEGIN:VCALENDAR
+VERSION:2.0
+BEGIN:VEVENT
+DTSTART;VALUE=DATE:20241004
+DTEND;VALUE=DATE:20241006
+SUMMARY:Celoslovenský debatný turnaj (SC241)
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;VALUE=DATE:20250321
+DTEND;VALUE=DATE:20250323
+SUMMARY:3. západoslovenský regionálny turnaj (SZ252)
+END:VEVENT
+END:VCALENDAR
+"""
 
 
 class RefereeActivityImportTests(TestCase):
@@ -140,3 +206,135 @@ class RefereeActivityImportTests(TestCase):
 
         self.assertEqual(JudgeActivityTournament.objects.count(), 0)
         self.assertEqual(JudgeActivityStat.objects.count(), 0)
+
+
+class RefereeOfficialsImportTests(TestCase):
+    def test_parser_reads_round_level_values_and_calendar_dates(self):
+        workbook = Workbook()
+        add_officials_sheet(workbook)
+        path = save_workbook(workbook)
+        calendar_path = save_text(sample_calendar_ics())
+
+        tournaments, invalid_values = parse_referee_officials_workbook(
+            path, calendar_ics_path=calendar_path
+        )
+
+        self.assertEqual(invalid_values, [])
+        self.assertEqual([tournament.code for tournament in tournaments], ["SC241", "SZ252"])
+        self.assertEqual(tournaments[0].starts_on.isoformat(), "2024-10-04")
+        self.assertEqual(tournaments[1].tournament_short_name, "SZ252 · 3. západ")
+        self.assertEqual(tournaments[0].judged_round_count, 2)
+        self.assertEqual(tournaments[0].attendance_count, 1)
+
+    def test_parser_reports_formula_cells_in_round_data(self):
+        workbook = Workbook()
+        sheet = add_officials_sheet(workbook)
+        sheet["C20"] = "=1+1"
+        path = save_workbook(workbook)
+        calendar_path = save_text(sample_calendar_ics())
+
+        tournaments, invalid_values = parse_referee_officials_workbook(
+            path, calendar_ics_path=calendar_path
+        )
+
+        self.assertEqual(invalid_values[0]["header"], "SC241-1")
+        self.assertEqual(invalid_values[0]["value"], "=1+1")
+        self.assertEqual(tournaments[0].judged_round_count, 1)
+
+    def test_command_imports_rounds_stats_milestones_and_preserves_newer_season(self):
+        workbook = Workbook()
+        add_officials_sheet(workbook)
+        path = save_workbook(workbook)
+        calendar_path = save_text(sample_calendar_ics())
+        old_overlap = JudgeActivityTournament.objects.create(
+            source_system="legacy-referee-table",
+            source_season_id="2024-2025",
+            source_break_tournament_id="old",
+            source_tournament_id=1,
+            season_slug="2024-2025",
+            season_name="Old 2024/2025",
+            tournament_slug="old-2024",
+            tournament_name="Old overlap",
+            tournament_short_name="OLD",
+            tournament_season="2024/2025",
+            season="2024/2025",
+        )
+        keep_newer = JudgeActivityTournament.objects.create(
+            source_system="legacy-referee-table",
+            source_season_id="2025-2026",
+            source_break_tournament_id="newer",
+            source_tournament_id=2,
+            season_slug="2025-2026",
+            season_name="Kept 2025/2026",
+            tournament_slug="newer-2025",
+            tournament_name="Newer season",
+            tournament_short_name="NEW",
+            tournament_season="2025/2026",
+            season="2025/2026",
+        )
+
+        call_command(
+            "import_referee_officials_xlsx",
+            str(path),
+            "--calendar-ics",
+            str(calendar_path),
+            "--commit",
+            stdout=StringIO(),
+        )
+
+        self.assertFalse(JudgeActivityTournament.objects.filter(pk=old_overlap.pk).exists())
+        self.assertTrue(JudgeActivityTournament.objects.filter(pk=keep_newer.pk).exists())
+        self.assertEqual(JudgeActivityTournament.objects.filter(season="2024/2025").count(), 2)
+        anna = JudgeProfile.objects.get(name="Anna Officials")
+        beata = JudgeProfile.objects.get(name="Beata Officials")
+        cyril = JudgeProfile.objects.get(name="Cyril Officials")
+        anna_stats = JudgeActivityStat.objects.filter(judge_profile=anna).aggregate(
+            unknown=Sum("unknown_count"),
+            trainee=Sum("trainee_count"),
+            attendance=Sum("attendance_count"),
+            total=Sum("total_count"),
+        )
+        self.assertEqual(anna_stats["unknown"], 2)
+        self.assertEqual(anna_stats["trainee"], 2)
+        self.assertEqual(anna_stats["attendance"], 0)
+        self.assertEqual(anna_stats["total"], 2)
+        cyril_stat = JudgeActivityStat.objects.get(judge_profile=cyril)
+        self.assertEqual(cyril_stat.attendance_count, 1)
+        self.assertEqual(cyril_stat.total_count, 0)
+        self.assertEqual(JudgeActivityRoundRecord.objects.filter(judge_profile=anna).count(), 4)
+        anna_milestone = JudgeAccreditationMilestone.objects.get(
+            judge_profile=anna,
+            level=1,
+        )
+        self.assertEqual(anna_milestone.achieved_on.isoformat(), "2025-03-20")
+        self.assertEqual(anna_milestone.debates_since_previous_level, 2)
+        level_two = JudgeAccreditationMilestone.objects.get(judge_profile=beata, level=2)
+        self.assertEqual(level_two.achieved_on.isoformat(), "2025-03-21")
+        self.assertEqual(level_two.debates_since_previous_level, 1)
+        counts_after_first_import = {
+            "profiles": JudgeProfile.objects.count(),
+            "tournaments": JudgeActivityTournament.objects.count(),
+            "stats": JudgeActivityStat.objects.count(),
+            "rounds": JudgeActivityRoundRecord.objects.count(),
+            "milestones": JudgeAccreditationMilestone.objects.count(),
+        }
+
+        call_command(
+            "import_referee_officials_xlsx",
+            str(path),
+            "--calendar-ics",
+            str(calendar_path),
+            "--commit",
+            stdout=StringIO(),
+        )
+
+        self.assertEqual(
+            counts_after_first_import,
+            {
+                "profiles": JudgeProfile.objects.count(),
+                "tournaments": JudgeActivityTournament.objects.count(),
+                "stats": JudgeActivityStat.objects.count(),
+                "rounds": JudgeActivityRoundRecord.objects.count(),
+                "milestones": JudgeAccreditationMilestone.objects.count(),
+            },
+        )

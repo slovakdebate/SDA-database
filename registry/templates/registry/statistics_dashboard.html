@@ -1,0 +1,184 @@
+{% extends "registry/base.html" %}
+{% load registry_extras %}
+
+{% block title %}Štatistiky | SDA rozhodcovská databáza{% endblock %}
+
+{% block content %}
+<section class="page-header">
+  <div>
+    <h1>Štatistiky</h1>
+    <p>Historický progres akreditácií a odrozhodované debaty podľa importovaných dát.</p>
+  </div>
+</section>
+
+<details class="mobile-disclosure filters-disclosure" data-mobile-disclosure open>
+  <summary>
+    <span>Filtre</span>
+    <span class="mobile-disclosure-meta">
+      {{ selected_season_label }}{% if selected_tournament_label %} · {{ selected_tournament_label }}{% endif %}{% if query %} · {{ query }}{% endif %}
+    </span>
+  </summary>
+  <form method="get" class="filters debate-season-filter">
+    <label>
+      Hľadať
+      <input type="search" name="q" value="{{ query }}" placeholder="Meno, email alebo kód turnaja">
+    </label>
+    <label>
+      Sezóna
+      <select name="season">
+        <option value="all" {% if selected_season == "all" %}selected{% endif %}>Všetky sezóny</option>
+        {% for season in seasons %}
+          <option value="{{ season }}" {% if selected_season == season %}selected{% endif %}>{{ season }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>
+      Turnaj
+      <select name="tournament" {% if selected_season == "all" %}disabled{% endif %}>
+        {% if selected_season == "all" %}
+          <option value="">Najprv vyber sezónu</option>
+        {% else %}
+          <option value="">Všetky turnaje v sezóne</option>
+          {% for tournament in tournament_options %}
+            <option value="{{ tournament.pk }}" {% if selected_tournament == tournament.pk|stringformat:"s" %}selected{% endif %}>
+              {{ tournament.tournament_short_name|default:tournament.tournament_name }}
+            </option>
+          {% endfor %}
+        {% endif %}
+      </select>
+    </label>
+    <button type="submit">Zobraziť</button>
+  </form>
+</details>
+
+<section class="activity-summary-grid debate-summary-grid" aria-label="Súhrn štatistík">
+  <div>
+    <span>Turnaje</span>
+    <strong>{{ summary.tournament_count }}</strong>
+  </div>
+  <div>
+    <span>Profily</span>
+    <strong>{{ summary.judge_count }}</strong>
+  </div>
+  <div>
+    <span>Debaty</span>
+    <strong>{{ summary.total_count }}</strong>
+  </div>
+  <div>
+    <span>Shadow</span>
+    <strong>{{ summary.trainee_count }}</strong>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="panel-title">
+    <h2>Progres akreditácií</h2>
+    <span class="muted">Odvodené z historickej tabuľky</span>
+  </div>
+  <table>
+    <thead>
+      <tr><th>Stupeň</th><th>Profily</th><th>Medián debát</th><th>Priemer debát</th><th>Priemer celkom</th></tr>
+    </thead>
+    <tbody>
+      {% for row in progress_rows %}
+        <tr>
+          <td data-label="Stupeň">{{ row.level|accreditation_level_label }}</td>
+          <td data-label="Profily">{{ row.count }}</td>
+          <td data-label="Medián debát">{{ row.median|default_if_none:"–" }}</td>
+          <td data-label="Priemer debát">{{ row.average|default_if_none:"–" }}</td>
+          <td data-label="Priemer celkom">{{ row.cumulative_average|default_if_none:"–" }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="panel debate-ranking-panel">
+  <div class="panel-title">
+    <h2>Rebríček rozhodovania</h2>
+    <span class="muted">{{ page_obj.paginator.count }} profilov</span>
+  </div>
+  <table class="debate-ranking-table">
+    <thead>
+      <tr><th>Rozhodca/rozhodkyňa</th><th>Turnaje</th><th>Debaty</th><th>Shadow</th></tr>
+    </thead>
+    <tbody>
+      {% for row in page_obj %}
+        <tr>
+          <td data-label="Rozhodca/rozhodkyňa">
+            <a class="debate-ranking-name" href="{% url 'judge_detail' row.judge_public_id %}">{{ row.judge_name }}</a>
+            {% if row.judge_email %}<span class="muted block">{{ row.judge_email }}</span>{% endif %}
+          </td>
+          <td data-label="Turnaje">{{ row.tournament_count }}</td>
+          <td data-label="Debaty"><strong>{{ row.total_count }}</strong></td>
+          <td data-label="Shadow">{{ row.trainee_count }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="4" class="muted">Pre tieto filtre zatiaľ nie sú dáta.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+{% include "registry/pagination.html" %}
+
+<section class="panel">
+  <div class="panel-title">
+    <h2>Akreditačné míľniky</h2>
+    <span class="muted">{{ milestone_rows|length }} zobrazených</span>
+  </div>
+  <table>
+    <thead>
+      <tr><th>Rozhodca/rozhodkyňa</th><th>Stupeň</th><th>Dátum</th><th>Debaty od predošlého stupňa</th><th>Turnaj</th></tr>
+    </thead>
+    <tbody>
+      {% for milestone in milestone_rows %}
+        <tr>
+          <td data-label="Rozhodca/rozhodkyňa">
+            <a href="{% url 'judge_detail' milestone.judge_profile.public_id %}">{{ milestone.judge_profile.name }}</a>
+          </td>
+          <td data-label="Stupeň">{{ milestone.level|accreditation_level_label }}</td>
+          <td data-label="Dátum">{{ milestone.achieved_on|date:"Y-m-d" }}</td>
+          <td data-label="Debaty">{{ milestone.debates_since_previous_level }}</td>
+          <td data-label="Turnaj">
+            {% if milestone.activity_tournament %}
+              {{ milestone.activity_tournament.tournament_short_name|default:milestone.activity_tournament.tournament_name }}
+            {% else %}
+              –
+            {% endif %}
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="5" class="muted">Zatiaľ bez historických míľnikov.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+{% if missing_milestone_profiles %}
+  <section class="panel">
+    <div class="panel-title">
+      <h2>Čaká na dáta 2025/2026</h2>
+      <span class="muted">{{ missing_milestone_profiles|length }} profilov</span>
+    </div>
+    <table>
+      <thead><tr><th>Rozhodca/rozhodkyňa</th><th>Aktuálny stav</th><th>Chýbajúce stupne</th></tr></thead>
+      <tbody>
+        {% for row in missing_milestone_profiles %}
+          <tr>
+            <td data-label="Rozhodca/rozhodkyňa">
+              <a href="{% url 'judge_detail' row.judge.public_id %}">{{ row.judge.name }}</a>
+            </td>
+            <td data-label="Aktuálny stav">{{ row.judge.get_accreditation_level_display }}</td>
+            <td data-label="Chýbajúce stupne">
+              {% for level in row.missing_levels %}
+                {{ level|accreditation_level_label }}{% if not forloop.last %}, {% endif %}
+              {% endfor %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+{% endif %}
+{% endblock %}

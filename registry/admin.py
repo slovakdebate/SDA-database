@@ -10,7 +10,9 @@ from .models import (
     Feedback,
     FeedbackAnswer,
     ImportEvent,
+    JudgeAccreditationMilestone,
     JudgeActivityImportEvent,
+    JudgeActivityRoundRecord,
     JudgeActivityStat,
     JudgeActivityTournament,
     JudgeProfile,
@@ -287,6 +289,48 @@ class JudgeActivityStatAdmin(admin.ModelAdmin):
         "judge_profile__primary_email",
         "source_name",
         "source_email",
+    ]
+    readonly_fields = ["created_at", "updated_at"]
+
+
+@admin.register(JudgeActivityRoundRecord)
+class JudgeActivityRoundRecordAdmin(admin.ModelAdmin):
+    list_display = [
+        "judge_profile",
+        "activity_tournament",
+        "round_number",
+        "raw_value",
+        "observed_level",
+        "source_column_header",
+    ]
+    list_filter = ["raw_value", "observed_level", "activity_tournament__season"]
+    search_fields = [
+        "judge_profile__name",
+        "activity_tournament__tournament_name",
+        "activity_tournament__tournament_short_name",
+        "source_column_header",
+        "source_name",
+    ]
+    readonly_fields = ["created_at", "updated_at"]
+
+
+@admin.register(JudgeAccreditationMilestone)
+class JudgeAccreditationMilestoneAdmin(admin.ModelAdmin):
+    list_display = [
+        "judge_profile",
+        "level",
+        "achieved_on",
+        "activity_tournament",
+        "debates_since_previous_level",
+        "cumulative_debates",
+    ]
+    list_filter = ["level", "source_system", "achieved_on"]
+    search_fields = [
+        "judge_profile__name",
+        "judge_profile__primary_email",
+        "activity_tournament__tournament_name",
+        "activity_tournament__tournament_short_name",
+        "source_code",
     ]
     readonly_fields = ["created_at", "updated_at"]
 
