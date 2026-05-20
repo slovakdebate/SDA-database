@@ -60,12 +60,8 @@
     <strong>{{ activity_summary.judge_count }}</strong>
   </div>
   <div>
-    <span>Panel</span>
-    <strong>{{ activity_summary.panellist_count }}</strong>
-  </div>
-  <div>
-    <span>Neznáme</span>
-    <strong>{{ activity_summary.unknown_count }}</strong>
+    <span>S akreditáciou</span>
+    <strong>{{ activity_summary.accredited_count }}</strong>
   </div>
   <div>
     <span>FSDL</span>
@@ -91,19 +87,17 @@
       {% if season_tournament_columns %}
         <tr>
           <th>Rozhodca/rozhodkyňa</th>
+          <th>Súčet</th>
           {% for tournament in season_tournament_columns %}
             <th title="{{ tournament.tournament_name }}">{{ tournament.tournament_short_name|default:tournament.tournament_name }}</th>
           {% endfor %}
           <th>FSDL</th>
           <th>Shadow</th>
-          <th>Súčet</th>
         </tr>
       {% else %}
         <tr>
           <th>Rozhodca/rozhodkyňa</th>
-          <th>Chair</th>
-          <th>Panel</th>
-          <th>Neznáme</th>
+          <th>S akreditáciou</th>
           <th>FSDL</th>
           <th>Shadow</th>
           <th>Súčet</th>
@@ -120,19 +114,18 @@
             {% endif %}
           </td>
           {% if season_tournament_columns %}
+            <td data-label="Súčet"><strong>{{ row.total_count }}</strong></td>
             {% for cell in row.tournament_cells %}
               <td data-label="{{ cell.title|default:cell.label }}">{{ cell.count }}</td>
             {% endfor %}
             <td data-label="FSDL">{{ row.fsdl_count }}</td>
             <td data-label="Shadow">{{ row.trainee_count }}</td>
           {% else %}
-            <td data-label="Chair">{{ row.chair_count }}</td>
-            <td data-label="Panel">{{ row.panellist_count }}</td>
-            <td data-label="Neznáme">{{ row.unknown_count }}</td>
+            <td data-label="S akreditáciou">{{ row.accredited_count }}</td>
             <td data-label="FSDL">{{ row.fsdl_count }}</td>
             <td data-label="Shadow">{{ row.trainee_count }}</td>
+            <td data-label="Súčet"><strong>{{ row.total_count }}</strong></td>
           {% endif %}
-          <td data-label="Súčet"><strong>{{ row.total_count }}</strong></td>
         </tr>
       {% empty %}
         <tr><td colspan="{{ season_tournament_colspan|default:5 }}" class="muted">Pre túto sezónu zatiaľ nie sú importované žiadne debaty.</td></tr>

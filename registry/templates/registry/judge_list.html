@@ -139,7 +139,7 @@
           <td data-label="Spätné väzby">{{ judge.team_feedback_count }}</td>
           <td data-label="Debaty">
             <strong class="judge-count">{{ judge.activity_total_count }}</strong>
-            <span class="muted">C {{ judge.activity_chair_count }} · P {{ judge.activity_panellist_count }} · N {{ judge.activity_unknown_count }} · FSDL {{ judge.activity_fsdl_count }} · Shadow {{ judge.activity_trainee_count }}</span>
+            <span class="muted">S akreditáciou {{ judge.activity_accredited_count }} · FSDL {{ judge.activity_fsdl_count }} · Shadow {{ judge.activity_trainee_count }}</span>
           </td>
           <td data-label="Stav">{% if judge.active %}<span class="status status-imported">Aktívne</span>{% else %}<span class="status status-replayed">Neaktívne</span>{% endif %}</td>
         </tr>

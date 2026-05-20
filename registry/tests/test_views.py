@@ -266,11 +266,9 @@ class DataViewAccessTests(TestCase):
         row = response.context["activity_by_season"][0]
         self.assertEqual(row["tournament_count"], 1)
         self.assertEqual(row["judge_count"], 2)
-        self.assertEqual(row["chair_count"], 3)
-        self.assertEqual(row["panellist_count"], 3)
-        self.assertEqual(row["unknown_count"], 0)
+        self.assertEqual(row["accredited_count"], 6)
         self.assertEqual(row["trainee_count"], 3)
-        self.assertEqual(row["total_count"], 6)
+        self.assertEqual(row["total_count"], 9)
 
     def test_debate_activity_list_shows_overall_ranking_descending(self):
         get_user_model().objects.create_user("debate-overall", password="secret")
@@ -348,19 +346,20 @@ class DataViewAccessTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Debaty")
         self.assertContains(response, reverse("debate_activity_list"))
-        self.assertContains(response, "<th>Neznáme</th>", html=True)
+        self.assertContains(response, "<th>S akreditáciou</th>", html=True)
         self.assertContains(response, "<th>FSDL</th>", html=True)
         rows = response.context["rows"]
         self.assertEqual(
             [row["judge_name"] for row in rows],
-            ["Anna Overall", "Beata Overall", "Cyril Trainee"],
+            ["Beata Overall", "Anna Overall", "Cyril Trainee"],
         )
-        self.assertEqual(rows[0]["total_count"], 9)
-        self.assertEqual(rows[0]["unknown_count"], 0)
-        self.assertEqual(rows[0]["trainee_count"], 1)
-        self.assertEqual(rows[1]["total_count"], 7)
-        self.assertEqual(rows[1]["fsdl_count"], 4)
-        self.assertEqual(rows[2]["total_count"], 0)
+        self.assertEqual(rows[0]["accredited_count"], 7)
+        self.assertEqual(rows[0]["fsdl_count"], 4)
+        self.assertEqual(rows[0]["total_count"], 11)
+        self.assertEqual(rows[1]["accredited_count"], 9)
+        self.assertEqual(rows[1]["trainee_count"], 1)
+        self.assertEqual(rows[1]["total_count"], 10)
+        self.assertEqual(rows[2]["total_count"], 9)
         self.assertEqual(rows[2]["trainee_count"], 9)
         self.assertNotContains(response, no_stats.name)
 
@@ -425,14 +424,19 @@ class DataViewAccessTests(TestCase):
         self.assertEqual(response.context["selected_season"], "2026/2027")
         rows = response.context["rows"]
         self.assertEqual([row["judge_name"] for row in rows], ["Beata Season", "Anna Season"])
-        self.assertEqual(rows[0]["total_count"], 4)
+        self.assertEqual(rows[0]["accredited_count"], 4)
         self.assertEqual(rows[0]["fsdl_count"], 6)
         self.assertEqual(rows[0]["trainee_count"], 2)
+        self.assertEqual(rows[0]["total_count"], 12)
         self.assertEqual(rows[1]["total_count"], 2)
         self.assertEqual(len(response.context["season_tournament_columns"]), 1)
         self.assertEqual(rows[0]["tournament_cells"][0]["count"], 4)
         self.assertEqual(response.context["activity_summary"]["fsdl_count"], 6)
         self.assertNotContains(response, "<th>Chair</th>", html=True)
+        self.assertIn(
+            "<th>Súčet</th>",
+            response.content.decode().split("<th title=")[0],
+        )
         self.assertContains(response, "Current Season Open")
 
     def test_debate_activity_list_filters_tournaments_only_inside_selected_season(self):
@@ -1507,7 +1511,8 @@ class DataViewAccessTests(TestCase):
         self.assertContains(response, "SDA Open")
         self.assertContains(response, "Old Open")
         self.assertContains(response, "Trainee Open")
-        self.assertEqual(response.context["activity_totals"]["total_count"], 9)
+        self.assertEqual(response.context["activity_totals"]["accredited_count"], 9)
+        self.assertEqual(response.context["activity_totals"]["total_count"], 16)
         self.assertEqual(response.context["activity_totals"]["trainee_count"], 7)
 
         response = self.client.get(
@@ -1515,7 +1520,8 @@ class DataViewAccessTests(TestCase):
         )
         self.assertContains(response, "SDA Open")
         self.assertNotContains(response, "Old Open")
-        self.assertEqual(response.context["activity_totals"]["total_count"], 7)
+        self.assertEqual(response.context["activity_totals"]["accredited_count"], 7)
+        self.assertEqual(response.context["activity_totals"]["total_count"], 9)
 
         response = self.client.get(
             reverse("judge_activity_detail", args=[judge.public_id]) + "?q=SZ252"
@@ -1523,7 +1529,7 @@ class DataViewAccessTests(TestCase):
         self.assertContains(response, "SZ252")
         self.assertContains(response, "SDA Open")
         self.assertNotContains(response, "Old Open")
-        self.assertEqual(response.context["activity_totals"]["total_count"], 7)
+        self.assertEqual(response.context["activity_totals"]["total_count"], 9)
 
         response = self.client.get(
             reverse("judge_activity_detail", args=[judge.public_id]) + "?season=2026/2027"
@@ -1531,7 +1537,8 @@ class DataViewAccessTests(TestCase):
         self.assertContains(response, "SDA Open")
         self.assertContains(response, "Trainee Open")
         self.assertNotContains(response, "Old Open")
-        self.assertEqual(response.context["activity_totals"]["total_count"], 7)
+        self.assertEqual(response.context["activity_totals"]["accredited_count"], 7)
+        self.assertEqual(response.context["activity_totals"]["total_count"], 14)
         self.assertEqual(response.context["activity_totals"]["trainee_count"], 7)
         self.assertEqual(
             [tournament.pk for tournament in response.context["activity_tournaments"]],
@@ -1545,7 +1552,7 @@ class DataViewAccessTests(TestCase):
         self.assertContains(response, "SDA Open")
         self.assertNotContains(response, "Trainee Open")
         self.assertNotContains(response, "Old Open")
-        self.assertEqual(response.context["activity_totals"]["total_count"], 7)
+        self.assertEqual(response.context["activity_totals"]["total_count"], 9)
         self.assertEqual(response.context["activity_totals"]["trainee_count"], 2)
 
         response = self.client.get(
@@ -1553,7 +1560,7 @@ class DataViewAccessTests(TestCase):
             + f"?tournament={old_open.pk}"
         )
         self.assertEqual(response.context["activity_tournament"], "")
-        self.assertEqual(response.context["activity_totals"]["total_count"], 9)
+        self.assertEqual(response.context["activity_totals"]["total_count"], 16)
 
         response = self.client.get(
             reverse("judge_activity_detail", args=[judge.public_id]) + "?role=trainee"
@@ -1561,7 +1568,7 @@ class DataViewAccessTests(TestCase):
         self.assertContains(response, "SDA Open")
         self.assertContains(response, "Trainee Open")
         self.assertNotContains(response, "Old Open")
-        self.assertEqual(response.context["activity_totals"]["total_count"], 7)
+        self.assertEqual(response.context["activity_totals"]["total_count"], 14)
 
     def test_judge_list_sorting_toggles_expected_columns(self):
         user = get_user_model().objects.create_user("sorting-viewer", password="secret")

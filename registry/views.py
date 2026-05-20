@@ -11,7 +11,18 @@ from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.decorators import login_not_required, permission_required
 from django.core.paginator import Paginator
 from django.db import DataError, IntegrityError, transaction
-from django.db.models import Case, Count, F, IntegerField, Max, Q, Sum, Value, When
+from django.db.models import (
+    Case,
+    Count,
+    ExpressionWrapper,
+    F,
+    IntegerField,
+    Max,
+    Q,
+    Sum,
+    Value,
+    When,
+)
 from django.db.models.functions import Coalesce
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -178,9 +189,7 @@ def filter_context():
 
 ACTIVITY_ROLE_LABELS = {
     "all": "Všetky",
-    "chair": "Chair",
-    "panel": "Panel",
-    "unknown": "Neznáme",
+    "accredited": "S akreditáciou",
     "fsdl": "FSDL",
     "trainee": "Shadow",
 }
@@ -221,7 +230,7 @@ def activity_tournament_display(tournament):
     return short_name or name
 
 
-def regular_activity_count_expr(prefix=""):
+def accredited_activity_count_expr(prefix=""):
     return Case(
         When(**{f"{prefix}activity_tournament__is_fsdl": True}, then=Value(0)),
         default=F(f"{prefix}total_count") + F(f"{prefix}fsdl_count"),
@@ -240,45 +249,34 @@ def fsdl_activity_count_expr(prefix=""):
     )
 
 
-def regular_activity_role_expr(field_name, prefix=""):
-    default = F(f"{prefix}{field_name}")
-    if field_name == "unknown_count":
-        default = default + F(f"{prefix}fsdl_count")
-    return Case(
-        When(**{f"{prefix}activity_tournament__is_fsdl": True}, then=Value(0)),
-        default=default,
+def overall_activity_count_expr(prefix=""):
+    return ExpressionWrapper(
+        accredited_activity_count_expr(prefix)
+        + fsdl_activity_count_expr(prefix)
+        + F(f"{prefix}trainee_count"),
         output_field=IntegerField(),
     )
 
 
 def aggregate_activity_stats(queryset):
     totals = queryset.aggregate(
-        regular_chair_count=Coalesce(Sum(regular_activity_role_expr("chair_count")), 0),
-        regular_panellist_count=Coalesce(
-            Sum(regular_activity_role_expr("panellist_count")), 0
-        ),
-        regular_unknown_count=Coalesce(Sum(regular_activity_role_expr("unknown_count")), 0),
+        accredited_count=Coalesce(Sum(accredited_activity_count_expr()), 0),
         separate_fsdl_count=Coalesce(Sum(fsdl_activity_count_expr()), 0),
         separate_trainee_count=Coalesce(Sum("trainee_count"), 0),
-        regular_total_count=Coalesce(Sum(regular_activity_count_expr()), 0),
+        overall_total_count=Coalesce(Sum(overall_activity_count_expr()), 0),
     )
     return {
-        "chair_count": totals["regular_chair_count"],
-        "panellist_count": totals["regular_panellist_count"],
-        "unknown_count": totals["regular_unknown_count"],
+        "accredited_count": totals["accredited_count"],
         "fsdl_count": totals["separate_fsdl_count"],
         "trainee_count": totals["separate_trainee_count"],
-        "total_count": totals["regular_total_count"],
+        "total_count": totals["overall_total_count"],
     }
 
 
 def normalize_activity_row(row):
-    row["chair_count"] = row.pop("regular_chair_count")
-    row["panellist_count"] = row.pop("regular_panellist_count")
-    row["unknown_count"] = row.pop("regular_unknown_count")
     row["fsdl_count"] = row.pop("separate_fsdl_count")
     row["trainee_count"] = row.pop("separate_trainee_count")
-    row["total_count"] = row.pop("regular_total_count")
+    row["total_count"] = row.pop("overall_total_count")
     return row
 
 
@@ -304,13 +302,9 @@ def filtered_activity_stats(request, queryset):
             queryset = queryset.filter(activity_tournament_id=tournament_id)
     else:
         tournament_id = ""
-    if role == "chair":
-        queryset = queryset.filter(activity_tournament__is_fsdl=False, chair_count__gt=0)
-    elif role == "panel":
-        queryset = queryset.filter(activity_tournament__is_fsdl=False, panellist_count__gt=0)
-    elif role == "unknown":
+    if role == "accredited":
         queryset = queryset.filter(activity_tournament__is_fsdl=False).filter(
-            Q(unknown_count__gt=0) | Q(fsdl_count__gt=0)
+            Q(total_count__gt=0) | Q(fsdl_count__gt=0)
         )
     elif role == "fsdl":
         queryset = queryset.filter(activity_tournament__is_fsdl=True).filter(
@@ -780,18 +774,10 @@ def dashboard(request):
         .annotate(
             tournament_count=Count("activity_tournament", distinct=True),
             judge_count=Count("judge_profile", distinct=True),
-            regular_chair_count=Coalesce(
-                Sum(regular_activity_role_expr("chair_count")), 0
-            ),
-            regular_panellist_count=Coalesce(
-                Sum(regular_activity_role_expr("panellist_count")), 0
-            ),
-            regular_unknown_count=Coalesce(
-                Sum(regular_activity_role_expr("unknown_count")), 0
-            ),
+            accredited_count=Coalesce(Sum(accredited_activity_count_expr()), 0),
             separate_fsdl_count=Coalesce(Sum(fsdl_activity_count_expr()), 0),
             separate_trainee_count=Coalesce(Sum("trainee_count"), 0),
-            regular_total_count=Coalesce(Sum(regular_activity_count_expr()), 0),
+            overall_total_count=Coalesce(Sum(overall_activity_count_expr()), 0),
         )
         .order_by("-activity_tournament__season")
     ]
@@ -919,16 +905,10 @@ def debate_activity_list(request):
             judge_name=F("judge_profile__name"),
             judge_email=F("judge_profile__primary_email"),
         ).annotate(
-            regular_chair_count=Coalesce(Sum(regular_activity_role_expr("chair_count")), 0),
-            regular_panellist_count=Coalesce(
-                Sum(regular_activity_role_expr("panellist_count")), 0
-            ),
-            regular_unknown_count=Coalesce(
-                Sum(regular_activity_role_expr("unknown_count")), 0
-            ),
+            accredited_count=Coalesce(Sum(accredited_activity_count_expr()), 0),
             separate_fsdl_count=Coalesce(Sum(fsdl_activity_count_expr()), 0),
             separate_trainee_count=Coalesce(Sum("trainee_count"), 0),
-            regular_total_count=Coalesce(Sum(regular_activity_count_expr()), 0),
+            overall_total_count=Coalesce(Sum(overall_activity_count_expr()), 0),
         )
         row_map = {}
         for item in raw_rows:
@@ -940,22 +920,20 @@ def debate_activity_list(request):
                     "judge_public_id": item["judge_public_id"],
                     "judge_name": item["judge_name"],
                     "judge_email": item["judge_email"],
-                    "chair_count": 0,
-                    "panellist_count": 0,
-                    "unknown_count": 0,
+                    "accredited_count": 0,
                     "fsdl_count": 0,
                     "trainee_count": 0,
                     "total_count": 0,
                     "tournament_counts": {},
                 },
             )
-            row["chair_count"] += item["chair_count"]
-            row["panellist_count"] += item["panellist_count"]
-            row["unknown_count"] += item["unknown_count"]
+            row["accredited_count"] += item["accredited_count"]
             row["fsdl_count"] += item["fsdl_count"]
             row["trainee_count"] += item["trainee_count"]
             row["total_count"] += item["total_count"]
-            row["tournament_counts"][item["activity_tournament_id"]] = item["total_count"]
+            row["tournament_counts"][item["activity_tournament_id"]] = item[
+                "accredited_count"
+            ]
 
         rows = [
             row
@@ -975,9 +953,7 @@ def debate_activity_list(request):
             rows,
             key=lambda row: (
                 -row["total_count"],
-                -row["chair_count"],
-                -row["panellist_count"],
-                -row["unknown_count"],
+                -row["accredited_count"],
                 -row["fsdl_count"],
                 -row["trainee_count"],
                 row["judge_name"],
@@ -992,29 +968,20 @@ def debate_activity_list(request):
                 judge_email=F("judge_profile__primary_email"),
             )
             .annotate(
-                regular_chair_count=Coalesce(
-                    Sum(regular_activity_role_expr("chair_count")), 0
-                ),
-                regular_panellist_count=Coalesce(
-                    Sum(regular_activity_role_expr("panellist_count")), 0
-                ),
-                regular_unknown_count=Coalesce(
-                    Sum(regular_activity_role_expr("unknown_count")), 0
-                ),
+                accredited_count=Coalesce(Sum(accredited_activity_count_expr()), 0),
                 separate_fsdl_count=Coalesce(Sum(fsdl_activity_count_expr()), 0),
                 separate_trainee_count=Coalesce(Sum("trainee_count"), 0),
-                regular_total_count=Coalesce(Sum(regular_activity_count_expr()), 0),
+                overall_total_count=Coalesce(Sum(overall_activity_count_expr()), 0),
             )
             .filter(
-                Q(regular_total_count__gt=0)
+                Q(overall_total_count__gt=0)
+                | Q(accredited_count__gt=0)
                 | Q(separate_fsdl_count__gt=0)
                 | Q(separate_trainee_count__gt=0)
             )
             .order_by(
-                "-regular_total_count",
-                "-regular_chair_count",
-                "-regular_panellist_count",
-                "-regular_unknown_count",
+                "-overall_total_count",
+                "-accredited_count",
                 "-separate_fsdl_count",
                 "-separate_trainee_count",
                 "judge_name",
@@ -1034,7 +1001,7 @@ def debate_activity_list(request):
         "tournament_options": tournament_options,
         "season_tournament_columns": season_tournament_columns,
         "season_tournament_colspan": (
-            len(season_tournament_columns) + 4 if season_tournament_columns else 7
+            len(season_tournament_columns) + 4 if season_tournament_columns else 5
         ),
         "activity_summary": activity_summary,
         "selected_season_label": (
@@ -1154,24 +1121,20 @@ def statistics_dashboard(request):
         )
         .annotate(
             tournament_count=Count("activity_tournament", distinct=True),
-            regular_chair_count=Coalesce(Sum(regular_activity_role_expr("chair_count")), 0),
-            regular_panellist_count=Coalesce(
-                Sum(regular_activity_role_expr("panellist_count")), 0
-            ),
-            regular_unknown_count=Coalesce(
-                Sum(regular_activity_role_expr("unknown_count")), 0
-            ),
+            accredited_count=Coalesce(Sum(accredited_activity_count_expr()), 0),
             separate_fsdl_count=Coalesce(Sum(fsdl_activity_count_expr()), 0),
             separate_trainee_count=Coalesce(Sum("trainee_count"), 0),
-            regular_total_count=Coalesce(Sum(regular_activity_count_expr()), 0),
+            overall_total_count=Coalesce(Sum(overall_activity_count_expr()), 0),
         )
         .filter(
-            Q(regular_total_count__gt=0)
+            Q(overall_total_count__gt=0)
+            | Q(accredited_count__gt=0)
             | Q(separate_fsdl_count__gt=0)
             | Q(separate_trainee_count__gt=0)
         )
         .order_by(
-            "-regular_total_count",
+            "-overall_total_count",
+            "-accredited_count",
             "-separate_fsdl_count",
             "-separate_trainee_count",
             "judge_name",
@@ -1248,15 +1211,11 @@ def judge_list(request):
             ),
             distinct=True,
         ),
-        activity_total_count=Coalesce(Sum(regular_activity_count_expr("activity_stats__")), 0),
-        activity_chair_count=Coalesce(
-            Sum(regular_activity_role_expr("chair_count", "activity_stats__")), 0
+        activity_total_count=Coalesce(
+            Sum(overall_activity_count_expr("activity_stats__")), 0
         ),
-        activity_panellist_count=Coalesce(
-            Sum(regular_activity_role_expr("panellist_count", "activity_stats__")), 0
-        ),
-        activity_unknown_count=Coalesce(
-            Sum(regular_activity_role_expr("unknown_count", "activity_stats__")), 0
+        activity_accredited_count=Coalesce(
+            Sum(accredited_activity_count_expr("activity_stats__")), 0
         ),
         activity_fsdl_count=Coalesce(Sum(fsdl_activity_count_expr("activity_stats__")), 0),
         activity_trainee_count=Coalesce(Sum("activity_stats__trainee_count"), 0),
@@ -2089,10 +2048,13 @@ def judge_activity_tournament_management(request):
     tournaments = list(queryset)
     for tournament in tournaments:
         judged_count = tournament.total_count + tournament.fsdl_count
+        tournament.display_accredited_count = 0 if tournament.is_fsdl else judged_count
         tournament.display_fsdl_count = judged_count if tournament.is_fsdl else 0
-        tournament.display_total_count = 0 if tournament.is_fsdl else judged_count
-        tournament.display_unknown_count = (
-            0 if tournament.is_fsdl else tournament.unknown_count + tournament.fsdl_count
+        tournament.display_shadow_count = tournament.trainee_count
+        tournament.display_total_count = (
+            tournament.display_accredited_count
+            + tournament.display_fsdl_count
+            + tournament.display_shadow_count
         )
 
     context = {
@@ -2273,11 +2235,9 @@ def judge_activity_detail(request, public_id):
     all_stats = judge.activity_stats.select_related("activity_tournament")
     activity_stats, filter_values = filtered_activity_stats(request, all_stats)
     activity_stats = activity_stats.annotate(
-        display_chair_count=regular_activity_role_expr("chair_count"),
-        display_panellist_count=regular_activity_role_expr("panellist_count"),
-        display_unknown_count=regular_activity_role_expr("unknown_count"),
+        display_accredited_count=accredited_activity_count_expr(),
         display_fsdl_count=fsdl_activity_count_expr(),
-        display_total_count=regular_activity_count_expr(),
+        display_total_count=overall_activity_count_expr(),
     )
     activity_stats = activity_stats.order_by(
         "-activity_tournament__frozen_at",

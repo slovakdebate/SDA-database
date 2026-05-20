@@ -61,20 +61,8 @@
 
 <section class="activity-summary-grid" aria-label="Súhrn odrozhodovaných debát">
   <div>
-    <span>Spolu</span>
-    <strong>{{ activity_totals.total_count }}</strong>
-  </div>
-  <div>
-    <span>Chair</span>
-    <strong>{{ activity_totals.chair_count }}</strong>
-  </div>
-  <div>
-    <span>Panel</span>
-    <strong>{{ activity_totals.panellist_count }}</strong>
-  </div>
-  <div>
-    <span>Neznáme</span>
-    <strong>{{ activity_totals.unknown_count }}</strong>
+    <span>S akreditáciou</span>
+    <strong>{{ activity_totals.accredited_count }}</strong>
   </div>
   <div>
     <span>FSDL</span>
@@ -83,6 +71,10 @@
   <div>
     <span>Shadow</span>
     <strong>{{ activity_totals.trainee_count }}</strong>
+  </div>
+  <div>
+    <span>Súčet</span>
+    <strong>{{ activity_totals.total_count }}</strong>
   </div>
 </section>
 
@@ -97,12 +89,10 @@
         <th>Turnaj</th>
         <th>Sezóna</th>
         <th>Dátum importu</th>
-        <th>Chair</th>
-        <th>Panel</th>
-        <th>Neznáme</th>
+        <th>S akreditáciou</th>
         <th>FSDL</th>
         <th>Shadow</th>
-        <th>Spolu</th>
+        <th>Súčet</th>
       </tr>
     </thead>
     <tbody>
@@ -122,15 +112,13 @@
               {{ stat.activity_tournament.updated_at|date:"Y-m-d" }}
             {% endif %}
           </td>
-          <td data-label="Chair">{{ stat.display_chair_count }}</td>
-          <td data-label="Panel">{{ stat.display_panellist_count }}</td>
-          <td data-label="Neznáme">{{ stat.display_unknown_count }}</td>
+          <td data-label="S akreditáciou">{{ stat.display_accredited_count }}</td>
           <td data-label="FSDL">{{ stat.display_fsdl_count }}</td>
           <td data-label="Shadow">{{ stat.trainee_count }}</td>
-          <td data-label="Spolu"><strong>{{ stat.display_total_count }}</strong></td>
+          <td data-label="Súčet"><strong>{{ stat.display_total_count }}</strong></td>
         </tr>
       {% empty %}
-        <tr><td colspan="9" class="muted">Pre tieto filtre nie sú žiadne odrozhodované debaty.</td></tr>
+        <tr><td colspan="7" class="muted">Pre tieto filtre nie sú žiadne odrozhodované debaty.</td></tr>
       {% endfor %}
     </tbody>
   </table>

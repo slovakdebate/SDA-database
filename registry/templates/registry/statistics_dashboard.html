@@ -61,8 +61,8 @@
     <strong>{{ summary.judge_count }}</strong>
   </div>
   <div>
-    <span>Debaty</span>
-    <strong>{{ summary.total_count }}</strong>
+    <span>S akreditáciou</span>
+    <strong>{{ summary.accredited_count }}</strong>
   </div>
   <div>
     <span>FSDL</span>
@@ -71,6 +71,10 @@
   <div>
     <span>Shadow</span>
     <strong>{{ summary.trainee_count }}</strong>
+  </div>
+  <div>
+    <span>Súčet</span>
+    <strong>{{ summary.total_count }}</strong>
   </div>
 </section>
 
@@ -104,7 +108,7 @@
   </div>
   <table class="debate-ranking-table">
     <thead>
-      <tr><th>Rozhodca/rozhodkyňa</th><th>Turnaje</th><th>Debaty</th><th>FSDL</th><th>Shadow</th></tr>
+      <tr><th>Rozhodca/rozhodkyňa</th><th>Turnaje</th><th>S akreditáciou</th><th>FSDL</th><th>Shadow</th><th>Súčet</th></tr>
     </thead>
     <tbody>
       {% for row in page_obj %}
@@ -114,12 +118,13 @@
             {% if row.judge_email %}<span class="muted block">{{ row.judge_email }}</span>{% endif %}
           </td>
           <td data-label="Turnaje">{{ row.tournament_count }}</td>
-          <td data-label="Debaty"><strong>{{ row.total_count }}</strong></td>
+          <td data-label="S akreditáciou">{{ row.accredited_count }}</td>
           <td data-label="FSDL">{{ row.fsdl_count }}</td>
           <td data-label="Shadow">{{ row.trainee_count }}</td>
+          <td data-label="Súčet"><strong>{{ row.total_count }}</strong></td>
         </tr>
       {% empty %}
-        <tr><td colspan="5" class="muted">Pre tieto filtre zatiaľ nie sú dáta.</td></tr>
+        <tr><td colspan="6" class="muted">Pre tieto filtre zatiaľ nie sú dáta.</td></tr>
       {% endfor %}
     </tbody>
   </table>
