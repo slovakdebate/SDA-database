@@ -26,10 +26,10 @@ def save_workbook(workbook):
     return Path(handle.name)
 
 
-def add_modern_sheet(workbook, title, rows):
+def add_modern_sheet(workbook, title, rows, codes=None):
     sheet = workbook.create_sheet(title)
     sheet.cell(row=2, column=22, value=f"Turnaje v sezóne {title.replace('-', '/')}")
-    codes = ["SN251", "SC241", "1Z", "FSDL", "RS"]
+    codes = codes or ["SN251", "SC241", "1Z", "FSDL", "RS"]
     for offset, code in enumerate(codes):
         sheet.cell(row=3, column=22 + offset, value=code)
     for row_number, name, counts in rows:
@@ -105,6 +105,78 @@ END:VCALENDAR
 """
 
 
+def sample_current_calendar_ics():
+    return """BEGIN:VCALENDAR
+VERSION:2.0
+BEGIN:VEVENT
+DTSTART;VALUE=DATE:20251017
+DTEND;VALUE=DATE:20251019
+SUMMARY:Začiatočnícky seminár (SN251)
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;VALUE=DATE:20251003
+DTEND;VALUE=DATE:20251005
+SUMMARY:Celoslovenský debatný turnaj (SC251)
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;VALUE=DATE:20251107
+DTEND;VALUE=DATE:20251109
+SUMMARY:Začiatočnícky turnaj (SN252)
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;VALUE=DATE:20251212
+DTEND;VALUE=DATE:20251214
+SUMMARY:1. západoslovenský turnaj SDL (SZ253)
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;VALUE=DATE:20251128
+DTEND;VALUE=DATE:20251130
+SUMMARY:1. stredoslovenský turnaj SDL (SS253)
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;VALUE=DATE:20251121
+DTEND;VALUE=DATE:20251123
+SUMMARY:1. východoslovenský turnaj SDL (SV253)
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;VALUE=DATE:20260130
+DTEND;VALUE=DATE:20260201
+SUMMARY:2. západoslovenský turnaj (SZ261)
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;VALUE=DATE:20260213
+DTEND;VALUE=DATE:20260215
+SUMMARY:2. stredoslovenský turnaj (SS261)
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;VALUE=DATE:20260220
+DTEND;VALUE=DATE:20260222
+SUMMARY:2. východoslovenský turnaj (SV261)
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;VALUE=DATE:20260307
+DTEND;VALUE=DATE:20260309
+SUMMARY:3. západoslovenský turnaj (SZ262)
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;VALUE=DATE:20260321
+DTEND;VALUE=DATE:20260323
+SUMMARY:3. stredoslovenský turnaj (SS262)
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;VALUE=DATE:20260328
+DTEND;VALUE=DATE:20260330
+SUMMARY:3. východoslovenský turnaj (SV262)
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;VALUE=DATE:20260502
+DTEND;VALUE=DATE:20260505
+SUMMARY:Finále Slovenskej debatnej ligy 2026
+END:VEVENT
+END:VCALENDAR
+"""
+
+
 class RefereeActivityImportTests(TestCase):
     def test_parser_reads_modern_sheet_and_skips_rs(self):
         workbook = Workbook()
@@ -125,6 +197,88 @@ class RefereeActivityImportTests(TestCase):
         self.assertEqual([tournament.debate_count for tournament in tournaments], [2, 4, 1])
         self.assertEqual(tournaments[0].season, "2025/2026")
         self.assertEqual(tournaments[1].tournament_name, "1. západoslovenský turnaj 2025/2026")
+
+    def test_parser_maps_current_season_columns_to_calendar_codes(self):
+        workbook = Workbook()
+        workbook.remove(workbook.active)
+        add_modern_sheet(
+            workbook,
+            "2025-2026",
+            [
+                (
+                    5,
+                    "Anna Nováková",
+                    {
+                        "SN251": 2,
+                        "CELOSLOVÁK": 3,
+                        "SN252": 1,
+                        "1Z": 4,
+                        "1S": 5,
+                        "1V": 6,
+                        "2Z": 7,
+                        "2S": 8,
+                        "2V": 9,
+                        "3Z": 10,
+                        "3S": 11,
+                        "3V": 12,
+                        "FSDL": 13,
+                        "RS": 99,
+                    },
+                )
+            ],
+            codes=[
+                "SN251",
+                "CELOSLOVÁK",
+                "SN252",
+                "1Z",
+                "1S",
+                "1V",
+                "2Z",
+                "2S",
+                "2V",
+                "3Z",
+                "3S",
+                "3V",
+                "FSDL",
+                "RS",
+            ],
+        )
+        path = save_workbook(workbook)
+        calendar_path = save_text(sample_current_calendar_ics())
+
+        tournaments = parse_referee_activity_workbook(
+            path,
+            calendar_ics_path=calendar_path,
+            only_season="2025/2026",
+        )
+
+        self.assertEqual(
+            [tournament.code for tournament in tournaments],
+            [
+                "SN251",
+                "SC251",
+                "SN252",
+                "SZ253",
+                "SS253",
+                "SV253",
+                "SZ261",
+                "SS261",
+                "SV261",
+                "SZ262",
+                "SS262",
+                "SV262",
+                "FSDL26",
+            ],
+        )
+        self.assertEqual(tournaments[1].source_code, "CELOSLOVÁK")
+        self.assertEqual(tournaments[1].tournament_short_name, "SC251 · celoslovák")
+        self.assertEqual(tournaments[9].tournament_short_name, "SZ262 · 3. západ")
+        self.assertEqual(tournaments[12].tournament_short_name, "FSDL26 · finále")
+        self.assertEqual(tournaments[0].starts_on.isoformat(), "2025-10-17")
+        self.assertEqual(tournaments[1].starts_on.isoformat(), "2025-10-03")
+        self.assertEqual(tournaments[9].starts_on.isoformat(), "2026-03-07")
+        self.assertEqual(tournaments[12].starts_on.isoformat(), "2026-05-02")
+        self.assertEqual(sum(tournament.debate_count for tournament in tournaments), 91)
 
     def test_parser_reads_old_2018_layout(self):
         workbook = Workbook()
@@ -147,15 +301,29 @@ class RefereeActivityImportTests(TestCase):
 
     def test_command_imports_each_tournament_column_and_is_idempotent(self):
         JudgeProfile.objects.create(name="Anna Current")
+        old_current = JudgeActivityTournament.objects.create(
+            source_system="legacy-referee-table",
+            source_season_id="2025-2026",
+            source_break_tournament_id="1z",
+            source_tournament_id=123,
+            season_slug="2025-2026",
+            season_name="Old 2025/2026",
+            tournament_slug="old-1z",
+            tournament_name="Old 1Z",
+            tournament_short_name="1Z",
+            tournament_season="2025/2026",
+            season="2025/2026",
+        )
         workbook = Workbook()
         workbook.remove(workbook.active)
         add_modern_sheet(
             workbook,
             "2025-2026",
             [
-                (5, "Anna Current", {"1Z": 2, "FSDL": 3, "RS": 9}),
-                (6, "Fresh Current", {"1Z": 1}),
+                (5, "Anna Current", {"3Z": 2, "FSDL": 3, "RS": 9}),
+                (6, "Fresh Current", {"3Z": 1}),
             ],
+            codes=["3Z", "FSDL", "RS"],
         )
         add_modern_sheet(
             workbook,
@@ -165,11 +333,27 @@ class RefereeActivityImportTests(TestCase):
             ],
         )
         path = save_workbook(workbook)
+        calendar_path = save_text(sample_current_calendar_ics())
 
-        call_command("import_referee_activity_xlsx", str(path), "--commit", stdout=StringIO())
-        call_command("import_referee_activity_xlsx", str(path), "--commit", stdout=StringIO())
+        call_command(
+            "import_referee_activity_xlsx",
+            str(path),
+            "--calendar-ics",
+            str(calendar_path),
+            "--commit",
+            stdout=StringIO(),
+        )
+        call_command(
+            "import_referee_activity_xlsx",
+            str(path),
+            "--calendar-ics",
+            str(calendar_path),
+            "--commit",
+            stdout=StringIO(),
+        )
 
         self.assertEqual(JudgeActivityTournament.objects.count(), 3)
+        self.assertFalse(JudgeActivityTournament.objects.filter(pk=old_current.pk).exists())
         self.assertEqual(JudgeActivityStat.objects.count(), 4)
         stats = JudgeActivityStat.objects.order_by(
             "activity_tournament__season", "activity_tournament__tournament_short_name", "judge_profile__name"
@@ -180,8 +364,13 @@ class RefereeActivityImportTests(TestCase):
         self.assertTrue(all(stat.unknown_count == stat.total_count for stat in stats))
         self.assertEqual(sum(stat.total_count for stat in stats), 7)
         self.assertEqual(sum(stat.fsdl_count for stat in stats), 3)
+        current_tournament = JudgeActivityTournament.objects.get(
+            tournament_short_name="SZ262 · 3. západ"
+        )
+        self.assertEqual(current_tournament.source_break_tournament_id, "sz262")
+        self.assertEqual(current_tournament.frozen_at.date().isoformat(), "2026-03-07")
         self.assertTrue(
-            JudgeActivityTournament.objects.get(tournament_short_name="FSDL").is_fsdl
+            JudgeActivityTournament.objects.get(tournament_short_name="FSDL26 · finále").is_fsdl
         )
         self.assertTrue(JudgeProfile.objects.get(name="Fresh Current").active)
         self.assertFalse(JudgeProfile.objects.get(name="Old Person").active)

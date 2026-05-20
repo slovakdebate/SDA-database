@@ -4,7 +4,7 @@ import re
 import unicodedata
 import zlib
 from dataclasses import dataclass, field
-from datetime import datetime, timezone as datetime_timezone
+from datetime import date, datetime, time, timezone as datetime_timezone
 from pathlib import Path
 
 from django.db import transaction
@@ -33,13 +33,25 @@ class RefereeActivityRow:
 
 
 @dataclass(frozen=True)
+class RefereeActivityCalendarEvent:
+    summary: str
+    starts_on: date
+    season: str
+    codes: frozenset[str]
+    normalized_summary: str
+
+
+@dataclass(frozen=True)
 class RefereeActivityTournamentData:
     sheet_name: str
     season: str
+    source_code: str
     code: str
     kind: str
     league: str
     tournament_name: str
+    tournament_short_name: str
+    starts_on: date | None
     rows: tuple[RefereeActivityRow, ...]
 
     @property
@@ -83,6 +95,98 @@ def _positive_int(value):
     if rounded != value:
         raise RefereeActivityImportError(f"Počet debát musí byť celé číslo: {value!r}")
     return rounded
+
+
+def _school_year_for_date(value):
+    if value.month >= 8:
+        return f"{value.year}/{value.year + 1}"
+    return f"{value.year - 1}/{value.year}"
+
+
+def _season_end_year(season):
+    match = re.fullmatch(r"(\d{4})/(\d{4})", season)
+    if not match:
+        return None
+    return int(match.group(2))
+
+
+def _date_to_datetime(value):
+    if value is None:
+        return None
+    return datetime.combine(value, time(hour=12), tzinfo=datetime_timezone.utc)
+
+
+def _parse_ics_datetime(value):
+    if not value:
+        return None
+    raw = value[:8]
+    if not re.fullmatch(r"\d{8}", raw):
+        return None
+    return datetime.strptime(raw, "%Y%m%d").date()
+
+
+def _unescape_ics(value):
+    return (
+        value.replace("\\n", " ")
+        .replace("\\,", ",")
+        .replace("\\;", ";")
+        .replace("\\\\", "\\")
+    )
+
+
+def _is_final_summary(summary):
+    normalized = _normal_label(summary)
+    return (
+        "finale slovenskej debatnej ligy" in normalized
+        and "konzultacia" not in normalized
+        and "finalova debata" not in normalized
+    )
+
+
+def parse_activity_calendar_events(path):
+    if not path:
+        return []
+    lines = []
+    for raw_line in Path(path).read_text(encoding="utf-8").splitlines():
+        if raw_line.startswith((" ", "\t")) and lines:
+            lines[-1] += raw_line[1:]
+        else:
+            lines.append(raw_line)
+
+    events = []
+    current = None
+    for line in lines:
+        if line == "BEGIN:VEVENT":
+            current = {}
+            continue
+        if line == "END:VEVENT":
+            if current:
+                starts_on = _parse_ics_datetime(current.get("DTSTART", ""))
+                summary = _unescape_ics(current.get("SUMMARY", ""))
+                if starts_on and summary:
+                    codes = {
+                        code.upper()
+                        for code in re.findall(r"\(([A-Za-z]{1,5}\d{2,3})\b", summary)
+                    }
+                    if _is_final_summary(summary):
+                        codes.add(f"FSDL{str(starts_on.year)[-2:]}")
+                    events.append(
+                        RefereeActivityCalendarEvent(
+                            summary=summary,
+                            starts_on=starts_on,
+                            season=_school_year_for_date(starts_on),
+                            codes=frozenset(codes),
+                            normalized_summary=_normal_label(summary),
+                        )
+                    )
+            current = None
+            continue
+        if current is not None and ":" in line:
+            key, value = line.split(":", 1)
+            key = key.split(";", 1)[0]
+            if key in {"SUMMARY", "DTSTART"}:
+                current[key] = value
+    return events
 
 
 def _season_from_sheet_name(sheet_name):
@@ -130,6 +234,15 @@ def _ordinal(value):
     return f"{value}."
 
 
+def _short_regional_label(order, league):
+    region_names = {
+        "Západ": "západ",
+        "Stred": "stred",
+        "Východ": "východ",
+    }
+    return f"{_ordinal(order)} {region_names[league]}"
+
+
 def _classify_tournament_code(code, season):
     normalized = _normal_label(code)
     compact = normalized.replace(" ", "")
@@ -144,24 +257,28 @@ def _classify_tournament_code(code, season):
             "kind": "final",
             "league": "FSDL",
             "name": f"Finále Slovenskej debatnej ligy {season}",
+            "short": "finále",
         }
     if re.fullmatch(r"SN\d+", upper_code):
         return {
             "kind": "beginner",
             "league": "Neligové",
             "name": f"Začiatočnícky seminár {upper_code} {season}",
+            "short": "začiatočnícky",
         }
     if re.fullmatch(r"SC\d+", upper_code) or "celoslovak" in normalized or re.match(r"^\d+csonline", compact):
         return {
             "kind": "national",
             "league": "Neligové",
             "name": f"Celoslovenský turnaj {_clean_text(code)} {season}",
+            "short": "celoslovák",
         }
     if "zac" in normalized or re.match(r"^\d+zaconline", compact):
         return {
             "kind": "beginner",
             "league": "Neligové",
             "name": f"Začiatočnícky seminár {_clean_text(code)} {season}",
+            "short": "začiatočnícky",
         }
 
     region_match = re.fullmatch(r"(\d+)([ZSV])", upper_code)
@@ -180,16 +297,135 @@ def _classify_tournament_code(code, season):
             "kind": "regional",
             "league": league,
             "name": f"{_ordinal(order)} {adjective} turnaj {season}",
+            "order": order,
+            "short": _short_regional_label(order, league),
         }
 
     return None
 
 
-def parse_referee_activity_workbook(path):
+def _code_from_event(event, classification, fallback_code):
+    prefixes = {
+        "final": "FSDL",
+        "national": "SC",
+        "beginner": "SN",
+        "regional": {
+            "Západ": "SZ",
+            "Stred": "SS",
+            "Východ": "SV",
+        }.get(classification["league"], ""),
+    }
+    prefix = prefixes.get(classification["kind"], "")
+    for code in sorted(event.codes):
+        if code.startswith(prefix):
+            return code
+    return fallback_code
+
+
+def _summary_matches_order(normalized_summary, order):
+    order_tokens = {
+        "1": ("1", "prvy", "prva", "prve"),
+        "2": ("2", "druhy", "druha", "druhe"),
+        "3": ("3", "treti", "tretia", "tretie"),
+        "4": ("4", "stvrty", "stvrta", "stvrte"),
+    }
+    return any(
+        re.search(rf"\b{re.escape(token)}\b", normalized_summary)
+        for token in order_tokens.get(str(order), (str(order),))
+    )
+
+
+def _match_activity_calendar_event(raw_code, season, classification, calendar_events):
+    upper_code = _clean_text(raw_code).upper()
+    code_matches = [
+        event
+        for event in calendar_events
+        if event.season == season and upper_code and upper_code in event.codes
+    ]
+    if len(code_matches) == 1:
+        return code_matches[0]
+
+    candidates = [event for event in calendar_events if event.season == season]
+    kind = classification["kind"]
+    if kind == "final":
+        candidates = [event for event in candidates if _is_final_summary(event.summary)]
+    elif kind == "national":
+        candidates = [
+            event
+            for event in candidates
+            if "celoslovensk" in event.normalized_summary
+            and "zaciat" not in event.normalized_summary
+            and "jdl" not in event.normalized_summary
+        ]
+    elif kind == "beginner":
+        candidates = [
+            event
+            for event in candidates
+            if ("zaciat" in event.normalized_summary or "novac" in event.normalized_summary)
+            and "debatia" not in event.normalized_summary
+            and "jdl" not in event.normalized_summary
+        ]
+    elif kind == "regional":
+        region_token = {
+            "Západ": "zapad",
+            "Stred": "stred",
+            "Východ": "vychod",
+        }.get(classification["league"], "")
+        order = classification.get("order", "")
+        candidates = [
+            event
+            for event in candidates
+            if region_token in event.normalized_summary
+            and (not order or _summary_matches_order(event.normalized_summary, order))
+            and "debatia" not in event.normalized_summary
+            and "jdl" not in event.normalized_summary
+        ]
+    if len(candidates) == 1:
+        return candidates[0]
+    return None
+
+
+def _short_label_from_event(event, classification):
+    normalized = event.normalized_summary if event else ""
+    kind = classification["kind"]
+    if kind == "final":
+        return "finále"
+    if kind == "national":
+        return "celoslovák"
+    if kind == "beginner":
+        if "seminar" in normalized:
+            return "začiatočnícky seminár"
+        if "turnaj" in normalized:
+            return "začiatočnícky turnaj"
+        return classification["short"]
+    if kind == "regional":
+        return classification["short"]
+    return classification["short"]
+
+
+def _canonical_tournament_data(raw_code, season, classification, calendar_events):
+    event = _match_activity_calendar_event(raw_code, season, classification, calendar_events)
+    code = _clean_text(raw_code).upper()
+    if event:
+        code = _code_from_event(event, classification, code)
+    short = _short_label_from_event(event, classification) if event else classification["short"]
+    name = event.summary if event else classification["name"]
+    return {
+        "code": code,
+        "name": name,
+        "short_name": f"{code} · {short}"[:80],
+        "starts_on": event.starts_on if event else None,
+    }
+
+
+def parse_referee_activity_workbook(path, *, calendar_ics_path=None, only_season=None):
     workbook = load_workbook(Path(path), data_only=True, read_only=False)
+    calendar_events = parse_activity_calendar_events(calendar_ics_path) if calendar_ics_path else []
     tournaments = []
     for sheet in workbook.worksheets:
         season = _season_from_sheet_name(sheet.title)
+        if only_season and season != only_season:
+            continue
         layout = _find_tournament_layout(sheet)
         if layout is None:
             continue
@@ -200,6 +436,9 @@ def parse_referee_activity_workbook(path):
             classification = _classify_tournament_code(code, season)
             if classification is None:
                 continue
+            canonical = _canonical_tournament_data(
+                code, season, classification, calendar_events
+            )
 
             rows = []
             for row_number in range(layout["data_start_row"], sheet.max_row + 1):
@@ -225,10 +464,13 @@ def parse_referee_activity_workbook(path):
                     RefereeActivityTournamentData(
                         sheet_name=sheet.title,
                         season=season,
-                        code=code,
+                        source_code=code,
+                        code=canonical["code"],
                         kind=classification["kind"],
                         league=classification["league"],
-                        tournament_name=classification["name"],
+                        tournament_name=canonical["name"],
+                        tournament_short_name=canonical["short_name"],
+                        starts_on=canonical["starts_on"],
                         rows=tuple(rows),
                     )
                 )
@@ -356,8 +598,20 @@ def _report_rows(report_path, tournaments, created_names):
             )
 
 
-def import_referee_activity_workbook(path, *, commit=False, current_season=DEFAULT_CURRENT_REFEREE_SEASON, report_path=None):
-    tournaments = parse_referee_activity_workbook(path)
+def import_referee_activity_workbook(
+    path,
+    *,
+    commit=False,
+    current_season=DEFAULT_CURRENT_REFEREE_SEASON,
+    report_path=None,
+    calendar_ics_path=None,
+    only_season=None,
+):
+    tournaments = parse_referee_activity_workbook(
+        path,
+        calendar_ics_path=calendar_ics_path,
+        only_season=only_season,
+    )
     if not tournaments:
         raise RefereeActivityImportError("V zošite sa nenašli žiadne importovateľné turnajové stĺpce.")
 
@@ -397,6 +651,12 @@ def import_referee_activity_workbook(path, *, commit=False, current_season=DEFAU
             )
             profiles_by_name[normalized_name] = profile
 
+        if current_season in summary.seasons:
+            JudgeActivityTournament.objects.select_for_update().filter(
+                source_system=LEGACY_ACTIVITY_SOURCE_SYSTEM,
+                season=current_season,
+            ).delete()
+
         for tournament_data in tournaments:
             defaults = {
                 "source_tournament_id": _source_tournament_id(tournament_data.season, tournament_data.code),
@@ -405,11 +665,12 @@ def import_referee_activity_workbook(path, *, commit=False, current_season=DEFAU
                 "league": tournament_data.league,
                 "tournament_slug": slugify(f"{tournament_data.season}-{tournament_data.code}")[:120],
                 "tournament_name": tournament_data.tournament_name,
-                "tournament_short_name": tournament_data.code[:80],
+                "tournament_short_name": tournament_data.tournament_short_name,
                 "tournament_season": tournament_data.season[:40],
                 "is_fsdl": tournament_data.kind == "final",
                 "counts_for_break": True,
-                "frozen_at": _season_activity_datetime(tournament_data.season),
+                "frozen_at": _date_to_datetime(tournament_data.starts_on)
+                or _season_activity_datetime(tournament_data.season),
             }
             activity_tournament, created = JudgeActivityTournament.objects.get_or_create(
                 source_system=LEGACY_ACTIVITY_SOURCE_SYSTEM,

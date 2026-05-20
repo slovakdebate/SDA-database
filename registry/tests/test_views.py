@@ -574,6 +574,32 @@ class DataViewAccessTests(TestCase):
         self.assertNotContains(response, "Účasť bez rozhodovania")
         self.assertNotContains(response, "attendance")
 
+    def test_debate_activity_list_searches_by_tournament_code(self):
+        get_user_model().objects.create_user("debate-code", password="secret")
+        self.client.login(username="debate-code", password="secret")
+        judge = JudgeProfile.objects.create(name="Code Search Judge")
+        tournament = create_activity_tournament(
+            20,
+            name="3. západoslovenský turnaj",
+            short_name="SZ262 · 3. západ",
+            season="2025/2026",
+        )
+        JudgeActivityStat.objects.create(
+            activity_tournament=tournament,
+            judge_profile=judge,
+            unknown_count=4,
+            total_count=4,
+        )
+
+        response = self.client.get(
+            reverse("debate_activity_list") + "?season=2025/2026&q=SZ262"
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Code Search Judge")
+        self.assertContains(response, "SZ262")
+        self.assertContains(response, "3. západ")
+
     def test_profile_statistics_section_shows_milestones_and_pending_current_data(self):
         get_user_model().objects.create_user("profile-stats", password="secret")
         self.client.login(username="profile-stats", password="secret")

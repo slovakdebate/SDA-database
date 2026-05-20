@@ -26,6 +26,15 @@ class Command(BaseCommand):
             ),
         )
         parser.add_argument(
+            "--calendar-ics",
+            help="Voliteľná cesta k verejnému iCal súboru na mapovanie turnajových kódov a dátumov.",
+        )
+        parser.add_argument(
+            "--season",
+            dest="only_season",
+            help="Voliteľne importuje iba jednu sezónu, napr. 2025/2026.",
+        )
+        parser.add_argument(
             "--report",
             help="Voliteľná cesta k CSV reportu s importovanými turnajmi a novými profilmi.",
         )
@@ -37,6 +46,8 @@ class Command(BaseCommand):
                 commit=options["commit"],
                 current_season=options["current_season"],
                 report_path=options.get("report"),
+                calendar_ics_path=options.get("calendar_ics"),
+                only_season=options.get("only_season"),
             )
         except RefereeActivityImportError as exc:
             raise CommandError(str(exc)) from exc
