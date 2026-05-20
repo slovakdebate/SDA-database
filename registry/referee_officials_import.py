@@ -665,17 +665,7 @@ def _resolve_profile_plan(tournaments):
 def _derive_milestones(tournaments, profiles_by_name):
     rounds_by_profile = defaultdict(list)
     tournament_order = {
-        tournament.code: index
-        for index, tournament in enumerate(
-            sorted(
-                tournaments,
-                key=lambda item: (
-                    item.starts_on or datetime.max.date(),
-                    item.season,
-                    item.code,
-                ),
-            )
-        )
+        tournament.code: index for index, tournament in enumerate(tournaments)
     }
     for tournament in tournaments:
         for row in tournament.rounds:
@@ -694,8 +684,9 @@ def _derive_milestones(tournaments, profiles_by_name):
         rows = sorted(
             rows,
             key=lambda item: (
-                item[0].starts_on or datetime.max.date(),
+                item[0].season,
                 tournament_order.get(item[0].code, 99999),
+                item[0].starts_on or _season_fallback_date(item[0].season),
                 item[1].round_number,
                 item[1].row_number,
             ),

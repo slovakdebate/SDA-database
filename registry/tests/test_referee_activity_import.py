@@ -255,6 +255,41 @@ class RefereeOfficialsImportTests(TestCase):
         self.assertEqual(invalid_values[0]["value"], "=1+1")
         self.assertEqual(tournaments[0].judged_round_count, 1)
 
+    def test_milestones_count_unmatched_shadow_tournaments_by_sheet_order(self):
+        workbook = Workbook()
+        add_officials_sheet(workbook)
+        path = save_workbook(workbook)
+        calendar_path = save_text(
+            """BEGIN:VCALENDAR
+VERSION:2.0
+BEGIN:VEVENT
+DTSTART;VALUE=DATE:20250321
+DTEND;VALUE=DATE:20250323
+SUMMARY:3. západoslovenský regionálny turnaj (SZ252)
+END:VEVENT
+END:VCALENDAR
+"""
+        )
+
+        call_command(
+            "import_referee_officials_xlsx",
+            str(path),
+            "--calendar-ics",
+            str(calendar_path),
+            "--commit",
+            stdout=StringIO(),
+        )
+
+        anna = JudgeProfile.objects.get(name="Anna Officials")
+        anna_milestone = JudgeAccreditationMilestone.objects.get(
+            judge_profile=anna,
+            level=1,
+        )
+        self.assertEqual(anna_milestone.achieved_on.isoformat(), "2025-03-20")
+        self.assertEqual(anna_milestone.debates_since_previous_level, 2)
+        self.assertEqual(anna_milestone.shadow_debates_since_previous_level, 2)
+        self.assertEqual(anna_milestone.cumulative_debates, 2)
+
     def test_command_imports_rounds_stats_milestones_and_preserves_newer_season(self):
         workbook = Workbook()
         add_officials_sheet(workbook)
