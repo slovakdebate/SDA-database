@@ -255,6 +255,31 @@ class RefereeOfficialsImportTests(TestCase):
         self.assertEqual(invalid_values[0]["value"], "=1+1")
         self.assertEqual(tournaments[0].judged_round_count, 1)
 
+    def test_calendar_matches_sc_national_tournament_without_code(self):
+        workbook = Workbook()
+        add_officials_sheet(workbook)
+        path = save_workbook(workbook)
+        calendar_path = save_text(
+            """BEGIN:VCALENDAR
+VERSION:2.0
+BEGIN:VEVENT
+DTSTART;VALUE=DATE:20241004
+DTEND;VALUE=DATE:20241006
+SUMMARY:SDP 1. turnaj sezóny 2024/2025
+END:VEVENT
+END:VCALENDAR
+"""
+        )
+
+        tournaments, invalid_values = parse_referee_officials_workbook(
+            path, calendar_ics_path=calendar_path
+        )
+
+        self.assertEqual(invalid_values, [])
+        self.assertEqual(tournaments[0].code, "SC241")
+        self.assertEqual(tournaments[0].starts_on.isoformat(), "2024-10-04")
+        self.assertEqual(tournaments[0].calendar_summary, "SDP 1. turnaj sezóny 2024/2025")
+
     def test_milestones_count_unmatched_shadow_tournaments_by_sheet_order(self):
         workbook = Workbook()
         add_officials_sheet(workbook)

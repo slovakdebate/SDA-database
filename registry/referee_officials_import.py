@@ -465,9 +465,21 @@ def _match_calendar_event(tournament, events):
         candidates = [
             event
             for event in candidates
-            if "celoslovensk" in event.normalized_summary and "zaciat" not in event.normalized_summary
+            if (
+                "celoslovensk" in event.normalized_summary
+                or ("sdp" in event.normalized_summary and "turnaj sezony" in event.normalized_summary)
+            )
+            and "zaciat" not in event.normalized_summary
             and "jdl" not in event.normalized_summary
         ]
+        if order:
+            ordered_candidates = [
+                event
+                for event in candidates
+                if re.search(rf"\b{re.escape(order)}\b", event.normalized_summary)
+            ]
+            if ordered_candidates:
+                candidates = ordered_candidates
     elif kind == "beginner":
         candidates = [
             event
