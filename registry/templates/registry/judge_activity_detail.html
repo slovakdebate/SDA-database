@@ -24,26 +24,52 @@
       <input type="search" name="q" value="{{ activity_query }}" placeholder="Názov alebo skratka turnaja">
     </label>
     <label>
-      Sezóna
-      <select name="season">
-        <option value="">Všetky sezóny</option>
-        {% for option in activity_seasons %}
-          <option value="{{ option }}" {% if activity_season == option %}selected{% endif %}>{{ option }}</option>
+      Liga
+      <select name="league">
+        <option value="">Všetky ligy</option>
+        {% for option in activity_leagues %}
+          <option value="{{ option.slug }}" {% if activity_league == option.slug %}selected{% endif %}>{{ option.name }}</option>
         {% endfor %}
       </select>
     </label>
     <label>
-      Turnaj
-      <select name="tournament" {% if not activity_season %}disabled{% endif %}>
-        {% if not activity_season %}
-          <option value="">Najprv vyber sezónu</option>
+      Sezóna
+      <select name="season" {% if not selected_activity_league %}disabled{% endif %}>
+        {% if selected_activity_league %}
+          <option value="">Všetky sezóny ligy</option>
         {% else %}
+          <option value="">Najprv vyber ligu</option>
+        {% endif %}
+        {% for option in activity_seasons %}
+          <option value="{{ option.slug }}" {% if selected_activity_season == option %}selected{% endif %}>{{ option.name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>
+      Región
+      <select name="region" {% if not selected_activity_season %}disabled{% endif %}>
+        {% if selected_activity_season %}
+          <option value="">Všetky regióny sezóny</option>
+          {% for option in activity_regions %}
+            <option value="{{ option.slug }}" {% if selected_activity_region == option %}selected{% endif %}>{{ option.name }}</option>
+          {% endfor %}
+        {% else %}
+          <option value="">Najprv vyber sezónu</option>
+        {% endif %}
+      </select>
+    </label>
+    <label>
+      Turnaj
+      <select name="tournament" {% if not selected_activity_season %}disabled{% endif %}>
+        {% if selected_activity_season %}
           <option value="">Všetky turnaje v sezóne</option>
           {% for tournament in activity_tournaments %}
             <option value="{{ tournament.pk }}" {% if activity_tournament == tournament.pk|stringformat:"s" %}selected{% endif %}>
               {{ tournament.tournament_short_name|default:tournament.tournament_name }}
             </option>
           {% endfor %}
+        {% else %}
+          <option value="">Najprv vyber sezónu</option>
         {% endif %}
       </select>
     </label>
@@ -87,7 +113,9 @@
     <thead>
       <tr>
         <th>Turnaj</th>
+        <th>Liga</th>
         <th>Sezóna</th>
+        <th>Región</th>
         <th>Dátum importu</th>
         <th>S akreditáciou</th>
         <th>FSDL</th>
@@ -104,7 +132,21 @@
               <span class="muted block">{{ stat.activity_tournament.tournament_name }}</span>
             {% endif %}
           </td>
-          <td data-label="Sezóna">{{ stat.activity_tournament.season|default:"Nezaradené" }}</td>
+          <td data-label="Liga">
+            {% if stat.activity_tournament.activity_season %}
+              {{ stat.activity_tournament.activity_season.league.name }}
+            {% else %}
+              Nezaradené
+            {% endif %}
+          </td>
+          <td data-label="Sezóna">
+            {% if stat.activity_tournament.activity_season %}
+              {{ stat.activity_tournament.activity_season.name }}
+            {% else %}
+              {{ stat.activity_tournament.season|default:"Nezaradené" }}
+            {% endif %}
+          </td>
+          <td data-label="Región">{{ stat.activity_tournament.activity_region.name|default:"Nezaradené" }}</td>
           <td data-label="Dátum importu">
             {% if stat.activity_tournament.frozen_at %}
               {{ stat.activity_tournament.frozen_at|date:"Y-m-d" }}
@@ -118,7 +160,7 @@
           <td data-label="Súčet"><strong>{{ stat.display_total_count }}</strong></td>
         </tr>
       {% empty %}
-        <tr><td colspan="7" class="muted">Pre tieto filtre nie sú žiadne odrozhodované debaty.</td></tr>
+        <tr><td colspan="9" class="muted">Pre tieto filtre nie sú žiadne odrozhodované debaty.</td></tr>
       {% endfor %}
     </tbody>
   </table>

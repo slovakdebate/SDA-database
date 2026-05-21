@@ -150,7 +150,7 @@
           <td data-label="Dátum">{{ milestone.achieved_on|date:"Y-m-d" }}</td>
           <td data-label="Debaty">
             {% if milestone.debates_since_previous_level_pending %}
-              Čaká na dáta 2025/2026
+              Neznáme dáta
             {% else %}
               {{ milestone.debates_since_previous_level }}
             {% endif %}
@@ -166,7 +166,7 @@
 {% if missing_milestone_profiles %}
   <section class="panel">
     <div class="panel-title">
-      <h2>Čaká na dáta 2025/2026</h2>
+      <h2>Neznáme dáta</h2>
       <span class="muted">{{ missing_milestone_profiles|length }} profilov</span>
     </div>
     <table>

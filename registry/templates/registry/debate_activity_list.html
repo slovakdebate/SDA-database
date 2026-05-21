@@ -15,15 +15,9 @@
   <a href="{% query_url view='ranking' %}" class="{% if view_mode == 'ranking' %}active{% endif %}" {% if view_mode == "ranking" %}aria-current="page"{% endif %}>
     <strong>Rebríček</strong>
   </a>
-  {% if selected_season == "all" %}
-    <a href="{% query_url view='tournaments' season=default_tournament_season tournament='' %}" class="{% if view_mode == 'tournaments' %}active{% endif %}" {% if view_mode == "tournaments" %}aria-current="page"{% endif %}>
-      <strong>Turnaje v sezóne</strong>
-    </a>
-  {% else %}
-    <a href="{% query_url view='tournaments' %}" class="{% if view_mode == 'tournaments' %}active{% endif %}" {% if view_mode == "tournaments" %}aria-current="page"{% endif %}>
-      <strong>Turnaje v sezóne</strong>
-    </a>
-  {% endif %}
+  <a href="{% query_url view='tournaments' %}" class="{% if view_mode == 'tournaments' %}active{% endif %}" {% if view_mode == "tournaments" %}aria-current="page"{% endif %}>
+    <strong>Turnaje v sezóne</strong>
+  </a>
   <a href="{% query_url view='stats' %}" class="{% if view_mode == 'stats' %}active{% endif %}" {% if view_mode == "stats" %}aria-current="page"{% endif %}>
     <strong>Akreditačný progres</strong>
   </a>
@@ -33,7 +27,7 @@
   <summary>
     <span>Filtre</span>
     <span class="mobile-disclosure-meta">
-      {{ selected_view_label }} · {{ selected_season_label }}{% if selected_tournament_label %} · {{ selected_tournament_label }}{% endif %}{% if query %} · {{ query }}{% endif %}
+      {{ selected_view_label }}{% if selected_activity_league %} · {{ selected_activity_league.name }}{% endif %} · {{ selected_season_label }}{% if selected_region_label %} · {{ selected_region_label }}{% endif %}{% if selected_tournament_label %} · {{ selected_tournament_label }}{% endif %}{% if query %} · {{ query }}{% endif %}
     </span>
   </summary>
   <form method="get" class="filters debate-season-filter">
@@ -43,26 +37,52 @@
       <input type="search" name="q" value="{{ query }}" placeholder="Meno, email alebo kód turnaja">
     </label>
     <label>
-      Sezóna
-      <select name="season">
-        <option value="all" {% if selected_season == "all" %}selected{% endif %}>Všetky sezóny</option>
-        {% for season in seasons %}
-          <option value="{{ season }}" {% if selected_season == season %}selected{% endif %}>{{ season }}</option>
+      Liga
+      <select name="league">
+        <option value="">Všetky ligy</option>
+        {% for option in activity_leagues %}
+          <option value="{{ option.slug }}" {% if selected_league == option.slug %}selected{% endif %}>{{ option.name }}</option>
         {% endfor %}
       </select>
     </label>
     <label>
-      Turnaj
-      <select name="tournament" {% if selected_season == "all" %}disabled{% endif %}>
-        {% if selected_season == "all" %}
+      Sezóna
+      <select name="season">
+        {% if not selected_activity_league %}
+          <option value="">Najprv vyber ligu</option>
+        {% else %}
+          <option value="">Všetky sezóny ligy</option>
+        {% endif %}
+        {% for season in seasons %}
+          <option value="{{ season.slug }}" {% if selected_activity_season == season %}selected{% endif %}>{{ season.name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>
+      Región
+      <select name="region" {% if not selected_activity_season %}disabled{% endif %}>
+        {% if not selected_activity_season %}
           <option value="">Najprv vyber sezónu</option>
         {% else %}
+          <option value="">Všetky regióny sezóny</option>
+          {% for region in activity_regions %}
+            <option value="{{ region.slug }}" {% if selected_activity_region == region %}selected{% endif %}>{{ region.name }}</option>
+          {% endfor %}
+        {% endif %}
+      </select>
+    </label>
+    <label>
+      Turnaj
+      <select name="tournament" {% if not selected_activity_season %}disabled{% endif %}>
+        {% if selected_activity_season %}
           <option value="">Všetky turnaje v sezóne</option>
           {% for tournament in tournament_options %}
             <option value="{{ tournament.pk }}" {% if selected_tournament == tournament.pk|stringformat:"s" %}selected{% endif %}>
               {{ tournament.tournament_short_name|default:tournament.tournament_name }}
             </option>
           {% endfor %}
+        {% else %}
+          <option value="">Najprv vyber sezónu</option>
         {% endif %}
       </select>
     </label>
@@ -238,7 +258,7 @@
             <td data-label="Dátum">{{ milestone.achieved_on|date:"Y-m-d" }}</td>
             <td data-label="Debaty">
               {% if milestone.debates_since_previous_level_pending %}
-                Čaká na dáta 2025/2026
+                Neznáme dáta
               {% else %}
                 {{ milestone.debates_since_previous_level }}
               {% endif %}
@@ -254,7 +274,7 @@
   {% if missing_milestone_profiles %}
     <section class="panel">
       <div class="panel-title">
-        <h2>Čaká na dáta 2025/2026</h2>
+        <h2>Neznáme dáta</h2>
         <span class="muted">{{ missing_milestone_profiles|length }} profilov</span>
       </div>
       <table>

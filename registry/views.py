@@ -22,6 +22,7 @@ from django.db.models import (
     Sum,
 )
 from django.db.models.functions import Coalesce
+from django.db.models.deletion import ProtectedError
 from django.http import Http404, JsonResponse
 from django.urls.exceptions import Resolver404
 from django.shortcuts import get_object_or_404, redirect, render
@@ -29,6 +30,7 @@ from django.urls import resolve, reverse
 from django.utils import timezone
 from django.utils.crypto import constant_time_compare
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.text import slugify
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 
@@ -59,6 +61,9 @@ from .forms import (
 )
 from .middleware import TWO_FACTOR_SESSION_KEY
 from .models import (
+    ActivityLeague,
+    ActivityLeagueSeason,
+    ActivitySeasonRegion,
     AccreditationEvent,
     AccreditationProposal,
     AccreditationReviewCase,
@@ -319,6 +324,120 @@ def activity_season_options(queryset=None):
     )
 
 
+def _catalog_object(queryset, value):
+    value = (value or "").strip()
+    if not value:
+        return None
+    filters = Q(slug=value)
+    if value.isdigit():
+        filters |= Q(pk=int(value))
+    if hasattr(queryset.model, "name"):
+        filters |= Q(name=value)
+    return queryset.filter(filters).first()
+
+
+def activity_catalog_filter_state(request, tournament_queryset=None):
+    if tournament_queryset is None:
+        tournament_queryset = JudgeActivityTournament.objects.all()
+    tournament_queryset = tournament_queryset.distinct()
+    league_value = request.GET.get("league", "").strip()
+    season_value = request.GET.get("season", "").strip()
+    region_value = request.GET.get("region", "").strip()
+    tournament_value = request.GET.get("tournament", "").strip()
+
+    leagues = (
+        ActivityLeague.objects.filter(seasons__tournaments__in=tournament_queryset)
+        .distinct()
+        .order_by("name")
+    )
+    selected_league = _catalog_object(ActivityLeague.objects.all(), league_value)
+    if selected_league and not leagues.filter(pk=selected_league.pk).exists():
+        selected_league = None
+
+    season_options = ActivityLeagueSeason.objects.none()
+    selected_activity_season = None
+    legacy_season = ""
+    if selected_league:
+        season_options = (
+            ActivityLeagueSeason.objects.filter(
+                league=selected_league,
+                tournaments__in=tournament_queryset,
+            )
+            .distinct()
+            .order_by("-name")
+        )
+        selected_activity_season = _catalog_object(season_options, season_value)
+    elif season_value and season_value != "all":
+        legacy_season = season_value
+
+    region_options = ActivitySeasonRegion.objects.none()
+    selected_region = None
+    if selected_activity_season:
+        region_options = selected_activity_season.regions.order_by("name")
+        selected_region = _catalog_object(region_options, region_value)
+
+    tournament_options = JudgeActivityTournament.objects.none()
+    if selected_activity_season:
+        tournament_options = tournament_queryset.filter(
+            activity_season=selected_activity_season
+        )
+        if selected_region:
+            tournament_options = tournament_options.filter(activity_region=selected_region)
+    elif legacy_season:
+        tournament_options = tournament_queryset.filter(season=legacy_season)
+    tournament_options = tournament_options.order_by(
+        "tournament_short_name",
+        "tournament_name",
+        "pk",
+    )
+    selected_tournament = ""
+    if tournament_value.isdigit() and tournament_options.filter(pk=tournament_value).exists():
+        selected_tournament = tournament_value
+
+    return {
+        "leagues": leagues,
+        "selected_league": selected_league,
+        "selected_league_value": selected_league.slug if selected_league else "",
+        "season_options": season_options,
+        "selected_activity_season": selected_activity_season,
+        "selected_season": (
+            selected_activity_season.slug
+            if selected_activity_season
+            else legacy_season or "all"
+        ),
+        "selected_season_label": (
+            selected_activity_season.name
+            if selected_activity_season
+            else legacy_season or "Všetky sezóny"
+        ),
+        "legacy_season": legacy_season,
+        "region_options": region_options,
+        "selected_region": selected_region,
+        "selected_region_value": selected_region.slug if selected_region else "",
+        "selected_region_label": selected_region.name if selected_region else "",
+        "tournament_options": tournament_options,
+        "selected_tournament": selected_tournament,
+    }
+
+
+def apply_activity_catalog_filters(queryset, state, *, prefix):
+    if state["selected_league"]:
+        queryset = queryset.filter(
+            **{f"{prefix}activity_season__league": state["selected_league"]}
+        )
+    if state["selected_activity_season"]:
+        queryset = queryset.filter(
+            **{f"{prefix}activity_season": state["selected_activity_season"]}
+        )
+    elif state["legacy_season"]:
+        queryset = queryset.filter(**{f"{prefix}season": state["legacy_season"]})
+    if state["selected_region"]:
+        queryset = queryset.filter(**{f"{prefix}activity_region": state["selected_region"]})
+    if state["selected_tournament"]:
+        queryset = queryset.filter(**{f"{prefix}id": state["selected_tournament"]})
+    return queryset
+
+
 def activity_tournament_options(season, queryset=None):
     if not season:
         return JudgeActivityTournament.objects.none()
@@ -343,12 +462,8 @@ def activity_tournament_display(tournament):
     return short_name or name
 
 
-def filtered_activity_stats(request, queryset):
+def filtered_activity_stats(request, queryset, catalog_state):
     query = request.GET.get("q", "").strip()
-    season = request.GET.get("season", "").strip()
-    tournament_id = request.GET.get("tournament", "").strip()
-    if tournament_id and not tournament_id.isdigit():
-        tournament_id = ""
     role = request.GET.get("role", "all")
 
     if query:
@@ -359,12 +474,11 @@ def filtered_activity_stats(request, queryset):
             | Q(activity_tournament__season__icontains=query)
             | Q(activity_tournament__season_name__icontains=query)
         )
-    if season:
-        queryset = queryset.filter(activity_tournament__season=season)
-        if tournament_id:
-            queryset = queryset.filter(activity_tournament_id=tournament_id)
-    else:
-        tournament_id = ""
+    queryset = apply_activity_catalog_filters(
+        queryset,
+        catalog_state,
+        prefix="activity_tournament__",
+    )
     if role == "accredited":
         queryset = queryset.filter(activity_tournament__is_fsdl=False).filter(
             Q(total_count__gt=0) | Q(fsdl_count__gt=0)
@@ -380,8 +494,10 @@ def filtered_activity_stats(request, queryset):
 
     return queryset, {
         "activity_query": query,
-        "activity_season": season,
-        "activity_tournament": tournament_id,
+        "activity_league": catalog_state["selected_league_value"],
+        "activity_season": catalog_state["selected_season"],
+        "activity_region": catalog_state["selected_region_value"],
+        "activity_tournament": catalog_state["selected_tournament"],
         "activity_role": role,
     }
 
@@ -1132,7 +1248,13 @@ def dashboard(request):
     team_feedback = active_feedback.filter(source_type=Feedback.SOURCE_TEAM)
     activity_by_season = [
         normalize_activity_row(row)
-        for row in JudgeActivityStat.objects.values("activity_tournament__season")
+        for row in JudgeActivityStat.objects.values(
+            "activity_tournament__season",
+            "activity_tournament__activity_season__name",
+            "activity_tournament__activity_season__slug",
+            "activity_tournament__activity_season__league__name",
+            "activity_tournament__activity_season__league__slug",
+        )
         .annotate(
             tournament_count=Count("activity_tournament", distinct=True),
             judge_count=Count("judge_profile", distinct=True),
@@ -1220,41 +1342,33 @@ def debate_activity_list(request):
     sort_direction = request.GET.get("dir", sort_defaults[sort]).strip()
     if sort_direction not in {"asc", "desc"}:
         sort_direction = sort_defaults[sort]
-    seasons = list(activity_season_options())
-    selected_season = request.GET.get("season", "all").strip() or "all"
-    selected_tournament = request.GET.get("tournament", "").strip()
     query = request.GET.get("q", "").strip()
-    if selected_season != "all" and selected_season not in seasons:
-        selected_season = "all"
-    if view_mode == "tournaments" and selected_season == "all" and seasons:
-        selected_season = seasons[0]
-    if selected_season == "all" or not selected_tournament.isdigit():
-        selected_tournament = ""
-
-    tournament_options = []
+    catalog_state = activity_catalog_filter_state(request)
+    selected_season = catalog_state["selected_season"]
+    selected_tournament = catalog_state["selected_tournament"]
+    tournament_options = list(catalog_state["tournament_options"])
     selected_tournament_label = ""
-    if selected_season != "all":
-        tournament_options = list(activity_tournament_options(selected_season))
-        tournament_ids = {str(tournament.pk) for tournament in tournament_options}
-        if selected_tournament not in tournament_ids:
-            selected_tournament = ""
-        else:
-            selected_tournament_label = next(
-                (
-                    activity_tournament_display(tournament)
-                    for tournament in tournament_options
-                    if str(tournament.pk) == selected_tournament
-                ),
-                "",
-            )
+    if selected_tournament:
+        selected_tournament_label = next(
+            (
+                activity_tournament_display(tournament)
+                for tournament in tournament_options
+                if str(tournament.pk) == selected_tournament
+            ),
+            "",
+        )
 
     activity_stats = JudgeActivityStat.objects.select_related(
-        "judge_profile", "activity_tournament"
+        "judge_profile",
+        "activity_tournament",
+        "activity_tournament__activity_season__league",
+        "activity_tournament__activity_region",
     )
-    if selected_season != "all":
-        activity_stats = activity_stats.filter(activity_tournament__season=selected_season)
-        if selected_tournament:
-            activity_stats = activity_stats.filter(activity_tournament_id=selected_tournament)
+    activity_stats = apply_activity_catalog_filters(
+        activity_stats,
+        catalog_state,
+        prefix="activity_tournament__",
+    )
     if query:
         activity_stats = activity_stats.filter(
             Q(judge_profile__name__icontains=query)
@@ -1273,7 +1387,7 @@ def debate_activity_list(request):
         judge_count=Count("judge_profile", distinct=True),
     ))
     season_tournament_columns = []
-    if view_mode == "tournaments" and selected_season != "all":
+    if view_mode == "tournaments" and catalog_state["selected_activity_season"]:
         season_tournament_columns = [
             tournament
             for tournament in tournament_options
@@ -1368,6 +1482,8 @@ def debate_activity_list(request):
         )
         rows = [normalize_activity_row(row) for row in rows]
         rows = sort_debate_activity_rows(rows, sort, sort_direction)
+    if view_mode == "tournaments" and not catalog_state["selected_activity_season"]:
+        rows = []
 
     progress_rows = []
     milestone_rows = []
@@ -1376,10 +1492,11 @@ def debate_activity_list(request):
         milestones = JudgeAccreditationMilestone.objects.select_related(
             "judge_profile", "activity_tournament"
         )
-        if selected_season != "all":
-            milestones = milestones.filter(activity_tournament__season=selected_season)
-            if selected_tournament:
-                milestones = milestones.filter(activity_tournament_id=selected_tournament)
+        milestones = apply_activity_catalog_filters(
+            milestones,
+            catalog_state,
+            prefix="activity_tournament__",
+        )
         if query:
             milestone_filter = (
                 Q(judge_profile__name__icontains=query)
@@ -1411,10 +1528,18 @@ def debate_activity_list(request):
         }[view_mode],
         "sort": sort,
         "sort_direction": sort_direction,
-        "default_tournament_season": seasons[0] if seasons else "all",
+        "default_tournament_season": "",
         "query": query,
-        "seasons": seasons,
+        "activity_leagues": catalog_state["leagues"],
+        "selected_activity_league": catalog_state["selected_league"],
+        "selected_league": catalog_state["selected_league_value"],
+        "seasons": catalog_state["season_options"],
+        "selected_activity_season": catalog_state["selected_activity_season"],
         "selected_season": selected_season,
+        "activity_regions": catalog_state["region_options"],
+        "selected_activity_region": catalog_state["selected_region"],
+        "selected_region": catalog_state["selected_region_value"],
+        "selected_region_label": catalog_state["selected_region_label"],
         "selected_tournament": selected_tournament,
         "selected_tournament_label": selected_tournament_label,
         "tournament_options": tournament_options,
@@ -1427,9 +1552,7 @@ def debate_activity_list(request):
         "progress_rows": progress_rows,
         "milestone_rows": milestone_rows,
         "missing_milestone_profiles": missing_milestone_profiles,
-        "selected_season_label": (
-            "Všetky sezóny" if selected_season == "all" else selected_season
-        ),
+        "selected_season_label": catalog_state["selected_season_label"],
     }
     return render(request, "registry/debate_activity_list.html", context)
 
@@ -2357,8 +2480,27 @@ def judge_activity_deactivation(request):
 @permission_required("registry.manage_accreditation", raise_exception=True)
 def judge_activity_tournament_management(request):
     query = request.GET.get("q", "").strip()
-    season = request.GET.get("season", "").strip()
-    league = request.GET.get("league", "").strip()
+    requested_league = request.GET.get("league", "").strip()
+    requested_season = request.GET.get("season", "").strip()
+    requested_region = request.GET.get("region", "").strip()
+    unassigned = request.GET.get("unassigned", "") == "1"
+    filter_league = _catalog_object(ActivityLeague.objects.all(), requested_league)
+    filter_seasons = (
+        ActivityLeagueSeason.objects.filter(league=filter_league)
+        if filter_league
+        else ActivityLeagueSeason.objects.none()
+    )
+    filter_season = _catalog_object(filter_seasons, requested_season)
+    filter_regions = (
+        ActivitySeasonRegion.objects.filter(season=filter_season)
+        if filter_season
+        else ActivitySeasonRegion.objects.none()
+    )
+    filter_region = _catalog_object(filter_regions, requested_region)
+
+    if request.method == "POST":
+        return _handle_activity_catalog_post(request)
+
     queryset = JudgeActivityTournament.objects.annotate(
         judge_count=Count("stats__judge_profile", distinct=True),
         chair_count=Coalesce(Sum("stats__chair_count"), 0),
@@ -2367,7 +2509,16 @@ def judge_activity_tournament_management(request):
         fsdl_count=Coalesce(Sum("stats__fsdl_count"), 0),
         trainee_count=Coalesce(Sum("stats__trainee_count"), 0),
         total_count=Coalesce(Sum("stats__total_count"), 0),
-    ).order_by("-season", "-frozen_at", "tournament_name")
+    ).select_related(
+        "activity_season__league",
+        "activity_region",
+    ).order_by(
+        "activity_season__league__name",
+        "-activity_season__name",
+        "activity_region__name",
+        "-frozen_at",
+        "tournament_name",
+    )
 
     if query:
         queryset = queryset.filter(
@@ -2377,41 +2528,21 @@ def judge_activity_tournament_management(request):
             | Q(season_name__icontains=query)
             | Q(season__icontains=query)
             | Q(league__icontains=query)
+            | Q(activity_season__league__name__icontains=query)
+            | Q(activity_season__name__icontains=query)
+            | Q(activity_region__name__icontains=query)
         )
-    if season:
-        queryset = queryset.filter(season=season)
-    if league:
-        queryset = queryset.filter(league=league)
+    if filter_league:
+        queryset = queryset.filter(activity_season__league=filter_league)
+    if filter_season:
+        queryset = queryset.filter(activity_season=filter_season)
+    if filter_region:
+        queryset = queryset.filter(activity_region=filter_region)
+    if unassigned:
+        queryset = queryset.filter(Q(activity_season__isnull=True) | Q(activity_region__isnull=True))
 
-    if request.method == "POST":
-        tournament_ids = request.POST.getlist("tournament_ids")
-        fsdl_tournament_ids = set(request.POST.getlist("fsdl_tournament_ids"))
-        changed_count = 0
-        with transaction.atomic():
-            tournaments = JudgeActivityTournament.objects.select_for_update().filter(
-                pk__in=tournament_ids
-            )
-            for tournament in tournaments:
-                next_season = request.POST.get(f"season_{tournament.pk}", "").strip()[:40]
-                next_is_fsdl = str(tournament.pk) in fsdl_tournament_ids
-                update_fields = []
-                if tournament.season != next_season:
-                    tournament.season = next_season
-                    update_fields.append("season")
-                if tournament.is_fsdl != next_is_fsdl:
-                    tournament.is_fsdl = next_is_fsdl
-                    update_fields.append("is_fsdl")
-                if update_fields:
-                    tournament.save(update_fields=[*update_fields, "updated_at"])
-                    changed_count += 1
-
-        messages.success(
-            request,
-            f"Sezóny a FSDL označenia boli uložené. Zmenené turnaje: {changed_count}.",
-        )
-        return redirect(request.get_full_path())
-
-    tournaments = list(queryset)
+    page_obj = paginate(request, queryset, 50)
+    tournaments = list(page_obj)
     for tournament in tournaments:
         judged_count = tournament.total_count + tournament.fsdl_count
         tournament.display_accredited_count = 0 if tournament.is_fsdl else judged_count
@@ -2423,20 +2554,264 @@ def judge_activity_tournament_management(request):
             + tournament.display_shadow_count
         )
 
+    activity_region_choices = list(
+        ActivitySeasonRegion.objects.select_related("season__league").order_by(
+            "season__league__name",
+            "-season__name",
+            "name",
+        )
+    )
     context = {
         "tournaments": tournaments,
+        "page_obj": page_obj,
         "query": query,
-        "season": season,
-        "league": league,
-        "seasons": activity_season_options(),
-        "leagues": (
-            JudgeActivityTournament.objects.exclude(league="")
-            .order_by("league")
-            .values_list("league", flat=True)
-            .distinct()
+        "activity_leagues": ActivityLeague.objects.prefetch_related("seasons__regions"),
+        "catalog_league": filter_league
+        or ActivityLeague.objects.filter(slug="sdl").first()
+        or ActivityLeague.objects.order_by("name").first(),
+        "filter_league": filter_league,
+        "filter_season": filter_season,
+        "filter_region": filter_region,
+        "unassigned": unassigned,
+        "filter_seasons": filter_seasons.order_by("-name"),
+        "filter_regions": filter_regions.order_by("name"),
+        "activity_season_choices": ActivityLeagueSeason.objects.select_related("league").order_by(
+            "league__name",
+            "-name",
         ),
+        "activity_region_choices": activity_region_choices,
+        "activity_region_options": [
+            {
+                "id": str(region.pk),
+                "seasonId": str(region.season_id),
+                "label": region.name,
+            }
+            for region in activity_region_choices
+        ],
     }
     return render(request, "registry/judge_activity_tournament_management.html", context)
+
+
+def _handle_activity_catalog_post(request):
+    action = request.POST.get("action", "")
+    if action == "save_tournaments":
+        return _save_activity_tournament_catalog(request)
+    model_actions = {
+        "add_league": _add_activity_league,
+        "rename_league": _rename_activity_league,
+        "delete_league": _delete_activity_league,
+        "add_season": _add_activity_season,
+        "rename_season": _rename_activity_season,
+        "delete_season": _delete_activity_season,
+        "add_region": _add_activity_region,
+        "rename_region": _rename_activity_region,
+        "delete_region": _delete_activity_region,
+    }
+    handler = model_actions.get(action)
+    if handler is None:
+        messages.error(request, "Neznáma akcia správy ligových dát.")
+    else:
+        handler(request)
+    return redirect(request.get_full_path())
+
+
+def _available_catalog_slug(queryset, name, fallback):
+    base = (slugify(name) or fallback)[:72]
+    candidate = base
+    suffix = 2
+    while queryset.filter(slug=candidate).exists():
+        candidate = f"{base}-{suffix}"[:80]
+        suffix += 1
+    return candidate
+
+
+def _add_activity_league(request):
+    name = request.POST.get("name", "").strip()[:80]
+    if not name:
+        messages.error(request, "Liga potrebuje názov.")
+        return
+    try:
+        league = ActivityLeague.objects.create(
+            name=name,
+            slug=_available_catalog_slug(ActivityLeague.objects.all(), name, "liga"),
+        )
+    except IntegrityError:
+        messages.error(request, "Liga s týmto názvom už existuje.")
+        return
+    messages.success(request, f"Liga {league.name} bola pridaná.")
+
+
+def _rename_activity_league(request):
+    league = get_object_or_404(ActivityLeague, pk=request.POST.get("league_id"))
+    name = request.POST.get("name", "").strip()[:80]
+    if not name:
+        messages.error(request, "Liga potrebuje názov.")
+        return
+    league.name = name
+    try:
+        league.save(update_fields=["name", "updated_at"])
+    except IntegrityError:
+        messages.error(request, "Liga s týmto názvom už existuje.")
+        return
+    messages.success(request, "Názov ligy bol uložený.")
+
+
+def _delete_activity_league(request):
+    league = get_object_or_404(ActivityLeague, pk=request.POST.get("league_id"))
+    label = league.name
+    try:
+        league.delete()
+    except ProtectedError:
+        messages.error(request, "Ligu najprv vyprázdni: stále má sezóny alebo turnaje.")
+        return
+    messages.success(request, f"Liga {label} bola odstránená.")
+
+
+def _add_activity_season(request):
+    league = get_object_or_404(ActivityLeague, pk=request.POST.get("league_id"))
+    name = request.POST.get("name", "").strip()[:40]
+    if not name:
+        messages.error(request, "Sezóna potrebuje názov.")
+        return
+    try:
+        season = ActivityLeagueSeason.objects.create(
+            league=league,
+            name=name,
+            slug=_available_catalog_slug(league.seasons.all(), name, "sezona"),
+        )
+    except IntegrityError:
+        messages.error(request, "Táto liga už má sezónu s rovnakým názvom.")
+        return
+    messages.success(request, f"Sezóna {season.name} bola pridaná do ligy {league.name}.")
+
+
+def _rename_activity_season(request):
+    season = get_object_or_404(ActivityLeagueSeason, pk=request.POST.get("season_id"))
+    name = request.POST.get("name", "").strip()[:40]
+    if not name:
+        messages.error(request, "Sezóna potrebuje názov.")
+        return
+    season.name = name
+    try:
+        season.save(update_fields=["name", "updated_at"])
+    except IntegrityError:
+        messages.error(request, "Liga už má sezónu s rovnakým názvom.")
+        return
+    messages.success(request, "Názov sezóny bol uložený.")
+
+
+def _delete_activity_season(request):
+    season = get_object_or_404(ActivityLeagueSeason, pk=request.POST.get("season_id"))
+    label = str(season)
+    try:
+        season.delete()
+    except ProtectedError:
+        messages.error(request, "Sezónu najprv vyprázdni: stále má regióny alebo turnaje.")
+        return
+    messages.success(request, f"Sezóna {label} bola odstránená.")
+
+
+def _add_activity_region(request):
+    season = get_object_or_404(ActivityLeagueSeason, pk=request.POST.get("season_id"))
+    name = request.POST.get("name", "").strip()[:80]
+    if not name:
+        messages.error(request, "Región potrebuje názov.")
+        return
+    try:
+        region = ActivitySeasonRegion.objects.create(
+            season=season,
+            name=name,
+            slug=_available_catalog_slug(season.regions.all(), name, "region"),
+        )
+    except IntegrityError:
+        messages.error(request, "Táto sezóna už má región s rovnakým názvom.")
+        return
+    messages.success(request, f"Región {region.name} bol pridaný.")
+
+
+def _rename_activity_region(request):
+    region = get_object_or_404(ActivitySeasonRegion, pk=request.POST.get("region_id"))
+    name = request.POST.get("name", "").strip()[:80]
+    if not name:
+        messages.error(request, "Región potrebuje názov.")
+        return
+    region.name = name
+    try:
+        region.save(update_fields=["name", "updated_at"])
+    except IntegrityError:
+        messages.error(request, "Sezóna už má región s rovnakým názvom.")
+        return
+    messages.success(request, "Názov regiónu bol uložený.")
+
+
+def _delete_activity_region(request):
+    region = get_object_or_404(ActivitySeasonRegion, pk=request.POST.get("region_id"))
+    label = str(region)
+    try:
+        region.delete()
+    except ProtectedError:
+        messages.error(request, "Región najprv vyprázdni: stále má priradené turnaje.")
+        return
+    messages.success(request, f"Región {label} bol odstránený.")
+
+
+def _save_activity_tournament_catalog(request):
+    tournament_ids = request.POST.getlist("tournament_ids")
+    fsdl_tournament_ids = set(request.POST.getlist("fsdl_tournament_ids"))
+    posted_season_ids = [
+        value
+        for tournament_id in tournament_ids
+        if (value := request.POST.get(f"activity_season_{tournament_id}", "")).isdigit()
+    ]
+    posted_region_ids = [
+        value
+        for tournament_id in tournament_ids
+        if (value := request.POST.get(f"activity_region_{tournament_id}", "")).isdigit()
+    ]
+    seasons = {
+        str(season.pk): season
+        for season in ActivityLeagueSeason.objects.filter(pk__in=posted_season_ids)
+    }
+    regions = {
+        str(region.pk): region
+        for region in ActivitySeasonRegion.objects.select_related("season").filter(
+            pk__in=posted_region_ids
+        )
+    }
+    changed_count = 0
+    invalid_count = 0
+    with transaction.atomic():
+        tournaments = JudgeActivityTournament.objects.select_for_update().filter(
+            pk__in=tournament_ids
+        )
+        for tournament in tournaments:
+            season = seasons.get(request.POST.get(f"activity_season_{tournament.pk}", ""))
+            region = regions.get(request.POST.get(f"activity_region_{tournament.pk}", ""))
+            if region and (season is None or region.season_id != season.pk):
+                invalid_count += 1
+                continue
+            update_fields = []
+            next_is_fsdl = str(tournament.pk) in fsdl_tournament_ids
+            for field_name, value in (
+                ("activity_season", season),
+                ("activity_region", region if season else None),
+            ):
+                if getattr(tournament, f"{field_name}_id", None) != getattr(value, "pk", None):
+                    setattr(tournament, field_name, value)
+                    update_fields.append(field_name)
+            if tournament.is_fsdl != next_is_fsdl:
+                tournament.is_fsdl = next_is_fsdl
+                update_fields.append("is_fsdl")
+            if update_fields:
+                tournament.save(update_fields=[*update_fields, "updated_at"])
+                changed_count += 1
+    if invalid_count:
+        messages.error(
+            request,
+            f"Preskočené turnaje s regiónom mimo vybranej sezóny: {invalid_count}.",
+        )
+    messages.success(request, f"Zaradenie turnajov bolo uložené. Zmenené turnaje: {changed_count}.")
+    return redirect(request.get_full_path())
 
 
 def filter_duplicate_suggestions(request, suggestions):
@@ -2600,8 +2975,18 @@ def judge_detail(request, public_id):
 @permission_required("registry.view_judgeprofile", raise_exception=True)
 def judge_activity_detail(request, public_id):
     judge = get_object_or_404(JudgeProfile, public_id=public_id)
-    all_stats = judge.activity_stats.select_related("activity_tournament")
-    activity_stats, filter_values = filtered_activity_stats(request, all_stats)
+    all_tournaments = JudgeActivityTournament.objects.filter(stats__judge_profile=judge)
+    catalog_state = activity_catalog_filter_state(request, all_tournaments)
+    all_stats = judge.activity_stats.select_related(
+        "activity_tournament",
+        "activity_tournament__activity_season__league",
+        "activity_tournament__activity_region",
+    )
+    activity_stats, filter_values = filtered_activity_stats(
+        request,
+        all_stats,
+        catalog_state,
+    )
     activity_stats = activity_stats.annotate(
         display_accredited_count=accredited_activity_count_expr(),
         display_fsdl_count=fsdl_activity_count_expr(),
@@ -2619,13 +3004,13 @@ def judge_activity_detail(request, public_id):
         "page_obj": page_obj,
         "activity_totals": aggregate_activity_stats(activity_stats),
         "activity_all_totals": aggregate_activity_stats(all_stats),
-        "activity_seasons": activity_season_options(
-            JudgeActivityTournament.objects.filter(stats__judge_profile=judge)
-        ),
-        "activity_tournaments": activity_tournament_options(
-            filter_values["activity_season"],
-            JudgeActivityTournament.objects.filter(stats__judge_profile=judge),
-        ),
+        "activity_leagues": catalog_state["leagues"],
+        "activity_seasons": catalog_state["season_options"],
+        "activity_regions": catalog_state["region_options"],
+        "activity_tournaments": catalog_state["tournament_options"],
+        "selected_activity_league": catalog_state["selected_league"],
+        "selected_activity_season": catalog_state["selected_activity_season"],
+        "selected_activity_region": catalog_state["selected_region"],
         "activity_roles": ACTIVITY_ROLE_LABELS.items(),
         **filter_values,
     }

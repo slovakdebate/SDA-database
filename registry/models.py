@@ -731,6 +731,69 @@ class ImportEvent(TimeStampedModel):
         return f"{self.status}: {self.idempotency_key}"
 
 
+class ActivityLeague(TimeStampedModel):
+    name = models.CharField(max_length=80, unique=True)
+    slug = models.SlugField(max_length=80, unique=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
+class ActivityLeagueSeason(TimeStampedModel):
+    league = models.ForeignKey(
+        ActivityLeague,
+        on_delete=models.PROTECT,
+        related_name="seasons",
+    )
+    name = models.CharField(max_length=40)
+    slug = models.SlugField(max_length=80)
+
+    class Meta:
+        ordering = ["league__name", "-name"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["league", "name"],
+                name="unique_activity_league_season_name",
+            ),
+            models.UniqueConstraint(
+                fields=["league", "slug"],
+                name="unique_activity_league_season_slug",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.league} / {self.name}"
+
+
+class ActivitySeasonRegion(TimeStampedModel):
+    season = models.ForeignKey(
+        ActivityLeagueSeason,
+        on_delete=models.PROTECT,
+        related_name="regions",
+    )
+    name = models.CharField(max_length=80)
+    slug = models.SlugField(max_length=80)
+
+    class Meta:
+        ordering = ["season__league__name", "-season__name", "name"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["season", "name"],
+                name="unique_activity_season_region_name",
+            ),
+            models.UniqueConstraint(
+                fields=["season", "slug"],
+                name="unique_activity_season_region_slug",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.season} / {self.name}"
+
+
 class JudgeActivityTournament(TimeStampedModel):
     source_system = models.CharField(max_length=80)
     source_season_id = models.CharField(max_length=128)
@@ -739,6 +802,20 @@ class JudgeActivityTournament(TimeStampedModel):
     season_slug = models.SlugField(max_length=120)
     season_name = models.CharField(max_length=120)
     league = models.CharField(max_length=40, blank=True)
+    activity_season = models.ForeignKey(
+        ActivityLeagueSeason,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="tournaments",
+    )
+    activity_region = models.ForeignKey(
+        ActivitySeasonRegion,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="tournaments",
+    )
     tournament_slug = models.SlugField(max_length=120)
     tournament_name = models.CharField(max_length=255)
     tournament_short_name = models.CharField(max_length=80, blank=True)
@@ -763,6 +840,17 @@ class JudgeActivityTournament(TimeStampedModel):
 
     def __str__(self):
         return f"{self.season_name} / {self.tournament_short_name or self.tournament_name}"
+
+    def clean(self):
+        super().clean()
+        if (
+            self.activity_region_id
+            and self.activity_season_id
+            and self.activity_region.season_id != self.activity_season_id
+        ):
+            raise ValidationError(
+                {"activity_region": "Región musí patriť vybranej ligovej sezóne."}
+            )
 
 
 class JudgeActivityStat(TimeStampedModel):

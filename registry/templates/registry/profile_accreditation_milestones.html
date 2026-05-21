@@ -7,7 +7,7 @@
       <strong>{{ milestone.achieved_on|date:"j. n. Y" }}</strong>
       <small>
         {% if milestone.debates_since_previous_level_pending %}
-          Trvalo: Čaká na dáta 2025/2026.
+          Trvalo: Neznáme dáta.
         {% else %}
           Trvalo {{ milestone.debates_since_previous_level }} debát.
         {% endif %}
@@ -18,7 +18,7 @@
   {% for level in missing_historical_levels %}
     <div class="profile-milestone-row profile-milestone-pending">
       <span>{{ level|accreditation_level_label }}</span>
-      <strong>Čaká na dáta 2025/2026</strong>
+      <strong>Neznáme dáta</strong>
     </div>
   {% endfor %}
   {% if not historical_milestones and not missing_historical_levels %}

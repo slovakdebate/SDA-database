@@ -111,7 +111,7 @@ urlpatterns = [
         name="judge_activity_deactivation",
     ),
     path(
-        "judges/activity/tournaments/",
+        "administration/activity-tournaments/",
         views.judge_activity_tournament_management,
         name="judge_activity_tournament_management",
     ),

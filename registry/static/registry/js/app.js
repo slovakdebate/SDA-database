@@ -98,8 +98,54 @@
     setupDisclosures: setupMobileDisclosures,
   };
 
+  function setupActivityRegionSelects() {
+    const regionData = document.querySelector("#activity-region-options");
+    if (!regionData) {
+      return;
+    }
+
+    let regionOptions = [];
+    try {
+      regionOptions = JSON.parse(regionData.textContent || "[]");
+    } catch (_error) {
+      return;
+    }
+
+    const regionsBySeason = new Map();
+    regionOptions.forEach((region) => {
+      const regions = regionsBySeason.get(region.seasonId) || [];
+      regions.push(region);
+      regionsBySeason.set(region.seasonId, regions);
+    });
+
+    document.querySelectorAll("[data-activity-season-select]").forEach((seasonSelect) => {
+      const row = seasonSelect.closest("tr");
+      const regionSelect = row && row.querySelector("[data-activity-region-select]");
+      if (!(seasonSelect instanceof HTMLSelectElement) || !(regionSelect instanceof HTMLSelectElement)) {
+        return;
+      }
+
+      const updateRegions = () => {
+        const selectedRegion = regionSelect.value || regionSelect.dataset.selectedRegion || "";
+        const nextRegions = regionsBySeason.get(seasonSelect.value) || [];
+        regionSelect.replaceChildren(new Option("Bez regiónu", ""));
+        nextRegions.forEach((region) => {
+          regionSelect.add(new Option(region.label, region.id));
+        });
+        if (nextRegions.some((region) => region.id === selectedRegion)) {
+          regionSelect.value = selectedRegion;
+        }
+        regionSelect.dataset.selectedRegion = regionSelect.value;
+      };
+
+      updateRegions();
+      seasonSelect.addEventListener("change", updateRegions);
+    });
+  }
+
   setupMobileNav();
   setupMobileDisclosures();
+  setupActivityRegionSelects();
 
   mobileQuery.addEventListener("change", () => {
     setupMobileDisclosures();

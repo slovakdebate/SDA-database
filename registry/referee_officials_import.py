@@ -28,7 +28,12 @@ from .referee_activity_import import (
     _source_break_tournament_id,
     _source_season_id,
 )
-from .services import normalize_person_name, resolve_merged_judge_profile, update_judge_activity
+from .services import (
+    assign_activity_catalog_if_known,
+    normalize_person_name,
+    resolve_merged_judge_profile,
+    update_judge_activity,
+)
 
 
 REFEREE_OFFICIALS_SOURCE_SYSTEM = JudgeAccreditationMilestone.SOURCE_REFEREE_OFFICIALS
@@ -944,6 +949,12 @@ def import_referee_officials_workbook(path, *, calendar_ics_path=None, commit=Fa
                 source_season_id=_source_season_id(tournament_data.season),
                 source_break_tournament_id=_source_break_tournament_id(tournament_data.code),
                 **defaults,
+            )
+            assign_activity_catalog_if_known(
+                activity_tournament,
+                league_name="SDL",
+                season_name=tournament_data.season,
+                region_name=tournament_data.league,
             )
             summary.created_tournament_count += 1
             tournaments_by_code[tournament_data.code] = activity_tournament

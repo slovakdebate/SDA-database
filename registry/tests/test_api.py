@@ -5,6 +5,8 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from registry.models import (
+    ActivityLeague,
+    ActivityLeagueSeason,
     AssessorAuthorization,
     Feedback,
     FeedbackAnswer,
@@ -503,6 +505,21 @@ class TabbycatAdjudicatorStatsApiTests(TestCase):
         self.assertEqual(peter_stat.trainee_count, 2)
         self.assertEqual(peter_stat.total_count, 0)
         self.assertEqual(JudgeActivityTournament.objects.get().season, "2026/2027")
+
+    def test_activity_import_attaches_known_managed_league_season(self):
+        sdl = ActivityLeague.objects.get(slug="sdl")
+        season = ActivityLeagueSeason.objects.create(
+            league=sdl,
+            name="2026/2027",
+            slug="sdl-2026-2027",
+        )
+
+        response = self.post_payload()
+
+        self.assertEqual(response.status_code, 201)
+        activity_tournament = JudgeActivityTournament.objects.get()
+        self.assertEqual(activity_tournament.activity_season, season)
+        self.assertIsNone(activity_tournament.activity_region)
 
     def test_activity_import_uses_merge_alias_instead_of_creating_duplicate(self):
         target = JudgeProfile.objects.create(

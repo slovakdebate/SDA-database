@@ -1,21 +1,149 @@
 {% extends "registry/base.html" %}
 
-{% block title %}Aktivita profilov – Sezóny turnajov | SDA rozhodcovská databáza{% endblock %}
+{% block title %}Ligy, sezóny a turnaje | SDA rozhodcovská databáza{% endblock %}
 
 {% block content %}
 <section class="page-header">
   <div>
-    <h1>Aktivita profilov</h1>
-    <p>Priraď importované turnaje k DR sezónam, ktoré sa používajú vo výpočtoch odrozhodovaných debát.</p>
+    <h1>Ligy, sezóny a turnaje</h1>
+    <p>Spravuj ligové sezóny, regióny sezón a zaradenie importovaných turnajov.</p>
   </div>
 </section>
 
-{% include "registry/judge_activity_management_nav.html" %}
+<section class="grid-two management-grid activity-catalog-grid">
+  <section class="panel">
+    <div class="panel-title">
+      <h2>Ligy</h2>
+      <span class="muted">{{ activity_leagues|length }} líg</span>
+    </div>
+    <form method="post" class="inline-form">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="add_league">
+      <label>
+        Nová liga
+        <input type="text" name="name" maxlength="80" placeholder="napr. JDL 1. kat" required>
+      </label>
+      <button type="submit">Pridať</button>
+    </form>
+    <div class="catalog-list">
+      {% for league in activity_leagues %}
+        <div class="catalog-row">
+          <form method="post" class="inline-form">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="rename_league">
+            <input type="hidden" name="league_id" value="{{ league.pk }}">
+            <label>
+              Názov
+              <input type="text" name="name" value="{{ league.name }}" maxlength="80" required>
+            </label>
+            <button type="submit" class="secondary-button">Uložiť</button>
+          </form>
+          <div class="catalog-row-actions">
+            <a class="secondary-button" href="?league={{ league.slug }}">Sezóny</a>
+            <form method="post">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="delete_league">
+              <input type="hidden" name="league_id" value="{{ league.pk }}">
+              <button type="submit" class="secondary-button">Odobrať</button>
+            </form>
+          </div>
+        </div>
+      {% empty %}
+        <p class="muted">Zatiaľ nie sú založené žiadne ligy.</p>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-title">
+      <h2>Sezóny a regióny</h2>
+      {% if catalog_league %}<span class="muted">{{ catalog_league.name }}</span>{% endif %}
+    </div>
+    {% if catalog_league %}
+      <form method="post" class="inline-form">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="add_season">
+        <input type="hidden" name="league_id" value="{{ catalog_league.pk }}">
+        <label>
+          Nová sezóna
+          <input type="text" name="name" maxlength="40" placeholder="napr. 2026/2027" required>
+        </label>
+        <button type="submit">Pridať</button>
+      </form>
+      <div class="season-catalog">
+        {% for season in catalog_league.seasons.all %}
+          <details class="catalog-season" {% if forloop.first %}open{% endif %}>
+            <summary class="catalog-season-summary">
+              <strong>{{ season.name }}</strong>
+              <span>{{ season.regions.all|length }} regiónov</span>
+            </summary>
+            <div class="catalog-season-header">
+              <form method="post" class="inline-form">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="rename_season">
+                <input type="hidden" name="season_id" value="{{ season.pk }}">
+                <label>
+                  Sezóna
+                  <input type="text" name="name" value="{{ season.name }}" maxlength="40" required>
+                </label>
+                <button type="submit" class="secondary-button">Uložiť</button>
+              </form>
+              <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="delete_season">
+                <input type="hidden" name="season_id" value="{{ season.pk }}">
+                <button type="submit" class="secondary-button">Odobrať</button>
+              </form>
+            </div>
+            <div class="catalog-regions">
+              {% for region in season.regions.all %}
+                <div class="catalog-row">
+                  <form method="post" class="inline-form">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="rename_region">
+                    <input type="hidden" name="region_id" value="{{ region.pk }}">
+                    <label>
+                      Región
+                      <input type="text" name="name" value="{{ region.name }}" maxlength="80" required>
+                    </label>
+                    <button type="submit" class="secondary-button">Uložiť</button>
+                  </form>
+                  <form method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="delete_region">
+                    <input type="hidden" name="region_id" value="{{ region.pk }}">
+                    <button type="submit" class="secondary-button">Odobrať</button>
+                  </form>
+                </div>
+              {% empty %}
+                <p class="muted">Sezóna ešte nemá regióny.</p>
+              {% endfor %}
+              <form method="post" class="inline-form">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="add_region">
+                <input type="hidden" name="season_id" value="{{ season.pk }}">
+                <label>
+                  Nový región
+                  <input type="text" name="name" maxlength="80" placeholder="napr. Global" required>
+                </label>
+                <button type="submit" class="secondary-button">Pridať región</button>
+              </form>
+            </div>
+          </details>
+        {% empty %}
+          <p class="muted">Táto liga ešte nemá sezóny.</p>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="muted">Najprv pridaj ligu.</p>
+    {% endif %}
+  </section>
+</section>
 
 <details class="mobile-disclosure filters-disclosure" data-mobile-disclosure open>
   <summary>
-    <span>Filtre</span>
-    <span class="mobile-disclosure-meta">{{ tournaments|length }} turnajov</span>
+    <span>Filtre turnajov</span>
+    <span class="mobile-disclosure-meta">{{ page_obj.paginator.count }} turnajov</span>
   </summary>
   <form method="get" class="filters">
     <label>
@@ -23,22 +151,43 @@
       <input type="search" name="q" value="{{ query }}" placeholder="Názov, skratka alebo importovaná sezóna">
     </label>
     <label>
-      Sezóna
-      <select name="season">
-        <option value="">Všetky sezóny</option>
-        {% for option in seasons %}
-          <option value="{{ option }}" {% if season == option %}selected{% endif %}>{{ option }}</option>
+      Liga
+      <select name="league">
+        <option value="">Všetky ligy</option>
+        {% for option in activity_leagues %}
+          <option value="{{ option.slug }}" {% if filter_league == option %}selected{% endif %}>{{ option.name }}</option>
         {% endfor %}
       </select>
     </label>
     <label>
-      Liga
-      <select name="league">
-        <option value="">Všetky ligy</option>
-        {% for option in leagues %}
-          <option value="{{ option }}" {% if league == option %}selected{% endif %}>{{ option }}</option>
+      Sezóna
+      <select name="season" {% if not filter_league %}disabled{% endif %}>
+        {% if filter_league %}
+          <option value="">Všetky sezóny ligy</option>
+        {% else %}
+          <option value="">Najprv vyber ligu</option>
+        {% endif %}
+        {% for option in filter_seasons %}
+          <option value="{{ option.slug }}" {% if filter_season == option %}selected{% endif %}>{{ option.league.name }} · {{ option.name }}</option>
         {% endfor %}
       </select>
+    </label>
+    <label>
+      Región
+      <select name="region" {% if not filter_season %}disabled{% endif %}>
+        {% if filter_season %}
+          <option value="">Všetky regióny sezóny</option>
+        {% else %}
+          <option value="">Najprv vyber sezónu</option>
+        {% endif %}
+        {% for option in filter_regions %}
+          <option value="{{ option.slug }}" {% if filter_region == option %}selected{% endif %}>{{ option.season.name }} · {{ option.name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label class="inline-checkbox">
+      <input type="checkbox" name="unassigned" value="1" {% if unassigned %}checked{% endif %}>
+      Iba nezaradené
     </label>
     <button type="submit">Filtrovať</button>
   </form>
@@ -46,22 +195,15 @@
 
 <form method="post" class="bulk-form">
   {% csrf_token %}
-  <datalist id="activity-season-options">
-    {% for option in seasons %}
-      <option value="{{ option }}"></option>
-    {% endfor %}
-  </datalist>
-
+  <input type="hidden" name="action" value="save_tournaments">
   <section class="panel bulk-action-panel activity-action-panel">
     <div class="activity-toolbar activity-season-toolbar">
       <div class="activity-stats" aria-live="polite">
-        <span>Turnaje <strong>{{ tournaments|length }}</strong></span>
-        <span>Sezóny <strong>{{ seasons|length }}</strong></span>
-        <span>Ligy <strong>{{ leagues|length }}</strong></span>
         <span>Zobrazené <strong>{{ tournaments|length }}</strong></span>
+        <span>Spolu <strong>{{ page_obj.paginator.count }}</strong></span>
       </div>
       <div class="activity-actions">
-        <button type="submit">Uložiť zmeny</button>
+        <button type="submit">Uložiť zaradenie</button>
       </div>
     </div>
   </section>
@@ -69,16 +211,17 @@
   <section class="panel">
     <div class="panel-title">
       <h2>Turnaje</h2>
-      <span class="muted">Uprav sezónu a FSDL označenie iba pri zobrazených turnajoch a ulož zmeny.</span>
+      <span class="muted">Región musí patriť vybranej sezóne. Prázdna sezóna nechá turnaj nezaradený.</span>
     </div>
     <table class="activity-season-table">
       <thead>
         <tr>
           <th>Turnaj</th>
-          <th>DR sezóna</th>
+          <th>Liga a sezóna</th>
+          <th>Región</th>
           <th>FSDL</th>
           <th>Importovaná sezóna</th>
-          <th>Liga</th>
+          <th>Raw štítok</th>
           <th>Profily</th>
           <th>S akreditáciou</th>
           <th>FSDL debaty</th>
@@ -96,37 +239,32 @@
                 <span class="muted block">{{ tournament.tournament_name }}</span>
               {% endif %}
             </td>
-            <td data-label="DR sezóna">
-              <input
-                type="text"
-                name="season_{{ tournament.pk }}"
-                value="{{ tournament.season }}"
-                list="activity-season-options"
-                maxlength="40"
-                placeholder="napr. 2026/2027"
-                aria-label="DR sezóna pre {{ tournament.tournament_short_name|default:tournament.tournament_name }}"
-              >
+            <td data-label="Liga a sezóna">
+              <select name="activity_season_{{ tournament.pk }}" data-activity-season-select aria-label="Liga a sezóna pre {{ tournament.tournament_short_name|default:tournament.tournament_name }}">
+                <option value="">Nezaradené</option>
+                {% for season in activity_season_choices %}
+                  <option value="{{ season.pk }}" {% if tournament.activity_season_id == season.pk %}selected{% endif %}>{{ season.league.name }} · {{ season.name }}</option>
+                {% endfor %}
+              </select>
+            </td>
+            <td data-label="Región">
+              <select name="activity_region_{{ tournament.pk }}" data-activity-region-select data-selected-region="{{ tournament.activity_region_id|default:'' }}" aria-label="Región pre {{ tournament.tournament_short_name|default:tournament.tournament_name }}">
+                <option value="">Bez regiónu</option>
+                {% for region in activity_region_choices %}
+                  {% if tournament.activity_season_id == region.season_id %}
+                    <option value="{{ region.pk }}" {% if tournament.activity_region_id == region.pk %}selected{% endif %}>{{ region.name }}</option>
+                  {% endif %}
+                {% endfor %}
+              </select>
             </td>
             <td data-label="FSDL">
               <label class="inline-checkbox">
-                <input
-                  type="checkbox"
-                  name="fsdl_tournament_ids"
-                  value="{{ tournament.pk }}"
-                  {% if tournament.is_fsdl %}checked{% endif %}
-                  aria-label="Označiť {{ tournament.tournament_short_name|default:tournament.tournament_name }} ako FSDL"
-                >
+                <input type="checkbox" name="fsdl_tournament_ids" value="{{ tournament.pk }}" {% if tournament.is_fsdl %}checked{% endif %}>
                 FSDL
               </label>
             </td>
-            <td data-label="Importovaná sezóna">
-              {% if tournament.tournament_season %}
-                {{ tournament.tournament_season }}
-              {% else %}
-                {{ tournament.season_name|default:"–" }}
-              {% endif %}
-            </td>
-            <td data-label="Liga">{{ tournament.league|default:"–" }}</td>
+            <td data-label="Importovaná sezóna">{{ tournament.tournament_season|default:tournament.season_name|default:"–" }}</td>
+            <td data-label="Raw štítok">{{ tournament.league|default:"–" }}</td>
             <td data-label="Profily">{{ tournament.judge_count }}</td>
             <td data-label="S akreditáciou">{{ tournament.display_accredited_count }}</td>
             <td data-label="FSDL debaty">{{ tournament.display_fsdl_count }}</td>
@@ -134,10 +272,14 @@
             <td data-label="Súčet">{{ tournament.display_total_count }}</td>
           </tr>
         {% empty %}
-          <tr><td colspan="10" class="muted">Nenašli sa žiadne turnaje.</td></tr>
+          <tr><td colspan="11" class="muted">Nenašli sa žiadne turnaje.</td></tr>
         {% endfor %}
       </tbody>
     </table>
   </section>
 </form>
+
+{{ activity_region_options|json_script:"activity-region-options" }}
+
+{% include "registry/pagination.html" %}
 {% endblock %}

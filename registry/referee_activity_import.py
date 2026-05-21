@@ -13,7 +13,12 @@ from django.utils.text import slugify
 from openpyxl import load_workbook
 
 from .models import JudgeActivityStat, JudgeActivityTournament, JudgeProfile, JudgeProfileMergeAlias
-from .services import normalize_person_name, resolve_merged_judge_profile, update_judge_activity
+from .services import (
+    assign_activity_catalog_if_known,
+    normalize_person_name,
+    resolve_merged_judge_profile,
+    update_judge_activity,
+)
 
 
 LEGACY_ACTIVITY_SOURCE_SYSTEM = "legacy-referee-table"
@@ -692,6 +697,12 @@ def import_referee_activity_workbook(
                 if changed_fields:
                     activity_tournament.save(update_fields=[*changed_fields, "updated_at"])
                 summary.updated_tournament_count += 1
+            assign_activity_catalog_if_known(
+                activity_tournament,
+                league_name="SDL",
+                season_name=tournament_data.season,
+                region_name=tournament_data.league,
+            )
 
             JudgeActivityStat.objects.filter(activity_tournament=activity_tournament).delete()
             stats_by_profile = {}

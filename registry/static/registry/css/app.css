@@ -1043,6 +1043,111 @@ textarea:focus {
   grid-template-columns: minmax(260px, 1fr) auto;
 }
 
+.activity-catalog-grid {
+  margin-bottom: var(--space-6);
+}
+
+.activity-catalog-grid .inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+.activity-catalog-grid .inline-form label {
+  flex: 1 1 180px;
+}
+
+.catalog-list,
+.season-catalog,
+.catalog-regions {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.catalog-row,
+.catalog-season {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+}
+
+.catalog-season-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 40px;
+  cursor: pointer;
+  color: var(--text);
+  list-style: none;
+}
+
+.catalog-season-summary::-webkit-details-marker {
+  display: none;
+}
+
+.catalog-season-summary strong {
+  font-size: var(--font-md);
+}
+
+.catalog-season-summary span {
+  color: var(--muted);
+  font-size: var(--font-sm);
+  font-weight: var(--weight-bold);
+}
+
+.catalog-season-summary::after {
+  color: var(--muted);
+  content: "▾";
+}
+
+.catalog-season:not([open]) .catalog-season-summary::after {
+  transform: rotate(-90deg);
+}
+
+.catalog-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+}
+
+.catalog-row .inline-form,
+.catalog-season-header .inline-form,
+.catalog-regions .inline-form {
+  margin-bottom: 0;
+}
+
+.catalog-row-actions,
+.catalog-season-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.catalog-row-actions {
+  justify-content: flex-end;
+}
+
+.catalog-season-header {
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--line);
+}
+
+.catalog-regions {
+  padding-left: var(--space-3);
+  border-left: 3px solid var(--accent);
+}
+
+.activity-season-table select {
+  min-width: 205px;
+}
+
 .view-switcher {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -2317,6 +2422,22 @@ pre {
 
   .account-two-factor-form {
     max-width: none;
+  }
+
+  .activity-catalog-grid .inline-form,
+  .catalog-row,
+  .catalog-season-header,
+  .catalog-row-actions {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+
+  .catalog-regions {
+    padding-left: var(--space-2);
+  }
+
+  .activity-season-table select {
+    min-width: 0;
   }
 
   .details {

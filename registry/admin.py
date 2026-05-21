@@ -2,6 +2,9 @@ from django import forms
 from django.contrib import admin
 
 from .models import (
+    ActivityLeague,
+    ActivityLeagueSeason,
+    ActivitySeasonRegion,
     AdjudicatorAssessment,
     AccreditationCycle,
     AccreditationEvent,
@@ -328,6 +331,8 @@ class JudgeActivityStatInline(admin.TabularInline):
 @admin.register(JudgeActivityTournament)
 class JudgeActivityTournamentAdmin(admin.ModelAdmin):
     list_display = [
+        "activity_season",
+        "activity_region",
         "season",
         "season_name",
         "tournament_short_name",
@@ -337,7 +342,17 @@ class JudgeActivityTournamentAdmin(admin.ModelAdmin):
         "frozen_at",
         "updated_at",
     ]
-    list_filter = ["season", "season_name", "league", "source_system", "is_fsdl", "counts_for_break"]
+    list_filter = [
+        "activity_season__league",
+        "activity_season",
+        "activity_region",
+        "season",
+        "season_name",
+        "league",
+        "source_system",
+        "is_fsdl",
+        "counts_for_break",
+    ]
     search_fields = [
         "season",
         "season_name",
@@ -347,6 +362,29 @@ class JudgeActivityTournamentAdmin(admin.ModelAdmin):
     ]
     readonly_fields = ["created_at", "updated_at"]
     inlines = [JudgeActivityStatInline]
+
+
+@admin.register(ActivityLeague)
+class ActivityLeagueAdmin(admin.ModelAdmin):
+    list_display = ["name", "slug", "updated_at"]
+    search_fields = ["name", "slug"]
+    readonly_fields = ["created_at", "updated_at"]
+
+
+@admin.register(ActivityLeagueSeason)
+class ActivityLeagueSeasonAdmin(admin.ModelAdmin):
+    list_display = ["league", "name", "slug", "updated_at"]
+    list_filter = ["league"]
+    search_fields = ["league__name", "name", "slug"]
+    readonly_fields = ["created_at", "updated_at"]
+
+
+@admin.register(ActivitySeasonRegion)
+class ActivitySeasonRegionAdmin(admin.ModelAdmin):
+    list_display = ["season", "name", "slug", "updated_at"]
+    list_filter = ["season__league", "season"]
+    search_fields = ["season__league__name", "season__name", "name", "slug"]
+    readonly_fields = ["created_at", "updated_at"]
 
 
 @admin.register(JudgeActivityStat)

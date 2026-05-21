@@ -15,6 +15,9 @@ from django.utils.dateparse import parse_datetime
 
 from .activity_counts import activity_totals_for_judge_period
 from .models import (
+    ActivityLeague,
+    ActivityLeagueSeason,
+    ActivitySeasonRegion,
     AccreditationCycle,
     AccreditationEvent,
     AccreditationProposal,
@@ -1159,7 +1162,43 @@ def upsert_activity_tournament(payload, source_system):
     if created and default_season:
         activity_tournament.season = default_season
         activity_tournament.save(update_fields=["season", "updated_at"])
+    assign_activity_catalog_if_known(
+        activity_tournament,
+        league_name=defaults["league"],
+        season_name=activity_tournament.season or default_season,
+    )
     return activity_tournament
+
+
+def assign_activity_catalog_if_known(
+    tournament,
+    *,
+    league_name,
+    season_name,
+    region_name="",
+):
+    if tournament.activity_season_id or not league_name or not season_name:
+        return False
+    league = ActivityLeague.objects.filter(name__iexact=league_name).first()
+    if league is None:
+        return False
+    season = ActivityLeagueSeason.objects.filter(
+        league=league,
+        name__iexact=season_name,
+    ).first()
+    if season is None:
+        return False
+
+    region = None
+    if region_name:
+        region = ActivitySeasonRegion.objects.filter(
+            season=season,
+            name__iexact=region_name,
+        ).first()
+    tournament.activity_season = season
+    tournament.activity_region = region
+    tournament.save(update_fields=["activity_season", "activity_region", "updated_at"])
+    return True
 
 
 def activity_stat_values(row):

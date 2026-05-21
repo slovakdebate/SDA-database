@@ -16,6 +16,9 @@ from registry.models import (
     AccreditationProposal,
     AccreditationReviewCase,
     AccountVerificationChallenge,
+    ActivityLeague,
+    ActivityLeagueSeason,
+    ActivitySeasonRegion,
     AssessorAuthorization,
     Feedback,
     FeedbackAnswer,
@@ -70,6 +73,37 @@ def create_activity_tournament(
         is_fsdl=is_fsdl,
         frozen_at=timezone.now() - timedelta(days=int(identifier)),
     )
+
+
+def attach_activity_catalog(
+    tournament,
+    *,
+    league_name="SDL",
+    league_slug="sdl",
+    season_name=None,
+    season_slug=None,
+    region_name="Global",
+    region_slug="global",
+):
+    league, _ = ActivityLeague.objects.get_or_create(
+        name=league_name,
+        defaults={"slug": league_slug},
+    )
+    season_name = season_name or tournament.season
+    season, _ = ActivityLeagueSeason.objects.get_or_create(
+        league=league,
+        name=season_name,
+        defaults={"slug": season_slug or f"season-{season_name.replace('/', '-')}"},
+    )
+    region, _ = ActivitySeasonRegion.objects.get_or_create(
+        season=season,
+        name=region_name,
+        defaults={"slug": region_slug},
+    )
+    tournament.activity_season = season
+    tournament.activity_region = region
+    tournament.save(update_fields=["activity_season", "activity_region", "updated_at"])
+    return season, region
 
 
 @override_settings(TABBYCAT_FEEDBACK_API_TOKEN="secret-token")
@@ -453,6 +487,7 @@ class DataViewAccessTests(TestCase):
                 [
                     "Profily",
                     "Aktivita profilov",
+                    "Ligy, sezóny a turnaje",
                     "Akreditácie",
                     "Hromadné akreditačné akcie",
                     "Oprávnenia posudzovania",
@@ -725,6 +760,24 @@ class DataViewAccessTests(TestCase):
             season="2026/2027",
             is_fsdl=True,
         )
+        current_season, _ = attach_activity_catalog(
+            current,
+            season_slug="sdl-2026-2027",
+            region_name="Západ",
+            region_slug="zapad",
+        )
+        attach_activity_catalog(
+            old,
+            season_slug="sdl-2025-2026",
+            region_name="Západ",
+            region_slug="zapad",
+        )
+        attach_activity_catalog(
+            fsdl,
+            season_slug="sdl-2026-2027",
+            region_name="FSDL",
+            region_slug="fsdl",
+        )
         JudgeActivityStat.objects.create(
             activity_tournament=current,
             judge_profile=anna,
@@ -757,11 +810,12 @@ class DataViewAccessTests(TestCase):
         )
 
         response = self.client.get(
-            reverse("debate_activity_list") + "?season=2026/2027"
+            reverse("debate_activity_list")
+            + f"?league=sdl&season={current_season.slug}"
         )
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.context["selected_season"], "2026/2027")
+        self.assertEqual(response.context["selected_season"], current_season.slug)
         self.assertEqual(response.context["view_mode"], "ranking")
         rows = response.context["rows"]
         self.assertEqual([row["judge_name"] for row in rows], ["Beata Season", "Anna Season"])
@@ -776,7 +830,8 @@ class DataViewAccessTests(TestCase):
         self.assertContains(response, "Current Season Open")
 
         response = self.client.get(
-            reverse("debate_activity_list") + "?view=tournaments&season=2026/2027"
+            reverse("debate_activity_list")
+            + f"?view=tournaments&league=sdl&season={current_season.slug}"
         )
 
         self.assertEqual(response.status_code, 200)
@@ -810,6 +865,24 @@ class DataViewAccessTests(TestCase):
             short_name="OLD",
             season="2025/2026",
         )
+        current_season, _ = attach_activity_catalog(
+            current_first,
+            season_slug="sdl-2026-2027",
+            region_name="Stred",
+            region_slug="stred",
+        )
+        attach_activity_catalog(
+            current_second,
+            season_slug="sdl-2026-2027",
+            region_name="Stred",
+            region_slug="stred",
+        )
+        attach_activity_catalog(
+            old,
+            season_slug="sdl-2025-2026",
+            region_name="Stred",
+            region_slug="stred",
+        )
         JudgeActivityStat.objects.create(
             activity_tournament=current_first,
             judge_profile=anna,
@@ -836,7 +909,8 @@ class DataViewAccessTests(TestCase):
         self.assertEqual(response.context["activity_summary"]["total_count"], 16)
 
         response = self.client.get(
-            reverse("debate_activity_list") + "?view=tournaments&season=2026/2027"
+            reverse("debate_activity_list")
+            + f"?view=tournaments&league=sdl&season={current_season.slug}"
         )
         self.assertEqual(
             [tournament.pk for tournament in response.context["tournament_options"]],
@@ -869,7 +943,8 @@ class DataViewAccessTests(TestCase):
 
         response = self.client.get(
             reverse("debate_activity_list")
-            + f"?view=tournaments&season=2026/2027&tournament={current_second.pk}"
+            + f"?view=tournaments&league=sdl&season={current_season.slug}"
+            + f"&tournament={current_second.pk}"
         )
         rows = response.context["rows"]
         self.assertEqual([row["judge_name"] for row in rows], ["Beata Tournament"])
@@ -944,6 +1019,12 @@ class DataViewAccessTests(TestCase):
             short_name="SZ262 · 3. západ",
             season="2025/2026",
         )
+        season, _ = attach_activity_catalog(
+            tournament,
+            season_slug="sdl-2025-2026",
+            region_name="Západ",
+            region_slug="zapad",
+        )
         JudgeActivityStat.objects.create(
             activity_tournament=tournament,
             judge_profile=judge,
@@ -952,7 +1033,8 @@ class DataViewAccessTests(TestCase):
         )
 
         response = self.client.get(
-            reverse("debate_activity_list") + "?view=tournaments&season=2025/2026&q=SZ262"
+            reverse("debate_activity_list")
+            + f"?view=tournaments&league=sdl&season={season.slug}&q=SZ262"
         )
 
         self.assertEqual(response.status_code, 200)
@@ -1020,7 +1102,7 @@ class DataViewAccessTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Štatistiky")
         self.assertContains(response, "SZ252 · 3. západ")
-        self.assertContains(response, "Čaká na dáta 2025/2026")
+        self.assertContains(response, "Neznáme dáta")
         self.assertContains(response, "2. Stupeň")
         self.assertContains(response, "3. Stupeň")
         self.assertContains(response, timezone.now().date().isoformat())
@@ -1032,7 +1114,7 @@ class DataViewAccessTests(TestCase):
         self.assertNotContains(response, "SZ252 · 3. západ")
         self.assertContains(response, "Trvalo 2 debát")
         self.assertContains(response, "Trvalo 5 debát")
-        self.assertContains(response, "Čaká na dáta 2025/2026")
+        self.assertContains(response, "Neznáme dáta")
         self.assertContains(response, "3. Stupeň")
 
     def test_enabled_2fa_requires_code_after_login(self):
@@ -1916,7 +1998,7 @@ class DataViewAccessTests(TestCase):
         self.assertContains(response, "Aktivita profilov")
         self.assertContains(response, reverse("judge_activity_management"))
         self.assertContains(response, reverse("judge_activity_deactivation"))
-        self.assertContains(response, reverse("judge_activity_tournament_management"))
+        self.assertNotContains(response, reverse("judge_activity_tournament_management"))
         self.assertContains(
             response,
             f'<a href="{reverse("management_hub")}" aria-current="page">Správa</a>',
@@ -2046,11 +2128,11 @@ class DataViewAccessTests(TestCase):
         response = self.client.get(reverse("judge_activity_tournament_management"))
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Sezóny turnajov")
+        self.assertContains(response, "Ligy, sezóny a turnaje")
         self.assertContains(response, "Season Managed Open")
-        self.assertContains(response, reverse("judge_activity_management"))
-        self.assertContains(response, reverse("judge_activity_deactivation"))
-        self.assertContains(response, reverse("judge_activity_tournament_management"))
+        self.assertContains(response, "JDL 1. kat")
+        self.assertContains(response, "JDL 2. kat")
+        self.assertContains(response, "SDL")
 
     def test_judge_activity_tournament_management_updates_visible_tournaments_only(self):
         user = get_user_model().objects.create_user("activity-season-editor", password="secret")
@@ -2063,30 +2145,56 @@ class DataViewAccessTests(TestCase):
         first = create_activity_tournament(1, name="First Season Open", season="2025/2026")
         second = create_activity_tournament(2, name="Second Season Open", season="2025/2026")
         untouched = create_activity_tournament(3, name="Untouched Season Open", season="2024/2025")
+        old_season, old_region = attach_activity_catalog(
+            first,
+            season_slug="sdl-2025-2026",
+            region_name="Stred",
+            region_slug="stred",
+        )
+        attach_activity_catalog(
+            second,
+            season_slug="sdl-2025-2026",
+            region_name="Stred",
+            region_slug="stred",
+        )
+        new_season, new_region = attach_activity_catalog(
+            untouched,
+            season_slug="sdl-2026-2027",
+            season_name="2026/2027",
+            region_name="Západ",
+            region_slug="zapad",
+        )
 
         response = self.client.post(
-            reverse("judge_activity_tournament_management") + "?season=2025/2026",
+            reverse("judge_activity_tournament_management")
+            + f"?league=sdl&season={old_season.slug}",
             {
+                "action": "save_tournaments",
                 "tournament_ids": [first.pk, second.pk],
                 "fsdl_tournament_ids": [second.pk],
-                f"season_{first.pk}": "2026/2027",
-                f"season_{second.pk}": "2025/2026",
+                f"activity_season_{first.pk}": new_season.pk,
+                f"activity_region_{first.pk}": new_region.pk,
+                f"activity_season_{second.pk}": old_season.pk,
+                f"activity_region_{second.pk}": old_region.pk,
             },
         )
 
         self.assertEqual(response.status_code, 302)
         self.assertEqual(
             response["Location"],
-            reverse("judge_activity_tournament_management") + "?season=2025/2026",
+            reverse("judge_activity_tournament_management")
+            + f"?league=sdl&season={old_season.slug}",
         )
         first.refresh_from_db()
         second.refresh_from_db()
         untouched.refresh_from_db()
-        self.assertEqual(first.season, "2026/2027")
-        self.assertEqual(second.season, "2025/2026")
+        self.assertEqual(first.activity_season, new_season)
+        self.assertEqual(first.activity_region, new_region)
+        self.assertEqual(second.activity_season, old_season)
+        self.assertEqual(second.activity_region, old_region)
         self.assertFalse(first.is_fsdl)
         self.assertTrue(second.is_fsdl)
-        self.assertEqual(untouched.season, "2024/2025")
+        self.assertEqual(untouched.activity_season, new_season)
         self.assertFalse(untouched.is_fsdl)
 
     def test_judge_activity_tournament_management_filters_tournaments(self):
@@ -2112,13 +2220,32 @@ class DataViewAccessTests(TestCase):
             league="KSD",
         )
 
+        current_season, current_region = attach_activity_catalog(
+            current,
+            season_slug="sdl-2026-2027",
+            region_name="Stred",
+            region_slug="stred",
+        )
+        old_season, _ = attach_activity_catalog(
+            old,
+            league_name="JDL 1. kat",
+            league_slug="jdl-1-kat",
+            season_slug="jdl-2025-2026",
+            region_name="Global",
+            region_slug="global",
+        )
+
         response = self.client.get(
-            reverse("judge_activity_tournament_management") + "?season=2026/2027"
+            reverse("judge_activity_tournament_management")
+            + f"?league=sdl&season={current_season.slug}&region={current_region.slug}"
         )
         self.assertContains(response, current.tournament_name)
         self.assertNotContains(response, "Old League Open")
 
-        response = self.client.get(reverse("judge_activity_tournament_management") + "?league=KSD")
+        response = self.client.get(
+            reverse("judge_activity_tournament_management")
+            + f"?league=jdl-1-kat&season={old_season.slug}"
+        )
         self.assertNotContains(response, "Current League Open")
         self.assertContains(response, old.tournament_name)
 
@@ -2453,6 +2580,24 @@ class DataViewAccessTests(TestCase):
             short_name="Trainee",
             season="2026/2027",
         )
+        current_season, west_region = attach_activity_catalog(
+            sda_open,
+            season_slug="sdl-2026-2027",
+            region_name="Západ",
+            region_slug="zapad",
+        )
+        attach_activity_catalog(
+            old_open,
+            season_slug="sdl-2025-2026",
+            region_name="Stred",
+            region_slug="stred",
+        )
+        attach_activity_catalog(
+            trainee_open,
+            season_slug="sdl-2026-2027",
+            region_name="FSDL",
+            region_slug="fsdl",
+        )
         JudgeActivityStat.objects.create(
             activity_tournament=sda_open,
             judge_profile=judge,
@@ -2504,7 +2649,8 @@ class DataViewAccessTests(TestCase):
         self.assertEqual(response.context["activity_totals"]["total_count"], 9)
 
         response = self.client.get(
-            reverse("judge_activity_detail", args=[judge.public_id]) + "?season=2026/2027"
+            reverse("judge_activity_detail", args=[judge.public_id])
+            + f"?league=sdl&season={current_season.slug}"
         )
         self.assertContains(response, "SDA Open")
         self.assertContains(response, "Trainee Open")
@@ -2519,7 +2665,15 @@ class DataViewAccessTests(TestCase):
 
         response = self.client.get(
             reverse("judge_activity_detail", args=[judge.public_id])
-            + f"?season=2026/2027&tournament={sda_open.pk}"
+            + f"?league=sdl&season={current_season.slug}&region={west_region.slug}"
+        )
+        self.assertContains(response, "SDA Open")
+        self.assertNotContains(response, "Trainee Open")
+        self.assertEqual(response.context["activity_totals"]["total_count"], 9)
+
+        response = self.client.get(
+            reverse("judge_activity_detail", args=[judge.public_id])
+            + f"?league=sdl&season={current_season.slug}&tournament={sda_open.pk}"
         )
         self.assertContains(response, "SDA Open")
         self.assertNotContains(response, "Trainee Open")

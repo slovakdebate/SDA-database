@@ -26,7 +26,11 @@
         {% if perms.registry.manage_accreditation %}
           <a class="management-tool" href="{% url 'judge_activity_management' %}">
             <strong>Aktivita profilov</strong>
-            <span>Uprav aktívnosť profilov a zaradenie turnajov do sezón.</span>
+            <span>Uprav aktívnosť profilov a automatickú deaktiváciu.</span>
+          </a>
+          <a class="management-tool" href="{% url 'judge_activity_tournament_management' %}">
+            <strong>Ligy, sezóny a turnaje</strong>
+            <span>Spravuj ligové sezóny, regióny a zaradenie activity turnajov.</span>
           </a>
         {% endif %}
       </div>

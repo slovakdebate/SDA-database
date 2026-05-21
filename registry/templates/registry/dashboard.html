@@ -53,7 +53,9 @@
         {% for row in activity_by_season %}
           <tr>
             <td data-label="Sezóna">
-              {% if row.activity_tournament__season %}
+              {% if row.activity_tournament__activity_season__slug %}
+                <a href="{% url 'debate_activity_list' %}?league={{ row.activity_tournament__activity_season__league__slug|urlencode }}&amp;season={{ row.activity_tournament__activity_season__slug|urlencode }}">{{ row.activity_tournament__activity_season__league__name }} · {{ row.activity_tournament__activity_season__name }}</a>
+              {% elif row.activity_tournament__season %}
                 <a href="{% url 'debate_activity_list' %}?season={{ row.activity_tournament__season|urlencode }}">{{ row.activity_tournament__season }}</a>
               {% else %}
                 Nezaradené
