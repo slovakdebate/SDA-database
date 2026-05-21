@@ -2153,10 +2153,16 @@ class DataViewAccessTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Ligy, sezóny a turnaje")
-        self.assertContains(response, "Season Managed Open")
+        self.assertContains(response, "Ligy a sezóny")
+        self.assertContains(response, "Turnaje")
+        self.assertNotContains(response, "Season Managed Open")
         self.assertContains(response, "JDL 1. kat")
         self.assertContains(response, "JDL 2. kat")
         self.assertContains(response, "SDL")
+
+        response = self.client.get(reverse("judge_activity_tournament_management") + "?tab=tournaments")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Season Managed Open")
 
     def test_judge_activity_tournament_management_updates_visible_tournaments_only(self):
         user = get_user_model().objects.create_user("activity-season-editor", password="secret")
@@ -2261,19 +2267,19 @@ class DataViewAccessTests(TestCase):
 
         response = self.client.get(
             reverse("judge_activity_tournament_management")
-            + f"?league=sdl&season={current_season.slug}&region={current_region.slug}"
+            + f"?tab=tournaments&league=sdl&season={current_season.slug}&region={current_region.slug}"
         )
         self.assertContains(response, current.tournament_name)
         self.assertNotContains(response, "Old League Open")
 
         response = self.client.get(
             reverse("judge_activity_tournament_management")
-            + f"?league=jdl-1-kat&season={old_season.slug}"
+            + f"?tab=tournaments&league=jdl-1-kat&season={old_season.slug}"
         )
         self.assertNotContains(response, "Current League Open")
         self.assertContains(response, old.tournament_name)
 
-        response = self.client.get(reverse("judge_activity_tournament_management") + "?q=CLO")
+        response = self.client.get(reverse("judge_activity_tournament_management") + "?tab=tournaments&q=CLO")
         self.assertContains(response, "Current League Open")
         self.assertNotContains(response, "Old League Open")
 

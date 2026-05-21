@@ -2547,6 +2547,9 @@ def judge_activity_deactivation(request):
 
 @permission_required("registry.manage_accreditation", raise_exception=True)
 def judge_activity_tournament_management(request):
+    active_tab = request.GET.get("tab", "catalog").strip()
+    if active_tab not in {"catalog", "tournaments"}:
+        active_tab = "catalog"
     query = request.GET.get("q", "").strip()
     requested_league = request.GET.get("league", "").strip()
     requested_season = request.GET.get("season", "").strip()
@@ -2648,6 +2651,7 @@ def judge_activity_tournament_management(request):
             "-name",
         ),
         "activity_region_choices": activity_region_choices,
+        "active_activity_catalog_tab": active_tab,
         "activity_region_options": [
             {
                 "id": str(region.pk),
