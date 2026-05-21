@@ -18,14 +18,14 @@
     <span>Filtre</span>
     <span class="mobile-disclosure-meta">{{ page_obj.paginator.count }} záznamov</span>
   </summary>
-  <form method="get" class="filters">
+  <form method="get" class="filters" data-activity-filter-form>
     <label>
       Hľadať
       <input type="search" name="q" value="{{ activity_query }}" placeholder="Názov alebo skratka turnaja">
     </label>
     <label>
       Liga
-      <select name="league">
+      <select name="league" data-activity-filter-league>
         <option value="">Všetky ligy</option>
         {% for option in activity_leagues %}
           <option value="{{ option.slug }}" {% if activity_league == option.slug %}selected{% endif %}>{{ option.name }}</option>
@@ -34,7 +34,7 @@
     </label>
     <label>
       Sezóna
-      <select name="season" {% if not selected_activity_league %}disabled{% endif %}>
+      <select name="season" data-activity-filter-season {% if not selected_activity_league %}disabled{% endif %}>
         {% if selected_activity_league %}
           <option value="">Všetky sezóny ligy</option>
         {% else %}
@@ -47,7 +47,7 @@
     </label>
     <label>
       Región
-      <select name="region" {% if not selected_activity_season %}disabled{% endif %}>
+      <select name="region" data-activity-filter-region {% if not selected_activity_season %}disabled{% endif %}>
         {% if selected_activity_season %}
           <option value="">Všetky regióny sezóny</option>
           {% for option in activity_regions %}
@@ -60,7 +60,7 @@
     </label>
     <label>
       Turnaj
-      <select name="tournament" {% if not selected_activity_season %}disabled{% endif %}>
+      <select name="tournament" data-activity-filter-tournament {% if not selected_activity_season %}disabled{% endif %}>
         {% if selected_activity_season %}
           <option value="">Všetky turnaje v sezóne</option>
           {% for tournament in activity_tournaments %}
@@ -84,6 +84,8 @@
     <button type="submit">Filtrovať</button>
   </form>
 </details>
+
+{{ activity_filter_catalog|json_script:"activity-filter-catalog" }}
 
 <section class="activity-summary-grid" aria-label="Súhrn odrozhodovaných debát">
   <div>

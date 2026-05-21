@@ -30,7 +30,7 @@
       {{ selected_view_label }}{% if selected_activity_league %} · {{ selected_activity_league.name }}{% endif %} · {{ selected_season_label }}{% if selected_region_label %} · {{ selected_region_label }}{% endif %}{% if selected_tournament_label %} · {{ selected_tournament_label }}{% endif %}{% if query %} · {{ query }}{% endif %}
     </span>
   </summary>
-  <form method="get" class="filters debate-season-filter">
+  <form method="get" class="filters debate-season-filter" data-activity-filter-form>
     <input type="hidden" name="view" value="{{ view_mode }}">
     <label>
       Hľadať
@@ -38,7 +38,7 @@
     </label>
     <label>
       Liga
-      <select name="league">
+      <select name="league" data-activity-filter-league>
         <option value="">Všetky ligy</option>
         {% for option in activity_leagues %}
           <option value="{{ option.slug }}" {% if selected_league == option.slug %}selected{% endif %}>{{ option.name }}</option>
@@ -47,7 +47,7 @@
     </label>
     <label>
       Sezóna
-      <select name="season">
+      <select name="season" data-activity-filter-season>
         {% if not selected_activity_league %}
           <option value="">Najprv vyber ligu</option>
         {% else %}
@@ -60,7 +60,7 @@
     </label>
     <label>
       Región
-      <select name="region" {% if not selected_activity_season %}disabled{% endif %}>
+      <select name="region" data-activity-filter-region {% if not selected_activity_season %}disabled{% endif %}>
         {% if not selected_activity_season %}
           <option value="">Najprv vyber sezónu</option>
         {% else %}
@@ -73,7 +73,7 @@
     </label>
     <label>
       Turnaj
-      <select name="tournament" {% if not selected_activity_season %}disabled{% endif %}>
+      <select name="tournament" data-activity-filter-tournament {% if not selected_activity_season %}disabled{% endif %}>
         {% if selected_activity_season %}
           <option value="">Všetky turnaje v sezóne</option>
           {% for tournament in tournament_options %}
@@ -89,6 +89,8 @@
     <button type="submit">Zobraziť</button>
   </form>
 </details>
+
+{{ activity_filter_catalog|json_script:"activity-filter-catalog" }}
 
 <details class="mobile-disclosure mobile-sort-disclosure" data-mobile-disclosure>
   <summary>

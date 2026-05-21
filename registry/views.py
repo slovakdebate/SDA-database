@@ -420,6 +420,73 @@ def activity_catalog_filter_state(request, tournament_queryset=None):
     }
 
 
+def activity_filter_catalog_payload(tournament_queryset=None):
+    if tournament_queryset is None:
+        tournament_queryset = JudgeActivityTournament.objects.all()
+    tournament_queryset = tournament_queryset.distinct()
+    seasons = (
+        ActivityLeagueSeason.objects.filter(tournaments__in=tournament_queryset)
+        .select_related("league")
+        .distinct()
+        .order_by("league__name", "-name", "pk")
+    )
+    regions = (
+        ActivitySeasonRegion.objects.filter(tournaments__in=tournament_queryset)
+        .select_related("season", "season__league")
+        .distinct()
+        .order_by("season__league__name", "-season__name", "name", "pk")
+    )
+    tournaments = (
+        tournament_queryset.filter(activity_season__isnull=False)
+        .select_related("activity_season", "activity_region")
+        .order_by(
+            "activity_season__league__name",
+            "-activity_season__name",
+            "activity_region__name",
+            "tournament_short_name",
+            "tournament_name",
+            "pk",
+        )
+    )
+    return {
+        "seasons": [
+            {
+                "id": season.slug,
+                "label": season.name,
+                "leagueId": season.league.slug,
+            }
+            for season in seasons
+        ],
+        "regions": [
+            {
+                "id": region.slug,
+                "label": region.name,
+                "seasonId": region.season.slug,
+                "leagueId": region.season.league.slug,
+            }
+            for region in regions
+        ],
+        "tournaments": [
+            {
+                "id": str(tournament.pk),
+                "label": (
+                    tournament.tournament_short_name
+                    or tournament.tournament_name
+                    or str(tournament.pk)
+                ),
+                "seasonId": tournament.activity_season.slug,
+                "leagueId": tournament.activity_season.league.slug,
+                "regionId": (
+                    tournament.activity_region.slug
+                    if tournament.activity_region_id
+                    else ""
+                ),
+            }
+            for tournament in tournaments
+        ],
+    }
+
+
 def apply_activity_catalog_filters(queryset, state, *, prefix):
     if state["selected_league"]:
         queryset = queryset.filter(
@@ -1543,6 +1610,7 @@ def debate_activity_list(request):
         "selected_tournament": selected_tournament,
         "selected_tournament_label": selected_tournament_label,
         "tournament_options": tournament_options,
+        "activity_filter_catalog": activity_filter_catalog_payload(),
         "season_tournament_columns": season_tournament_columns,
         "season_tournament_colspan": (
             len(season_tournament_columns) + 4 if view_mode == "tournaments" else 5
@@ -3008,6 +3076,7 @@ def judge_activity_detail(request, public_id):
         "activity_seasons": catalog_state["season_options"],
         "activity_regions": catalog_state["region_options"],
         "activity_tournaments": catalog_state["tournament_options"],
+        "activity_filter_catalog": activity_filter_catalog_payload(all_tournaments),
         "selected_activity_league": catalog_state["selected_league"],
         "selected_activity_season": catalog_state["selected_activity_season"],
         "selected_activity_region": catalog_state["selected_region"],

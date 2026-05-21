@@ -912,6 +912,30 @@ class DataViewAccessTests(TestCase):
             reverse("debate_activity_list")
             + f"?view=tournaments&league=sdl&season={current_season.slug}"
         )
+        filter_catalog = response.context["activity_filter_catalog"]
+        self.assertIn(
+            {"id": current_season.slug, "label": current_season.name, "leagueId": "sdl"},
+            filter_catalog["seasons"],
+        )
+        self.assertIn(
+            {
+                "id": "stred",
+                "label": "Stred",
+                "seasonId": current_season.slug,
+                "leagueId": "sdl",
+            },
+            filter_catalog["regions"],
+        )
+        self.assertIn(
+            {
+                "id": str(current_second.pk),
+                "label": "2Z",
+                "seasonId": current_season.slug,
+                "leagueId": "sdl",
+                "regionId": "stred",
+            },
+            filter_catalog["tournaments"],
+        )
         self.assertEqual(
             [tournament.pk for tournament in response.context["tournament_options"]],
             [current_first.pk, current_second.pk],
@@ -2651,6 +2675,30 @@ class DataViewAccessTests(TestCase):
         response = self.client.get(
             reverse("judge_activity_detail", args=[judge.public_id])
             + f"?league=sdl&season={current_season.slug}"
+        )
+        filter_catalog = response.context["activity_filter_catalog"]
+        self.assertIn(
+            {"id": current_season.slug, "label": current_season.name, "leagueId": "sdl"},
+            filter_catalog["seasons"],
+        )
+        self.assertIn(
+            {
+                "id": west_region.slug,
+                "label": west_region.name,
+                "seasonId": current_season.slug,
+                "leagueId": "sdl",
+            },
+            filter_catalog["regions"],
+        )
+        self.assertIn(
+            {
+                "id": str(sda_open.pk),
+                "label": sda_open.tournament_short_name,
+                "seasonId": current_season.slug,
+                "leagueId": "sdl",
+                "regionId": west_region.slug,
+            },
+            filter_catalog["tournaments"],
         )
         self.assertContains(response, "SDA Open")
         self.assertContains(response, "Trainee Open")

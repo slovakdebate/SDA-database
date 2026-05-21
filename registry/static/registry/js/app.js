@@ -65,6 +65,9 @@
   }
 
   function updateFilterCount(disclosure) {
+    if (!disclosure) {
+      return;
+    }
     const countTarget = disclosure.querySelector("[data-filter-count]");
     const form = disclosure.querySelector("form.filters");
     if (!countTarget || !form) {
@@ -143,9 +146,156 @@
     });
   }
 
+  function setupActivityFilterSelects() {
+    const catalogScript = document.querySelector("#activity-filter-catalog");
+    if (!catalogScript) {
+      return;
+    }
+
+    let catalog;
+    try {
+      catalog = JSON.parse(catalogScript.textContent || "{}");
+    } catch (_error) {
+      return;
+    }
+
+    const seasons = Array.isArray(catalog.seasons) ? catalog.seasons : [];
+    const regions = Array.isArray(catalog.regions) ? catalog.regions : [];
+    const tournaments = Array.isArray(catalog.tournaments) ? catalog.tournaments : [];
+
+    const replaceOptions = (select, placeholder, options, previousValue) => {
+      select.replaceChildren(new Option(placeholder, ""));
+      options.forEach((option) => {
+        select.add(new Option(option.label, option.id));
+      });
+      if (options.some((option) => option.id === previousValue)) {
+        select.value = previousValue;
+      } else {
+        select.value = "";
+      }
+    };
+
+    const updateDisabledState = (select, enabled) => {
+      select.disabled = !enabled;
+      if (!enabled) {
+        select.value = "";
+      }
+    };
+
+    document.querySelectorAll("[data-activity-filter-form]").forEach((form) => {
+      const leagueSelect = form.querySelector("[data-activity-filter-league]");
+      const seasonSelect = form.querySelector("[data-activity-filter-season]");
+      const regionSelect = form.querySelector("[data-activity-filter-region]");
+      const tournamentSelect = form.querySelector("[data-activity-filter-tournament]");
+      if (
+        !(leagueSelect instanceof HTMLSelectElement) ||
+        !(seasonSelect instanceof HTMLSelectElement) ||
+        !(regionSelect instanceof HTMLSelectElement) ||
+        !(tournamentSelect instanceof HTMLSelectElement)
+      ) {
+        return;
+      }
+
+      const updateFromLeague = () => {
+        const leagueId = leagueSelect.value;
+        const previousSeason = seasonSelect.value;
+        const matchingSeasons = seasons.filter((season) => season.leagueId === leagueId);
+        if (!leagueId) {
+          replaceOptions(seasonSelect, "Najprv vyber ligu", [], "");
+          updateDisabledState(seasonSelect, true);
+        } else {
+          replaceOptions(
+            seasonSelect,
+            matchingSeasons.length ? "Všetky sezóny ligy" : "Žiadne sezóny",
+            matchingSeasons,
+            previousSeason,
+          );
+          updateDisabledState(seasonSelect, matchingSeasons.length > 0);
+        }
+        updateFromSeason();
+      };
+
+      const updateFromSeason = () => {
+        const leagueId = leagueSelect.value;
+        const seasonId = seasonSelect.value;
+        const previousRegion = regionSelect.value;
+        const previousTournament = tournamentSelect.value;
+        const matchingRegions = regions.filter(
+          (region) => region.leagueId === leagueId && region.seasonId === seasonId,
+        );
+        const matchingTournaments = tournaments.filter(
+          (tournament) => tournament.leagueId === leagueId && tournament.seasonId === seasonId,
+        );
+
+        if (!seasonId) {
+          replaceOptions(regionSelect, "Najprv vyber sezónu", [], "");
+          replaceOptions(tournamentSelect, "Najprv vyber sezónu", [], "");
+          updateDisabledState(regionSelect, false);
+          updateDisabledState(tournamentSelect, false);
+          return;
+        }
+
+        replaceOptions(
+          regionSelect,
+          matchingRegions.length ? "Všetky regióny sezóny" : "Žiadne regióny",
+          matchingRegions,
+          previousRegion,
+        );
+        updateDisabledState(regionSelect, matchingRegions.length > 0);
+        replaceOptions(
+          tournamentSelect,
+          matchingTournaments.length ? "Všetky turnaje v sezóne" : "Žiadne turnaje",
+          matchingTournaments,
+          previousTournament,
+        );
+        updateDisabledState(tournamentSelect, matchingTournaments.length > 0);
+        updateFromRegion();
+      };
+
+      const updateFromRegion = () => {
+        const leagueId = leagueSelect.value;
+        const seasonId = seasonSelect.value;
+        const regionId = regionSelect.value;
+        const previousTournament = tournamentSelect.value;
+        if (!seasonId) {
+          return;
+        }
+        const matchingTournaments = tournaments.filter((tournament) => {
+          if (tournament.leagueId !== leagueId || tournament.seasonId !== seasonId) {
+            return false;
+          }
+          return !regionId || tournament.regionId === regionId;
+        });
+        replaceOptions(
+          tournamentSelect,
+          matchingTournaments.length ? "Všetky turnaje v sezóne" : "Žiadne turnaje",
+          matchingTournaments,
+          previousTournament,
+        );
+        updateDisabledState(tournamentSelect, matchingTournaments.length > 0);
+      };
+
+      leagueSelect.addEventListener("change", () => {
+        updateFromLeague();
+        updateFilterCount(form.closest("[data-mobile-disclosure]"));
+      });
+      seasonSelect.addEventListener("change", () => {
+        updateFromSeason();
+        updateFilterCount(form.closest("[data-mobile-disclosure]"));
+      });
+      regionSelect.addEventListener("change", () => {
+        updateFromRegion();
+        updateFilterCount(form.closest("[data-mobile-disclosure]"));
+      });
+
+      updateFromLeague();
+    });
+  }
+
   setupMobileNav();
   setupMobileDisclosures();
   setupActivityRegionSelects();
+  setupActivityFilterSelects();
 
   mobileQuery.addEventListener("change", () => {
     setupMobileDisclosures();
