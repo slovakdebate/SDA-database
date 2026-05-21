@@ -134,6 +134,7 @@ class DataViewAccessTests(TestCase):
                 args=[self.feedback.judge_profile.public_id, "team"],
             ),
             reverse("account_profile"),
+            reverse("account_settings"),
             reverse("judge_toggle_profile_activity", args=[self.feedback.judge_profile.public_id]),
             reverse("feedback_edit", args=[self.feedback.id]),
             reverse("feedback_delete", args=[self.feedback.id]),
@@ -180,6 +181,7 @@ class DataViewAccessTests(TestCase):
 
         response = self.client.get(reverse("account_profile"))
         self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.client.get(reverse("account_settings")).status_code, 200)
         self.assertNotContains(response, ">Prehľad</a>")
         self.assertNotContains(response, reverse("judge_list"))
         self.assertNotContains(response, reverse("debate_activity_list"))
@@ -859,7 +861,7 @@ class DataViewAccessTests(TestCase):
         self.assertTrue(config.enabled)
         self.assertGreater(config.locked_until, timezone.now())
 
-    def test_user_can_edit_account_profile(self):
+    def test_account_profile_is_read_only_and_settings_edits_account(self):
         user = get_user_model().objects.create_user(
             "account-user",
             password="secret",
@@ -873,12 +875,20 @@ class DataViewAccessTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Môj profil")
+        self.assertContains(response, reverse("account_settings"))
+        self.assertNotContains(response, "Zmeniť heslo")
+        self.assertNotContains(response, "Overiť nový email")
+
+        response = self.client.get(reverse("account_settings"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Nastavenia účtu")
         self.assertContains(response, "Účet")
         self.assertContains(response, "Heslo")
         self.assertContains(response, "2FA")
 
         response = self.client.post(
-            reverse("account_profile"),
+            reverse("account_settings"),
             {
                 "action": "profile",
                 "username": "account-updated",
@@ -1055,7 +1065,7 @@ class DataViewAccessTests(TestCase):
         self.client.login(username="email-change-user", password="secret")
 
         response = self.client.post(
-            reverse("account_profile"),
+            reverse("account_settings"),
             {"action": "email_change", "email": "new-change@example.com"},
         )
 
@@ -1069,6 +1079,7 @@ class DataViewAccessTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], reverse("account_settings"))
         user.refresh_from_db()
         self.assertEqual(user.email, "new-change@example.com")
         self.assertEqual(
@@ -1108,7 +1119,7 @@ class DataViewAccessTests(TestCase):
         self.assertEqual(len(mail.outbox), 1)
         self.assertIn("accounts/reset/", mail.outbox[0].body)
 
-    def test_self_profile_shows_safe_judge_stats_only(self):
+    def test_self_profile_shows_safe_judge_stats_and_feedback_sections(self):
         user = get_user_model().objects.create_user(
             "self-stats",
             email="self-stats@example.com",
@@ -1156,9 +1167,43 @@ class DataViewAccessTests(TestCase):
                 question_reference=f"assessment_comment_{index}",
                 question_text="Komentár",
                 answer_type="text",
-                raw_value="Tajný komentár",
-                normalized_value="Tajný komentár",
+                raw_value="Tajný prijatý komentár",
+                normalized_value="Tajný prijatý komentár",
             )
+        given_target = JudgeProfile.objects.create(name="Given Target Judge")
+        given_feedback = Feedback.objects.create(
+            source_system="manual",
+            source_feedback_id="self-stat-given",
+            idempotency_key="manual:self-stat:given",
+            judge_profile=given_target,
+            source_judge_profile=judge,
+            tournament=tournament,
+            source_type=Feedback.SOURCE_ADJUDICATOR,
+            adjudicator_assessment=Feedback.ASSESSMENT_POSITIVE,
+            assessment_cycle=get_or_create_current_cycle(given_target),
+            assessment_expires_at=expires_at,
+            assessment_counts_toward_accreditation=True,
+            ignored=False,
+            raw_payload_hash="self-stat-given-hash",
+        )
+        FeedbackAnswer.objects.create(
+            feedback=given_feedback,
+            question_reference="assessment_comment_given",
+            question_text="Komentár",
+            answer_type="text",
+            raw_value="Udelený komentár",
+            normalized_value="Udelený komentár",
+        )
+        Feedback.objects.create(
+            source_system="manual",
+            source_feedback_id="self-stat-team",
+            idempotency_key="manual:self-stat:team",
+            judge_profile=judge,
+            source_display_name="Team Feedback Source",
+            tournament=tournament,
+            source_type=Feedback.SOURCE_TEAM,
+            raw_payload_hash="self-stat-team-hash",
+        )
         activity_tournament = create_activity_tournament(
             98,
             name="Self Activity",
@@ -1187,21 +1232,37 @@ class DataViewAccessTests(TestCase):
         self.assertContains(response, "Pozitívne")
         self.assertContains(response, "Negatívne")
         self.assertContains(response, "50 %")
+        self.assertContains(response, "Aktuálne posudky o profile")
+        self.assertContains(response, "Expirované")
+        self.assertContains(response, "Archivované")
+        self.assertContains(response, "Self Stats Assessor")
+        self.assertContains(response, "Ráta sa")
         self.assertContains(response, "S akreditáciou")
         self.assertContains(response, "2025/2026")
         self.assertContains(response, "Získanie akreditácie")
-        self.assertNotContains(response, "Tajný komentár")
+        self.assertNotContains(response, "Tajný prijatý komentár")
+        self.assertNotContains(response, "Udelený komentár")
+        self.assertNotContains(response, "Team Feedback Source")
         self.assertNotContains(response, "Zdroje posudkov")
         self.assertNotContains(response, "Možno navrhnúť zvýšenie")
         self.assertNotContains(response, "Treba navrhnúť zvýšenie")
+        self.assertNotContains(response, "Pridať posudok")
+        self.assertNotContains(response, "Vymazať")
 
-    def test_user_can_change_own_password_from_account_profile(self):
+        response = self.client.get(f"{reverse('account_profile')}?section=given")
+
+        self.assertContains(response, "Udelené posudky")
+        self.assertContains(response, "Given Target Judge")
+        self.assertContains(response, "Udelený komentár")
+        self.assertNotContains(response, "Tajný prijatý komentár")
+
+    def test_user_can_change_own_password_from_account_settings(self):
         user = get_user_model().objects.create_user("password-user", password="secret")
         self.grant_registry_permissions(user, "view_dashboard")
         self.client.login(username="password-user", password="secret")
 
         response = self.client.post(
-            reverse("account_profile"),
+            reverse("account_settings"),
             {
                 "action": "password",
                 "old_password": "secret",
@@ -1215,18 +1276,18 @@ class DataViewAccessTests(TestCase):
         self.assertTrue(user.check_password("NewStrongPass12345"))
         self.assertEqual(self.client.get(reverse("dashboard")).status_code, 200)
 
-    def test_user_can_enable_2fa_from_account_profile(self):
+    def test_user_can_enable_2fa_from_account_settings(self):
         user = get_user_model().objects.create_user("setup-2fa", password="secret")
         self.grant_registry_permissions(user, "view_dashboard")
         self.client.login(username="setup-2fa", password="secret")
 
-        response = self.client.get(reverse("account_profile"))
+        response = self.client.get(reverse("account_settings"))
         self.assertEqual(response.status_code, 200)
         config = UserTwoFactorConfig.objects.get(user=user)
         code = totp_code(config.secret, counter_for_time())
 
         response = self.client.post(
-            reverse("account_profile"),
+            reverse("account_settings"),
             {"action": "enable_2fa", "code": code},
         )
 
@@ -1235,14 +1296,14 @@ class DataViewAccessTests(TestCase):
         self.assertTrue(config.enabled)
         self.assertEqual(self.client.get(reverse("dashboard")).status_code, 200)
 
-    def test_legacy_2fa_setup_url_uses_account_profile(self):
+    def test_legacy_2fa_setup_url_uses_account_settings(self):
         user = get_user_model().objects.create_user("legacy-2fa", password="secret")
         self.client.login(username="legacy-2fa", password="secret")
 
         response = self.client.get(reverse("two_factor_setup"))
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Môj profil")
+        self.assertContains(response, "Nastavenia účtu")
 
     def test_bulk_accreditation_requires_manage_permission(self):
         user = get_user_model().objects.create_user("profile-viewer", password="secret")

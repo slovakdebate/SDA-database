@@ -24,6 +24,7 @@ urlpatterns = [
         name="registration_complete",
     ),
     path("accounts/profile/", views.account_profile, name="account_profile"),
+    path("accounts/settings/", views.account_settings, name="account_settings"),
     path(
         "accounts/email/change/<str:token>/",
         views.account_email_change_confirm,

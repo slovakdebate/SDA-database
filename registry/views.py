@@ -513,14 +513,78 @@ def self_activity_by_season(judge):
     ]
 
 
-def self_profile_context(user):
-    claim = getattr(user, "judge_profile_claim", None)
+SELF_PROFILE_SECTION_TITLES = {
+    "received-current": "Aktuálne posudky o profile",
+    "received-expired": "Expirované posudky o profile",
+    "received-archived": "Archivované posudky z minulých cyklov",
+    "received-all": "Všetky posudky o profile",
+    "given": "Udelené posudky",
+}
+
+
+def self_profile_context(request):
+    claim = getattr(request.user, "judge_profile_claim", None)
     if claim is None:
-        return {"self_profile": None}
+        return {
+            "self_profile": None,
+            "active_self_section": "received-current",
+            "self_section_counts": {},
+        }
 
     judge = claim.judge_profile
-    summary = accreditation_summary(judge)
+    now = timezone.now()
+    summary = accreditation_summary(judge, now)
+    cycle = summary["cycle"]
     historical = judge_historical_statistics(judge)
+
+    received_assessments = judge.feedbacks.select_related(
+        "tournament", "source_judge_profile", "assessment_cycle"
+    ).prefetch_related("answers").filter(source_type=Feedback.SOURCE_ADJUDICATOR)
+    given_assessments_queryset = judge.feedbacks_given.select_related(
+        "judge_profile", "tournament", "assessment_cycle"
+    ).prefetch_related("answers").filter(
+        ignored=False,
+        source_type=Feedback.SOURCE_ADJUDICATOR,
+    )
+
+    current_assessments = list(
+        received_assessments.filter(
+            assessment_cycle=cycle,
+            assessment_expires_at__gt=now,
+        )
+    )
+    expired_assessments = list(
+        received_assessments.filter(
+            assessment_cycle=cycle,
+            assessment_expires_at__lte=now,
+        )
+    )
+    archived_assessments = list(
+        received_assessments.filter(assessment_cycle__ended_at__isnull=False)
+    )
+    all_assessments = list(received_assessments)
+    given_assessments = list(given_assessments_queryset)
+    for rows in [
+        current_assessments,
+        expired_assessments,
+        archived_assessments,
+        all_assessments,
+        given_assessments,
+    ]:
+        decorate_feedback_records(rows, now)
+
+    section_rows = {
+        "received-current": current_assessments,
+        "received-expired": expired_assessments,
+        "received-archived": archived_assessments,
+        "received-all": all_assessments,
+        "given": given_assessments,
+    }
+    active_section = request.GET.get("section", "received-current")
+    if active_section not in section_rows:
+        active_section = "received-current"
+    active_rows = section_rows[active_section]
+
     return {
         "self_profile": {
             "name": judge.name,
@@ -538,10 +602,30 @@ def self_profile_context(user):
         "self_activity_by_season": self_activity_by_season(judge),
         "historical_milestones": historical["historical_milestones"],
         "missing_historical_levels": historical["missing_historical_levels"],
+        "active_self_section": active_section,
+        "self_section_title": SELF_PROFILE_SECTION_TITLES[active_section],
+        "self_section_rows": active_rows,
+        "self_section_groups": group_assessments_by_target(active_rows),
+        "self_section_show_full_detail": active_section == "given",
+        "self_section_counts": {
+            "received_current": len(current_assessments),
+            "received_expired": len(expired_assessments),
+            "received_archived": len(archived_assessments),
+            "received_all": len(all_assessments),
+            "given": len(given_assessments),
+        },
     }
 
 
 def account_profile(request):
+    return render(
+        request,
+        "registration/account_profile.html",
+        self_profile_context(request),
+    )
+
+
+def account_settings(request):
     config = two_factor_config_for(request.user)
     account_form = AccountProfileForm(instance=request.user)
     password_form = AccountPasswordChangeForm(request.user)
@@ -555,14 +639,14 @@ def account_profile(request):
             if account_form.is_valid():
                 account_form.save()
                 messages.success(request, "Profil účtu bol uložený.")
-                return redirect("account_profile")
+                return redirect("account_settings")
         elif action == "password":
             password_form = AccountPasswordChangeForm(request.user, request.POST)
             if password_form.is_valid():
                 user = password_form.save()
                 update_session_auth_hash(request, user)
                 messages.success(request, "Heslo bolo zmenené.")
-                return redirect("account_profile")
+                return redirect("account_settings")
         elif action == "email_change":
             email_change_form = EmailChangeRequestForm(
                 request.POST, user=request.user
@@ -577,7 +661,7 @@ def account_profile(request):
                     request,
                     "Na nový email sme poslali odkaz na potvrdenie zmeny.",
                 )
-                return redirect("account_profile")
+                return redirect("account_settings")
         elif action == "enable_2fa" or (not action and "code" in request.POST):
             two_factor_form = TwoFactorCodeForm(request.POST)
             if not config.enabled and two_factor_form.is_valid():
@@ -604,15 +688,15 @@ def account_profile(request):
                     )
                     mark_two_factor_verified(request)
                     messages.success(request, "Dvojfaktorové overenie bolo zapnuté.")
-                    return redirect("account_profile")
+                    return redirect("account_settings")
         else:
             messages.error(request, "Neznáma akcia profilu.")
-            return redirect("account_profile")
+            return redirect("account_settings")
 
     uri = otpauth_uri(request.user, config.secret)
     return render(
         request,
-        "registration/account_profile.html",
+        "registration/account_settings.html",
         {
             "account_form": account_form,
             "password_form": password_form,
@@ -624,7 +708,6 @@ def account_profile(request):
             "config": config,
             "otpauth_uri": uri,
             "qr_code_data_uri": qr_code_data_uri(uri),
-            **self_profile_context(request.user),
         },
     )
 
@@ -689,11 +772,11 @@ def account_email_change_confirm(request, token):
     except ChallengeUnavailableError as exc:
         raise Http404("Odkaz na zmenu emailu neplatí.") from exc
     messages.success(request, "Nový email účtu bol overený.")
-    return redirect("account_profile")
+    return redirect("account_settings")
 
 
 def two_factor_setup(request):
-    return account_profile(request)
+    return account_settings(request)
 
 
 def two_factor_verify(request):
@@ -728,7 +811,7 @@ def two_factor_disable(request):
         counter, locked = verify_two_factor_attempt(config, form.cleaned_data["code"])
         if locked:
             messages.error(request, "Overovanie je dočasne uzamknuté. Skús to neskôr.")
-            return redirect("account_profile")
+            return redirect("account_settings")
         if counter is not None:
             config.enabled = False
             config.secret = generate_totp_secret()
@@ -745,9 +828,9 @@ def two_factor_disable(request):
             )
             request.session.pop(TWO_FACTOR_SESSION_KEY, None)
             messages.success(request, "Dvojfaktorové overenie bolo vypnuté.")
-            return redirect("account_profile")
+            return redirect("account_settings")
     messages.error(request, "2FA sa nepodarilo vypnúť. Skontroluj aktuálny kód.")
-    return redirect("account_profile")
+    return redirect("account_settings")
 
 
 @login_not_required

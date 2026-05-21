@@ -1,0 +1,61 @@
+{% load registry_extras %}
+<div class="feedback-records">
+  {% for feedback in feedback_rows %}
+    <article class="feedback-record self-feedback-record">
+      <header>
+        <div>
+          <div class="record-kicker">
+            {{ feedback.tournament }} · {{ feedback.round_abbreviation|default:feedback.round_name|default:"Bez kola" }}
+            {% if feedback.confirmed_at %} · {{ feedback.confirmed_at|date:"Y-m-d H:i" }}{% endif %}
+          </div>
+          <div class="record-title">
+            {% if feedback.source_judge_profile %}
+              {{ feedback.source_judge_profile.name }}
+            {% else %}
+              {{ feedback.source_display_name|default:"Neznámy profil" }}
+            {% endif %}
+            → {{ feedback.judge_profile.name }}
+          </div>
+          <div class="record-meta">
+            {% if feedback.assessment_expires_at %}Platí do {{ feedback.assessment_expires_at|date:"Y-m-d" }}{% else %}Bez dátumu expirácie{% endif %}
+          </div>
+        </div>
+        <div class="record-flags">
+          {% if feedback.adjudicator_assessment %}
+            <span class="assessment assessment-{{ feedback.adjudicator_assessment }}">{{ feedback.get_adjudicator_assessment_display }}</span>
+          {% endif %}
+          {% if feedback.counts_now %}
+            <span class="status status-imported">Ráta sa</span>
+          {% else %}
+            <span class="status status-replayed">{{ feedback.counting_status_label|default:"Neráta sa"|counting_status_label }}</span>
+          {% endif %}
+          {% if feedback.ignored %}
+            <span class="status status-failed">Ignorované</span>
+          {% endif %}
+        </div>
+      </header>
+
+      {% if show_full_detail %}
+        {% if feedback.assessment_comment_display %}
+          <div class="assessment-comment">
+            <span>Odôvodnenie</span>
+            <p>{{ feedback.assessment_comment_display }}</p>
+          </div>
+        {% endif %}
+        {% if feedback.display_answers %}
+          <dl class="answer-list">
+            {% for answer in feedback.display_answers %}
+              <dt>{{ answer.label }}</dt>
+              <dd>{{ answer.value }}</dd>
+            {% endfor %}
+          </dl>
+        {% endif %}
+        {% if not feedback.assessment_comment_display and not feedback.display_answers %}
+          <p class="muted">Bez odôvodnenia.</p>
+        {% endif %}
+      {% endif %}
+    </article>
+  {% empty %}
+    <p class="muted">{{ empty_message }}</p>
+  {% endfor %}
+</div>
