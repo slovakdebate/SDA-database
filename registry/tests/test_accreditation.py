@@ -291,6 +291,30 @@ class AccreditationWorkflowTests(TestCase):
         judge.refresh_from_db()
         self.assertEqual(judge.accreditation_level, 0)
 
+    def test_admin_index_groups_registry_models_by_domain(self):
+        admin = get_user_model().objects.create_superuser(
+            "admin-groups", "groups@example.com", "secret"
+        )
+        self.client.force_login(admin)
+
+        response = self.client.get(reverse("admin:index"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Profily")
+        self.assertContains(response, "Akreditácie")
+        self.assertContains(response, "Spätné väzby a importy")
+        self.assertContains(response, "Aktivita")
+        self.assertContains(response, "Účty a nastavenia")
+        self.assertNotContains(response, ">Registry<", html=False)
+        app_list = response.context["app_list"]
+        profiles = next(app for app in app_list if app["name"] == "Profily")
+        accreditation = next(app for app in app_list if app["name"] == "Akreditácie")
+        self.assertIn("JudgeProfile", [model["object_name"] for model in profiles["models"]])
+        self.assertIn(
+            "AccreditationProposal",
+            [model["object_name"] for model in accreditation["models"]],
+        )
+
     def test_merge_judge_profiles_moves_feedback_and_current_cycle(self):
         source = JudgeProfile.objects.create(name="Duplicate Judge")
         target = JudgeProfile.objects.create(name="Canonical Judge")
