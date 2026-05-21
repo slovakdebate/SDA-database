@@ -116,6 +116,7 @@ class DataViewAccessTests(TestCase):
             reverse("accreditation_proposal_list"),
             reverse("accreditation_candidate_list"),
             reverse("accreditation_review_list"),
+            reverse("management_hub"),
             reverse("bulk_accreditation_actions"),
             reverse("assessor_authorization_list"),
             reverse("judge_activity_management"),
@@ -251,6 +252,74 @@ class DataViewAccessTests(TestCase):
         self.client.login(username="import-viewer", password="secret")
 
         self.assertEqual(self.client.get(reverse("import_log_list")).status_code, 200)
+
+    def test_management_hub_requires_a_management_role(self):
+        get_user_model().objects.create_user("plain-user", password="secret")
+        self.client.login(username="plain-user", password="secret")
+
+        self.assertEqual(self.client.get(reverse("management_hub")).status_code, 403)
+
+    def test_management_hub_shows_tools_for_each_management_role(self):
+        cases = [
+            (
+                "import-hub",
+                ["view_importevent"],
+                ["Prevádzka", "Záznam importov"],
+                ["Duplicitné profily", "Aktivita profilov", "Akreditácie"],
+                False,
+            ),
+            (
+                "accreditation-hub",
+                ["manage_accreditation"],
+                [
+                    "Profily",
+                    "Aktivita profilov",
+                    "Akreditácie",
+                    "Hromadné akreditačné akcie",
+                    "Oprávnenia posudzovania",
+                ],
+                ["Duplicitné profily", "Záznam importov", "Django administrácia"],
+                False,
+            ),
+            (
+                "merge-hub",
+                ["merge_judgeprofile"],
+                ["Profily", "Duplicitné profily"],
+                ["Aktivita profilov", "Akreditácie", "Záznam importov"],
+                False,
+            ),
+            (
+                "staff-hub",
+                [],
+                ["Prevádzka", "Django administrácia"],
+                ["Duplicitné profily", "Aktivita profilov", "Záznam importov"],
+                True,
+            ),
+        ]
+
+        for username, codenames, visible, hidden, is_staff in cases:
+            with self.subTest(username=username):
+                user = get_user_model().objects.create_user(
+                    username,
+                    password="secret",
+                    is_staff=is_staff,
+                )
+                self.grant_registry_permissions(user, *codenames)
+                self.client.force_login(user)
+
+                response = self.client.get(reverse("management_hub"))
+
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(
+                    response,
+                    f'<a href="{reverse("management_hub")}" aria-current="page">Správa</a>',
+                    html=True,
+                )
+                for label in visible:
+                    self.assertContains(response, label)
+                for label in hidden:
+                    self.assertNotContains(response, label)
+                self.client.logout()
 
     def test_dashboard_season_ratio_includes_archived_expired_assessments(self):
         user = get_user_model().objects.create_user("season-ratio", password="secret")
@@ -936,7 +1005,7 @@ class DataViewAccessTests(TestCase):
     def test_registration_claims_profile_after_primary_email_verification(self):
         self.enable_registration()
         judge = JudgeProfile.objects.create(
-            name="Registered Judge",
+            name="Laura Hašanová",
             primary_email="registered@example.com",
         )
 
@@ -964,6 +1033,7 @@ class DataViewAccessTests(TestCase):
             normalized_email="registered@example.com"
         )
         self.assertEqual(identity.user.email, judge.primary_email)
+        self.assertEqual(identity.user.username, "hasanova")
         self.assertEqual(identity.user.judge_profile_claim.judge_profile, judge)
         self.assertFalse(identity.user.groups.exists())
         self.assertFalse(identity.user.user_permissions.exists())
@@ -984,6 +1054,60 @@ class DataViewAccessTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response["Location"], reverse("account_profile"))
         self.assertEqual(self.client.get(reverse("dashboard")).status_code, 403)
+
+    def test_registration_username_uses_numeric_suffix_when_surname_exists(self):
+        self.enable_registration()
+        get_user_model().objects.create_user("novak", password="secret")
+        judge = JudgeProfile.objects.create(
+            name="Ján Novák",
+            primary_email="novak-registration@example.com",
+        )
+        self.client.post(
+            reverse("registration_request"),
+            {"email": judge.primary_email},
+        )
+        token = self.email_token("accounts/register")
+
+        response = self.client.post(
+            reverse("registration_complete", args=[token]),
+            {
+                "password1": "RegistrationPass12345",
+                "password2": "RegistrationPass12345",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        identity = VerifiedEmailIdentity.objects.get(
+            normalized_email="novak-registration@example.com"
+        )
+        self.assertEqual(identity.user.username, "novak2")
+
+    def test_registration_username_falls_back_when_name_has_no_ascii_text(self):
+        self.enable_registration()
+        get_user_model().objects.create_user("user", password="secret")
+        judge = JudgeProfile.objects.create(
+            name="😀",
+            primary_email="fallback-registration@example.com",
+        )
+        self.client.post(
+            reverse("registration_request"),
+            {"email": judge.primary_email},
+        )
+        token = self.email_token("accounts/register")
+
+        response = self.client.post(
+            reverse("registration_complete", args=[token]),
+            {
+                "password1": "RegistrationPass12345",
+                "password2": "RegistrationPass12345",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        identity = VerifiedEmailIdentity.objects.get(
+            normalized_email="fallback-registration@example.com"
+        )
+        self.assertEqual(identity.user.username, "user2")
 
     def test_self_service_login_ignores_forbidden_next_urls(self):
         user = get_user_model().objects.create_user(
@@ -1600,8 +1724,15 @@ class DataViewAccessTests(TestCase):
         response = self.client.get(reverse("judge_activity_management"))
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Aktívne profily")
+        self.assertContains(response, "Aktivita profilov")
         self.assertContains(response, reverse("judge_activity_management"))
+        self.assertContains(response, reverse("judge_activity_deactivation"))
+        self.assertContains(response, reverse("judge_activity_tournament_management"))
+        self.assertContains(
+            response,
+            f'<a href="{reverse("management_hub")}" aria-current="page">Správa</a>',
+            html=True,
+        )
         self.assertContains(response, "Activity Visible")
         self.assertContains(response, 'name="activity_payload"')
         self.assertNotContains(response, 'name="judge_ids"')
@@ -1728,6 +1859,8 @@ class DataViewAccessTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Sezóny turnajov")
         self.assertContains(response, "Season Managed Open")
+        self.assertContains(response, reverse("judge_activity_management"))
+        self.assertContains(response, reverse("judge_activity_deactivation"))
         self.assertContains(response, reverse("judge_activity_tournament_management"))
 
     def test_judge_activity_tournament_management_updates_visible_tournaments_only(self):

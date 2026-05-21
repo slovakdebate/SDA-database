@@ -1,17 +1,16 @@
 {% extends "registry/base.html" %}
 
-{% block title %}Sezóny turnajov | SDA rozhodcovská databáza{% endblock %}
+{% block title %}Aktivita profilov – Sezóny turnajov | SDA rozhodcovská databáza{% endblock %}
 
 {% block content %}
 <section class="page-header">
   <div>
-    <h1>Sezóny turnajov</h1>
+    <h1>Aktivita profilov</h1>
     <p>Priraď importované turnaje k DR sezónam, ktoré sa používajú vo výpočtoch odrozhodovaných debát.</p>
   </div>
-  <div class="header-actions">
-    <a class="secondary-button" href="{% url 'judge_activity_management' %}">Aktívne profily</a>
-  </div>
 </section>
+
+{% include "registry/judge_activity_management_nav.html" %}
 
 <details class="mobile-disclosure filters-disclosure" data-mobile-disclosure open>
   <summary>

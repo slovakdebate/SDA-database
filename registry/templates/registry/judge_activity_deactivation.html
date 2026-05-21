@@ -1,19 +1,17 @@
 {% extends "registry/base.html" %}
 {% load registry_extras %}
 
-{% block title %}Automatická deaktivácia | SDA rozhodcovská databáza{% endblock %}
+{% block title %}Aktivita profilov – Automatická deaktivácia | SDA rozhodcovská databáza{% endblock %}
 
 {% block content %}
 <section class="page-header">
   <div>
-    <h1>Aktívne profily</h1>
+    <h1>Aktivita profilov</h1>
     <p>Kontrola profilov bez aktivity podľa akreditačnej lehoty.</p>
   </div>
-  <div class="header-actions">
-    <a class="secondary-button" href="{% url 'judge_activity_management' %}">Manuálne nastavenie</a>
-    <a class="primary-button" href="{% url 'judge_activity_deactivation' %}">Automatická deaktivácia</a>
-  </div>
 </section>
+
+{% include "registry/judge_activity_management_nav.html" %}
 
 <section class="panel">
   <div class="panel-title">

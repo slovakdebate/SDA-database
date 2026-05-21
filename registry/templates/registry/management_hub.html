@@ -1,0 +1,76 @@
+{% extends "registry/base.html" %}
+
+{% block title %}Správa | SDA rozhodcovská databáza{% endblock %}
+
+{% block content %}
+<section class="page-header">
+  <div>
+    <h1>Správa</h1>
+    <p>Nástroje pre údržbu profilov, akreditačné nastavenia a prevádzku databázy.</p>
+  </div>
+</section>
+
+<section class="management-grid">
+  {% if perms.registry.merge_judgeprofile or perms.registry.manage_accreditation %}
+    <section class="panel management-group">
+      <div class="panel-title">
+        <h2>Profily</h2>
+      </div>
+      <div class="management-tools">
+        {% if perms.registry.merge_judgeprofile %}
+          <a class="management-tool" href="{% url 'judge_duplicate_profiles' %}">
+            <strong>Duplicitné profily</strong>
+            <span>Skontroluj návrhy na spojenie profilov a zvyšné zlúčené záznamy.</span>
+          </a>
+        {% endif %}
+        {% if perms.registry.manage_accreditation %}
+          <a class="management-tool" href="{% url 'judge_activity_management' %}">
+            <strong>Aktivita profilov</strong>
+            <span>Spravuj aktívne profily, automatickú deaktiváciu a sezóny turnajov.</span>
+          </a>
+        {% endif %}
+      </div>
+    </section>
+  {% endif %}
+
+  {% if perms.registry.manage_accreditation %}
+    <section class="panel management-group">
+      <div class="panel-title">
+        <h2>Akreditácie</h2>
+      </div>
+      <div class="management-tools">
+        <a class="management-tool" href="{% url 'bulk_accreditation_actions' %}">
+          <strong>Hromadné akreditačné akcie</strong>
+          <span>Zvýš, zníž, pozastav alebo obnov akreditácie vo väčšom výbere profilov.</span>
+        </a>
+        <a class="management-tool" href="{% url 'assessor_authorization_list' %}">
+          <strong>Oprávnenia posudzovania</strong>
+          <span>Nastav, ktoré profily môžu udeľovať posudky na jednotlivé stupne.</span>
+        </a>
+      </div>
+    </section>
+  {% endif %}
+
+  {% if perms.registry.view_importevent or request.user.is_staff %}
+    <section class="panel management-group">
+      <div class="panel-title">
+        <h2>Prevádzka</h2>
+      </div>
+      <div class="management-tools">
+        {% if perms.registry.view_importevent %}
+          <a class="management-tool" href="{% url 'import_log_list' %}">
+            <strong>Záznam importov</strong>
+            <span>Skontroluj priebeh importov a chyby v prijatých dátach.</span>
+          </a>
+        {% endif %}
+        {% if request.user.is_staff %}
+          <a class="management-tool" href="{% url 'admin:index' %}">
+            <strong>Django administrácia</strong>
+            <span>Otvor systémovú administráciu pre interné zásahy.</span>
+          </a>
+        {% endif %}
+      </div>
+    </section>
+  {% endif %}
+</section>
+{% endblock %}

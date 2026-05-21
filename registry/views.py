@@ -11,6 +11,7 @@ from django.contrib import messages
 from django.contrib.auth import login as auth_login, update_session_auth_hash
 from django.contrib.auth.decorators import login_not_required, permission_required
 from django.contrib.auth.views import LoginView
+from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db import DataError, IntegrityError, transaction
 from django.db.models import (
@@ -474,6 +475,8 @@ def user_can_follow_next_url(user, next_url):
         return user.has_perm("registry.view_judgeprofile")
     if url_name in {"feedback_list", "feedback_edit"}:
         return user.has_perm("registry.view_feedback")
+    if url_name == "management_hub":
+        return user_can_access_management_hub(user)
     if url_name == "import_log_list":
         return user.has_perm("registry.view_importevent")
     if url_name in {
@@ -504,6 +507,15 @@ def safe_next_url(request):
     ) and user_can_follow_next_url(request.user, next_url):
         return next_url
     return default_authenticated_landing(request.user)
+
+
+def user_can_access_management_hub(user):
+    return (
+        user.is_staff
+        or user.has_perm("registry.view_importevent")
+        or user.has_perm("registry.manage_accreditation")
+        or user.has_perm("registry.merge_judgeprofile")
+    )
 
 
 class RegistryLoginView(LoginView):
@@ -1980,6 +1992,12 @@ def bulk_accreditation_actions(request):
         ],
     }
     return render(request, "registry/bulk_accreditation.html", context)
+
+
+def management_hub(request):
+    if not user_can_access_management_hub(request.user):
+        raise PermissionDenied
+    return render(request, "registry/management_hub.html")
 
 
 @permission_required("registry.manage_accreditation", raise_exception=True)

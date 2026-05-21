@@ -1,6 +1,7 @@
 import hashlib
+import re
 import secrets
-import uuid
+import unicodedata
 from datetime import timedelta
 
 from django.conf import settings
@@ -23,6 +24,8 @@ from .services import judge_email_keys, normalize_email
 GENERIC_REGISTRATION_MESSAGE = (
     "Ak je email priradený k profilu, poslali sme odkaz na dokončenie registrácie."
 )
+
+USERNAME_MAX_LENGTH = 150
 
 
 class ChallengeUnavailableError(Exception):
@@ -102,6 +105,33 @@ def account_email_is_available(email, *, exclude_user=None):
         identities = identities.exclude(user=exclude_user)
         users = users.exclude(pk=exclude_user.pk)
     return not identities.exists() and not users.exists()
+
+
+def username_base_for_judge_profile(judge_profile):
+    surname = (judge_profile.name or "").strip().split(" ")[-1]
+    ascii_surname = (
+        unicodedata.normalize("NFKD", surname)
+        .encode("ascii", "ignore")
+        .decode("ascii")
+        .casefold()
+    )
+    username = re.sub(r"[^a-z0-9_.+-]+", "", ascii_surname)
+    return username or "user"
+
+
+def available_registration_username(judge_profile):
+    user_model = get_user_model()
+    base = username_base_for_judge_profile(judge_profile)[:USERNAME_MAX_LENGTH]
+    if not user_model.objects.filter(username__iexact=base).exists():
+        return base
+
+    counter = 2
+    while True:
+        suffix = str(counter)
+        candidate = f"{base[: USERNAME_MAX_LENGTH - len(suffix)]}{suffix}"
+        if not user_model.objects.filter(username__iexact=candidate).exists():
+            return candidate
+        counter += 1
 
 
 def send_registration_challenge(request, email):
@@ -186,7 +216,7 @@ def create_registration_account(token, password):
             raise ChallengeUnavailableError
 
         user = user_model(
-            username=f"self-{uuid.uuid4().hex}",
+            username=available_registration_username(judge_profile),
             email=challenge.email,
             is_active=True,
         )

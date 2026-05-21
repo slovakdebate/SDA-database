@@ -1,19 +1,17 @@
 {% extends "registry/base.html" %}
 {% load registry_extras %}
 
-{% block title %}Aktívne profily | SDA rozhodcovská databáza{% endblock %}
+{% block title %}Aktivita profilov | SDA rozhodcovská databáza{% endblock %}
 
 {% block content %}
 <section class="page-header">
   <div>
-    <h1>Aktívne profily</h1>
+    <h1>Aktivita profilov</h1>
     <p>Administrácia manuálne určuje, ktoré profily sú aktívne alebo neaktívne.</p>
   </div>
-  <div class="header-actions">
-    <a class="primary-button" href="{% url 'judge_activity_management' %}">Manuálne nastavenie</a>
-    <a class="secondary-button" href="{% url 'judge_activity_deactivation' %}">Automatická deaktivácia</a>
-  </div>
 </section>
+
+{% include "registry/judge_activity_management_nav.html" %}
 
 <details class="mobile-disclosure filters-disclosure" data-mobile-disclosure open>
   <summary>
@@ -63,7 +61,7 @@
 
   <section class="panel activity-panel">
     <div class="panel-title">
-      <h2>Profily</h2>
+      <h2>Manuálne nastavenie</h2>
       <span class="muted">Prepínač určuje stav profilu po uložení.</span>
     </div>
     <table class="activity-table">
