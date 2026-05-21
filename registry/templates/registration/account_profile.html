@@ -7,6 +7,9 @@
 <section class="page-header">
   <div>
     <h1>{% if self_profile %}{{ self_profile.name }}{% else %}Rozhodcovský profil{% endif %}</h1>
+    {% if self_profile %}
+      <p>Osobný prehľad akreditácie, posudkov a odrozhodovaných debát.</p>
+    {% endif %}
   </div>
   <div class="header-actions">
     <a class="secondary-button" href="{% url 'account_settings' %}">Upraviť profil</a>
