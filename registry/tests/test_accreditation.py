@@ -3,6 +3,7 @@ import json
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Permission
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -314,6 +315,84 @@ class AccreditationWorkflowTests(TestCase):
             "AccreditationProposal",
             [model["object_name"] for model in accreditation["models"]],
         )
+
+    def test_feedback_admin_proxy_lists_split_source_types(self):
+        admin = get_user_model().objects.create_superuser(
+            "admin-feedback", "feedback@example.com", "secret"
+        )
+        self.client.force_login(admin)
+        judge = JudgeProfile.objects.create(name="Admin Feedback Judge")
+        tournament = Tournament.objects.create(
+            source_system="test",
+            tabbycat_id=999,
+            slug="admin-feedback",
+            name="Admin feedback tournament",
+        )
+        feedbacks = {}
+        for source_type in [
+            Feedback.SOURCE_ADJUDICATOR,
+            Feedback.SOURCE_TEAM,
+            Feedback.SOURCE_UNKNOWN,
+        ]:
+            feedbacks[source_type] = Feedback.objects.create(
+                source_system="test",
+                source_feedback_id=f"admin-{source_type}",
+                idempotency_key=f"admin-{source_type}",
+                judge_profile=judge,
+                tournament=tournament,
+                source_type=source_type,
+                raw_payload_hash=source_type,
+            )
+
+        assessment_response = self.client.get(
+            reverse("admin:registry_adjudicatorassessment_changelist")
+        )
+        team_response = self.client.get(reverse("admin:registry_teamfeedback_changelist"))
+        all_response = self.client.get(reverse("admin:registry_feedback_changelist"))
+
+        self.assertEqual(assessment_response.status_code, 200)
+        self.assertEqual(team_response.status_code, 200)
+        self.assertEqual(all_response.status_code, 200)
+        self.assertEqual(
+            set(assessment_response.context["cl"].queryset),
+            {feedbacks[Feedback.SOURCE_ADJUDICATOR]},
+        )
+        self.assertEqual(
+            set(team_response.context["cl"].queryset),
+            {feedbacks[Feedback.SOURCE_TEAM]},
+        )
+        self.assertEqual(set(all_response.context["cl"].queryset), set(feedbacks.values()))
+
+    def test_feedback_admin_proxy_lists_reuse_feedback_view_permission(self):
+        viewer = get_user_model().objects.create_user(
+            "feedback-viewer",
+            password="secret",
+            is_staff=True,
+        )
+        viewer.user_permissions.add(
+            Permission.objects.get(
+                content_type__app_label="registry",
+                codename="view_feedback",
+            )
+        )
+        self.client.force_login(viewer)
+
+        assessment_response = self.client.get(
+            reverse("admin:registry_adjudicatorassessment_changelist")
+        )
+        team_response = self.client.get(reverse("admin:registry_teamfeedback_changelist"))
+        index_response = self.client.get(reverse("admin:index"))
+
+        self.assertEqual(assessment_response.status_code, 200)
+        self.assertEqual(team_response.status_code, 200)
+        feedback_group = next(
+            app
+            for app in index_response.context["app_list"]
+            if app["name"] == "Spätné väzby a importy"
+        )
+        object_names = [model["object_name"] for model in feedback_group["models"]]
+        self.assertIn("AdjudicatorAssessment", object_names)
+        self.assertIn("TeamFeedback", object_names)
 
     def test_merge_judge_profiles_moves_feedback_and_current_cycle(self):
         source = JudgeProfile.objects.create(name="Duplicate Judge")

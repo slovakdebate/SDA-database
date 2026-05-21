@@ -26,6 +26,8 @@ REGISTRY_ADMIN_GROUPS = [
         "Spätné väzby a importy",
         [
             "Tournament",
+            "AdjudicatorAssessment",
+            "TeamFeedback",
             "Feedback",
             "FeedbackAnswer",
             "ImportEvent",

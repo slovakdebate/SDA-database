@@ -655,6 +655,22 @@ class Feedback(TimeStampedModel):
         return f"{self.judge_profile} / {self.tournament} / {self.source_feedback_id}"
 
 
+class AdjudicatorAssessment(Feedback):
+    class Meta:
+        proxy = True
+        default_permissions = ()
+        verbose_name = "Posudok"
+        verbose_name_plural = "Posudky"
+
+
+class TeamFeedback(Feedback):
+    class Meta:
+        proxy = True
+        default_permissions = ()
+        verbose_name = "Spätná väzba"
+        verbose_name_plural = "Spätné väzby"
+
+
 class FeedbackAnswer(TimeStampedModel):
     feedback = models.ForeignKey(
         Feedback, on_delete=models.CASCADE, related_name="answers"

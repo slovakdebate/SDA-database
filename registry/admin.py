@@ -2,6 +2,7 @@ from django import forms
 from django.contrib import admin
 
 from .models import (
+    AdjudicatorAssessment,
     AccreditationCycle,
     AccreditationEvent,
     AccreditationProposal,
@@ -21,6 +22,7 @@ from .models import (
     JudgeProfileMergeAlias,
     JudgeProfileMergeIgnore,
     RegistrySiteSettings,
+    TeamFeedback,
     Tournament,
     UserJudgeProfileClaim,
     UserTwoFactorConfig,
@@ -243,6 +245,38 @@ class FeedbackAdmin(admin.ModelAdmin):
         "assessment_ineligibility_reason",
     ]
     inlines = [FeedbackAnswerInline]
+
+
+class TypedFeedbackAdmin(FeedbackAdmin):
+    source_type = None
+
+    def get_queryset(self, request):
+        queryset = super().get_queryset(request)
+        return queryset.filter(source_type=self.source_type)
+
+    def has_add_permission(self, request):
+        return request.user.has_perm("registry.add_feedback")
+
+    def has_change_permission(self, request, obj=None):
+        return request.user.has_perm("registry.change_feedback")
+
+    def has_delete_permission(self, request, obj=None):
+        return request.user.has_perm("registry.delete_feedback")
+
+    def has_view_permission(self, request, obj=None):
+        return request.user.has_perm("registry.view_feedback") or self.has_change_permission(
+            request, obj
+        )
+
+
+@admin.register(AdjudicatorAssessment)
+class AdjudicatorAssessmentAdmin(TypedFeedbackAdmin):
+    source_type = Feedback.SOURCE_ADJUDICATOR
+
+
+@admin.register(TeamFeedback)
+class TeamFeedbackAdmin(TypedFeedbackAdmin):
+    source_type = Feedback.SOURCE_TEAM
 
 
 @admin.register(FeedbackAnswer)
