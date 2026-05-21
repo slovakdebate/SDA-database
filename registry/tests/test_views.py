@@ -1194,7 +1194,7 @@ class DataViewAccessTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Ak je email priradený k profilu")
+        self.assertContains(response, "Na tento email sme poslali odkaz")
         self.assertEqual(len(mail.outbox), 1)
         token = self.email_token("accounts/register")
 
@@ -1386,7 +1386,9 @@ class DataViewAccessTests(TestCase):
                     {"email": email},
                 )
                 self.assertEqual(response.status_code, 200)
-                self.assertContains(response, "Ak je email priradený k profilu")
+                self.assertContains(response, "Email nie je v záznamoch")
+                self.assertContains(response, "sezóne 2026/2027 alebo neskôr")
+                self.assertContains(response, "tabbycat@sda.sk")
 
         self.assertEqual(len(mail.outbox), 0)
         self.assertFalse(AccountVerificationChallenge.objects.exists())

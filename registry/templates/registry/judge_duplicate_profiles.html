@@ -7,7 +7,7 @@
 <section class="page-header">
   <div>
     <h1>Duplicitné profily</h1>
-    <p>Návrhy na spojenie rovnakých alebo veľmi podobných rozhodcovských profilov.</p>
+    <p>Možné duplicity rozhodcovských profilov pred spojením.</p>
   </div>
 </section>
 
@@ -52,7 +52,7 @@
   <div class="panel-heading">
     <div>
       <h2>Návrhy na spojenie</h2>
-      <p class="muted">{{ suggestions|length }} návrhov. Nízka istota nie je predvybraná.</p>
+      <p class="muted">{{ suggestions|length }} návrhov. Zhody s nízkou istotou nechávame nezaškrtnuté.</p>
     </div>
     <button type="submit" form="bulk-merge-form" {% if not suggestions %}disabled{% endif %}>Spojiť vybrané</button>
   </div>
@@ -127,8 +127,8 @@
 <section class="panel duplicate-panel">
   <div class="panel-heading">
     <div>
-      <h2>Leftover profily</h2>
-      <p class="muted">Neaktívne zdrojové profily po merge, ktoré ešte existujú.</p>
+      <h2>Zvyšné profily po spojení</h2>
+      <p class="muted">Neaktívne zdrojové profily, ktoré po spojení ešte ostali v databáze.</p>
     </div>
   </div>
   <table>
@@ -164,7 +164,7 @@
           </td>
         </tr>
       {% empty %}
-        <tr><td colspan="4" class="muted">Žiadne leftover profily.</td></tr>
+        <tr><td colspan="4" class="muted">Žiadne zvyšné profily po spojení.</td></tr>
       {% endfor %}
     </tbody>
   </table>

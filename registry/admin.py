@@ -52,7 +52,7 @@ class JudgeProfileAdminForm(forms.ModelForm):
             if level != current_level and level != current_level + 1:
                 raise forms.ValidationError(
                     "V administrácii je podporené iba zvýšenie o 1 stupeň. "
-                    "Zníženie alebo väčší skok sprav cez aplikačný workflow."
+                    "Zníženie alebo väčší skok sprav cez stránku akreditácií."
                 )
         return level
 

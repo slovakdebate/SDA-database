@@ -10,9 +10,12 @@
   </div>
   <h1>Registrácia</h1>
   {% if request_sent %}
-    <p>{{ generic_message }}</p>
+    <p class="{% if registration_message_level == 'error' %}form-error{% endif %}">{{ registration_message }}</p>
     <div class="auth-actions">
       <a href="{% url 'login' %}">Späť na prihlásenie</a>
+      {% if registration_message_level == "error" %}
+        <a href="{% url 'registration_request' %}">Skúsiť iný email</a>
+      {% endif %}
     </div>
   {% else %}
     <p class="muted auth-subtitle">Použi email, ktorý je priradený k tvojmu profilu.</p>

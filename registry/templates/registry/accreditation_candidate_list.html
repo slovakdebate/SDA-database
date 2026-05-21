@@ -7,14 +7,21 @@
 <section class="page-header">
   <div>
     <h1>Akreditácie</h1>
-    <p>Profily, pri ktorých aktuálne posudky umožňujú alebo vyžadujú návrh na zvýšenie.</p>
-  </div>
-  <div class="header-actions">
-    <a class="secondary-button" href="{% url 'accreditation_proposal_list' %}">Návrhy{% if proposal_count %} · {{ proposal_count }}{% endif %}</a>
-    <a class="primary-button" href="{% url 'accreditation_candidate_list' %}">Odporúčania{% if candidate_count %} · {{ candidate_count }}{% endif %}</a>
-    <a class="secondary-button" href="{% url 'accreditation_review_list' %}">Kontroly{% if open_review_count %} · {{ open_review_count }}{% endif %}</a>
+    <p>Profily, ktoré majú dosť nových posudkov na návrh vyššej akreditácie.</p>
   </div>
 </section>
+
+<nav class="view-switcher" aria-label="Zobrazenie akreditácií">
+  <a href="{% url 'accreditation_proposal_list' %}">
+    <strong>Návrhy{% if proposal_count %} · {{ proposal_count }}{% endif %}</strong>
+  </a>
+  <a href="{% url 'accreditation_candidate_list' %}" class="active" aria-current="page">
+    <strong>Odporúčania{% if candidate_count %} · {{ candidate_count }}{% endif %}</strong>
+  </a>
+  <a href="{% url 'accreditation_review_list' %}">
+    <strong>Kontroly{% if open_review_count %} · {{ open_review_count }}{% endif %}</strong>
+  </a>
+</nav>
 
 <details class="mobile-disclosure filters-disclosure" data-mobile-disclosure open>
   <summary>

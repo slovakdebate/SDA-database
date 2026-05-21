@@ -116,7 +116,10 @@ from .services import (
 )
 from .self_service import (
     ChallengeUnavailableError,
-    GENERIC_REGISTRATION_MESSAGE,
+    REGISTRATION_EMAIL_IN_USE_MESSAGE,
+    REGISTRATION_EMAIL_NOT_FOUND_MESSAGE,
+    REGISTRATION_SUCCESS_MESSAGE,
+    account_email_is_available,
     challenge_for_token,
     confirm_email_change,
     create_registration_account,
@@ -864,17 +867,27 @@ def registration_request(request):
         raise Http404("Registrácia nie je dostupná.")
 
     form = RegistrationEmailForm(request.POST or None)
-    request_sent = False
+    registration_message = ""
+    registration_message_level = ""
     if request.method == "POST" and form.is_valid():
-        send_registration_challenge(request, form.cleaned_data["email"])
-        request_sent = True
+        email = form.cleaned_data["email"]
+        if not account_email_is_available(email):
+            registration_message = REGISTRATION_EMAIL_IN_USE_MESSAGE
+            registration_message_level = "error"
+        elif send_registration_challenge(request, email):
+            registration_message = REGISTRATION_SUCCESS_MESSAGE
+            registration_message_level = "success"
+        else:
+            registration_message = REGISTRATION_EMAIL_NOT_FOUND_MESSAGE
+            registration_message_level = "error"
     return render(
         request,
         "registration/registration_request.html",
         {
             "form": form,
-            "request_sent": request_sent,
-            "generic_message": GENERIC_REGISTRATION_MESSAGE,
+            "request_sent": bool(registration_message),
+            "registration_message": registration_message,
+            "registration_message_level": registration_message_level,
         },
     )
 
@@ -2485,7 +2498,7 @@ def judge_duplicate_profiles_merge(request):
         f"Zmazané prázdne profily: {deleted_count}."
     )
     if leftover_count:
-        message += f" Leftover profily na kontrolu: {leftover_count}."
+        message += f" Zvyšné profily po spojení na kontrolu: {leftover_count}."
         messages.warning(request, message)
     else:
         messages.success(request, message)
@@ -2525,7 +2538,7 @@ def judge_duplicate_profiles_delete_leftover(request):
     judge = get_object_or_404(JudgeProfile, public_id=public_id, active=False)
     deleted, reason = delete_leftover_merged_profile(judge, request.user)
     if deleted:
-        messages.success(request, "Leftover profil bol zmazaný.")
+        messages.success(request, "Zvyšný profil po spojení bol zmazaný.")
     else:
         messages.error(request, f"Profil sa nedá zmazať: {reason}")
     return redirect("judge_duplicate_profiles")
