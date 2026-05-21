@@ -1206,6 +1206,20 @@ def debate_activity_list(request):
     view_mode = request.GET.get("view", "ranking").strip() or "ranking"
     if view_mode not in {"ranking", "tournaments", "stats"}:
         view_mode = "ranking"
+    sort = request.GET.get("sort", "total").strip() or "total"
+    sort_defaults = {
+        "name": "asc",
+        "tournaments": "desc",
+        "accredited": "desc",
+        "fsdl": "desc",
+        "shadow": "desc",
+        "total": "desc",
+    }
+    if sort not in sort_defaults:
+        sort = "total"
+    sort_direction = request.GET.get("dir", sort_defaults[sort]).strip()
+    if sort_direction not in {"asc", "desc"}:
+        sort_direction = sort_defaults[sort]
     seasons = list(activity_season_options())
     selected_season = request.GET.get("season", "all").strip() or "all"
     selected_tournament = request.GET.get("tournament", "").strip()
@@ -1292,13 +1306,17 @@ def debate_activity_list(request):
                     "fsdl_count": 0,
                     "trainee_count": 0,
                     "total_count": 0,
+                    "tournament_count": 0,
                     "tournament_counts": {},
+                    "active_tournament_ids": set(),
                 },
             )
             row["accredited_count"] += item["accredited_count"]
             row["fsdl_count"] += item["fsdl_count"]
             row["trainee_count"] += item["trainee_count"]
             row["total_count"] += item["total_count"]
+            if item["total_count"] or item["fsdl_count"] or item["trainee_count"]:
+                row["active_tournament_ids"].add(item["activity_tournament_id"])
             row["tournament_counts"][item["activity_tournament_id"]] = item[
                 "accredited_count"
             ]
@@ -1317,16 +1335,8 @@ def debate_activity_list(request):
                 }
                 for tournament in season_tournament_columns
             ]
-        rows = sorted(
-            rows,
-            key=lambda row: (
-                -row["total_count"],
-                -row["accredited_count"],
-                -row["fsdl_count"],
-                -row["trainee_count"],
-                row["judge_name"],
-            ),
-        )
+            row["tournament_count"] = len(row.pop("active_tournament_ids", set()))
+        rows = sort_debate_activity_rows(rows, sort, sort_direction)
     else:
         rows = (
             activity_stats.values(
@@ -1357,6 +1367,7 @@ def debate_activity_list(request):
             )
         )
         rows = [normalize_activity_row(row) for row in rows]
+        rows = sort_debate_activity_rows(rows, sort, sort_direction)
 
     progress_rows = []
     milestone_rows = []
@@ -1398,6 +1409,8 @@ def debate_activity_list(request):
             "tournaments": "Turnaje v sezóne",
             "stats": "Akreditačný progres",
         }[view_mode],
+        "sort": sort,
+        "sort_direction": sort_direction,
         "default_tournament_season": seasons[0] if seasons else "all",
         "query": query,
         "seasons": seasons,
@@ -1419,6 +1432,39 @@ def debate_activity_list(request):
         ),
     }
     return render(request, "registry/debate_activity_list.html", context)
+
+
+def sort_debate_activity_rows(rows, sort, direction):
+    field_by_sort = {
+        "tournaments": "tournament_count",
+        "accredited": "accredited_count",
+        "fsdl": "fsdl_count",
+        "shadow": "trainee_count",
+        "total": "total_count",
+    }
+    if sort == "name":
+        return sorted(
+            rows,
+            key=lambda row: (row.get("judge_name") or "").casefold(),
+            reverse=direction == "desc",
+        )
+
+    field = field_by_sort.get(sort, "total_count")
+    if direction == "asc":
+        return sorted(
+            rows,
+            key=lambda row: (
+                row.get(field, 0) or 0,
+                (row.get("judge_name") or "").casefold(),
+            ),
+        )
+    return sorted(
+        rows,
+        key=lambda row: (
+            -(row.get(field, 0) or 0),
+            (row.get("judge_name") or "").casefold(),
+        ),
+    )
 
 
 def milestone_progress_summary(milestones):

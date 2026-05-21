@@ -1137,6 +1137,15 @@ textarea:focus {
   font-weight: var(--weight-bold);
 }
 
+.ranking-position {
+  display: inline-flex;
+  min-width: 3ch;
+  margin-right: var(--space-2);
+  color: var(--text-muted);
+  font-weight: var(--weight-heavy);
+  font-variant-numeric: tabular-nums;
+}
+
 .season-pivot-table {
   min-width: 100%;
   font-size: var(--font-sm);

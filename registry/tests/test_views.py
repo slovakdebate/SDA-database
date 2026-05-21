@@ -674,8 +674,9 @@ class DataViewAccessTests(TestCase):
         self.assertContains(response, "Rebríček")
         self.assertContains(response, "Turnaje v sezóne")
         self.assertContains(response, "Akreditačný progres")
-        self.assertContains(response, "<th>S akreditáciou</th>", html=True)
-        self.assertContains(response, "<th>FSDL</th>", html=True)
+        self.assertContains(response, "S akreditáciou")
+        self.assertContains(response, "FSDL")
+        self.assertContains(response, "ranking-position")
         rows = response.context["rows"]
         self.assertEqual(
             [row["judge_name"] for row in rows],
@@ -690,6 +691,16 @@ class DataViewAccessTests(TestCase):
         self.assertEqual(rows[2]["total_count"], 9)
         self.assertEqual(rows[2]["trainee_count"], 9)
         self.assertNotContains(response, no_stats.name)
+
+        response = self.client.get(
+            reverse("debate_activity_list") + "?sort=accredited&dir=desc"
+        )
+        rows = response.context["rows"]
+        self.assertEqual(response.context["sort"], "accredited")
+        self.assertEqual(
+            [row["judge_name"] for row in rows],
+            ["Anna Overall", "Beata Overall", "Cyril Trainee"],
+        )
 
     def test_debate_activity_list_filters_by_season_and_keeps_descending_order(self):
         user = get_user_model().objects.create_user("debate-season", password="secret")
@@ -773,10 +784,7 @@ class DataViewAccessTests(TestCase):
         rows = response.context["rows"]
         self.assertEqual(len(response.context["season_tournament_columns"]), 1)
         self.assertEqual(rows[0]["tournament_cells"][0]["count"], 4)
-        self.assertIn(
-            "<th>Súčet</th>",
-            response.content.decode().split("<th title=")[0],
-        )
+        self.assertIn("Súčet", response.content.decode().split("<th title=")[0])
 
     def test_debate_activity_list_filters_tournaments_only_inside_selected_season(self):
         user = get_user_model().objects.create_user("debate-tournament", password="secret")

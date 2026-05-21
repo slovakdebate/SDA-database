@@ -70,6 +70,42 @@
   </form>
 </details>
 
+<details class="mobile-disclosure mobile-sort-disclosure" data-mobile-disclosure>
+  <summary>
+    <span>Zoradenie</span>
+    <span class="mobile-disclosure-meta">
+      {% if sort == "name" %}Meno{% elif sort == "tournaments" %}Turnaje{% elif sort == "accredited" %}S akreditáciou{% elif sort == "fsdl" %}FSDL{% elif sort == "shadow" %}Shadow{% else %}Súčet{% endif %}
+      {% if sort_direction == "asc" %}↑{% else %}↓{% endif %}
+    </span>
+  </summary>
+  <div class="mobile-sort-grid">
+    <a class="mobile-sort-link {% if sort == 'total' %}active{% endif %}" href="{% debate_sort_url 'total' %}">
+      <span>Súčet</span>
+      <strong>{% debate_sort_indicator 'total' %}</strong>
+    </a>
+    <a class="mobile-sort-link {% if sort == 'accredited' %}active{% endif %}" href="{% debate_sort_url 'accredited' %}">
+      <span>S akreditáciou</span>
+      <strong>{% debate_sort_indicator 'accredited' %}</strong>
+    </a>
+    <a class="mobile-sort-link {% if sort == 'fsdl' %}active{% endif %}" href="{% debate_sort_url 'fsdl' %}">
+      <span>FSDL</span>
+      <strong>{% debate_sort_indicator 'fsdl' %}</strong>
+    </a>
+    <a class="mobile-sort-link {% if sort == 'shadow' %}active{% endif %}" href="{% debate_sort_url 'shadow' %}">
+      <span>Shadow</span>
+      <strong>{% debate_sort_indicator 'shadow' %}</strong>
+    </a>
+    <a class="mobile-sort-link {% if sort == 'tournaments' %}active{% endif %}" href="{% debate_sort_url 'tournaments' %}">
+      <span>Turnaje</span>
+      <strong>{% debate_sort_indicator 'tournaments' %}</strong>
+    </a>
+    <a class="mobile-sort-link {% if sort == 'name' %}active{% endif %}" href="{% debate_sort_url 'name' %}">
+      <span>Meno</span>
+      <strong>{% debate_sort_indicator 'name' %}</strong>
+    </a>
+  </div>
+</details>
+
 <section class="activity-summary-grid debate-summary-grid" aria-label="Súhrn odrozhodovaných debát">
   <div>
     <span>Turnaje</span>
@@ -127,12 +163,44 @@
     </div>
     <table class="debate-ranking-table">
       <thead>
-        <tr><th>Rozhodca/rozhodkyňa</th><th>Turnaje</th><th>S akreditáciou</th><th>FSDL</th><th>Shadow</th><th>Súčet</th></tr>
+        <tr>
+          <th>
+            <a class="sort-link" href="{% debate_sort_url 'name' %}" aria-label="{% debate_sort_aria_label 'name' 'meno' %}">
+              Rozhodca/rozhodkyňa <span>{% debate_sort_indicator 'name' %}</span>
+            </a>
+          </th>
+          <th>
+            <a class="sort-link" href="{% debate_sort_url 'tournaments' %}" aria-label="{% debate_sort_aria_label 'tournaments' 'turnaje' %}">
+              Turnaje <span>{% debate_sort_indicator 'tournaments' %}</span>
+            </a>
+          </th>
+          <th>
+            <a class="sort-link" href="{% debate_sort_url 'accredited' %}" aria-label="{% debate_sort_aria_label 'accredited' 'debaty s akreditáciou' %}">
+              S akreditáciou <span>{% debate_sort_indicator 'accredited' %}</span>
+            </a>
+          </th>
+          <th>
+            <a class="sort-link" href="{% debate_sort_url 'fsdl' %}" aria-label="{% debate_sort_aria_label 'fsdl' 'FSDL' %}">
+              FSDL <span>{% debate_sort_indicator 'fsdl' %}</span>
+            </a>
+          </th>
+          <th>
+            <a class="sort-link" href="{% debate_sort_url 'shadow' %}" aria-label="{% debate_sort_aria_label 'shadow' 'shadow rozhodovanie' %}">
+              Shadow <span>{% debate_sort_indicator 'shadow' %}</span>
+            </a>
+          </th>
+          <th>
+            <a class="sort-link" href="{% debate_sort_url 'total' %}" aria-label="{% debate_sort_aria_label 'total' 'súčet' %}">
+              Súčet <span>{% debate_sort_indicator 'total' %}</span>
+            </a>
+          </th>
+        </tr>
       </thead>
       <tbody>
         {% for row in page_obj %}
           <tr>
             <td data-label="Rozhodca/rozhodkyňa">
+              <span class="ranking-position">{{ page_obj.start_index|add:forloop.counter0 }}.</span>
               <a class="debate-ranking-name" href="{% url 'judge_detail' row.judge_public_id %}">{{ row.judge_name }}</a>
               {% if row.judge_email %}<span class="muted block">{{ row.judge_email }}</span>{% endif %}
             </td>
@@ -219,21 +287,57 @@
       <thead>
         {% if view_mode == "tournaments" %}
           <tr>
-            <th>Rozhodca/rozhodkyňa</th>
-            <th>Súčet</th>
+            <th>
+              <a class="sort-link" href="{% debate_sort_url 'name' %}" aria-label="{% debate_sort_aria_label 'name' 'meno' %}">
+                Rozhodca/rozhodkyňa <span>{% debate_sort_indicator 'name' %}</span>
+              </a>
+            </th>
+            <th>
+              <a class="sort-link" href="{% debate_sort_url 'total' %}" aria-label="{% debate_sort_aria_label 'total' 'súčet' %}">
+                Súčet <span>{% debate_sort_indicator 'total' %}</span>
+              </a>
+            </th>
             {% for tournament in season_tournament_columns %}
               <th title="{{ tournament.tournament_name }}">{{ tournament.tournament_short_name|default:tournament.tournament_name }}</th>
             {% endfor %}
-            <th>FSDL</th>
-            <th>Shadow</th>
+            <th>
+              <a class="sort-link" href="{% debate_sort_url 'fsdl' %}" aria-label="{% debate_sort_aria_label 'fsdl' 'FSDL' %}">
+                FSDL <span>{% debate_sort_indicator 'fsdl' %}</span>
+              </a>
+            </th>
+            <th>
+              <a class="sort-link" href="{% debate_sort_url 'shadow' %}" aria-label="{% debate_sort_aria_label 'shadow' 'shadow rozhodovanie' %}">
+                Shadow <span>{% debate_sort_indicator 'shadow' %}</span>
+              </a>
+            </th>
           </tr>
         {% else %}
           <tr>
-            <th>Rozhodca/rozhodkyňa</th>
-            <th>S akreditáciou</th>
-            <th>FSDL</th>
-            <th>Shadow</th>
-            <th>Súčet</th>
+            <th>
+              <a class="sort-link" href="{% debate_sort_url 'name' %}" aria-label="{% debate_sort_aria_label 'name' 'meno' %}">
+                Rozhodca/rozhodkyňa <span>{% debate_sort_indicator 'name' %}</span>
+              </a>
+            </th>
+            <th>
+              <a class="sort-link" href="{% debate_sort_url 'accredited' %}" aria-label="{% debate_sort_aria_label 'accredited' 'debaty s akreditáciou' %}">
+                S akreditáciou <span>{% debate_sort_indicator 'accredited' %}</span>
+              </a>
+            </th>
+            <th>
+              <a class="sort-link" href="{% debate_sort_url 'fsdl' %}" aria-label="{% debate_sort_aria_label 'fsdl' 'FSDL' %}">
+                FSDL <span>{% debate_sort_indicator 'fsdl' %}</span>
+              </a>
+            </th>
+            <th>
+              <a class="sort-link" href="{% debate_sort_url 'shadow' %}" aria-label="{% debate_sort_aria_label 'shadow' 'shadow rozhodovanie' %}">
+                Shadow <span>{% debate_sort_indicator 'shadow' %}</span>
+              </a>
+            </th>
+            <th>
+              <a class="sort-link" href="{% debate_sort_url 'total' %}" aria-label="{% debate_sort_aria_label 'total' 'súčet' %}">
+                Súčet <span>{% debate_sort_indicator 'total' %}</span>
+              </a>
+            </th>
           </tr>
         {% endif %}
       </thead>
@@ -241,6 +345,7 @@
         {% for row in page_obj %}
           <tr>
             <td data-label="Rozhodca/rozhodkyňa">
+              <span class="ranking-position">{{ page_obj.start_index|add:forloop.counter0 }}.</span>
               <a class="debate-ranking-name" href="{% url 'judge_detail' row.judge_public_id %}">{{ row.judge_name }}</a>
               {% if row.judge_email %}
                 <span class="muted block">{{ row.judge_email }}</span>
