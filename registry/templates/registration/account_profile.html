@@ -6,8 +6,7 @@
 {% block content %}
 <section class="page-header">
   <div>
-    <h1>Môj profil</h1>
-    <p>Prehľad tvojich rozhodcovských údajov, posudkov a debát.</p>
+    <h1>{% if self_profile %}{{ self_profile.name }}{% else %}Rozhodcovský profil{% endif %}</h1>
   </div>
   <div class="header-actions">
     <a class="secondary-button" href="{% url 'account_settings' %}">Upraviť profil</a>
@@ -15,13 +14,6 @@
 </section>
 
 {% if self_profile %}
-  <section class="page-header account-self-heading">
-    <div>
-      <h2>{{ self_profile.name }}</h2>
-      <p>Údaje sú naviazané na tvoj overený email a rozhodcovský profil.</p>
-    </div>
-  </section>
-
   <div class="account-self-grid">
     <section class="panel">
       <div class="panel-title">

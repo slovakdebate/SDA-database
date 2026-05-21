@@ -985,6 +985,49 @@ class DataViewAccessTests(TestCase):
         self.assertEqual(response["Location"], reverse("account_profile"))
         self.assertEqual(self.client.get(reverse("dashboard")).status_code, 403)
 
+    def test_self_service_login_ignores_forbidden_next_urls(self):
+        user = get_user_model().objects.create_user(
+            "self-next",
+            email="self-next@example.com",
+            password="secret",
+        )
+        judge = JudgeProfile.objects.create(
+            name="Self Next Judge",
+            primary_email=user.email,
+        )
+        VerifiedEmailIdentity.objects.create(
+            user=user,
+            email=user.email,
+            normalized_email=user.email,
+        )
+        UserJudgeProfileClaim.objects.create(
+            user=user,
+            judge_profile=judge,
+            claimed_email=user.email,
+        )
+
+        for next_url in [reverse("dashboard"), reverse("judge_list")]:
+            with self.subTest(next_url=next_url):
+                self.client.logout()
+                response = self.client.post(
+                    f"{reverse('login')}?next={next_url}",
+                    {"username": user.email, "password": "secret"},
+                )
+                self.assertEqual(response.status_code, 302)
+                self.assertEqual(response["Location"], reverse("account_profile"))
+
+    def test_viewer_login_can_follow_permitted_next_url(self):
+        user = get_user_model().objects.create_user("viewer-next", password="secret")
+        self.grant_registry_permissions(user, "view_judgeprofile")
+
+        response = self.client.post(
+            f"{reverse('login')}?next={reverse('judge_list')}",
+            {"username": "viewer-next", "password": "secret"},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], reverse("judge_list"))
+
     def test_expired_registration_link_cannot_create_account(self):
         self.enable_registration()
         judge = JudgeProfile.objects.create(
@@ -1295,6 +1338,38 @@ class DataViewAccessTests(TestCase):
         config.refresh_from_db()
         self.assertTrue(config.enabled)
         self.assertEqual(self.client.get(reverse("dashboard")).status_code, 200)
+
+    def test_two_factor_verify_ignores_forbidden_next_for_self_service_user(self):
+        user = get_user_model().objects.create_user(
+            "self-2fa-next",
+            email="self-2fa-next@example.com",
+            password="secret",
+        )
+        judge = JudgeProfile.objects.create(
+            name="Self 2FA Next Judge",
+            primary_email=user.email,
+        )
+        VerifiedEmailIdentity.objects.create(
+            user=user,
+            email=user.email,
+            normalized_email=user.email,
+        )
+        UserJudgeProfileClaim.objects.create(
+            user=user,
+            judge_profile=judge,
+            claimed_email=user.email,
+        )
+        secret = generate_totp_secret()
+        UserTwoFactorConfig.objects.create(user=user, secret=secret, enabled=True)
+        self.client.login(username="self-2fa-next", password="secret")
+
+        response = self.client.post(
+            f"{reverse('two_factor_verify')}?next={reverse('judge_list')}",
+            {"code": totp_code(secret, counter_for_time())},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], reverse("account_profile"))
 
     def test_legacy_2fa_setup_url_uses_account_settings(self):
         user = get_user_model().objects.create_user("legacy-2fa", password="secret")

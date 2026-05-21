@@ -4,6 +4,7 @@ from base64 import b64encode
 from datetime import timedelta
 from io import BytesIO
 from statistics import median
+from urllib.parse import urlparse
 
 from django.conf import settings
 from django.contrib import messages
@@ -21,8 +22,9 @@ from django.db.models import (
 )
 from django.db.models.functions import Coalesce
 from django.http import Http404, JsonResponse
+from django.urls.exceptions import Resolver404
 from django.shortcuts import get_object_or_404, redirect, render
-from django.urls import reverse
+from django.urls import resolve, reverse
 from django.utils import timezone
 from django.utils.crypto import constant_time_compare
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -442,6 +444,53 @@ def default_authenticated_landing(user):
     return reverse("account_profile")
 
 
+def user_can_follow_next_url(user, next_url):
+    path = urlparse(next_url).path or "/"
+    try:
+        match = resolve(path)
+    except Resolver404:
+        return False
+    url_name = match.url_name
+    account_url_names = {
+        "account_profile",
+        "account_settings",
+        "two_factor_setup",
+        "two_factor_verify",
+        "two_factor_disable",
+        "logout",
+    }
+    if url_name in account_url_names:
+        return True
+    if url_name == "dashboard":
+        return user.has_perm("registry.view_dashboard")
+    if url_name in {
+        "judge_list",
+        "judge_detail",
+        "judge_detail_section",
+        "judge_activity_detail",
+        "debate_activity_list",
+        "statistics_dashboard",
+    }:
+        return user.has_perm("registry.view_judgeprofile")
+    if url_name in {"feedback_list", "feedback_edit"}:
+        return user.has_perm("registry.view_feedback")
+    if url_name == "import_log_list":
+        return user.has_perm("registry.view_importevent")
+    if url_name in {
+        "bulk_accreditation_actions",
+        "assessor_authorization_list",
+        "judge_activity_management",
+        "judge_activity_deactivation",
+        "judge_activity_tournament_management",
+    }:
+        return user.has_perm("registry.manage_accreditation")
+    if url_name == "judge_duplicate_profiles":
+        return user.has_perm("registry.merge_judgeprofile")
+    if url_name and url_name.startswith("admin:"):
+        return user.is_staff
+    return False
+
+
 def safe_next_url(request):
     next_url = (
         request.POST.get("next")
@@ -452,13 +501,16 @@ def safe_next_url(request):
         next_url,
         allowed_hosts={request.get_host()},
         require_https=request.is_secure(),
-    ):
+    ) and user_can_follow_next_url(request.user, next_url):
         return next_url
     return default_authenticated_landing(request.user)
 
 
 class RegistryLoginView(LoginView):
     template_name = "registration/login.html"
+
+    def get_success_url(self):
+        return safe_next_url(self.request)
 
     def get_default_redirect_url(self):
         return default_authenticated_landing(self.request.user)
