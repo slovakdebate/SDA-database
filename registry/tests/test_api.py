@@ -7,6 +7,7 @@ from django.urls import reverse
 from registry.models import (
     ActivityLeague,
     ActivityLeagueSeason,
+    ActivitySeasonRegion,
     AssessorAuthorization,
     Feedback,
     FeedbackAnswer,
@@ -38,6 +39,8 @@ def sample_payload():
             "slug": "SS-262",
             "name": "Slovenská debatná liga",
             "short_name": "SDL",
+            "league": "SDL",
+            "league_slug": "sdl",
         },
         "round": {"seq": 3, "name": "Round 3", "abbreviation": "R3"},
         "debate": {"id": 987},
@@ -82,6 +85,7 @@ def sample_activity_payload():
             "slug": "sdl-2026-2027",
             "name": "SDL 2026/2027",
             "league": "SDL",
+            "league_slug": "sdl",
         },
         "tournament": {
             "id": 262,
@@ -94,6 +98,10 @@ def sample_activity_payload():
             "id": 12,
             "counts_for_break": True,
             "frozen_at": "2026-05-14T12:00:00Z",
+            "region": {
+                "name": "Západ",
+                "slug": "zapad",
+            },
         },
         "adjudicators": [
             {
@@ -314,6 +322,18 @@ class TabbycatFeedbackApiTests(TestCase):
         self.assertEqual(answers["clarity"], 5)
         self.assertEqual(answers["comment"], "Very useful oral adjudication.")
 
+    def test_feedback_import_stores_tournament_league(self):
+        payload = sample_payload()
+        payload["feedback_id"] = 337
+        payload["idempotency_key"] = "tabbycat-sda:feedback:337:v1"
+        payload["tournament"]["league"] = "JDL 1. kat"
+        payload["tournament"]["league_slug"] = "jdl-1-kat"
+
+        response = self.post_payload(payload)
+
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(Tournament.objects.get().league_format, "JDL 1. kat")
+
     def test_adjudicator_assessment_and_source_judge_are_saved(self):
         assessor = JudgeProfile.objects.create(
             name="Peter Kováč",
@@ -506,12 +526,17 @@ class TabbycatAdjudicatorStatsApiTests(TestCase):
         self.assertEqual(peter_stat.total_count, 0)
         self.assertEqual(JudgeActivityTournament.objects.get().season, "2026/2027")
 
-    def test_activity_import_attaches_known_managed_league_season(self):
+    def test_activity_import_attaches_known_managed_league_season_and_region(self):
         sdl = ActivityLeague.objects.get(slug="sdl")
         season = ActivityLeagueSeason.objects.create(
             league=sdl,
             name="2026/2027",
             slug="sdl-2026-2027",
+        )
+        region = ActivitySeasonRegion.objects.create(
+            season=season,
+            name="Západ",
+            slug="zapad",
         )
 
         response = self.post_payload()
@@ -519,7 +544,60 @@ class TabbycatAdjudicatorStatsApiTests(TestCase):
         self.assertEqual(response.status_code, 201)
         activity_tournament = JudgeActivityTournament.objects.get()
         self.assertEqual(activity_tournament.activity_season, season)
+        self.assertEqual(activity_tournament.activity_region, region)
+
+    def test_activity_import_still_attaches_season_when_region_is_missing(self):
+        sdl = ActivityLeague.objects.get(slug="sdl")
+        season = ActivityLeagueSeason.objects.create(
+            league=sdl,
+            name="2026/2027",
+            slug="sdl-2026-2027",
+        )
+        payload = copy.deepcopy(sample_activity_payload())
+        payload["break_tournament"].pop("region", None)
+
+        response = self.post_payload(payload)
+
+        self.assertEqual(response.status_code, 201)
+        activity_tournament = JudgeActivityTournament.objects.get()
+        self.assertEqual(activity_tournament.activity_season, season)
         self.assertIsNone(activity_tournament.activity_region)
+
+    def test_activity_import_matches_managed_league_by_slug_before_name(self):
+        sdl = ActivityLeague.objects.get(slug="sdl")
+        sdl.name = "Slovenská debatná liga"
+        sdl.save(update_fields=["name", "updated_at"])
+        season = ActivityLeagueSeason.objects.create(
+            league=sdl,
+            name="2026/2027",
+            slug="sdl-2026-2027",
+        )
+        payload = copy.deepcopy(sample_activity_payload())
+        payload["season"]["league"] = "Different incoming league name"
+        payload["season"]["league_slug"] = "sdl"
+
+        response = self.post_payload(payload)
+
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(JudgeActivityTournament.objects.get().activity_season, season)
+
+    def test_activity_import_uses_legacy_jdl_alias(self):
+        jdl2 = ActivityLeague.objects.get(slug="jdl-2-kat")
+        season = ActivityLeagueSeason.objects.create(
+            league=jdl2,
+            name="2026/2027",
+            slug="jdl-2-kat-2026-2027",
+        )
+        payload = copy.deepcopy(sample_activity_payload())
+        payload["season"]["slug"] = "jdl-2026-2027"
+        payload["season"]["name"] = "JDL 2026/2027"
+        payload["season"]["league"] = "JDL"
+        payload["season"].pop("league_slug", None)
+
+        response = self.post_payload(payload)
+
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(JudgeActivityTournament.objects.get().activity_season, season)
 
     def test_activity_import_uses_merge_alias_instead_of_creating_duplicate(self):
         target = JudgeProfile.objects.create(

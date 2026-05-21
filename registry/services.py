@@ -148,6 +148,7 @@ SECTION_PAYLOAD_FIELDS = {
         "short_name",
         "season",
         "league",
+        "league_slug",
         "format",
         "league_format",
     },
@@ -176,8 +177,8 @@ SECTION_PAYLOAD_FIELDS = {
         "raw_value",
         "value",
     },
-    "season": {"id", "slug", "name", "league"},
-    "break_tournament": {"id", "counts_for_break", "frozen_at"},
+    "season": {"id", "slug", "name", "league", "league_slug"},
+    "break_tournament": {"id", "counts_for_break", "frozen_at", "region", "region_name", "region_slug"},
     "adjudicator_stat": {
         "judge_profile_id",
         "local_adjudicator_id",
@@ -192,6 +193,14 @@ SECTION_PAYLOAD_FIELDS = {
         "total_count",
     },
 }
+ACTIVITY_LEAGUE_ALIASES = {
+    "sdl": "SDL",
+    "slovak debate league": "SDL",
+    "jdl": "JDL 2. kat",
+    "junior debate league": "JDL 2. kat",
+}
+
+
 ASSESSMENT_VALUE_MAP = {
     "pozitívny": Feedback.ASSESSMENT_POSITIVE,
     "pozitivny": Feedback.ASSESSMENT_POSITIVE,
@@ -351,6 +360,10 @@ def derive_season(created_at):
 
 def normalize_email(value):
     return str(value or "").strip().casefold()
+
+
+def normalize_lookup_text(value):
+    return " ".join(str(value or "").strip().casefold().split())
 
 
 def judge_email_values(judge):
@@ -1140,6 +1153,14 @@ def upsert_activity_tournament(payload, source_system):
         required=True,
     )
     source_tournament_id = clean_int(tournament_data.get("id"), "tournament.id", required=True)
+    league_slug = clean_string(season_data.get("league_slug"), "season.league_slug", 80)
+    region_data = break_tournament_data.get("region")
+    if isinstance(region_data, dict):
+        region_name = clean_string(region_data.get("name"), "break_tournament.region.name", 80)
+        region_slug = clean_string(region_data.get("slug"), "break_tournament.region.slug", 80)
+    else:
+        region_name = clean_string(break_tournament_data.get("region_name"), "break_tournament.region_name", 80)
+        region_slug = clean_string(break_tournament_data.get("region_slug"), "break_tournament.region_slug", 80)
     defaults = {
         "source_tournament_id": source_tournament_id,
         "season_slug": clean_string(season_data.get("slug") or source_season_id, "season.slug", 120),
@@ -1165,9 +1186,27 @@ def upsert_activity_tournament(payload, source_system):
     assign_activity_catalog_if_known(
         activity_tournament,
         league_name=defaults["league"],
+        league_slug=league_slug,
         season_name=activity_tournament.season or default_season,
+        region_name=region_name,
+        region_slug=region_slug,
     )
     return activity_tournament
+
+
+def activity_league_from_payload(league_name="", league_slug=""):
+    if league_slug:
+        league = ActivityLeague.objects.filter(slug__iexact=league_slug).first()
+        if league is not None:
+            return league
+    if league_name:
+        league = ActivityLeague.objects.filter(name__iexact=league_name).first()
+        if league is not None:
+            return league
+        alias = ACTIVITY_LEAGUE_ALIASES.get(normalize_lookup_text(league_name))
+        if alias:
+            return ActivityLeague.objects.filter(name__iexact=alias).first()
+    return None
 
 
 def assign_activity_catalog_if_known(
@@ -1175,11 +1214,13 @@ def assign_activity_catalog_if_known(
     *,
     league_name,
     season_name,
+    league_slug="",
     region_name="",
+    region_slug="",
 ):
-    if tournament.activity_season_id or not league_name or not season_name:
+    if tournament.activity_season_id or not season_name or not (league_name or league_slug):
         return False
-    league = ActivityLeague.objects.filter(name__iexact=league_name).first()
+    league = activity_league_from_payload(league_name=league_name, league_slug=league_slug)
     if league is None:
         return False
     season = ActivityLeagueSeason.objects.filter(
@@ -1190,7 +1231,12 @@ def assign_activity_catalog_if_known(
         return False
 
     region = None
-    if region_name:
+    if region_slug:
+        region = ActivitySeasonRegion.objects.filter(
+            season=season,
+            slug__iexact=region_slug,
+        ).first()
+    if region is None and region_name:
         region = ActivitySeasonRegion.objects.filter(
             season=season,
             name__iexact=region_name,
