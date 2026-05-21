@@ -11,7 +11,7 @@
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="{% url 'dashboard' %}">
+    <a class="brand" href="{% if request.user.is_authenticated and not perms.registry.view_dashboard %}{% url 'account_profile' %}{% else %}{% url 'dashboard' %}{% endif %}">
       <img class="brand-logo" src="{% static 'registry/img/sda-logo.png' %}" alt="SDA">
     </a>
     {% if request.user.is_authenticated %}
@@ -65,7 +65,7 @@
         <form class="logout" method="post" action="{% url 'logout' %}">
           {% csrf_token %}
           <a href="{% url 'account_profile' %}">Môj profil</a>
-          <span>{{ request.user.get_username }}</span>
+          <span>{{ request.user.email|default:request.user.get_username }}</span>
           <button type="submit">Odhlásiť</button>
         </form>
       </div>

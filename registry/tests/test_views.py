@@ -1,10 +1,12 @@
 import json
+import re
 from datetime import timedelta
 from io import StringIO
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.core.management import call_command
+from django.core import mail
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -13,6 +15,7 @@ from registry.models import (
     AccreditationEvent,
     AccreditationProposal,
     AccreditationReviewCase,
+    AccountVerificationChallenge,
     AssessorAuthorization,
     Feedback,
     FeedbackAnswer,
@@ -23,8 +26,11 @@ from registry.models import (
     JudgeActivityTournament,
     JudgeProfile,
     JudgeProfileMergeIgnore,
+    RegistrySiteSettings,
     Tournament,
+    UserJudgeProfileClaim,
     UserTwoFactorConfig,
+    VerifiedEmailIdentity,
 )
 from registry.middleware import TWO_FACTOR_SESSION_KEY
 from registry.services import (
@@ -85,6 +91,17 @@ class DataViewAccessTests(TestCase):
         )
         user.user_permissions.add(*permissions)
         return user
+
+    def enable_registration(self):
+        RegistrySiteSettings.objects.update_or_create(
+            singleton_id=1,
+            defaults={"registration_enabled": True},
+        )
+
+    def email_token(self, route_segment):
+        match = re.search(rf"/{route_segment}/([^/]+)/", mail.outbox[-1].body)
+        self.assertIsNotNone(match, mail.outbox[-1].body)
+        return match.group(1)
 
     def test_public_login_and_healthcheck_are_accessible(self):
         self.assertEqual(self.client.get(reverse("login")).status_code, 200)
@@ -876,7 +893,307 @@ class DataViewAccessTests(TestCase):
         self.assertEqual(user.username, "account-updated")
         self.assertEqual(user.first_name, "Nové")
         self.assertEqual(user.last_name, "Meno")
-        self.assertEqual(user.email, "new@example.com")
+        self.assertEqual(user.email, "old@example.com")
+
+    def test_registration_switch_controls_login_page_and_pending_links(self):
+        response = self.client.get(reverse("login"))
+        self.assertNotContains(response, reverse("registration_request"))
+        self.assertEqual(self.client.get(reverse("registration_request")).status_code, 404)
+
+        self.enable_registration()
+        judge = JudgeProfile.objects.create(
+            name="Registration Pending",
+            primary_email="registration-pending@example.com",
+        )
+        response = self.client.get(reverse("login"))
+        self.assertContains(response, reverse("registration_request"))
+        self.client.post(
+            reverse("registration_request"),
+            {"email": judge.primary_email},
+        )
+        token = self.email_token("accounts/register")
+
+        settings_object = RegistrySiteSettings.load()
+        settings_object.registration_enabled = False
+        settings_object.save(update_fields=["registration_enabled", "updated_at"])
+
+        self.assertEqual(self.client.get(reverse("registration_request")).status_code, 404)
+        self.assertEqual(
+            self.client.get(reverse("registration_complete", args=[token])).status_code,
+            404,
+        )
+
+    def test_registration_claims_profile_after_primary_email_verification(self):
+        self.enable_registration()
+        judge = JudgeProfile.objects.create(
+            name="Registered Judge",
+            primary_email="registered@example.com",
+        )
+
+        response = self.client.post(
+            reverse("registration_request"),
+            {"email": judge.primary_email},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Ak je email priradený k profilu")
+        self.assertEqual(len(mail.outbox), 1)
+        token = self.email_token("accounts/register")
+
+        response = self.client.post(
+            reverse("registration_complete", args=[token]),
+            {
+                "password1": "RegistrationPass12345",
+                "password2": "RegistrationPass12345",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], reverse("account_profile"))
+        identity = VerifiedEmailIdentity.objects.get(
+            normalized_email="registered@example.com"
+        )
+        self.assertEqual(identity.user.email, judge.primary_email)
+        self.assertEqual(identity.user.judge_profile_claim.judge_profile, judge)
+        self.assertFalse(identity.user.groups.exists())
+        self.assertFalse(identity.user.user_permissions.exists())
+        challenge = AccountVerificationChallenge.objects.get(
+            purpose=AccountVerificationChallenge.PURPOSE_REGISTRATION
+        )
+        self.assertIsNotNone(challenge.used_at)
+        self.assertEqual(
+            self.client.get(reverse("registration_complete", args=[token])).status_code,
+            404,
+        )
+
+        self.client.logout()
+        response = self.client.post(
+            reverse("login"),
+            {"username": judge.primary_email, "password": "RegistrationPass12345"},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], reverse("account_profile"))
+        self.assertEqual(self.client.get(reverse("dashboard")).status_code, 403)
+
+    def test_expired_registration_link_cannot_create_account(self):
+        self.enable_registration()
+        judge = JudgeProfile.objects.create(
+            name="Expired Registration",
+            primary_email="expired-registration@example.com",
+        )
+        self.client.post(reverse("registration_request"), {"email": judge.primary_email})
+        token = self.email_token("accounts/register")
+        challenge = AccountVerificationChallenge.objects.get()
+        challenge.expires_at = timezone.now() - timedelta(seconds=1)
+        challenge.save(update_fields=["expires_at", "updated_at"])
+
+        self.assertEqual(
+            self.client.get(reverse("registration_complete", args=[token])).status_code,
+            404,
+        )
+        self.assertFalse(get_user_model().objects.filter(email=judge.primary_email).exists())
+
+    def test_registration_accepts_inactive_profile_additional_email(self):
+        self.enable_registration()
+        judge = JudgeProfile.objects.create(
+            name="Inactive Registration",
+            primary_email="old-inactive@example.com",
+            additional_emails=["inactive-registration@example.com"],
+            active=False,
+        )
+
+        response = self.client.post(
+            reverse("registration_request"),
+            {"email": judge.additional_emails[0]},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(mail.outbox), 1)
+        challenge = AccountVerificationChallenge.objects.get()
+        self.assertEqual(challenge.judge_profile, judge)
+
+    def test_registration_does_not_send_email_for_unknown_or_ambiguous_claim(self):
+        self.enable_registration()
+        JudgeProfile.objects.create(
+            name="Conflict One",
+            primary_email="conflict@example.com",
+        )
+        JudgeProfile.objects.create(
+            name="Conflict Two",
+            additional_emails=["conflict@example.com"],
+        )
+
+        for email in ["unknown@example.com", "conflict@example.com"]:
+            with self.subTest(email=email):
+                response = self.client.post(
+                    reverse("registration_request"),
+                    {"email": email},
+                )
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, "Ak je email priradený k profilu")
+
+        self.assertEqual(len(mail.outbox), 0)
+        self.assertFalse(AccountVerificationChallenge.objects.exists())
+
+    def test_email_change_needs_confirmation_and_keeps_profile_claim(self):
+        user = get_user_model().objects.create_user(
+            "email-change-user",
+            email="old-change@example.com",
+            password="secret",
+        )
+        judge = JudgeProfile.objects.create(name="Email Change Judge")
+        VerifiedEmailIdentity.objects.create(
+            user=user,
+            email=user.email,
+            normalized_email=user.email,
+        )
+        UserJudgeProfileClaim.objects.create(
+            user=user,
+            judge_profile=judge,
+            claimed_email=user.email,
+        )
+        self.client.login(username="email-change-user", password="secret")
+
+        response = self.client.post(
+            reverse("account_profile"),
+            {"action": "email_change", "email": "new-change@example.com"},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        user.refresh_from_db()
+        self.assertEqual(user.email, "old-change@example.com")
+        token = self.email_token("accounts/email/change")
+
+        response = self.client.get(
+            reverse("account_email_change_confirm", args=[token])
+        )
+
+        self.assertEqual(response.status_code, 302)
+        user.refresh_from_db()
+        self.assertEqual(user.email, "new-change@example.com")
+        self.assertEqual(
+            user.verified_email_identity.normalized_email,
+            "new-change@example.com",
+        )
+        self.assertEqual(user.judge_profile_claim.judge_profile, judge)
+
+    def test_password_reset_only_sends_to_verified_email_identity(self):
+        verified = get_user_model().objects.create_user(
+            "verified-reset",
+            email="verified-reset@example.com",
+            password="secret",
+        )
+        get_user_model().objects.create_user(
+            "plain-reset",
+            email="plain-reset@example.com",
+            password="secret",
+        )
+        VerifiedEmailIdentity.objects.create(
+            user=verified,
+            email=verified.email,
+            normalized_email=verified.email,
+        )
+
+        verified_response = self.client.post(
+            reverse("password_reset"),
+            {"email": verified.email},
+        )
+        plain_response = self.client.post(
+            reverse("password_reset"),
+            {"email": "plain-reset@example.com"},
+        )
+
+        self.assertEqual(verified_response.status_code, 302)
+        self.assertEqual(plain_response.status_code, 302)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("accounts/reset/", mail.outbox[0].body)
+
+    def test_self_profile_shows_safe_judge_stats_only(self):
+        user = get_user_model().objects.create_user(
+            "self-stats",
+            email="self-stats@example.com",
+            password="secret",
+        )
+        judge = JudgeProfile.objects.create(
+            name="Self Stats Judge",
+            accreditation_level=1,
+        )
+        VerifiedEmailIdentity.objects.create(
+            user=user,
+            email=user.email,
+            normalized_email=user.email,
+        )
+        UserJudgeProfileClaim.objects.create(
+            user=user,
+            judge_profile=judge,
+            claimed_email=user.email,
+        )
+        cycle = get_or_create_current_cycle(judge)
+        tournament = Tournament.objects.get()
+        assessor = JudgeProfile.objects.create(name="Self Stats Assessor")
+        expires_at = timezone.now() + timedelta(days=30)
+        for index, assessment in enumerate(
+            [Feedback.ASSESSMENT_POSITIVE, Feedback.ASSESSMENT_NEGATIVE],
+            start=1,
+        ):
+            feedback = Feedback.objects.create(
+                source_system="manual",
+                source_feedback_id=f"self-stat-{index}",
+                idempotency_key=f"manual:self-stat:{index}",
+                judge_profile=judge,
+                source_judge_profile=assessor,
+                tournament=tournament,
+                source_type=Feedback.SOURCE_ADJUDICATOR,
+                adjudicator_assessment=assessment,
+                assessment_cycle=cycle,
+                assessment_expires_at=expires_at,
+                assessment_counts_toward_accreditation=True,
+                ignored=False,
+                raw_payload_hash=f"self-stat-hash-{index}",
+            )
+            FeedbackAnswer.objects.create(
+                feedback=feedback,
+                question_reference=f"assessment_comment_{index}",
+                question_text="Komentár",
+                answer_type="text",
+                raw_value="Tajný komentár",
+                normalized_value="Tajný komentár",
+            )
+        activity_tournament = create_activity_tournament(
+            98,
+            name="Self Activity",
+            short_name="SELF · turnaj",
+            season="2025/2026",
+        )
+        JudgeActivityStat.objects.create(
+            activity_tournament=activity_tournament,
+            judge_profile=judge,
+            unknown_count=3,
+            trainee_count=1,
+            total_count=3,
+        )
+        JudgeAccreditationMilestone.objects.create(
+            judge_profile=judge,
+            level=1,
+            achieved_on=timezone.localdate(),
+            debates_since_previous_level=1,
+            cumulative_debates=1,
+        )
+        self.client.login(username="self-stats", password="secret")
+
+        response = self.client.get(reverse("account_profile"))
+
+        self.assertContains(response, "Self Stats Judge")
+        self.assertContains(response, "Pozitívne")
+        self.assertContains(response, "Negatívne")
+        self.assertContains(response, "50 %")
+        self.assertContains(response, "S akreditáciou")
+        self.assertContains(response, "2025/2026")
+        self.assertContains(response, "Získanie akreditácie")
+        self.assertNotContains(response, "Tajný komentár")
+        self.assertNotContains(response, "Zdroje posudkov")
+        self.assertNotContains(response, "Možno navrhnúť zvýšenie")
+        self.assertNotContains(response, "Treba navrhnúť zvýšenie")
 
     def test_user_can_change_own_password_from_account_profile(self):
         user = get_user_model().objects.create_user("password-user", password="secret")

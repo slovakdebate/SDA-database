@@ -6,6 +6,7 @@ from .models import (
     AccreditationEvent,
     AccreditationProposal,
     AccreditationReviewCase,
+    AccountVerificationChallenge,
     AssessorAuthorization,
     Complaint,
     Feedback,
@@ -19,8 +20,11 @@ from .models import (
     JudgeProfile,
     JudgeProfileMergeAlias,
     JudgeProfileMergeIgnore,
+    RegistrySiteSettings,
     Tournament,
+    UserJudgeProfileClaim,
     UserTwoFactorConfig,
+    VerifiedEmailIdentity,
 )
 from .services import increase_accreditation
 
@@ -408,6 +412,60 @@ class UserTwoFactorConfigAdmin(admin.ModelAdmin):
         "created_at",
         "updated_at",
     ]
+
+
+@admin.register(RegistrySiteSettings)
+class RegistrySiteSettingsAdmin(admin.ModelAdmin):
+    fields = ["registration_enabled", "created_at", "updated_at"]
+    readonly_fields = ["created_at", "updated_at"]
+
+    def has_add_permission(self, request):
+        return not RegistrySiteSettings.objects.exists()
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(VerifiedEmailIdentity)
+class VerifiedEmailIdentityAdmin(admin.ModelAdmin):
+    list_display = ["email", "user", "verified_at", "updated_at"]
+    search_fields = ["email", "normalized_email", "user__username", "user__email"]
+    readonly_fields = ["normalized_email", "verified_at", "created_at", "updated_at"]
+
+
+@admin.register(UserJudgeProfileClaim)
+class UserJudgeProfileClaimAdmin(admin.ModelAdmin):
+    list_display = ["judge_profile", "user", "claimed_email", "claimed_at"]
+    search_fields = [
+        "judge_profile__name",
+        "judge_profile__primary_email",
+        "user__username",
+        "user__email",
+        "claimed_email",
+    ]
+    readonly_fields = ["claimed_at", "created_at", "updated_at"]
+
+
+@admin.register(AccountVerificationChallenge)
+class AccountVerificationChallengeAdmin(admin.ModelAdmin):
+    list_display = ["purpose", "email", "user", "judge_profile", "expires_at", "used_at"]
+    list_filter = ["purpose", "used_at", "expires_at"]
+    search_fields = ["email", "normalized_email", "user__username", "judge_profile__name"]
+    readonly_fields = [
+        "purpose",
+        "email",
+        "normalized_email",
+        "token_hash",
+        "expires_at",
+        "used_at",
+        "user",
+        "judge_profile",
+        "created_at",
+        "updated_at",
+    ]
+
+    def has_add_permission(self, request):
+        return False
 
 
 @admin.register(Complaint)

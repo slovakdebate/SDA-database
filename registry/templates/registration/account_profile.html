@@ -1,4 +1,5 @@
 {% extends "registry/base.html" %}
+{% load registry_extras %}
 
 {% block title %}Môj profil | SDA rozhodcovská databáza{% endblock %}
 
@@ -6,7 +7,7 @@
 <section class="page-header">
   <div>
     <h1>Môj profil</h1>
-    <p>Administrátorský účet, prihlasovanie a dvojfaktorové overenie.</p>
+    <p>Účet, prihlasovanie a tvoje rozhodcovské štatistiky.</p>
   </div>
 </section>
 
@@ -21,11 +22,15 @@
       {% if account_form.non_field_errors %}
         <div class="form-error">{{ account_form.non_field_errors }}</div>
       {% endif %}
-      <label>
-        {{ account_form.username.label }}
-        {{ account_form.username }}
-        {{ account_form.username.errors }}
-      </label>
+      {% if verified_email_identity %}
+        {{ account_form.username.as_hidden }}
+      {% else %}
+        <label>
+          {{ account_form.username.label }}
+          {{ account_form.username }}
+          {{ account_form.username.errors }}
+        </label>
+      {% endif %}
       <div class="form-grid">
         <label>
           {{ account_form.first_name.label }}
@@ -38,11 +43,6 @@
           {{ account_form.last_name.errors }}
         </label>
       </div>
-      <label>
-        {{ account_form.email.label }}
-        {{ account_form.email }}
-        {{ account_form.email.errors }}
-      </label>
       <div class="form-actions">
         <button type="submit" class="primary-button">Uložiť profil</button>
       </div>
@@ -80,6 +80,126 @@
     </form>
   </section>
 </div>
+
+<section class="panel account-email-panel">
+  <div class="panel-title">
+    <h2>Email účtu</h2>
+  </div>
+  <dl class="details account-email-details">
+    <dt>Overený email</dt>
+    <dd>
+      {% if verified_email_identity %}
+        {{ verified_email_identity.email }}
+      {% elif request.user.email %}
+        {{ request.user.email }} <span class="muted">bez overenia self-service emailu</span>
+      {% else %}
+        <span class="muted">Zatiaľ bez emailu.</span>
+      {% endif %}
+    </dd>
+  </dl>
+  <form method="post" class="form-stack account-email-change-form">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="email_change">
+    <label>
+      {{ email_change_form.email.label }}
+      {{ email_change_form.email }}
+      {{ email_change_form.email.errors }}
+    </label>
+    <div class="form-actions">
+      <button type="submit" class="secondary-button">Overiť nový email</button>
+    </div>
+  </form>
+</section>
+
+{% if self_profile %}
+  <section class="page-header account-self-heading">
+    <div>
+      <h2>{{ self_profile.name }}</h2>
+      <p>Prehľad údajov z tvojho rozhodcovského profilu.</p>
+    </div>
+  </section>
+
+  <div class="account-self-grid">
+    <section class="panel">
+      <div class="panel-title">
+        <h2>Posudky</h2>
+      </div>
+      <dl class="details">
+        <dt>Pozitívne</dt><dd>{{ self_assessment_summary.positive_count }}</dd>
+        <dt>Negatívne</dt><dd>{{ self_assessment_summary.negative_count }}</dd>
+        <dt>Pomer</dt><dd>{{ self_assessment_summary.ratio|percent }}</dd>
+      </dl>
+    </section>
+
+    <section class="panel">
+      <div class="panel-title">
+        <h2>Akreditácia</h2>
+      </div>
+      <dl class="details">
+        <dt>Stupeň</dt><dd>{{ self_profile.accreditation_level }}</dd>
+        <dt>Stav</dt><dd>{{ self_profile.accreditation_status }}</dd>
+      </dl>
+    </section>
+
+    <section class="panel">
+      <div class="panel-title">
+        <h2>Odrozhodované debaty</h2>
+      </div>
+      <dl class="details">
+        <dt>S akreditáciou</dt><dd>{{ self_activity_totals.accredited_count }}</dd>
+        <dt>FSDL</dt><dd>{{ self_activity_totals.fsdl_count }}</dd>
+        <dt>Shadow</dt><dd>{{ self_activity_totals.trainee_count }}</dd>
+        <dt>Súčet</dt><dd>{{ self_activity_totals.total_count }}</dd>
+      </dl>
+    </section>
+
+    <section class="panel profile-milestones-panel">
+      <div class="panel-title">
+        <h2>Získanie akreditácie</h2>
+      </div>
+      {% include "registry/profile_accreditation_milestones.html" %}
+    </section>
+  </div>
+
+  <section class="panel account-season-panel">
+    <div class="panel-title">
+      <h2>Debaty podľa sezóny</h2>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Sezóna</th>
+            <th>S akreditáciou</th>
+            <th>FSDL</th>
+            <th>Shadow</th>
+            <th>Súčet</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in self_activity_by_season %}
+            <tr>
+              <td data-label="Sezóna">{{ row.activity_tournament__season|default:"Nezaradené" }}</td>
+              <td data-label="S akreditáciou">{{ row.accredited_count }}</td>
+              <td data-label="FSDL">{{ row.fsdl_count }}</td>
+              <td data-label="Shadow">{{ row.trainee_count }}</td>
+              <td data-label="Súčet">{{ row.total_count }}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="5" class="muted">Zatiaľ nemáme importované odrozhodované debaty.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+{% else %}
+  <section class="panel account-unlinked-panel">
+    <div class="panel-title">
+      <h2>Rozhodcovský profil</h2>
+    </div>
+    <p class="muted">Tento účet zatiaľ nie je prepojený s rozhodcovským profilom.</p>
+  </section>
+{% endif %}
 
 <section class="panel account-two-factor-panel">
   <div class="panel-title">

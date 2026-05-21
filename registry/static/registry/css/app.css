@@ -395,6 +395,28 @@ h3 {
   max-width: 420px;
 }
 
+.account-email-panel,
+.account-season-panel,
+.account-unlinked-panel {
+  margin-bottom: var(--space-5);
+}
+
+.account-email-change-form {
+  max-width: 420px;
+  margin-top: var(--space-5);
+}
+
+.account-self-heading {
+  margin-top: var(--space-7);
+}
+
+.account-self-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-5);
+  margin-bottom: var(--space-5);
+}
+
 .profile-menu {
   position: relative;
 }
@@ -1229,6 +1251,13 @@ details summary {
 
 .auth-subtitle {
   margin: 0 0 var(--space-6);
+}
+
+.auth-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin-top: var(--space-5);
 }
 
 .form-error,
@@ -2193,6 +2222,7 @@ pre {
   .grid-two,
   .dashboard-grid,
   .account-settings-grid,
+  .account-self-grid,
   .profile-grid,
   .profile-workspace,
   .bulk-form {
@@ -2200,7 +2230,8 @@ pre {
     margin-bottom: var(--space-4);
   }
 
-  .account-settings-grid {
+  .account-settings-grid,
+  .account-self-grid {
     grid-template-columns: 1fr;
   }
 

@@ -17,7 +17,18 @@ urlpatterns = [
     ),
     path("debates/", views.debate_activity_list, name="debate_activity_list"),
     path("statistics/", views.statistics_dashboard, name="statistics_dashboard"),
+    path("accounts/register/", views.registration_request, name="registration_request"),
+    path(
+        "accounts/register/<str:token>/",
+        views.registration_complete,
+        name="registration_complete",
+    ),
     path("accounts/profile/", views.account_profile, name="account_profile"),
+    path(
+        "accounts/email/change/<str:token>/",
+        views.account_email_change_confirm,
+        name="account_email_change_confirm",
+    ),
     path("accounts/2fa/", views.two_factor_setup, name="two_factor_setup"),
     path("accounts/2fa/verify/", views.two_factor_verify, name="two_factor_verify"),
     path("accounts/2fa/disable/", views.two_factor_disable, name="two_factor_disable"),

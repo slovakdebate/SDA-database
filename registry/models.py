@@ -416,6 +416,126 @@ class UserTwoFactorConfig(TimeStampedModel):
         return f"2FA: {self.user}"
 
 
+class RegistrySiteSettings(TimeStampedModel):
+    singleton_id = models.PositiveSmallIntegerField(
+        primary_key=True, default=1, editable=False
+    )
+    registration_enabled = models.BooleanField(
+        "Registrácia povolená", default=False
+    )
+
+    class Meta:
+        verbose_name = "Nastavenia databázy"
+        verbose_name_plural = "Nastavenia databázy"
+
+    def save(self, *args, **kwargs):
+        self.pk = 1
+        super().save(*args, **kwargs)
+
+    @classmethod
+    def load(cls):
+        settings_object, _created = cls.objects.get_or_create(pk=1)
+        return settings_object
+
+    def __str__(self):
+        return "Nastavenia databázy"
+
+
+class VerifiedEmailIdentity(TimeStampedModel):
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="verified_email_identity",
+    )
+    email = models.EmailField()
+    normalized_email = models.CharField(max_length=254, unique=True)
+    verified_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["normalized_email"]
+        verbose_name = "Overený prihlasovací email"
+        verbose_name_plural = "Overené prihlasovacie emaily"
+
+    def __str__(self):
+        return self.email
+
+    def save(self, *args, **kwargs):
+        self.normalized_email = str(self.email or "").strip().casefold()
+        super().save(*args, **kwargs)
+        if self.user_id:
+            type(self.user).objects.filter(pk=self.user_id).exclude(
+                email=self.email
+            ).update(email=self.email)
+
+
+class UserJudgeProfileClaim(TimeStampedModel):
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="judge_profile_claim",
+    )
+    judge_profile = models.OneToOneField(
+        JudgeProfile,
+        on_delete=models.CASCADE,
+        related_name="user_claim",
+    )
+    claimed_email = models.EmailField(blank=True)
+    claimed_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["judge_profile__name", "claimed_at"]
+        verbose_name = "Prepojenie účtu s profilom"
+        verbose_name_plural = "Prepojenia účtov s profilmi"
+
+    def __str__(self):
+        return f"{self.user} -> {self.judge_profile}"
+
+
+class AccountVerificationChallenge(TimeStampedModel):
+    PURPOSE_REGISTRATION = "registration"
+    PURPOSE_EMAIL_CHANGE = "email_change"
+    PURPOSE_CHOICES = [
+        (PURPOSE_REGISTRATION, "Registrácia"),
+        (PURPOSE_EMAIL_CHANGE, "Zmena emailu"),
+    ]
+
+    purpose = models.CharField(max_length=32, choices=PURPOSE_CHOICES)
+    email = models.EmailField()
+    normalized_email = models.CharField(max_length=254, db_index=True)
+    token_hash = models.CharField(max_length=64, unique=True)
+    expires_at = models.DateTimeField()
+    used_at = models.DateTimeField(null=True, blank=True)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="account_verification_challenges",
+    )
+    judge_profile = models.ForeignKey(
+        JudgeProfile,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="account_verification_challenges",
+    )
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["purpose", "normalized_email", "expires_at"]),
+        ]
+        verbose_name = "Overovací odkaz účtu"
+        verbose_name_plural = "Overovacie odkazy účtov"
+
+    def __str__(self):
+        return f"{self.get_purpose_display()}: {self.email}"
+
+    def is_usable(self, at=None):
+        at = at or timezone.now()
+        return self.used_at is None and self.expires_at > at
+
+
 class Tournament(TimeStampedModel):
     source_system = models.CharField(max_length=80)
     tabbycat_id = models.BigIntegerField()

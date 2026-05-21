@@ -16,7 +16,7 @@
       <p class="form-error">Nesprávne meno alebo heslo.</p>
     {% endif %}
     <label>
-      Prihlasovacie meno
+      Email alebo prihlasovacie meno
       {{ form.username }}
     </label>
     <label>
@@ -25,5 +25,11 @@
     </label>
     <button type="submit" class="primary-button">Prihlásiť</button>
   </form>
+  <div class="auth-actions">
+    <a href="{% url 'password_reset' %}">Zabudnuté heslo</a>
+    {% if registration_enabled %}
+      <a href="{% url 'registration_request' %}">Registrácia</a>
+    {% endif %}
+  </div>
 </section>
 {% endblock %}

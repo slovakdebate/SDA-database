@@ -3,11 +3,13 @@ import re
 
 from django import forms
 from django.contrib.auth import get_user_model
-from django.contrib.auth.forms import PasswordChangeForm
+from django.contrib.auth.forms import PasswordChangeForm, PasswordResetForm
+from django.contrib.auth import password_validation
 from django.db.models import Q
 from django.utils import timezone
 
-from .models import Complaint, Feedback, JudgeProfile, Tournament
+from .models import Complaint, Feedback, JudgeProfile, Tournament, VerifiedEmailIdentity
+from .services import normalize_email
 
 
 class TwoFactorCodeForm(forms.Form):
@@ -35,18 +37,16 @@ class TwoFactorCodeForm(forms.Form):
 class AccountProfileForm(forms.ModelForm):
     class Meta:
         model = get_user_model()
-        fields = ["username", "first_name", "last_name", "email"]
+        fields = ["username", "first_name", "last_name"]
         labels = {
             "username": "Prihlasovacie meno",
             "first_name": "Meno",
             "last_name": "Priezvisko",
-            "email": "Email účtu",
         }
         widgets = {
             "username": forms.TextInput(attrs={"autocomplete": "username"}),
             "first_name": forms.TextInput(attrs={"autocomplete": "given-name"}),
             "last_name": forms.TextInput(attrs={"autocomplete": "family-name"}),
-            "email": forms.EmailInput(attrs={"autocomplete": "email"}),
         }
 
     def clean_username(self):
@@ -60,17 +60,69 @@ class AccountProfileForm(forms.ModelForm):
             raise forms.ValidationError("Toto prihlasovacie meno už používa iný účet.")
         return username
 
+class RegistrationEmailForm(forms.Form):
+    email = forms.EmailField(
+        label="Email",
+        widget=forms.EmailInput(attrs={"autocomplete": "email"}),
+    )
+
+
+class RegistrationPasswordForm(forms.Form):
+    password1 = forms.CharField(
+        label="Heslo",
+        strip=False,
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
+    )
+    password2 = forms.CharField(
+        label="Heslo ešte raz",
+        strip=False,
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
+    )
+
+    def clean(self):
+        cleaned_data = super().clean()
+        password1 = cleaned_data.get("password1")
+        password2 = cleaned_data.get("password2")
+        if password1 and password2 and password1 != password2:
+            self.add_error("password2", "Heslá sa nezhodujú.")
+        if password1:
+            password_validation.validate_password(password1)
+        return cleaned_data
+
+
+class EmailChangeRequestForm(forms.Form):
+    email = forms.EmailField(
+        label="Nový email účtu",
+        widget=forms.EmailInput(attrs={"autocomplete": "email"}),
+    )
+
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.user = user
+
     def clean_email(self):
-        email = (self.cleaned_data.get("email") or "").strip()
-        if (
-            email
-            and get_user_model()
-            .objects.exclude(pk=self.instance.pk)
-            .filter(email__iexact=email)
-            .exists()
-        ):
+        email = self.cleaned_data["email"].strip()
+        normalized = normalize_email(email)
+        user_model = get_user_model()
+        if VerifiedEmailIdentity.objects.exclude(user=self.user).filter(
+            normalized_email=normalized
+        ).exists() or user_model.objects.exclude(pk=self.user.pk).filter(
+            email__iexact=email
+        ).exists():
             raise forms.ValidationError("Tento email už používa iný účet.")
         return email
+
+
+class VerifiedEmailPasswordResetForm(PasswordResetForm):
+    def get_users(self, email):
+        normalized = normalize_email(email)
+        identities = VerifiedEmailIdentity.objects.select_related("user").filter(
+            normalized_email=normalized
+        )
+        for identity in identities:
+            user = identity.user
+            if user.is_active and user.has_usable_password():
+                yield user
 
 
 class AccountPasswordChangeForm(PasswordChangeForm):

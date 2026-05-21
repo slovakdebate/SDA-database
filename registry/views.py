@@ -7,8 +7,9 @@ from statistics import median
 
 from django.conf import settings
 from django.contrib import messages
-from django.contrib.auth import update_session_auth_hash
+from django.contrib.auth import login as auth_login, update_session_auth_hash
 from django.contrib.auth.decorators import login_not_required, permission_required
+from django.contrib.auth.views import LoginView
 from django.core.paginator import Paginator
 from django.db import DataError, IntegrityError, transaction
 from django.db.models import (
@@ -44,9 +45,12 @@ from .forms import (
     AccreditationProposalForm,
     BulkAccreditationForm,
     ComplaintForm,
+    EmailChangeRequestForm,
     JudgeMergeForm,
     JudgeProfileForm,
     ManualFeedbackForm,
+    RegistrationEmailForm,
+    RegistrationPasswordForm,
     TwoFactorCodeForm,
     feedback_form_initial,
 )
@@ -57,6 +61,7 @@ from .models import (
     AccreditationReviewCase,
     AssessorAuthorization,
     Complaint,
+    AccountVerificationChallenge,
     Feedback,
     FeedbackAnswer,
     ImportEvent,
@@ -105,6 +110,17 @@ from .services import (
     relevant_review_assessments,
     set_accreditation_status,
     suspend_review_case,
+)
+from .self_service import (
+    ChallengeUnavailableError,
+    GENERIC_REGISTRATION_MESSAGE,
+    challenge_for_token,
+    confirm_email_change,
+    create_registration_account,
+    registration_challenge_is_usable,
+    registration_is_enabled,
+    send_email_change_challenge,
+    send_registration_challenge,
 )
 from .two_factor import (
     generate_totp_secret,
@@ -420,15 +436,37 @@ def proposal_assessment_context(proposal):
     }
 
 
+def default_authenticated_landing(user):
+    if user.has_perm("registry.view_dashboard"):
+        return reverse("dashboard")
+    return reverse("account_profile")
+
+
 def safe_next_url(request):
-    next_url = request.POST.get("next") or request.GET.get("next") or settings.LOGIN_REDIRECT_URL
+    next_url = (
+        request.POST.get("next")
+        or request.GET.get("next")
+        or default_authenticated_landing(request.user)
+    )
     if url_has_allowed_host_and_scheme(
         next_url,
         allowed_hosts={request.get_host()},
         require_https=request.is_secure(),
     ):
         return next_url
-    return settings.LOGIN_REDIRECT_URL
+    return default_authenticated_landing(request.user)
+
+
+class RegistryLoginView(LoginView):
+    template_name = "registration/login.html"
+
+    def get_default_redirect_url(self):
+        return default_authenticated_landing(self.request.user)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["registration_enabled"] = registration_is_enabled()
+        return context
 
 
 def two_factor_config_for(user):
@@ -460,10 +498,54 @@ def qr_code_data_uri(uri):
     return f"data:image/svg+xml;base64,{encoded}"
 
 
+def self_activity_by_season(judge):
+    return [
+        normalize_activity_row(row)
+        for row in JudgeActivityStat.objects.filter(judge_profile=judge)
+        .values("activity_tournament__season")
+        .annotate(
+            accredited_count=Coalesce(Sum(accredited_activity_count_expr()), 0),
+            separate_fsdl_count=Coalesce(Sum(fsdl_activity_count_expr()), 0),
+            separate_trainee_count=Coalesce(Sum("trainee_count"), 0),
+            overall_total_count=Coalesce(Sum(overall_activity_count_expr()), 0),
+        )
+        .order_by("-activity_tournament__season")
+    ]
+
+
+def self_profile_context(user):
+    claim = getattr(user, "judge_profile_claim", None)
+    if claim is None:
+        return {"self_profile": None}
+
+    judge = claim.judge_profile
+    summary = accreditation_summary(judge)
+    historical = judge_historical_statistics(judge)
+    return {
+        "self_profile": {
+            "name": judge.name,
+            "accreditation_level": judge.get_accreditation_level_display(),
+            "accreditation_status": ACCREDITATION_STATUS_LABELS.get(
+                judge.accreditation_status, judge.get_accreditation_status_display()
+            ),
+        },
+        "self_assessment_summary": {
+            "positive_count": summary["positive_count"],
+            "negative_count": summary["negative_count"],
+            "ratio": summary["ratio"],
+        },
+        "self_activity_totals": aggregate_activity_stats(judge.activity_stats.all()),
+        "self_activity_by_season": self_activity_by_season(judge),
+        "historical_milestones": historical["historical_milestones"],
+        "missing_historical_levels": historical["missing_historical_levels"],
+    }
+
+
 def account_profile(request):
     config = two_factor_config_for(request.user)
     account_form = AccountProfileForm(instance=request.user)
     password_form = AccountPasswordChangeForm(request.user)
+    email_change_form = EmailChangeRequestForm(user=request.user)
     two_factor_form = TwoFactorCodeForm()
 
     if request.method == "POST":
@@ -480,6 +562,21 @@ def account_profile(request):
                 user = password_form.save()
                 update_session_auth_hash(request, user)
                 messages.success(request, "Heslo bolo zmenené.")
+                return redirect("account_profile")
+        elif action == "email_change":
+            email_change_form = EmailChangeRequestForm(
+                request.POST, user=request.user
+            )
+            if email_change_form.is_valid():
+                send_email_change_challenge(
+                    request,
+                    request.user,
+                    email_change_form.cleaned_data["email"],
+                )
+                messages.success(
+                    request,
+                    "Na nový email sme poslali odkaz na potvrdenie zmeny.",
+                )
                 return redirect("account_profile")
         elif action == "enable_2fa" or (not action and "code" in request.POST):
             two_factor_form = TwoFactorCodeForm(request.POST)
@@ -519,12 +616,80 @@ def account_profile(request):
         {
             "account_form": account_form,
             "password_form": password_form,
+            "email_change_form": email_change_form,
+            "verified_email_identity": getattr(
+                request.user, "verified_email_identity", None
+            ),
             "two_factor_form": two_factor_form,
             "config": config,
             "otpauth_uri": uri,
             "qr_code_data_uri": qr_code_data_uri(uri),
+            **self_profile_context(request.user),
         },
     )
+
+
+@login_not_required
+def registration_request(request):
+    if not registration_is_enabled():
+        raise Http404("Registrácia nie je dostupná.")
+
+    form = RegistrationEmailForm(request.POST or None)
+    request_sent = False
+    if request.method == "POST" and form.is_valid():
+        send_registration_challenge(request, form.cleaned_data["email"])
+        request_sent = True
+    return render(
+        request,
+        "registration/registration_request.html",
+        {
+            "form": form,
+            "request_sent": request_sent,
+            "generic_message": GENERIC_REGISTRATION_MESSAGE,
+        },
+    )
+
+
+@login_not_required
+def registration_complete(request, token):
+    if not registration_is_enabled():
+        raise Http404("Registrácia nie je dostupná.")
+
+    challenge = challenge_for_token(
+        AccountVerificationChallenge.PURPOSE_REGISTRATION,
+        token,
+    )
+    if not registration_challenge_is_usable(challenge):
+        raise Http404("Odkaz na registráciu neplatí.")
+
+    form = RegistrationPasswordForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            user = create_registration_account(
+                token,
+                form.cleaned_data["password1"],
+            )
+        except ChallengeUnavailableError as exc:
+            raise Http404("Odkaz na registráciu neplatí.") from exc
+        auth_login(request, user)
+        messages.success(request, "Registrácia bola dokončená.")
+        return redirect("account_profile")
+
+    return render(
+        request,
+        "registration/registration_complete.html",
+        {"form": form},
+    )
+
+
+@require_GET
+def account_email_change_confirm(request, token):
+    try:
+        confirm_email_change(request.user, token)
+    except ChallengeUnavailableError as exc:
+        raise Http404("Odkaz na zmenu emailu neplatí.") from exc
+    messages.success(request, "Nový email účtu bol overený.")
+    return redirect("account_profile")
 
 
 def two_factor_setup(request):

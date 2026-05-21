@@ -23,6 +23,13 @@ DJANGO_ALLOWED_HOSTS=your-domain.example
 DJANGO_CSRF_TRUSTED_ORIGINS=https://your-domain.example
 DATABASE_URL=postgresql://user:password@host:5432/dbname
 TABBYCAT_FEEDBACK_API_TOKEN=long-random-token
+DJANGO_EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
+DJANGO_DEFAULT_FROM_EMAIL=no-reply@your-domain.example
+DJANGO_EMAIL_HOST=smtp.your-provider.example
+DJANGO_EMAIL_PORT=587
+DJANGO_EMAIL_HOST_USER=...
+DJANGO_EMAIL_HOST_PASSWORD=...
+DJANGO_EMAIL_USE_TLS=True
 DJANGO_SECURE_SSL_REDIRECT=True
 DJANGO_SESSION_COOKIE_SECURE=True
 DJANGO_CSRF_COOKIE_SECURE=True
@@ -122,6 +129,14 @@ autentifikačnej aplikácie. Administrátor môže v Django admin rozhraní vidi
 2FA nastavení a v prípade potreby používateľovi 2FA resetovať cez záznam
 `UserTwoFactorConfig`. Po piatich nesprávnych kódoch aplikácia overovanie
 dočasne uzamkne.
+
+## Používateľské profily
+
+Registrácia bežných účtov je po nasadení vypnutá. Zapína sa v Django
+administrácii v zázname `Nastavenia databázy`. Registrovať sa vie iba osoba s
+emailom priradeným presne k jednému rozhodcovskému profilu; registračný odkaz
+overí mailbox pred vytvorením účtu. Vlastný profil potom ukazuje iba osobné
+posudkové počty, akreditáciu a debate štatistiky, nie spätné väzby ani komentáre.
 
 ## Testy
 
