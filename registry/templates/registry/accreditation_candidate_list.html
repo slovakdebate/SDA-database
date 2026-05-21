@@ -86,12 +86,14 @@
           <td data-label="Akcia">
             {% if row.pending_proposal %}
               <a class="record-action" href="{% url 'accreditation_proposal_detail' row.pending_proposal.id %}">Návrh čaká</a>
-            {% else %}
+            {% elif perms.registry.manage_accreditation %}
               <form method="post" action="{% url 'judge_propose_accreditation' row.judge.public_id %}" class="inline-form">
                 {% csrf_token %}
                 <input type="hidden" name="proposal_note" value="Navrhnuté z prehľadu kandidatúr.">
                 <button type="submit" class="record-action">Navrhnúť</button>
               </form>
+            {% else %}
+              <span class="muted">–</span>
             {% endif %}
           </td>
         </tr>

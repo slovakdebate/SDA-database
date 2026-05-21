@@ -4,11 +4,17 @@ import hmac
 import os
 import struct
 import time
+from datetime import timedelta
 from urllib.parse import quote
+
+from django.db import transaction
+from django.utils import timezone
 
 
 TOTP_PERIOD_SECONDS = 30
 TOTP_DIGITS = 6
+TOTP_FAILED_ATTEMPT_LIMIT = 5
+TOTP_LOCKOUT_DURATION = timedelta(minutes=10)
 
 
 def generate_totp_secret():
@@ -48,6 +54,43 @@ def verify_totp_code(secret, code, last_verified_counter=None, for_time=None, wi
         if hmac.compare_digest(totp_code(secret, counter), normalized):
             return counter
     return None
+
+
+def verify_two_factor_attempt(config, code, now=None):
+    now = now or timezone.now()
+    with transaction.atomic():
+        config = type(config).objects.select_for_update().get(pk=config.pk)
+        if config.locked_until and config.locked_until > now:
+            return None, True
+
+        if config.locked_until and config.locked_until <= now:
+            config.failed_attempt_count = 0
+            config.locked_until = None
+
+        counter = verify_totp_code(
+            config.secret,
+            code,
+            config.last_verified_counter,
+        )
+        if counter is None:
+            config.failed_attempt_count += 1
+            if config.failed_attempt_count >= TOTP_FAILED_ATTEMPT_LIMIT:
+                config.locked_until = now + TOTP_LOCKOUT_DURATION
+            config.save(update_fields=["failed_attempt_count", "locked_until", "updated_at"])
+            return None, bool(config.locked_until)
+
+        config.last_verified_counter = counter
+        config.failed_attempt_count = 0
+        config.locked_until = None
+        config.save(
+            update_fields=[
+                "last_verified_counter",
+                "failed_attempt_count",
+                "locked_until",
+                "updated_at",
+            ]
+        )
+        return counter, False
 
 
 def otpauth_uri(user, secret, issuer="SDA Rozhodcovská databáza"):

@@ -405,6 +405,8 @@ class UserTwoFactorConfig(TimeStampedModel):
     enabled = models.BooleanField(default=False)
     confirmed_at = models.DateTimeField(null=True, blank=True)
     last_verified_counter = models.PositiveBigIntegerField(null=True, blank=True)
+    failed_attempt_count = models.PositiveSmallIntegerField(default=0)
+    locked_until = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         verbose_name = "2FA nastavenie"

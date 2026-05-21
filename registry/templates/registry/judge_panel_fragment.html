@@ -12,7 +12,7 @@
       {% endif %}
     </div>
     <div class="action-grid">
-      {% if judge.accreditation_level < 3 %}
+      {% if perms.registry.manage_accreditation and judge.accreditation_level < 3 %}
         <form method="post" action="{% url 'judge_propose_accreditation' judge.public_id %}" class="form-stack">
           {% csrf_token %}
           {{ proposal_form.proposal_note }}

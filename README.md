@@ -30,8 +30,10 @@ DJANGO_SECURE_HSTS_SECONDS=31536000
 DJANGO_TRUST_X_FORWARDED_PROTO=True
 ```
 
-Pri `DJANGO_DEBUG=False` aplikácia nenaštartuje bez `DJANGO_SECRET_KEY` a
-`DATABASE_URL`. Lokálne vývojové fallbacky sú povolené iba pri `DJANGO_DEBUG=True`.
+`DJANGO_DEBUG` je bez explicitného nastavenia vypnuté. Pri `DJANGO_DEBUG=False`
+aplikácia nenaštartuje bez `DJANGO_SECRET_KEY` a `DATABASE_URL`. Lokálne
+vývojové fallbacky sú povolené iba pri explicitnom `DJANGO_DEBUG=True`, ako v
+`.env.example`.
 
 ## Deployment
 
@@ -118,7 +120,8 @@ Každý prihlásený používateľ si vie zapnúť TOTP dvojfaktorové overenie 
 `/accounts/2fa/`. Po zapnutí bude po prihlásení potrebný 6-miestny kód z
 autentifikačnej aplikácie. Administrátor môže v Django admin rozhraní vidieť stav
 2FA nastavení a v prípade potreby používateľovi 2FA resetovať cez záznam
-`UserTwoFactorConfig`.
+`UserTwoFactorConfig`. Po piatich nesprávnych kódoch aplikácia overovanie
+dočasne uzamkne.
 
 ## Testy
 
@@ -126,7 +129,7 @@ autentifikačnej aplikácie. Administrátor môže v Django admin rozhraní vidi
 .venv/bin/python manage.py test
 ```
 
-Testy pokrývajú uloženie payloadu, idempotentný replay, zlý token, ignored feedback, answers, sanitizáciu citlivých polí, akreditačné počítadlá, expiráciu posudkov, reset cyklu po zvýšení levelu, sťažnosti a anonymný prístup na dátové stránky.
+Testy pokrývajú uloženie payloadu, idempotentný replay, zlý token, ignored feedback, answers, sanitizáciu citlivých polí, akreditačné počítadlá, expiráciu posudkov, reset cyklu po zvýšení levelu, sťažnosti a oprávnenia na dátové stránky.
 
 ## Posudky
 

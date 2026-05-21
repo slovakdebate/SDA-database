@@ -26,6 +26,7 @@ from registry.models import (
     Tournament,
     UserTwoFactorConfig,
 )
+from registry.middleware import TWO_FACTOR_SESSION_KEY
 from registry.services import (
     accreditation_summary,
     automatic_deactivation_candidates,
@@ -76,6 +77,14 @@ class DataViewAccessTests(TestCase):
             HTTP_IDEMPOTENCY_KEY=sample_payload()["idempotency_key"],
         )
         self.feedback = Feedback.objects.select_related("judge_profile").get()
+
+    def grant_registry_permissions(self, user, *codenames):
+        permissions = Permission.objects.filter(
+            content_type__app_label="registry",
+            codename__in=codenames,
+        )
+        user.user_permissions.add(*permissions)
+        return user
 
     def test_public_login_and_healthcheck_are_accessible(self):
         self.assertEqual(self.client.get(reverse("login")).status_code, 200)
@@ -131,8 +140,42 @@ class DataViewAccessTests(TestCase):
 
         self.assertEqual(response.status_code, 401)
 
-    def test_authenticated_user_can_see_core_read_only_pages(self):
-        get_user_model().objects.create_user("viewer", password="secret")
+    def test_authenticated_user_without_read_permissions_cannot_see_core_read_only_pages(self):
+        get_user_model().objects.create_user("no-role", password="secret")
+        self.client.login(username="no-role", password="secret")
+
+        read_urls = [
+            reverse("dashboard"),
+            reverse("judge_list"),
+            reverse("debate_activity_list"),
+            reverse("statistics_dashboard"),
+            reverse("judge_detail", args=[self.feedback.judge_profile.public_id]),
+            reverse("judge_activity_detail", args=[self.feedback.judge_profile.public_id]),
+            reverse(
+                "judge_detail_section",
+                args=[self.feedback.judge_profile.public_id, "team"],
+            ),
+            reverse("feedback_list"),
+        ]
+        for url in read_urls:
+            with self.subTest(url=url):
+                self.assertEqual(self.client.get(url).status_code, 403)
+
+        response = self.client.get(reverse("account_profile"))
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, ">Prehľad</a>")
+        self.assertNotContains(response, reverse("judge_list"))
+        self.assertNotContains(response, reverse("debate_activity_list"))
+        self.assertNotContains(response, reverse("feedback_list"))
+
+    def test_viewer_permissions_can_see_core_read_only_pages(self):
+        user = get_user_model().objects.create_user("viewer", password="secret")
+        self.grant_registry_permissions(
+            user,
+            "view_dashboard",
+            "view_judgeprofile",
+            "view_feedback",
+        )
         self.client.login(username="viewer", password="secret")
 
         self.assertEqual(self.client.get(reverse("dashboard")).status_code, 200)
@@ -168,6 +211,11 @@ class DataViewAccessTests(TestCase):
             200,
         )
         self.assertEqual(self.client.get(reverse("feedback_list")).status_code, 200)
+        response = self.client.get(reverse("account_profile"))
+        self.assertContains(response, ">Prehľad</a>")
+        self.assertContains(response, reverse("judge_list"))
+        self.assertContains(response, reverse("debate_activity_list"))
+        self.assertContains(response, reverse("feedback_list"))
         self.assertEqual(self.client.get(reverse("import_log_list")).status_code, 403)
         self.assertEqual(
             self.client.get(reverse("accreditation_proposal_list")).status_code,
@@ -186,7 +234,8 @@ class DataViewAccessTests(TestCase):
         self.assertEqual(self.client.get(reverse("import_log_list")).status_code, 200)
 
     def test_dashboard_season_ratio_includes_archived_expired_assessments(self):
-        get_user_model().objects.create_user("season-ratio", password="secret")
+        user = get_user_model().objects.create_user("season-ratio", password="secret")
+        self.grant_registry_permissions(user, "view_dashboard")
         self.client.login(username="season-ratio", password="secret")
         judge = JudgeProfile.objects.create(name="Legacy Ratio Judge")
         assessor = JudgeProfile.objects.create(name="Legacy Assessor", accreditation_level=3)
@@ -239,7 +288,8 @@ class DataViewAccessTests(TestCase):
         self.assertEqual(summary["negative_count"], 0)
 
     def test_dashboard_shows_debate_activity_by_season(self):
-        get_user_model().objects.create_user("activity-dashboard", password="secret")
+        user = get_user_model().objects.create_user("activity-dashboard", password="secret")
+        self.grant_registry_permissions(user, "view_dashboard")
         self.client.login(username="activity-dashboard", password="secret")
         judge = JudgeProfile.objects.create(name="Dashboard Activity Judge")
         other_judge = JudgeProfile.objects.create(name="Dashboard Other Judge")
@@ -278,7 +328,8 @@ class DataViewAccessTests(TestCase):
         self.assertEqual(row["total_count"], 9)
 
     def test_debate_activity_list_shows_overall_ranking_descending(self):
-        get_user_model().objects.create_user("debate-overall", password="secret")
+        user = get_user_model().objects.create_user("debate-overall", password="secret")
+        self.grant_registry_permissions(user, "view_judgeprofile")
         self.client.login(username="debate-overall", password="secret")
         anna = JudgeProfile.objects.create(name="Anna Overall", primary_email="anna@example.com")
         beata = JudgeProfile.objects.create(name="Beata Overall", primary_email="beata@example.com")
@@ -374,7 +425,8 @@ class DataViewAccessTests(TestCase):
         self.assertNotContains(response, no_stats.name)
 
     def test_debate_activity_list_filters_by_season_and_keeps_descending_order(self):
-        get_user_model().objects.create_user("debate-season", password="secret")
+        user = get_user_model().objects.create_user("debate-season", password="secret")
+        self.grant_registry_permissions(user, "view_judgeprofile")
         self.client.login(username="debate-season", password="secret")
         anna = JudgeProfile.objects.create(name="Anna Season")
         beata = JudgeProfile.objects.create(name="Beata Season")
@@ -460,7 +512,8 @@ class DataViewAccessTests(TestCase):
         )
 
     def test_debate_activity_list_filters_tournaments_only_inside_selected_season(self):
-        get_user_model().objects.create_user("debate-tournament", password="secret")
+        user = get_user_model().objects.create_user("debate-tournament", password="secret")
+        self.grant_registry_permissions(user, "view_judgeprofile")
         self.client.login(username="debate-tournament", password="secret")
         anna = JudgeProfile.objects.create(name="Anna Tournament")
         beata = JudgeProfile.objects.create(name="Beata Tournament")
@@ -560,7 +613,8 @@ class DataViewAccessTests(TestCase):
         self.assertEqual(response.context["activity_summary"]["total_count"], 5)
 
     def test_statistics_dashboard_searches_by_tournament_code(self):
-        get_user_model().objects.create_user("stats-dashboard", password="secret")
+        user = get_user_model().objects.create_user("stats-dashboard", password="secret")
+        self.grant_registry_permissions(user, "view_judgeprofile")
         self.client.login(username="stats-dashboard", password="secret")
         judge = JudgeProfile.objects.create(name="Stats Judge", accreditation_level=1)
         tournament = create_activity_tournament(
@@ -605,7 +659,8 @@ class DataViewAccessTests(TestCase):
         self.assertNotContains(response, "attendance")
 
     def test_debate_activity_list_searches_by_tournament_code(self):
-        get_user_model().objects.create_user("debate-code", password="secret")
+        user = get_user_model().objects.create_user("debate-code", password="secret")
+        self.grant_registry_permissions(user, "view_judgeprofile")
         self.client.login(username="debate-code", password="secret")
         judge = JudgeProfile.objects.create(name="Code Search Judge")
         tournament = create_activity_tournament(
@@ -632,7 +687,8 @@ class DataViewAccessTests(TestCase):
         self.assertContains(response, "3. západ")
 
     def test_profile_statistics_section_shows_milestones_and_pending_current_data(self):
-        get_user_model().objects.create_user("profile-stats", password="secret")
+        user = get_user_model().objects.create_user("profile-stats", password="secret")
+        self.grant_registry_permissions(user, "view_judgeprofile")
         self.client.login(username="profile-stats", password="secret")
         judge = JudgeProfile.objects.create(name="Profile Stats", accreditation_level=3)
         tournament = create_activity_tournament(
@@ -706,6 +762,7 @@ class DataViewAccessTests(TestCase):
 
     def test_enabled_2fa_requires_code_after_login(self):
         user = get_user_model().objects.create_user("twofactor", password="secret")
+        self.grant_registry_permissions(user, "view_dashboard")
         secret = generate_totp_secret()
         UserTwoFactorConfig.objects.create(user=user, secret=secret, enabled=True)
         self.client.login(username="twofactor", password="secret")
@@ -724,6 +781,66 @@ class DataViewAccessTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response["Location"], reverse("dashboard"))
         self.assertEqual(self.client.get(reverse("dashboard")).status_code, 200)
+
+    def test_2fa_verification_locks_after_repeated_wrong_codes(self):
+        user = get_user_model().objects.create_user("twofactor-lockout", password="secret")
+        secret = generate_totp_secret()
+        config = UserTwoFactorConfig.objects.create(user=user, secret=secret, enabled=True)
+        self.client.login(username="twofactor-lockout", password="secret")
+        wrong_code = "000000"
+        if wrong_code == totp_code(secret, counter_for_time()):
+            wrong_code = "111111"
+
+        for _attempt in range(5):
+            response = self.client.post(reverse("two_factor_verify"), {"code": wrong_code})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Overovanie je dočasne uzamknuté")
+        config.refresh_from_db()
+        self.assertEqual(config.failed_attempt_count, 5)
+        self.assertGreater(config.locked_until, timezone.now())
+
+        response = self.client.post(
+            reverse("two_factor_verify"),
+            {"code": totp_code(secret, counter_for_time())},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Overovanie je dočasne uzamknuté")
+
+        config.locked_until = timezone.now() - timedelta(seconds=1)
+        config.save(update_fields=["locked_until", "updated_at"])
+        response = self.client.post(
+            reverse("two_factor_verify"),
+            {"code": totp_code(secret, counter_for_time())},
+        )
+        self.assertEqual(response.status_code, 302)
+        config.refresh_from_db()
+        self.assertEqual(config.failed_attempt_count, 0)
+        self.assertIsNone(config.locked_until)
+
+    def test_2fa_disable_respects_lockout(self):
+        user = get_user_model().objects.create_user("twofactor-disable-lockout", password="secret")
+        secret = generate_totp_secret()
+        config = UserTwoFactorConfig.objects.create(user=user, secret=secret, enabled=True)
+        self.client.login(username="twofactor-disable-lockout", password="secret")
+        session = self.client.session
+        session[TWO_FACTOR_SESSION_KEY] = user.pk
+        session.save()
+        wrong_code = "000000"
+        if wrong_code == totp_code(secret, counter_for_time()):
+            wrong_code = "111111"
+
+        for _attempt in range(5):
+            self.client.post(reverse("two_factor_disable"), {"code": wrong_code})
+
+        response = self.client.post(
+            reverse("two_factor_disable"),
+            {"code": totp_code(secret, counter_for_time())},
+        )
+        self.assertEqual(response.status_code, 302)
+        config.refresh_from_db()
+        self.assertTrue(config.enabled)
+        self.assertGreater(config.locked_until, timezone.now())
 
     def test_user_can_edit_account_profile(self):
         user = get_user_model().objects.create_user(
@@ -763,6 +880,7 @@ class DataViewAccessTests(TestCase):
 
     def test_user_can_change_own_password_from_account_profile(self):
         user = get_user_model().objects.create_user("password-user", password="secret")
+        self.grant_registry_permissions(user, "view_dashboard")
         self.client.login(username="password-user", password="secret")
 
         response = self.client.post(
@@ -782,6 +900,7 @@ class DataViewAccessTests(TestCase):
 
     def test_user_can_enable_2fa_from_account_profile(self):
         user = get_user_model().objects.create_user("setup-2fa", password="secret")
+        self.grant_registry_permissions(user, "view_dashboard")
         self.client.login(username="setup-2fa", password="secret")
 
         response = self.client.get(reverse("account_profile"))
@@ -1463,6 +1582,7 @@ class DataViewAccessTests(TestCase):
 
     def test_judge_profile_uses_negative_assessments_and_percent_ratio(self):
         user = get_user_model().objects.create_user("profile-summary", password="secret")
+        self.grant_registry_permissions(user, "view_judgeprofile")
         self.client.login(username="profile-summary", password="secret")
         judge = JudgeProfile.objects.create(name="Ratio Judge", accreditation_level=0)
         assessor = JudgeProfile.objects.create(name="Ratio Assessor", accreditation_level=3)
@@ -1499,6 +1619,7 @@ class DataViewAccessTests(TestCase):
 
     def test_level_three_judge_profile_hides_current_cycle(self):
         user = get_user_model().objects.create_user("level-three-profile", password="secret")
+        self.grant_registry_permissions(user, "view_judgeprofile")
         self.client.login(username="level-three-profile", password="secret")
         judge = JudgeProfile.objects.create(name="Third Level", accreditation_level=3)
 
@@ -1508,6 +1629,7 @@ class DataViewAccessTests(TestCase):
 
     def test_judge_profile_mobile_shows_debate_activity_stats(self):
         user = get_user_model().objects.create_user("mobile-activity", password="secret")
+        self.grant_registry_permissions(user, "view_judgeprofile")
         self.client.login(username="mobile-activity", password="secret")
         judge = JudgeProfile.objects.create(name="Mobile Activity")
         activity_tournament = create_activity_tournament(
@@ -1535,6 +1657,7 @@ class DataViewAccessTests(TestCase):
 
     def test_judge_activity_detail_filters_and_counts_visible_tournaments(self):
         user = get_user_model().objects.create_user("activity-detail", password="secret")
+        self.grant_registry_permissions(user, "view_judgeprofile")
         self.client.login(username="activity-detail", password="secret")
         judge = JudgeProfile.objects.create(name="Activity Detail")
         sda_open = create_activity_tournament(
@@ -1692,7 +1815,8 @@ class DataViewAccessTests(TestCase):
         self.assertEqual(response.context["page_obj"][0].name, "Beata")
 
     def test_judge_list_activity_counts_are_not_multiplied_by_feedback_rows(self):
-        get_user_model().objects.create_user("profile-activity", password="secret")
+        user = get_user_model().objects.create_user("profile-activity", password="secret")
+        self.grant_registry_permissions(user, "view_judgeprofile")
         self.client.login(username="profile-activity", password="secret")
         judge = JudgeProfile.objects.create(name="Activity Join Judge")
         tournament = Tournament.objects.get()
@@ -1849,8 +1973,9 @@ class DataViewAccessTests(TestCase):
         self.assertNotContains(response, "assessment_comment")
         self.assertNotContains(response, "Profil pre posudzovanie pri importe")
 
-    def test_profile_management_sections_are_readable_for_authenticated_users(self):
-        get_user_model().objects.create_user("profile-viewer", password="secret")
+    def test_profile_management_sections_require_viewer_permissions(self):
+        user = get_user_model().objects.create_user("profile-viewer", password="secret")
+        self.grant_registry_permissions(user, "view_judgeprofile")
         self.client.login(username="profile-viewer", password="secret")
 
         sections = ["complaints", "history", "actions"]
@@ -1870,7 +1995,7 @@ class DataViewAccessTests(TestCase):
                 args=[self.feedback.judge_profile.public_id, "actions"],
             )
         )
-        self.assertContains(response, "Navrhnúť zvýšenie")
+        self.assertNotContains(response, "Navrhnúť zvýšenie")
         self.assertNotContains(response, "Pozastaviť akreditáciu")
 
         response = self.client.get(
@@ -1886,6 +2011,7 @@ class DataViewAccessTests(TestCase):
             codename="manage_accreditation",
         )
         user.user_permissions.add(permission)
+        self.grant_registry_permissions(user, "view_judgeprofile")
         self.client.login(username="profile-activity-admin", password="secret")
         judge = self.feedback.judge_profile
 
@@ -1983,9 +2109,23 @@ class DataViewAccessTests(TestCase):
 
         self.assertEqual(response.status_code, 403)
 
-    def test_authenticated_user_can_create_accreditation_proposal(self):
+    def test_authenticated_user_without_manage_permission_cannot_create_accreditation_proposal(self):
         user = get_user_model().objects.create_user("proposer", password="secret")
         self.client.login(username="proposer", password="secret")
+        judge = self.feedback.judge_profile
+
+        response = self.client.post(
+            reverse("judge_propose_accreditation", args=[judge.public_id]),
+            {"proposal_note": "Spĺňa podmienky na návrh."},
+        )
+
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(AccreditationProposal.objects.filter(judge_profile=judge).exists())
+
+    def test_manage_user_can_create_accreditation_proposal(self):
+        user = get_user_model().objects.create_user("proposal-manager", password="secret")
+        self.grant_registry_permissions(user, "manage_accreditation")
+        self.client.login(username="proposal-manager", password="secret")
         judge = self.feedback.judge_profile
 
         response = self.client.post(
@@ -2001,7 +2141,8 @@ class DataViewAccessTests(TestCase):
         self.assertEqual(proposal.proposal_note, "Spĺňa podmienky na návrh.")
 
     def test_duplicate_pending_accreditation_proposal_is_not_created(self):
-        get_user_model().objects.create_user("duplicate-proposer", password="secret")
+        user = get_user_model().objects.create_user("duplicate-proposer", password="secret")
+        self.grant_registry_permissions(user, "manage_accreditation")
         self.client.login(username="duplicate-proposer", password="secret")
         judge = self.feedback.judge_profile
         url = reverse("judge_propose_accreditation", args=[judge.public_id])
@@ -2155,6 +2296,7 @@ class DataViewAccessTests(TestCase):
             codename="decide_accreditationproposal",
         )
         decider.user_permissions.add(permission)
+        self.grant_registry_permissions(decider, "view_judgeprofile")
         proposal = AccreditationProposal.objects.create(
             judge_profile=self.feedback.judge_profile,
             target_level=1,
@@ -2420,6 +2562,7 @@ class DataViewAccessTests(TestCase):
     def test_rejected_judge_can_be_proposed_again_and_approval_hides_old_rejections(self):
         proposer = get_user_model().objects.create_user("second-proposer", password="secret")
         decider = get_user_model().objects.create_user("approval-decider", password="secret")
+        self.grant_registry_permissions(proposer, "manage_accreditation")
         permission = Permission.objects.get(
             content_type__app_label="registry",
             codename="decide_accreditationproposal",

@@ -106,7 +106,12 @@ from .services import (
     set_accreditation_status,
     suspend_review_case,
 )
-from .two_factor import generate_totp_secret, otpauth_uri, verify_totp_code
+from .two_factor import (
+    generate_totp_secret,
+    otpauth_uri,
+    verify_totp_code,
+    verify_two_factor_attempt,
+)
 
 
 FEEDBACK_SOURCE_TYPE_LABELS = {
@@ -534,16 +539,12 @@ def two_factor_verify(request):
 
     form = TwoFactorCodeForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
-        counter = verify_totp_code(
-            config.secret,
-            form.cleaned_data["code"],
-            config.last_verified_counter,
-        )
-        if counter is None:
+        counter, locked = verify_two_factor_attempt(config, form.cleaned_data["code"])
+        if locked:
+            form.add_error("code", "Overovanie je dočasne uzamknuté. Skús to neskôr.")
+        elif counter is None:
             form.add_error("code", "Kód nesedí alebo už bol použitý.")
         else:
-            config.last_verified_counter = counter
-            config.save(update_fields=["last_verified_counter", "updated_at"])
             mark_two_factor_verified(request)
             return redirect(safe_next_url(request))
 
@@ -559,11 +560,10 @@ def two_factor_disable(request):
     config = get_object_or_404(UserTwoFactorConfig, user=request.user, enabled=True)
     form = TwoFactorCodeForm(request.POST)
     if form.is_valid():
-        counter = verify_totp_code(
-            config.secret,
-            form.cleaned_data["code"],
-            config.last_verified_counter,
-        )
+        counter, locked = verify_two_factor_attempt(config, form.cleaned_data["code"])
+        if locked:
+            messages.error(request, "Overovanie je dočasne uzamknuté. Skús to neskôr.")
+            return redirect("account_profile")
         if counter is not None:
             config.enabled = False
             config.secret = generate_totp_secret()
@@ -707,6 +707,7 @@ def tabbycat_adjudicator_stats_api(request):
     )
 
 
+@permission_required("registry.view_dashboard", raise_exception=True)
 def dashboard(request):
     now = timezone.now()
     active_judges = JudgeProfile.objects.filter(active=True)
@@ -793,6 +794,7 @@ def dashboard(request):
     return render(request, "registry/dashboard.html", context)
 
 
+@permission_required("registry.view_judgeprofile", raise_exception=True)
 def debate_activity_list(request):
     view_mode = request.GET.get("view", "ranking").strip() or "ranking"
     if view_mode not in {"ranking", "tournaments", "stats"}:
@@ -1065,6 +1067,7 @@ def missing_historical_milestone_profiles(query=""):
     return rows
 
 
+@permission_required("registry.view_judgeprofile", raise_exception=True)
 def statistics_dashboard(request):
     params = request.GET.copy()
     params["view"] = "stats"
@@ -1075,6 +1078,7 @@ def statistics_dashboard(request):
     return redirect(target)
 
 
+@permission_required("registry.view_judgeprofile", raise_exception=True)
 def judge_list(request):
     now = timezone.now()
     queryset = JudgeProfile.objects.annotate(
@@ -2127,12 +2131,14 @@ def judge_duplicate_profiles_delete_leftover(request):
     return redirect("judge_duplicate_profiles")
 
 
+@permission_required("registry.view_judgeprofile", raise_exception=True)
 def judge_detail(request, public_id):
     judge = get_object_or_404(JudgeProfile, public_id=public_id)
     context = build_judge_detail_context(request, judge)
     return render(request, "registry/judge_detail.html", context)
 
 
+@permission_required("registry.view_judgeprofile", raise_exception=True)
 def judge_activity_detail(request, public_id):
     judge = get_object_or_404(JudgeProfile, public_id=public_id)
     all_stats = judge.activity_stats.select_related("activity_tournament")
@@ -2167,6 +2173,7 @@ def judge_activity_detail(request, public_id):
     return render(request, "registry/judge_activity_detail.html", context)
 
 
+@permission_required("registry.view_judgeprofile", raise_exception=True)
 def judge_detail_section(request, public_id, section):
     judge = get_object_or_404(JudgeProfile, public_id=public_id)
     context = build_judge_detail_context(request, judge, section=section)
@@ -2604,6 +2611,7 @@ def build_judge_detail_context(request, judge, section="overview"):
     }
 
 
+@permission_required("registry.manage_accreditation", raise_exception=True)
 @require_POST
 def judge_propose_accreditation(request, public_id):
     judge = get_object_or_404(JudgeProfile, public_id=public_id)
@@ -2788,6 +2796,7 @@ def judge_merge(request, public_id):
     return render(request, "registry/judge_merge.html", {"judge": source, "form": form})
 
 
+@permission_required("registry.view_feedback", raise_exception=True)
 def feedback_list(request):
     queryset = Feedback.objects.select_related(
         "judge_profile", "source_judge_profile", "tournament"

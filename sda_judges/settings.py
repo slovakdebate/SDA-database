@@ -25,12 +25,7 @@ def env_int(name, default=0):
     return int(value)
 
 
-RUNNING_ON_PLATFORM = bool(
-    os.environ.get("DYNO")
-    or os.environ.get("RENDER")
-    or os.environ.get("RENDER_SERVICE_ID")
-)
-DEBUG = env_bool("DJANGO_DEBUG", not RUNNING_ON_PLATFORM)
+DEBUG = env_bool("DJANGO_DEBUG", False)
 
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "")
 if not SECRET_KEY:

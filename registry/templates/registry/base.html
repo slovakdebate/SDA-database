@@ -22,13 +22,19 @@
       </button>
       <div class="topbar-panel" id="topbar-panel">
         <nav class="nav" aria-label="Hlavná navigácia">
-          <a href="{% url 'dashboard' %}" {% if request.resolver_match.url_name == "dashboard" %}aria-current="page"{% endif %}>Prehľad</a>
-          <a href="{% url 'judge_list' %}" {% if request.resolver_match.url_name == "judge_list" or request.resolver_match.url_name == "judge_detail" %}aria-current="page"{% endif %}>Profily</a>
-          <a href="{% url 'debate_activity_list' %}" {% if request.resolver_match.url_name == "debate_activity_list" or request.resolver_match.url_name == "statistics_dashboard" %}aria-current="page"{% endif %}>Debaty</a>
+          {% if perms.registry.view_dashboard %}
+            <a href="{% url 'dashboard' %}" {% if request.resolver_match.url_name == "dashboard" %}aria-current="page"{% endif %}>Prehľad</a>
+          {% endif %}
+          {% if perms.registry.view_judgeprofile %}
+            <a href="{% url 'judge_list' %}" {% if request.resolver_match.url_name == "judge_list" or request.resolver_match.url_name == "judge_detail" %}aria-current="page"{% endif %}>Profily</a>
+            <a href="{% url 'debate_activity_list' %}" {% if request.resolver_match.url_name == "debate_activity_list" or request.resolver_match.url_name == "statistics_dashboard" %}aria-current="page"{% endif %}>Debaty</a>
+          {% endif %}
           {% if perms.registry.decide_accreditationproposal %}
             <a href="{% url 'accreditation_proposal_list' %}" {% if request.resolver_match.url_name == "accreditation_proposal_list" or request.resolver_match.url_name == "accreditation_proposal_detail" or request.resolver_match.url_name == "accreditation_candidate_list" or request.resolver_match.url_name == "accreditation_review_list" or request.resolver_match.url_name == "accreditation_review_detail" %}aria-current="page"{% endif %}>Akreditácie</a>
           {% endif %}
-          <a href="{% url 'feedback_list' %}" {% if request.resolver_match.url_name == "feedback_list" or request.resolver_match.url_name == "feedback_edit" %}aria-current="page"{% endif %}>Spätné väzby</a>
+          {% if perms.registry.view_feedback %}
+            <a href="{% url 'feedback_list' %}" {% if request.resolver_match.url_name == "feedback_list" or request.resolver_match.url_name == "feedback_edit" %}aria-current="page"{% endif %}>Spätné väzby</a>
+          {% endif %}
           {% if perms.registry.view_importevent or perms.registry.manage_accreditation or perms.registry.merge_judgeprofile or request.user.is_staff %}
             <details class="profile-menu nav-menu">
               <summary class="menu-trigger nav-menu-trigger" {% if request.resolver_match.url_name == "import_log_list" or request.resolver_match.url_name == "bulk_accreditation_actions" or request.resolver_match.url_name == "assessor_authorization_list" or request.resolver_match.url_name == "judge_activity_management" or request.resolver_match.url_name == "judge_activity_deactivation" or request.resolver_match.url_name == "judge_activity_tournament_management" or request.resolver_match.url_name == "judge_duplicate_profiles" %}aria-current="page"{% endif %}>
