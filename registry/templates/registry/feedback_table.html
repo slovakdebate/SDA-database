@@ -5,9 +5,8 @@
       <th>Profil</th>
       <th>Turnaj</th>
       <th>Kolo</th>
-      <th>Typ</th>
       <th>Zdroj</th>
-      <th>Posudok</th>
+      {% if view_mode == "assessments" %}<th>Posudok</th>{% endif %}
       <th>Stav</th>
       <th>Odpovede</th>
     </tr>
@@ -18,7 +17,6 @@
         <td data-label="Profil"><a href="{% url 'judge_detail' feedback.judge_profile.public_id %}">{{ feedback.judge_profile.name }}</a></td>
         <td data-label="Turnaj">{{ feedback.tournament }}</td>
         <td data-label="Kolo">{{ feedback.round_abbreviation|default:feedback.round_name|default:"–" }}</td>
-        <td data-label="Typ">{{ feedback.source_type|source_type_label }}</td>
         <td data-label="Zdroj">
           {% if feedback.source_judge_profile %}
             <a href="{% url 'judge_detail' feedback.source_judge_profile.public_id %}">{{ feedback.source_judge_profile.name }}</a>
@@ -26,21 +24,29 @@
             {{ feedback.source_display_name|default:"–" }}
           {% endif %}
         </td>
-        <td data-label="Posudok">{% if feedback.adjudicator_assessment %}<span class="assessment assessment-{{ feedback.adjudicator_assessment }}">{{ feedback.get_adjudicator_assessment_display }}</span>{% else %}–{% endif %}</td>
+        {% if view_mode == "assessments" %}
+          <td data-label="Posudok">{% if feedback.adjudicator_assessment %}<span class="assessment assessment-{{ feedback.adjudicator_assessment }}">{{ feedback.get_adjudicator_assessment_display }}</span>{% else %}–{% endif %}</td>
+        {% endif %}
         <td data-label="Stav">{% if feedback.ignored %}<span class="status status-failed">Ignorované</span>{% else %}<span class="status status-imported">Zaradené</span>{% endif %}</td>
         <td data-label="Odpovede">
-          {% for answer in feedback.answers.all %}
+          {% if view_mode == "assessments" and feedback.assessment_comment_display %}
             <div class="answer-line">
-              <span>{{ answer.question_text|default:"Odpoveď" }}</span>
-              <span>{{ answer.normalized_value|display_value }}</span>
+              <span>Odôvodnenie</span>
+              <span>{{ feedback.assessment_comment_display }}</span>
+            </div>
+          {% endif %}
+          {% for answer in feedback.display_answers %}
+            <div class="answer-line">
+              <span>{{ answer.label }}</span>
+              <span>{{ answer.value }}</span>
             </div>
           {% empty %}
-            <span class="muted">–</span>
+            {% if not feedback.assessment_comment_display %}<span class="muted">–</span>{% endif %}
           {% endfor %}
         </td>
       </tr>
     {% empty %}
-      <tr><td colspan="8" class="muted">Nenašli sa žiadne záznamy.</td></tr>
+      <tr><td colspan="{% if view_mode == "assessments" %}7{% else %}6{% endif %}" class="muted">Nenašli sa žiadne záznamy.</td></tr>
     {% endfor %}
   </tbody>
 </table>

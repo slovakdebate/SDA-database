@@ -1062,6 +1062,10 @@ textarea:focus {
   border-radius: var(--radius-sm);
 }
 
+.records-view-switcher {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 .view-switcher a:hover,
 .view-switcher a.active {
   color: var(--sda-black);

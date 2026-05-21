@@ -253,6 +253,185 @@ class DataViewAccessTests(TestCase):
 
         self.assertEqual(self.client.get(reverse("import_log_list")).status_code, 200)
 
+    def test_records_default_view_shows_only_team_feedback(self):
+        user = get_user_model().objects.create_user("records-feedback", password="secret")
+        self.grant_registry_permissions(user, "view_feedback")
+        self.client.login(username="records-feedback", password="secret")
+        assessor = JudgeProfile.objects.create(name="Global Assessment Source")
+        Feedback.objects.create(
+            source_system="tabbycat-sda",
+            source_feedback_id="records-adjudicator",
+            idempotency_key="records:adjudicator",
+            judge_profile=self.feedback.judge_profile,
+            source_judge_profile=assessor,
+            tournament=Tournament.objects.get(),
+            source_type=Feedback.SOURCE_ADJUDICATOR,
+            adjudicator_assessment=Feedback.ASSESSMENT_POSITIVE,
+            confirmed=True,
+            raw_payload_hash="records-adjudicator-hash",
+        )
+
+        response = self.client.get(reverse("feedback_list") + "?source_type=adjudicator")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["view_mode"], "feedbacks")
+        self.assertContains(response, "Gymnázium 1")
+        self.assertNotContains(response, assessor.name)
+        self.assertContains(response, "Spätné väzby")
+        self.assertContains(response, "Posudky")
+        self.assertNotContains(response, "<th>Typ</th>", html=True)
+        self.assertContains(
+            response,
+            f'<a href="{reverse("feedback_list")}" aria-current="page">Záznamy</a>',
+            html=True,
+        )
+
+    def test_records_assessment_view_shows_recent_assessments_from_all_sources(self):
+        user = get_user_model().objects.create_user("records-assessments", password="secret")
+        self.grant_registry_permissions(user, "view_feedback")
+        self.client.login(username="records-assessments", password="secret")
+        tournament = Tournament.objects.get()
+        imported_assessor = JudgeProfile.objects.create(name="Imported Assessor")
+        manual_assessor = JudgeProfile.objects.create(name="Manual Assessor")
+        for source_system, source_feedback_id, source_judge in [
+            ("tabbycat-sda", "records-imported-assessment", imported_assessor),
+            ("manual", "records-manual-assessment", manual_assessor),
+        ]:
+            Feedback.objects.create(
+                source_system=source_system,
+                source_feedback_id=source_feedback_id,
+                idempotency_key=f"records:{source_feedback_id}",
+                judge_profile=self.feedback.judge_profile,
+                source_judge_profile=source_judge,
+                tournament=tournament,
+                source_type=Feedback.SOURCE_ADJUDICATOR,
+                adjudicator_assessment=Feedback.ASSESSMENT_POSITIVE,
+                confirmed=True,
+                raw_payload_hash=f"{source_feedback_id}-hash",
+            )
+
+        response = self.client.get(reverse("feedback_list") + "?view=assessments")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["view_mode"], "assessments")
+        self.assertContains(response, imported_assessor.name)
+        self.assertContains(response, manual_assessor.name)
+        self.assertNotContains(response, "Gymnázium 1")
+        self.assertContains(response, "<th>Posudok</th>", html=True)
+        self.assertContains(response, "Výsledok posudku")
+
+    def test_records_tournament_filter_is_scoped_to_selected_season(self):
+        user = get_user_model().objects.create_user("records-season", password="secret")
+        self.grant_registry_permissions(user, "view_feedback")
+        self.client.login(username="records-season", password="secret")
+        current_tournament = Tournament.objects.get()
+        current_tournament.season = "2026/2027"
+        current_tournament.save(update_fields=["season", "updated_at"])
+        same_season = Tournament.objects.create(
+            source_system="test",
+            tabbycat_id=7001,
+            slug="same-season-records",
+            name="Same Season Records",
+            short_name="SSR",
+            season="2026/2027",
+        )
+        old_season = Tournament.objects.create(
+            source_system="test",
+            tabbycat_id=7002,
+            slug="old-season-records",
+            name="Old Season Records",
+            short_name="OSR",
+            season="2025/2026",
+        )
+        Feedback.objects.create(
+            source_system="manual",
+            source_feedback_id="records-same-season-team",
+            idempotency_key="records:same-season-team",
+            judge_profile=self.feedback.judge_profile,
+            tournament=same_season,
+            source_type=Feedback.SOURCE_TEAM,
+            source_display_name="Same Season Team",
+            confirmed=True,
+            raw_payload_hash="records-same-season-team-hash",
+        )
+        Feedback.objects.create(
+            source_system="manual",
+            source_feedback_id="records-old-season-team",
+            idempotency_key="records:old-season-team",
+            judge_profile=self.feedback.judge_profile,
+            tournament=old_season,
+            source_type=Feedback.SOURCE_TEAM,
+            source_display_name="Old Season Team",
+            confirmed=True,
+            raw_payload_hash="records-old-season-team-hash",
+        )
+
+        response = self.client.get(
+            reverse("feedback_list") + f"?tournament={old_season.pk}"
+        )
+        self.assertEqual(response.context["selected_tournament"], "")
+        self.assertEqual(response.context["tournament_options"], [])
+        self.assertContains(response, "Najprv vyber sezónu")
+
+        response = self.client.get(reverse("feedback_list") + "?season=2026/2027")
+        self.assertEqual(
+            [tournament.pk for tournament in response.context["tournament_options"]],
+            [same_season.pk, current_tournament.pk],
+        )
+        self.assertContains(response, "Same Season Team")
+        self.assertNotContains(response, "Old Season Team")
+
+        response = self.client.get(
+            reverse("feedback_list")
+            + f"?season=2026/2027&tournament={old_season.pk}"
+        )
+        self.assertEqual(response.context["selected_tournament"], "")
+        self.assertContains(response, "Same Season Team")
+        self.assertNotContains(response, "Old Season Team")
+
+    def test_records_assessment_filters_result_and_ignored_state(self):
+        user = get_user_model().objects.create_user("records-assessment-filter", password="secret")
+        self.grant_registry_permissions(user, "view_feedback")
+        self.client.login(username="records-assessment-filter", password="secret")
+        tournament = Tournament.objects.get()
+        positive_assessor = JudgeProfile.objects.create(name="Positive Assessment Source")
+        ignored_assessor = JudgeProfile.objects.create(name="Ignored Negative Source")
+        Feedback.objects.create(
+            source_system="manual",
+            source_feedback_id="records-positive-filter",
+            idempotency_key="records:positive-filter",
+            judge_profile=self.feedback.judge_profile,
+            source_judge_profile=positive_assessor,
+            tournament=tournament,
+            source_type=Feedback.SOURCE_ADJUDICATOR,
+            adjudicator_assessment=Feedback.ASSESSMENT_POSITIVE,
+            confirmed=True,
+            raw_payload_hash="records-positive-filter-hash",
+        )
+        Feedback.objects.create(
+            source_system="manual",
+            source_feedback_id="records-negative-filter",
+            idempotency_key="records:negative-filter",
+            judge_profile=self.feedback.judge_profile,
+            source_judge_profile=ignored_assessor,
+            tournament=tournament,
+            source_type=Feedback.SOURCE_ADJUDICATOR,
+            adjudicator_assessment=Feedback.ASSESSMENT_NEGATIVE,
+            ignored=True,
+            confirmed=True,
+            raw_payload_hash="records-negative-filter-hash",
+        )
+
+        response = self.client.get(
+            reverse("feedback_list")
+            + "?view=assessments&assessment=negative&ignored=ignored"
+        )
+
+        self.assertContains(response, ignored_assessor.name)
+        self.assertNotContains(response, positive_assessor.name)
+        self.assertEqual(response.context["selected_assessment"], "negative")
+        self.assertEqual(response.context["current_ignored"], "ignored")
+
     def test_management_hub_requires_a_management_role(self):
         get_user_model().objects.create_user("plain-user", password="secret")
         self.client.login(username="plain-user", password="secret")

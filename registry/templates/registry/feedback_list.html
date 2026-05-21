@@ -1,20 +1,30 @@
 {% extends "registry/base.html" %}
+{% load registry_extras %}
 
-{% block title %}Spätné väzby | SDA rozhodcovská databáza{% endblock %}
+{% block title %}Záznamy | SDA rozhodcovská databáza{% endblock %}
 
 {% block content %}
 <section class="page-header">
   <div>
-    <h1>Spätné väzby</h1>
-    <p>Importované a idempotentne udržiavané záznamy z Tabbycatu.</p>
+    <h1>Záznamy</h1>
+    <p>Debatérske spätné väzby a rozhodcovské posudky v oddelených pohľadoch.</p>
   </div>
 </section>
 
-{% include "registry/feedback_filters.html" %}
+<nav class="view-switcher records-view-switcher" aria-label="Zobrazenie záznamov">
+  <a href="{% query_url view='feedbacks' assessment='' %}" class="{% if view_mode == 'feedbacks' %}active{% endif %}" {% if view_mode == "feedbacks" %}aria-current="page"{% endif %}>
+    <strong>Spätné väzby</strong>
+  </a>
+  <a href="{% query_url view='assessments' %}" class="{% if view_mode == 'assessments' %}active{% endif %}" {% if view_mode == "assessments" %}aria-current="page"{% endif %}>
+    <strong>Posudky</strong>
+  </a>
+</nav>
+
+{% include "registry/feedback_record_filters.html" %}
 
 <section class="panel">
   <div class="panel-title">
-    <h2>Záznamy</h2>
+    <h2>{{ selected_view_label }}</h2>
     <span class="muted">{{ page_obj.paginator.count }} výsledkov</span>
   </div>
   {% include "registry/feedback_table.html" %}

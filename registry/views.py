@@ -151,15 +151,7 @@ def paginate(request, queryset, per_page=25):
     return paginator.get_page(request.GET.get("page"))
 
 
-def filter_feedback_queryset(request, queryset, default_ignored="included"):
-    query = request.GET.get("q", "").strip()
-    tournament_id = request.GET.get("tournament")
-    season = request.GET.get("season")
-    source_type = request.GET.get("source_type")
-    assessment = request.GET.get("assessment")
-    ignored = request.GET.get("ignored", default_ignored)
-    question = request.GET.get("question")
-
+def search_feedback_queryset(queryset, query):
     if query:
         queryset = queryset.filter(
             Q(judge_profile__name__icontains=query)
@@ -173,6 +165,19 @@ def filter_feedback_queryset(request, queryset, default_ignored="included"):
             | Q(tournament__short_name__icontains=query)
             | Q(answers__question_text__icontains=query)
         ).distinct()
+    return queryset
+
+
+def filter_feedback_queryset(request, queryset, default_ignored="included"):
+    query = request.GET.get("q", "").strip()
+    tournament_id = request.GET.get("tournament")
+    season = request.GET.get("season")
+    source_type = request.GET.get("source_type")
+    assessment = request.GET.get("assessment")
+    ignored = request.GET.get("ignored", default_ignored)
+    question = request.GET.get("question")
+
+    queryset = search_feedback_queryset(queryset, query)
     if tournament_id:
         queryset = queryset.filter(tournament_id=tournament_id)
     if season:
@@ -190,6 +195,83 @@ def filter_feedback_queryset(request, queryset, default_ignored="included"):
     if question:
         queryset = queryset.filter(answers__question_reference=question).distinct()
     return queryset
+
+
+def feedback_season_options():
+    return (
+        Tournament.objects.exclude(season="")
+        .order_by("-season")
+        .values_list("season", flat=True)
+        .distinct()
+    )
+
+
+def feedback_tournament_options(season):
+    if not season or season == "all":
+        return Tournament.objects.none()
+    return Tournament.objects.filter(season=season).order_by("name", "short_name")
+
+
+def feedback_record_filter_state(request):
+    seasons = list(feedback_season_options())
+    selected_season = request.GET.get("season", "all").strip() or "all"
+    selected_tournament = request.GET.get("tournament", "").strip()
+    ignored = request.GET.get("ignored", "included")
+    assessment = request.GET.get("assessment", "")
+    valid_assessments = {value for value, _label in Feedback.ASSESSMENT_CHOICES}
+
+    if selected_season != "all" and selected_season not in seasons:
+        selected_season = "all"
+    if selected_season == "all" or not selected_tournament.isdigit():
+        selected_tournament = ""
+    if ignored not in {"included", "ignored", "all"}:
+        ignored = "included"
+    if assessment not in valid_assessments:
+        assessment = ""
+
+    tournament_options = []
+    selected_tournament_label = ""
+    if selected_season != "all":
+        tournament_options = list(feedback_tournament_options(selected_season))
+        tournaments_by_id = {
+            str(tournament.pk): tournament for tournament in tournament_options
+        }
+        selected_tournament_object = tournaments_by_id.get(selected_tournament)
+        if selected_tournament_object is None:
+            selected_tournament = ""
+        else:
+            selected_tournament_label = str(selected_tournament_object)
+
+    return {
+        "query": request.GET.get("q", "").strip(),
+        "seasons": seasons,
+        "selected_season": selected_season,
+        "selected_season_label": (
+            "Všetky sezóny" if selected_season == "all" else selected_season
+        ),
+        "selected_tournament": selected_tournament,
+        "selected_tournament_label": selected_tournament_label,
+        "tournament_options": tournament_options,
+        "current_ignored": ignored,
+        "selected_assessment": assessment,
+    }
+
+
+def filter_feedback_record_queryset(queryset, filter_state, include_assessment=False):
+    queryset = search_feedback_queryset(queryset, filter_state["query"])
+    if filter_state["selected_season"] != "all":
+        queryset = queryset.filter(tournament__season=filter_state["selected_season"])
+        if filter_state["selected_tournament"]:
+            queryset = queryset.filter(tournament_id=filter_state["selected_tournament"])
+    if include_assessment and filter_state["selected_assessment"]:
+        queryset = queryset.filter(
+            adjudicator_assessment=filter_state["selected_assessment"]
+        )
+    if filter_state["current_ignored"] == "ignored":
+        return queryset.filter(ignored=True)
+    if filter_state["current_ignored"] == "all":
+        return queryset
+    return queryset.filter(ignored=False)
 
 
 def filter_context():
@@ -3116,16 +3198,35 @@ def judge_merge(request, public_id):
 
 @permission_required("registry.view_feedback", raise_exception=True)
 def feedback_list(request):
+    view_mode = request.GET.get("view", "feedbacks").strip() or "feedbacks"
+    if view_mode not in {"feedbacks", "assessments"}:
+        view_mode = "feedbacks"
+    is_assessment_view = view_mode == "assessments"
+    filter_state = feedback_record_filter_state(request)
     queryset = Feedback.objects.select_related(
         "judge_profile", "source_judge_profile", "tournament"
-    ).prefetch_related("answers")
-    query = request.GET.get("q", "").strip()
-    queryset = filter_feedback_queryset(request, queryset)
+    ).prefetch_related("answers").filter(
+        source_type=(
+            Feedback.SOURCE_ADJUDICATOR
+            if is_assessment_view
+            else Feedback.SOURCE_TEAM
+        )
+    )
+    queryset = filter_feedback_record_queryset(
+        queryset,
+        filter_state,
+        include_assessment=is_assessment_view,
+    )
+    page_obj = paginate(request, queryset, 30)
+    decorate_feedback_records(list(page_obj), timezone.now())
     context = {
-        "page_obj": paginate(request, queryset, 30),
-        "query": query,
-        "current_ignored": request.GET.get("ignored", "included"),
-        **filter_context(),
+        "page_obj": page_obj,
+        "view_mode": view_mode,
+        "selected_view_label": (
+            "Posudky" if is_assessment_view else "Spätné väzby"
+        ),
+        "assessment_choices": Feedback.ASSESSMENT_CHOICES,
+        **filter_state,
     }
     return render(request, "registry/feedback_list.html", context)
 
