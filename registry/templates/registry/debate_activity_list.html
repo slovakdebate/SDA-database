@@ -93,7 +93,7 @@
 {{ activity_filter_catalog|json_script:"activity-filter-catalog" }}
 
 <p class="debate-subtle-summary">
-  {{ activity_summary.judge_count }} profilov · {{ activity_summary.tournament_count }} turnajov
+  {{ page_obj.paginator.count }} profilov · {{ activity_summary.tournament_count }} turnajov
 </p>
 
 <details class="mobile-disclosure mobile-sort-disclosure" data-mobile-disclosure>
@@ -158,7 +158,6 @@
   <section class="panel debate-ranking-panel">
     <div class="panel-title">
       <h2>Rebríček rozhodovania</h2>
-      <span class="muted">{{ page_obj.paginator.count }} profilov</span>
     </div>
     <table class="debate-ranking-table">
       <thead>
@@ -280,7 +279,7 @@
   <section class="panel debate-ranking-panel">
     <div class="panel-title">
       <h2>{% if view_mode == "tournaments" %}Turnaje v sezóne {{ selected_season_label }}{% else %}{{ selected_season_label }}{% endif %}</h2>
-      <span class="muted">{% if selected_tournament_label %}{{ selected_tournament_label }} · {% endif %}{{ page_obj.paginator.count }} profilov</span>
+      {% if selected_tournament_label %}<span class="muted">{{ selected_tournament_label }}</span>{% endif %}
     </div>
     <table class="debate-ranking-table {% if view_mode == 'tournaments' %}season-pivot-table{% endif %}">
       <thead>
