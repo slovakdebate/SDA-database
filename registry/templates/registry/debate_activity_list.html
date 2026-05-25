@@ -92,6 +92,10 @@
 
 {{ activity_filter_catalog|json_script:"activity-filter-catalog" }}
 
+<p class="debate-subtle-summary">
+  {{ activity_summary.judge_count }} profilov · {{ activity_summary.tournament_count }} turnajov
+</p>
+
 <details class="mobile-disclosure mobile-sort-disclosure" data-mobile-disclosure>
   <summary>
     <span>Zoradenie</span>
@@ -127,33 +131,6 @@
     </a>
   </div>
 </details>
-
-<section class="activity-summary-grid debate-summary-grid" aria-label="Súhrn odrozhodovaných debát">
-  <div>
-    <span>Turnaje</span>
-    <strong>{{ activity_summary.tournament_count }}</strong>
-  </div>
-  <div>
-    <span>Profily</span>
-    <strong>{{ activity_summary.judge_count }}</strong>
-  </div>
-  <div>
-    <span>S akreditáciou</span>
-    <strong>{{ activity_summary.accredited_count }}</strong>
-  </div>
-  <div>
-    <span>FSDL</span>
-    <strong>{{ activity_summary.fsdl_count }}</strong>
-  </div>
-  <div>
-    <span>Shadow</span>
-    <strong>{{ activity_summary.trainee_count }}</strong>
-  </div>
-  <div>
-    <span>Súčet</span>
-    <strong>{{ activity_summary.total_count }}</strong>
-  </div>
-</section>
 
 {% if view_mode == "stats" %}
   <section class="panel">

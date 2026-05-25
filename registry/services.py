@@ -1098,6 +1098,17 @@ def import_feedback_payload(payload, header_idempotency_key):
 
 
 def source_activity_id(payload):
+    version = clean_int(payload.get("version") or 1, "version", positive=True) or 1
+    tournament_data = require_mapping(payload, "tournament")
+    if version >= 2:
+        tournament_id = clean_string(
+            require_value(tournament_data, "id"),
+            "tournament.id",
+            128,
+            required=True,
+        )
+        return f"tournament:{tournament_id}"
+
     season_data = require_mapping(payload, "season")
     break_tournament_data = require_mapping(payload, "break_tournament")
     season_id = clean_string(require_value(season_data, "id"), "season.id", 128, required=True)
@@ -1142,18 +1153,45 @@ def find_or_update_activity_judge(row, source_system):
 
 
 def upsert_activity_tournament(payload, source_system):
-    season_data = require_mapping(payload, "season")
+    version = clean_int(payload.get("version") or 1, "version", positive=True) or 1
+    season_data = payload.get("season")
+    if version < 2:
+        season_data = require_mapping(payload, "season")
+    elif not isinstance(season_data, dict):
+        season_data = {}
     tournament_data = require_mapping(payload, "tournament")
-    break_tournament_data = require_mapping(payload, "break_tournament")
-    source_season_id = clean_string(require_value(season_data, "id"), "season.id", 128, required=True)
-    source_break_tournament_id = clean_string(
-        require_value(break_tournament_data, "id"),
-        "break_tournament.id",
-        128,
-        required=True,
-    )
+    break_tournament_data = payload.get("break_tournament")
+    if version < 2:
+        break_tournament_data = require_mapping(payload, "break_tournament")
+    elif not isinstance(break_tournament_data, dict):
+        break_tournament_data = {}
     source_tournament_id = clean_int(tournament_data.get("id"), "tournament.id", required=True)
-    league_slug = clean_string(season_data.get("league_slug"), "season.league_slug", 80)
+    if version >= 2:
+        source_season_id = "tournament"
+        source_break_tournament_id = clean_string(
+            f"tournament:{source_tournament_id}",
+            "tournament.id",
+            128,
+            required=True,
+        )
+    else:
+        source_season_id = clean_string(require_value(season_data, "id"), "season.id", 128, required=True)
+        source_break_tournament_id = clean_string(
+            require_value(break_tournament_data, "id"),
+            "break_tournament.id",
+            128,
+            required=True,
+        )
+    league_slug = clean_string(
+        season_data.get("league_slug") or tournament_data.get("league_slug"),
+        "season.league_slug",
+        80,
+    )
+    league_name = clean_string(
+        season_data.get("league") or tournament_data.get("league"),
+        "season.league",
+        40,
+    )
     region_data = break_tournament_data.get("region")
     if isinstance(region_data, dict):
         region_name = clean_string(region_data.get("name"), "break_tournament.region.name", 80)
@@ -1161,11 +1199,13 @@ def upsert_activity_tournament(payload, source_system):
     else:
         region_name = clean_string(break_tournament_data.get("region_name"), "break_tournament.region_name", 80)
         region_slug = clean_string(break_tournament_data.get("region_slug"), "break_tournament.region_slug", 80)
+    season_slug_value = season_data.get("slug") or (source_season_id if version < 2 else "")
+    season_name_value = season_data.get("name") or tournament_data.get("season") or (source_season_id if version < 2 else "")
     defaults = {
         "source_tournament_id": source_tournament_id,
-        "season_slug": clean_string(season_data.get("slug") or source_season_id, "season.slug", 120),
-        "season_name": clean_string(season_data.get("name") or source_season_id, "season.name", 120),
-        "league": clean_string(season_data.get("league"), "season.league", 40),
+        "season_slug": clean_string(season_slug_value, "season.slug", 120),
+        "season_name": clean_string(season_name_value, "season.name", 120),
+        "league": league_name,
         "tournament_slug": clean_string(tournament_data.get("slug") or source_tournament_id, "tournament.slug", 120),
         "tournament_name": clean_string(tournament_data.get("name") or "Turnaj bez názvu", "tournament.name", 255),
         "tournament_short_name": clean_string(tournament_data.get("short_name"), "tournament.short_name", 80),
@@ -1174,12 +1214,39 @@ def upsert_activity_tournament(payload, source_system):
         "frozen_at": parse_payload_datetime(break_tournament_data.get("frozen_at")),
     }
     default_season = (defaults["tournament_season"] or defaults["season_name"])[:40]
-    activity_tournament, created = JudgeActivityTournament.objects.update_or_create(
-        source_system=source_system,
-        source_season_id=source_season_id,
-        source_break_tournament_id=source_break_tournament_id,
-        defaults=defaults,
-    )
+    if version >= 2:
+        activity_tournament = (
+            JudgeActivityTournament.objects.select_for_update()
+            .filter(source_system=source_system, source_tournament_id=source_tournament_id)
+            .order_by("-updated_at", "-id")
+            .first()
+        )
+        if activity_tournament is None:
+            activity_tournament, created = JudgeActivityTournament.objects.update_or_create(
+                source_system=source_system,
+                source_season_id=source_season_id,
+                source_break_tournament_id=source_break_tournament_id,
+                defaults=defaults,
+            )
+        else:
+            created = False
+            for field, value in defaults.items():
+                setattr(activity_tournament, field, value)
+            activity_tournament.source_season_id = source_season_id
+            activity_tournament.source_break_tournament_id = source_break_tournament_id
+            activity_tournament.save(update_fields=[
+                "source_season_id",
+                "source_break_tournament_id",
+                *defaults.keys(),
+                "updated_at",
+            ])
+    else:
+        activity_tournament, created = JudgeActivityTournament.objects.update_or_create(
+            source_system=source_system,
+            source_season_id=source_season_id,
+            source_break_tournament_id=source_break_tournament_id,
+            defaults=defaults,
+        )
     if created and default_season:
         activity_tournament.season = default_season
         activity_tournament.save(update_fields=["season", "updated_at"])

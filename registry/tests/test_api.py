@@ -128,6 +128,13 @@ def sample_activity_payload():
     }
 
 
+def sample_activity_payload_v2():
+    payload = sample_activity_payload()
+    payload["idempotency_key"] = "tabbycat-sda:adjudicator-activity:262:abc123:v2"
+    payload["version"] = 2
+    return payload
+
+
 @override_settings(TABBYCAT_FEEDBACK_API_TOKEN="secret-token")
 class TabbycatFeedbackApiTests(TestCase):
     def post_payload(self, payload=None, token="secret-token", idempotency_key=None):
@@ -525,6 +532,86 @@ class TabbycatAdjudicatorStatsApiTests(TestCase):
         self.assertEqual(peter_stat.trainee_count, 2)
         self.assertEqual(peter_stat.total_count, 0)
         self.assertEqual(JudgeActivityTournament.objects.get().season, "2026/2027")
+
+    def test_v2_activity_payload_is_keyed_by_source_tournament_not_break_tournament(self):
+        payload = sample_activity_payload_v2()
+
+        response = self.post_payload(payload)
+
+        self.assertEqual(response.status_code, 201)
+        activity_tournament = JudgeActivityTournament.objects.get()
+        self.assertEqual(activity_tournament.source_season_id, "tournament")
+        self.assertEqual(activity_tournament.source_break_tournament_id, "tournament:262")
+        self.assertEqual(activity_tournament.source_tournament_id, 262)
+
+    def test_v2_activity_payload_without_break_metadata_imports(self):
+        payload = sample_activity_payload_v2()
+        payload["season"] = None
+        payload["break_tournament"] = None
+        payload["tournament"]["league"] = None
+        payload["tournament"]["league_slug"] = None
+        payload["tournament"]["season"] = None
+
+        response = self.post_payload(payload)
+
+        self.assertEqual(response.status_code, 201)
+        activity_tournament = JudgeActivityTournament.objects.get()
+        self.assertEqual(activity_tournament.source_season_id, "tournament")
+        self.assertEqual(activity_tournament.source_break_tournament_id, "tournament:262")
+        self.assertIsNone(activity_tournament.activity_season)
+        self.assertIsNone(activity_tournament.activity_region)
+        self.assertEqual(JudgeActivityStat.objects.count(), 2)
+
+    def test_v2_reimport_replaces_same_tournament_even_if_break_metadata_changes(self):
+        first_payload = sample_activity_payload_v2()
+        second_payload = sample_activity_payload_v2()
+        second_payload["idempotency_key"] = "tabbycat-sda:adjudicator-activity:262:def456:v2"
+        second_payload["season"]["id"] = 99
+        second_payload["break_tournament"]["id"] = 88
+        second_payload["adjudicators"] = [
+            {
+                "judge_profile_id": "judge-42",
+                "local_adjudicator_id": 55,
+                "name": "Anna Nováková",
+                "email": "anna@example.com",
+                "chair_count": 1,
+                "panellist_count": 0,
+                "trainee_count": 0,
+                "total_count": 1,
+            }
+        ]
+
+        self.assertEqual(self.post_payload(first_payload).status_code, 201)
+        self.assertEqual(self.post_payload(second_payload).status_code, 201)
+
+        self.assertEqual(JudgeActivityTournament.objects.count(), 1)
+        self.assertEqual(JudgeActivityStat.objects.count(), 1)
+        self.assertEqual(JudgeActivityStat.objects.get().chair_count, 1)
+
+    def test_v2_import_reuses_existing_v1_tournament_for_same_source_tournament(self):
+        old_payload = sample_activity_payload()
+        new_payload = sample_activity_payload_v2()
+        new_payload["adjudicators"] = [
+            {
+                "judge_profile_id": "judge-42",
+                "local_adjudicator_id": 55,
+                "name": "Anna Nováková",
+                "email": "anna@example.com",
+                "chair_count": 4,
+                "panellist_count": 0,
+                "trainee_count": 0,
+                "total_count": 4,
+            }
+        ]
+
+        self.assertEqual(self.post_payload(old_payload).status_code, 201)
+        self.assertEqual(self.post_payload(new_payload).status_code, 201)
+
+        activity_tournament = JudgeActivityTournament.objects.get()
+        self.assertEqual(activity_tournament.source_season_id, "tournament")
+        self.assertEqual(activity_tournament.source_break_tournament_id, "tournament:262")
+        self.assertEqual(JudgeActivityStat.objects.count(), 1)
+        self.assertEqual(JudgeActivityStat.objects.get().chair_count, 4)
 
     def test_activity_import_attaches_known_managed_league_season_and_region(self):
         sdl = ActivityLeague.objects.get(slug="sdl")
