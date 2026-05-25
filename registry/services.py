@@ -665,11 +665,17 @@ def deactivate_inactive_judges(commit=False, user=None, at=None):
     return deactivated
 
 
-def find_or_update_judge(target):
+def find_or_update_judge(target, source_system=""):
     external_id = clean_string(
         target.get("judge_profile_id"), "target.judge_profile_id", 128
     ) or None
     email = clean_string(target.get("email"), "target.email", 254)
+    if not external_id and not email and target.get("local_adjudicator_id") not in ("", None):
+        external_id = clean_string(
+            f"{source_system}:adjudicator:{target.get('local_adjudicator_id')}",
+            "target.local_adjudicator_id",
+            128,
+        )
     name = (
         clean_string(target.get("name"), "target.name", 255)
         or email
@@ -1053,7 +1059,7 @@ def import_feedback_payload(payload, header_idempotency_key):
     )
 
     source_data = payload.get("source") or {}
-    judge = find_or_update_judge(require_mapping(payload, "target"))
+    judge = find_or_update_judge(require_mapping(payload, "target"), source_system=source_system)
     source_judge = find_or_update_source_judge(source_data, source_system)
     tournament = upsert_tournament(payload, source_system, source_created_at)
 

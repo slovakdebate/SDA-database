@@ -167,6 +167,36 @@ class TabbycatFeedbackApiTests(TestCase):
         self.assertEqual(feedback.source_display_name, "Gymnázium 1")
         self.assertFalse(hasattr(feedback, "score"))
 
+    def test_feedback_payload_without_judge_profile_id_matches_by_email(self):
+        judge = JudgeProfile.objects.create(
+            name="Existing Anna",
+            primary_email="anna@example.com",
+        )
+        payload = copy.deepcopy(sample_payload())
+        payload["feedback_id"] = 12446
+        payload["idempotency_key"] = "tabbycat-sda:feedback:12446:v1"
+        payload["target"]["judge_profile_id"] = None
+
+        response = self.post_payload(payload)
+
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(Feedback.objects.get().judge_profile, judge)
+        self.assertEqual(JudgeProfile.objects.count(), 1)
+
+    def test_feedback_payload_without_profile_or_email_uses_local_adjudicator_fallback(self):
+        payload = copy.deepcopy(sample_payload())
+        payload["feedback_id"] = 12447
+        payload["idempotency_key"] = "tabbycat-sda:feedback:12447:v1"
+        payload["target"]["judge_profile_id"] = None
+        payload["target"]["email"] = ""
+
+        response = self.post_payload(payload)
+
+        self.assertEqual(response.status_code, 201)
+        judge = Feedback.objects.get().judge_profile
+        self.assertEqual(judge.external_id, "tabbycat-sda:adjudicator:55")
+        self.assertEqual(judge.name, "Anna Nováková")
+
     def test_import_reactivates_inactive_target_judge(self):
         judge = JudgeProfile.objects.create(
             name="Inactive Anna",

@@ -41,6 +41,7 @@
       <label>
         {{ form.external_id.label }}
         {{ form.external_id }}
+        {% if form.external_id.help_text %}<span class="muted">{{ form.external_id.help_text }}</span>{% endif %}
         {{ form.external_id.errors }}
       </label>
       <label>

@@ -9,7 +9,6 @@
     <h1>{{ judge.name }}</h1>
     <p>
       {{ judge.primary_email|default:"Bez primárneho emailu" }}
-      {% if judge.external_id %}<span class="mono"> · {{ judge.external_id }}</span>{% endif %}
     </p>
   </div>
   <div class="header-actions">
@@ -141,7 +140,7 @@
         <dt>Ďalšie emaily</dt><dd>{{ judge.additional_emails|compact_json|default:"–" }}</dd>
         <dt>Akreditácia</dt><dd>{{ judge.get_accreditation_level_display }} · {{ judge.accreditation_status|accreditation_status_label }}</dd>
         <dt>Stav profilu</dt><dd>{% if judge.active %}Aktívne{% else %}Neaktívne{% endif %}</dd>
-        {% if judge.external_id %}<dt>Externé ID</dt><dd class="mono">{{ judge.external_id }}</dd>{% endif %}
+        {% if judge.external_id %}<dt>Zdrojové ID</dt><dd class="mono">{{ judge.external_id }}</dd>{% endif %}
         <dt>Interné ID</dt><dd class="mono">{{ judge.public_id }}</dd>
         <dt>Poznámky</dt><dd>{{ judge.notes|linebreaksbr|default:"–" }}</dd>
       </dl>
@@ -167,6 +166,7 @@
         <dt>Aktuálny cyklus</dt><dd>{{ cycle.start_level|accreditation_level_label }} → {{ cycle.target_level|accreditation_level_label }}</dd>
       {% endif %}
       <dt>Stav profilu</dt><dd>{% if judge.active %}Aktívne{% else %}Neaktívne{% endif %}</dd>
+      {% if judge.external_id %}<dt>Zdrojové ID</dt><dd class="mono">{{ judge.external_id }}</dd>{% endif %}
       <dt>Interné ID</dt><dd class="mono">{{ judge.public_id }}</dd>
       <dt>Poznámky</dt><dd>{{ judge.notes|linebreaksbr|default:"–" }}</dd>
     </dl>

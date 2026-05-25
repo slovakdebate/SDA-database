@@ -84,12 +84,12 @@
           <td data-label="Cieľový profil">
             <a href="{% url 'judge_detail' suggestion.target.public_id %}">{{ suggestion.target.name }}</a>
             <span class="muted block">{{ suggestion.target.primary_email|default:"bez emailu" }}</span>
-            {% if suggestion.target.external_id %}<span class="mono block">{{ suggestion.target.external_id }}</span>{% endif %}
+            {% if suggestion.target.external_id %}<span class="muted block">Zdrojové ID: <span class="mono">{{ suggestion.target.external_id }}</span></span>{% endif %}
           </td>
           <td data-label="Zdrojový profil">
             <a href="{% url 'judge_detail' suggestion.source.public_id %}">{{ suggestion.source.name }}</a>
             <span class="muted block">{{ suggestion.source.primary_email|default:"bez emailu" }}</span>
-            {% if suggestion.source.external_id %}<span class="mono block">{{ suggestion.source.external_id }}</span>{% endif %}
+            {% if suggestion.source.external_id %}<span class="muted block">Zdrojové ID: <span class="mono">{{ suggestion.source.external_id }}</span></span>{% endif %}
           </td>
           <td data-label="Istota">
             <span class="status duplicate-{{ suggestion.confidence }}">

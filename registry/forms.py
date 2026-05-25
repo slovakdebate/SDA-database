@@ -192,15 +192,21 @@ class JudgeProfileForm(forms.ModelForm):
         labels = {
             "name": "Meno",
             "primary_email": "Primárny email",
-            "external_id": "Externé ID",
+            "external_id": "Zdrojové ID (technické)",
             "active": "Aktivita profilu",
             "accreditation_status": "Stav akreditácie",
             "notes": "Poznámky",
         }
+        help_texts = {
+            "external_id": (
+                "Technický identifikátor zo zdrojových importov. "
+                "Bežne ho neupravuj manuálne."
+            ),
+        }
         widgets = {
             "name": forms.TextInput(attrs={"placeholder": "Meno a priezvisko"}),
             "primary_email": forms.EmailInput(attrs={"placeholder": "email@example.com"}),
-            "external_id": forms.TextInput(attrs={"placeholder": "Externé ID"}),
+            "external_id": forms.TextInput(attrs={"placeholder": "Zdrojové ID"}),
             "notes": forms.Textarea(
                 attrs={"rows": 6, "placeholder": "Interné poznámky k profilu"}
             ),
