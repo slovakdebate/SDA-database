@@ -422,23 +422,24 @@ def activity_catalog_filter_state(request, tournament_queryset=None):
 
 def activity_filter_catalog_payload(tournament_queryset=None):
     if tournament_queryset is None:
-        tournament_queryset = JudgeActivityTournament.objects.all()
-    tournament_queryset = tournament_queryset.distinct()
-    seasons = (
-        ActivityLeagueSeason.objects.filter(tournaments__in=tournament_queryset)
-        .select_related("league")
-        .distinct()
-        .order_by("league__name", "-name", "pk")
-    )
-    regions = (
-        ActivitySeasonRegion.objects.filter(tournaments__in=tournament_queryset)
-        .select_related("season", "season__league")
-        .distinct()
-        .order_by("season__league__name", "-season__name", "name", "pk")
-    )
-    tournaments = (
-        tournament_queryset.filter(activity_season__isnull=False)
-        .select_related("activity_season__league", "activity_region")
+        catalog_tournaments = JudgeActivityTournament.objects.all()
+    else:
+        tournament_ids = tournament_queryset.order_by().values("pk")
+        catalog_tournaments = JudgeActivityTournament.objects.filter(pk__in=tournament_ids)
+    tournament_rows = (
+        catalog_tournaments.filter(activity_season__isnull=False)
+        .values(
+            "pk",
+            "tournament_short_name",
+            "tournament_name",
+            "activity_season__slug",
+            "activity_season__name",
+            "activity_season__league__slug",
+            "activity_season__league__name",
+            "activity_region_id",
+            "activity_region__slug",
+            "activity_region__name",
+        )
         .order_by(
             "activity_season__league__name",
             "-activity_season__name",
@@ -448,42 +449,50 @@ def activity_filter_catalog_payload(tournament_queryset=None):
             "pk",
         )
     )
-    return {
-        "seasons": [
+
+    seasons = {}
+    regions = {}
+    tournaments = []
+    for row in tournament_rows:
+        league_id = row["activity_season__league__slug"]
+        season_id = row["activity_season__slug"]
+        seasons.setdefault(
+            (league_id, season_id),
             {
-                "id": season.slug,
-                "label": season.name,
-                "leagueId": season.league.slug,
-            }
-            for season in seasons
-        ],
-        "regions": [
+                "id": season_id,
+                "label": row["activity_season__name"],
+                "leagueId": league_id,
+            },
+        )
+        region_id = row["activity_region__slug"] or ""
+        if row["activity_region_id"]:
+            regions.setdefault(
+                (league_id, season_id, region_id),
+                {
+                    "id": region_id,
+                    "label": row["activity_region__name"],
+                    "seasonId": season_id,
+                    "leagueId": league_id,
+                },
+            )
+        tournaments.append(
             {
-                "id": region.slug,
-                "label": region.name,
-                "seasonId": region.season.slug,
-                "leagueId": region.season.league.slug,
-            }
-            for region in regions
-        ],
-        "tournaments": [
-            {
-                "id": str(tournament.pk),
+                "id": str(row["pk"]),
                 "label": (
-                    tournament.tournament_short_name
-                    or tournament.tournament_name
-                    or str(tournament.pk)
+                    row["tournament_short_name"]
+                    or row["tournament_name"]
+                    or str(row["pk"])
                 ),
-                "seasonId": tournament.activity_season.slug,
-                "leagueId": tournament.activity_season.league.slug,
-                "regionId": (
-                    tournament.activity_region.slug
-                    if tournament.activity_region_id
-                    else ""
-                ),
+                "seasonId": season_id,
+                "leagueId": league_id,
+                "regionId": region_id,
             }
-            for tournament in tournaments
-        ],
+        )
+
+    return {
+        "seasons": list(seasons.values()),
+        "regions": list(regions.values()),
+        "tournaments": tournaments,
     }
 
 
@@ -1454,7 +1463,9 @@ def debate_activity_list(request):
         judge_count=Count("judge_profile", distinct=True),
     ))
     season_tournament_columns = []
-    if view_mode == "tournaments" and catalog_state["selected_activity_season"]:
+    if view_mode == "tournaments" and not catalog_state["selected_activity_season"]:
+        rows = []
+    elif view_mode == "tournaments":
         season_tournament_columns = [
             tournament
             for tournament in tournament_options
@@ -1549,8 +1560,6 @@ def debate_activity_list(request):
         )
         rows = [normalize_activity_row(row) for row in rows]
         rows = sort_debate_activity_rows(rows, sort, sort_direction)
-    if view_mode == "tournaments" and not catalog_state["selected_activity_season"]:
-        rows = []
 
     progress_rows = []
     milestone_rows = []

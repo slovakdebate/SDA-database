@@ -987,7 +987,7 @@ class DataViewAccessTests(TestCase):
         self.assertEqual(response.context["activity_summary"]["tournament_count"], 1)
         self.assertEqual(response.context["activity_summary"]["total_count"], 5)
 
-    def test_activity_filter_catalog_payload_uses_constant_query_count(self):
+    def test_activity_filter_catalog_payload_uses_single_query(self):
         first = create_activity_tournament(24, name="Catalog First")
         attach_activity_catalog(
             first,
@@ -996,7 +996,7 @@ class DataViewAccessTests(TestCase):
             region_slug="zapad",
         )
 
-        with self.assertNumQueries(3):
+        with self.assertNumQueries(1):
             initial_payload = activity_filter_catalog_payload()
 
         for identifier in range(25, 30):
@@ -1011,7 +1011,7 @@ class DataViewAccessTests(TestCase):
                 region_slug="zapad",
             )
 
-        with self.assertNumQueries(3):
+        with self.assertNumQueries(1):
             expanded_payload = activity_filter_catalog_payload()
 
         self.assertEqual(len(initial_payload["tournaments"]), 1)
