@@ -438,7 +438,7 @@ def activity_filter_catalog_payload(tournament_queryset=None):
     )
     tournaments = (
         tournament_queryset.filter(activity_season__isnull=False)
-        .select_related("activity_season", "activity_region")
+        .select_related("activity_season__league", "activity_region")
         .order_by(
             "activity_season__league__name",
             "-activity_season__name",

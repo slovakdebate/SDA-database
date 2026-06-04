@@ -46,6 +46,7 @@ from registry.services import (
 )
 from registry.tests.test_api import sample_payload
 from registry.two_factor import counter_for_time, generate_totp_secret, totp_code
+from registry.views import activity_filter_catalog_payload
 
 
 def create_activity_tournament(
@@ -985,6 +986,43 @@ class DataViewAccessTests(TestCase):
         )
         self.assertEqual(response.context["activity_summary"]["tournament_count"], 1)
         self.assertEqual(response.context["activity_summary"]["total_count"], 5)
+
+    def test_activity_filter_catalog_payload_uses_constant_query_count(self):
+        first = create_activity_tournament(24, name="Catalog First")
+        attach_activity_catalog(
+            first,
+            season_slug="sdl-2026-2027",
+            region_name="Západ",
+            region_slug="zapad",
+        )
+
+        with self.assertNumQueries(3):
+            initial_payload = activity_filter_catalog_payload()
+
+        for identifier in range(25, 30):
+            tournament = create_activity_tournament(
+                identifier,
+                name=f"Catalog Tournament {identifier}",
+            )
+            attach_activity_catalog(
+                tournament,
+                season_slug="sdl-2026-2027",
+                region_name="Západ",
+                region_slug="zapad",
+            )
+
+        with self.assertNumQueries(3):
+            expanded_payload = activity_filter_catalog_payload()
+
+        self.assertEqual(len(initial_payload["tournaments"]), 1)
+        self.assertEqual(len(expanded_payload["tournaments"]), 6)
+        self.assertTrue(
+            all(
+                tournament["leagueId"] == "sdl"
+                and tournament["regionId"] == "zapad"
+                for tournament in expanded_payload["tournaments"]
+            )
+        )
 
     def test_statistics_dashboard_searches_by_tournament_code(self):
         user = get_user_model().objects.create_user("stats-dashboard", password="secret")
