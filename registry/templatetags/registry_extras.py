@@ -97,7 +97,72 @@ def accreditation_level_label(value):
         level = int(value)
     except (TypeError, ValueError):
         return value
-    return f"{level}. Stupeň"
+    return f"{level}. stupeň"
+
+
+@register.inclusion_tag("registry/includes/accreditation_level_badge.html")
+def accreditation_level_badge(level, status="", size=""):
+    try:
+        level_int = int(level)
+    except (TypeError, ValueError):
+        level_int = 0
+    level_int = max(0, min(level_int, 3))
+    return {
+        "level_int": level_int,
+        "label": accreditation_level_label(level),
+        "status": status,
+        "suspended": status == "suspended",
+        "size": size,
+        "bricks": range(1, 4),
+    }
+
+
+@register.inclusion_tag("registry/includes/accreditation_criteria.html")
+def accreditation_criteria(positive_count, assessor_count, ratio, mode="can"):
+    thresholds = {
+        "can": {
+            "title": "Minimum na návrh",
+            "positive_required": 3,
+            "assessor_required": 2,
+            "ratio_required": 0.6,
+        },
+        "must": {
+            "title": "Povinné odporúčanie",
+            "positive_required": 5,
+            "assessor_required": 3,
+            "ratio_required": 0.6,
+        },
+    }
+    rule = thresholds.get(mode, thresholds["can"])
+    try:
+        positive = int(positive_count or 0)
+    except (TypeError, ValueError):
+        positive = 0
+    try:
+        assessors = int(assessor_count or 0)
+    except (TypeError, ValueError):
+        assessors = 0
+    try:
+        ratio_value = float(ratio or 0)
+    except (TypeError, ValueError):
+        ratio_value = 0
+
+    positive_met = positive >= rule["positive_required"]
+    assessor_met = assessors >= rule["assessor_required"]
+    ratio_met = ratio_value >= rule["ratio_required"]
+    return {
+        "title": rule["title"],
+        "all_met": positive_met and assessor_met and ratio_met,
+        "positive": positive,
+        "positive_required": rule["positive_required"],
+        "positive_met": positive_met,
+        "assessors": assessors,
+        "assessor_required": rule["assessor_required"],
+        "assessor_met": assessor_met,
+        "ratio": ratio_value,
+        "ratio_required": rule["ratio_required"],
+        "ratio_met": ratio_met,
+    }
 
 
 @register.filter

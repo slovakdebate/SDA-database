@@ -49,7 +49,7 @@
               <a class="assessor-name" href="{% url 'judge_detail' row.judge.public_id %}">{{ row.judge.name }}</a>
               {% if row.judge.primary_email %}<span class="muted assessor-email">{{ row.judge.primary_email }}</span>{% endif %}
             </td>
-            <td class="assessor-accreditation" data-label="Akreditácia">{{ row.judge.accreditation_level|accreditation_level_label }}</td>
+            <td class="assessor-accreditation" data-label="Akreditácia">{% accreditation_level_badge row.judge.accreditation_level row.judge.accreditation_status %}</td>
             <td class="assessor-assessments" data-label="Udelené posudky">
               <span class="assessment assessment-positive">+{{ row.judge.given_positive_assessment_count }}</span>
               <span class="assessment assessment-negative">-{{ row.judge.given_negative_assessment_count }}</span>

@@ -54,7 +54,7 @@
             <a href="{% url 'judge_detail' candidate.judge.public_id %}">{{ candidate.judge.name }}</a>
             {% if candidate.judge.primary_email %}<span class="muted block">{{ candidate.judge.primary_email }}</span>{% endif %}
           </td>
-          <td data-label="Akreditácia">{{ candidate.judge.accreditation_level|accreditation_level_label }}</td>
+          <td data-label="Akreditácia">{% accreditation_level_badge candidate.judge.accreditation_level candidate.judge.accreditation_status %}</td>
           <td data-label="Posledná aktivita">
             {{ candidate.judge.last_activity_at|date:"Y-m-d H:i"|default:"–" }}
           </td>

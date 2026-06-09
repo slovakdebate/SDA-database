@@ -1,0 +1,8 @@
+<span class="level level-{{ level_int }}{% if suspended %} level-suspended{% endif %}">
+  <span class="bricks{% if size %} {{ size }}{% endif %}{% if suspended %} suspended{% endif %}" aria-hidden="true">
+    {% for brick in bricks %}
+      <i class="b b{{ brick }}{% if brick <= level_int %} on{% endif %}"></i>
+    {% endfor %}
+  </span>
+  <span class="level-name">{{ label }}</span>
+</span>

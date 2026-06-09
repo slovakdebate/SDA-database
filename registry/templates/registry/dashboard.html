@@ -7,9 +7,44 @@
 <section class="page-header">
   <div>
     <h1>Prehľad</h1>
-    <p>Rýchly pohľad na importy, sezóny a najnovšie záznamy z Tabbycatu.</p>
+    <p>Rýchly pohľad na rozhodnutia komisie, importy, sezóny a najnovšie záznamy z Tabbycatu.</p>
   </div>
 </section>
+
+{% if can_decide_accreditation %}
+  <section class="panel attention">
+    <div class="panel-title">
+      <h2>Vyžaduje pozornosť</h2>
+      <a href="{% url 'accreditation_proposal_list' %}">Akreditačné fronty</a>
+    </div>
+    <div class="action-queue">
+      <a class="action-item{% if pending_proposal_count %} urgent{% endif %}" href="{% url 'accreditation_proposal_list' %}">
+        <span class="action-count">{{ pending_proposal_count }}</span>
+        <span class="action-body">
+          <b>Návrhy čakajú na rozhodnutie</b>
+          <span>Schválenie alebo odmietnutie zvýšenia akreditácie.</span>
+        </span>
+        <span class="action-go">Otvoriť</span>
+      </a>
+      <a class="action-item" href="{% url 'accreditation_candidate_list' %}">
+        <span class="action-count">{{ candidate_count }}</span>
+        <span class="action-body">
+          <b>Odporúčania na zvýšenie</b>
+          <span>Profily, ktoré spĺňajú pravidlá na návrh vyššieho stupňa.</span>
+        </span>
+        <span class="action-go">Prejsť</span>
+      </a>
+      <a class="action-item{% if open_review_count %} urgent{% endif %}" href="{% url 'accreditation_review_list' %}">
+        <span class="action-count">{{ open_review_count }}</span>
+        <span class="action-body">
+          <b>Otvorené kontroly</b>
+          <span>Kontroly po odmietnutí zvýšenia alebo po návrhu na pozastavenie.</span>
+        </span>
+        <span class="action-go">Skontrolovať</span>
+      </a>
+    </div>
+  </section>
+{% endif %}
 
 <section class="grid-two dashboard-grid">
   <div class="panel">
@@ -28,9 +63,13 @@
             <td data-label="Posudky">{{ row.adjudicator_count }}</td>
             <td data-label="Spätné väzby">{{ row.team_count }}</td>
             <td data-label="Pomer">
-              <strong>{% positive_ratio_percent row.positive_count row.negative_count %}</strong>
-              <span class="assessment assessment-positive">+{{ row.positive_count }}</span>
-              <span class="assessment assessment-negative">-{{ row.negative_count }}</span>
+              <span class="ratio">
+                <span class="ratio-bar" aria-hidden="true">
+                  <span class="pos" style="flex: {{ row.positive_count|default:0 }}"></span>
+                  <span class="neg" style="flex: {{ row.negative_count|default:0 }}"></span>
+                </span>
+                <b>{% positive_ratio_percent row.positive_count row.negative_count %}</b>
+              </span>
             </td>
           </tr>
         {% empty %}

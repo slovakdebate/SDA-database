@@ -17,59 +17,65 @@
   </div>
 </section>
 
-<section class="profile-grid">
-  <div class="panel">
-    <div class="panel-title">
-      <h2>Stav návrhu</h2>
+<section class="decision">
+  <header class="decision-head">
+    <div class="who">
+      {% accreditation_level_badge proposal.judge_profile.accreditation_level proposal.judge_profile.accreditation_status %}
+      <h2>Návrh na zvýšenie</h2>
+    </div>
+    <div class="move">
+      <span>{{ proposal.judge_profile.accreditation_level|accreditation_level_label }}</span>
+      <span aria-hidden="true">→</span>
+      <span class="to">{{ proposal.target_level|accreditation_level_label }}</span>
       <span class="status status-received">{{ proposal.get_status_display }}</span>
     </div>
-    <dl class="details">
-      <dt>Návrh od</dt><dd>{{ proposal.proposed_by|default:"–" }}</dd>
-      <dt>Dátum návrhu</dt><dd>{{ proposal.proposed_at|date:"Y-m-d H:i" }}</dd>
-      <dt>Poznámka</dt><dd>{{ proposal.proposal_note|linebreaksbr|default:"–" }}</dd>
-    </dl>
+  </header>
+  <div class="decision-body">
+    <div class="grid-two decision-summary-grid">
+      <div>
+        <h3>Stav návrhu</h3>
+        <dl class="details">
+          <dt>Návrh od</dt><dd>{{ proposal.proposed_by|default:"–" }}</dd>
+          <dt>Dátum návrhu</dt><dd>{{ proposal.proposed_at|date:"Y-m-d H:i" }}</dd>
+          <dt>Poznámka</dt><dd>{{ proposal.proposal_note|linebreaksbr|default:"–" }}</dd>
+        </dl>
+      </div>
+      <div>
+        <h3>Posudky na cieľový stupeň</h3>
+        <dl class="details">
+          <dt>Pozitívne</dt><dd><span class="pos-num">+{{ positive_count }}</span></dd>
+          <dt>Negatívne</dt><dd><span class="neg-num">-{{ negative_count }}</span></dd>
+          <dt>Neutrálne</dt><dd>{{ neutral_count }}</dd>
+          <dt>Rôzne zdroje posudkov</dt><dd>{{ assessor_count }}</dd>
+          <dt>Pomer pozitívnych</dt><dd>{{ positive_ratio|percent }}</dd>
+        </dl>
+      </div>
+    </div>
+
+    {% accreditation_criteria positive_count assessor_count positive_ratio "can" %}
   </div>
 
-  <div class="panel">
-    <div class="panel-title">
-      <h2>Posudky na cieľový stupeň</h2>
-      <span class="status status-info">{{ proposal.target_level|accreditation_level_label }}</span>
+  {% if proposal.status == "pending" %}
+    <div class="decision-actions">
+      <div class="act approve">
+        <h4>Potvrdiť zvýšenie</h4>
+        <form method="post" action="{% url 'accreditation_proposal_approve' proposal.id %}" class="form-stack">
+          {% csrf_token %}
+          {{ approve_form.decision_note }}
+          <button type="submit" class="primary-button">Potvrdiť zvýšenie</button>
+        </form>
+      </div>
+      <div class="act reject">
+        <h4>Odmietnuť návrh</h4>
+        <form method="post" action="{% url 'accreditation_proposal_reject' proposal.id %}" class="form-stack">
+          {% csrf_token %}
+          {{ reject_form.decision_note }}
+          <button type="submit" class="secondary-button danger-action">Odmietnuť návrh</button>
+        </form>
+      </div>
     </div>
-    <dl class="details">
-      <dt>Pozitívne</dt><dd>{{ positive_count }}</dd>
-      <dt>Negatívne</dt><dd>{{ negative_count }}</dd>
-      <dt>Neutrálne</dt><dd>{{ neutral_count }}</dd>
-      <dt>Rôzne zdroje posudkov</dt><dd>{{ assessor_count }}</dd>
-      <dt>Pomer pozitívnych</dt><dd>{{ positive_ratio|percent }}</dd>
-    </dl>
-  </div>
+  {% endif %}
 </section>
-
-{% if proposal.status == "pending" %}
-  <section class="grid-two">
-    <div class="panel">
-      <div class="panel-title">
-        <h2>Potvrdiť zvýšenie</h2>
-      </div>
-      <form method="post" action="{% url 'accreditation_proposal_approve' proposal.id %}" class="form-stack">
-        {% csrf_token %}
-        {{ approve_form.decision_note }}
-        <button type="submit" class="primary-button">Potvrdiť zvýšenie</button>
-      </form>
-    </div>
-
-    <div class="panel">
-      <div class="panel-title">
-        <h2>Odmietnuť návrh</h2>
-      </div>
-      <form method="post" action="{% url 'accreditation_proposal_reject' proposal.id %}" class="form-stack">
-        {% csrf_token %}
-        {{ reject_form.decision_note }}
-        <button type="submit" class="secondary-button danger-action">Odmietnuť návrh</button>
-      </form>
-    </div>
-  </section>
-{% endif %}
 
 <section class="grid-two">
   <div class="panel">

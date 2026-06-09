@@ -27,7 +27,7 @@
     <h2>{{ selected_view_label }}</h2>
     <span class="muted">{{ page_obj.paginator.count }} výsledkov</span>
   </div>
-  {% include "registry/feedback_table.html" %}
+  {% include "registry/feedback_record_list.html" with feedback_rows=page_obj empty_message="Nenašli sa žiadne záznamy." %}
 </section>
 
 {% include "registry/pagination.html" %}

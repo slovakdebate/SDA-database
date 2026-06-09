@@ -929,8 +929,9 @@ def self_profile_context(request):
     return {
         "self_profile": {
             "name": judge.name,
-            "accreditation_level": judge.get_accreditation_level_display(),
-            "accreditation_status": ACCREDITATION_STATUS_LABELS.get(
+            "accreditation_level": judge.accreditation_level,
+            "accreditation_status": judge.accreditation_status,
+            "accreditation_status_label": ACCREDITATION_STATUS_LABELS.get(
                 judge.accreditation_status, judge.get_accreditation_status_display()
             ),
         },
@@ -1311,6 +1312,9 @@ def dashboard(request):
     now = timezone.now()
     active_judges = JudgeProfile.objects.filter(active=True)
     active_feedback = Feedback.objects.filter(ignored=False)
+    can_decide_accreditation = request.user.has_perm(
+        "registry.decide_accreditationproposal"
+    )
     adjudicator_feedback = active_feedback.filter(
         source_type=Feedback.SOURCE_ADJUDICATOR
     )
@@ -1395,6 +1399,24 @@ def dashboard(request):
             .order_by("-tournament__season")
         ),
         "activity_by_season": activity_by_season,
+        "can_decide_accreditation": can_decide_accreditation,
+        "pending_proposal_count": (
+            AccreditationProposal.objects.filter(
+                status=AccreditationProposal.STATUS_PENDING
+            ).count()
+            if can_decide_accreditation
+            else 0
+        ),
+        "candidate_count": (
+            accreditation_candidate_count() if can_decide_accreditation else 0
+        ),
+        "open_review_count": (
+            AccreditationReviewCase.objects.filter(
+                status=AccreditationReviewCase.STATUS_OPEN
+            ).count()
+            if can_decide_accreditation
+            else 0
+        ),
     }
     return render(request, "registry/dashboard.html", context)
 

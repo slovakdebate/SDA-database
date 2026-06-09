@@ -124,16 +124,24 @@
           <td data-label="Meno"><a href="{% url 'judge_detail' judge.public_id %}">{{ judge.name }}</a></td>
           <td data-label="Email">{{ judge.primary_email|default:"–" }}</td>
           <td data-label="Akreditácia">
-            {{ judge.accreditation_level|accreditation_level_label }}
+            {% accreditation_level_badge judge.accreditation_level judge.accreditation_status %}
             {% if judge.accreditation_status == "suspended" %}
               <span class="status status-failed">Akreditácia pozastavená</span>
             {% endif %}
           </td>
           <td data-label="Posudky">
-            <strong class="judge-count">{{ judge.adjudicator_feedback_count }}</strong>
-            <span class="judge-assessment-balance">
-              <span class="assessment assessment-positive">+{{ judge.positive_assessment_count }}</span>
-              <span class="assessment assessment-negative">-{{ judge.negative_assessment_count }}</span>
+            <span class="cell-ratio">
+              <span>
+                <strong class="judge-count">{{ judge.adjudicator_feedback_count }}</strong>
+                <span class="judge-assessment-balance">
+                  <span class="assessment assessment-positive">+{{ judge.positive_assessment_count }}</span>
+                  <span class="assessment assessment-negative">-{{ judge.negative_assessment_count }}</span>
+                </span>
+              </span>
+              <span class="ratio-bar" aria-hidden="true">
+                <span class="pos" style="flex: {{ judge.positive_assessment_count|default:0 }}"></span>
+                <span class="neg" style="flex: {{ judge.negative_assessment_count|default:0 }}"></span>
+              </span>
             </span>
           </td>
           <td data-label="Spätné väzby">{{ judge.team_feedback_count }}</td>

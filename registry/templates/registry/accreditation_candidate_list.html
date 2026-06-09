@@ -83,13 +83,28 @@
               <span class="status status-imported">Možno navrhnúť</span>
             {% endif %}
           </td>
-          <td data-label="Aktuálne">{{ row.judge.accreditation_level|accreditation_level_label }}</td>
-          <td data-label="Cieľ">{{ row.target_level|accreditation_level_label }}</td>
+          <td data-label="Aktuálne">{% accreditation_level_badge row.judge.accreditation_level row.judge.accreditation_status %}</td>
+          <td data-label="Cieľ">
+            <span class="promo">
+              {% accreditation_level_badge row.target_level %}
+            </span>
+          </td>
           <td data-label="Posudky">
-            +{{ row.positive_count }} / -{{ row.negative_count }}{% if row.neutral_count %} / {{ row.neutral_count }} neutrálnych{% endif %}
+            <span class="signed-counts">
+              <span class="pos-num">+{{ row.positive_count }}</span>
+              <span class="neg-num">-{{ row.negative_count }}</span>
+              {% if row.neutral_count %}<span class="neu-num">{{ row.neutral_count }} neutrálnych</span>{% endif %}
+            </span>
           </td>
           <td data-label="Zdroje posudkov">{{ row.assessor_count }}</td>
-          <td data-label="Pomer">{{ row.ratio|percent }}</td>
+          <td data-label="Pomer">
+            <span class="cell-ratio">
+              <strong>{{ row.ratio|percent }}</strong>
+              <span class="subnote">
+                {% if row.recommendation == "must" %}povinné: 5+, 3 zdroje, 60 %{% else %}min.: 3+, 2 zdroje, 60 %{% endif %}
+              </span>
+            </span>
+          </td>
           <td data-label="Akcia">
             {% if row.pending_proposal %}
               <a class="record-action" href="{% url 'accreditation_proposal_detail' row.pending_proposal.id %}">Návrh čaká</a>

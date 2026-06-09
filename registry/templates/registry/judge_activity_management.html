@@ -82,7 +82,7 @@
             </td>
             <td data-label="Email">{{ judge.primary_email|default:"–" }}</td>
             <td data-label="Akreditácia">
-              {{ judge.accreditation_level|accreditation_level_label }}
+              {% accreditation_level_badge judge.accreditation_level judge.accreditation_status %}
               {% if judge.accreditation_status == "suspended" %}
                 <span class="status status-failed">Akreditácia pozastavená</span>
               {% endif %}

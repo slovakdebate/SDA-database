@@ -1,7 +1,7 @@
 {% load registry_extras %}
 <div class="feedback-records">
   {% for feedback in feedback_rows %}
-    <article class="feedback-record">
+    <article class="feedback-record{% if feedback.ignored %} is-ignored{% elif feedback.source_type == 'adjudicator' and not feedback.counts_now %} is-not-counted{% endif %}">
       <header>
         <div>
           <div class="record-kicker">
@@ -15,10 +15,10 @@
               {% else %}
                 {{ feedback.source_display_name|default:"Neznámy profil" }}
               {% endif %}
-              → <a href="{% url 'judge_detail' feedback.judge_profile.public_id %}">{{ feedback.judge_profile.name }}</a>
+              <span class="arrow" aria-hidden="true">→</span> <a href="{% url 'judge_detail' feedback.judge_profile.public_id %}">{{ feedback.judge_profile.name }}</a>
             {% else %}
               {{ feedback.source_display_name|default:feedback.source_type|source_type_label }}
-              → <a href="{% url 'judge_detail' feedback.judge_profile.public_id %}">{{ feedback.judge_profile.name }}</a>
+              <span class="arrow" aria-hidden="true">→</span> <a href="{% url 'judge_detail' feedback.judge_profile.public_id %}">{{ feedback.judge_profile.name }}</a>
             {% endif %}
           </div>
           {% if feedback.source_type == "adjudicator" %}

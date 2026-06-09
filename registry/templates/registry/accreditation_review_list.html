@@ -67,7 +67,7 @@
         <tr>
           <td data-label="Profil"><a href="{% url 'judge_detail' row.case.judge_profile.public_id %}">{{ row.case.judge_profile.name }}</a></td>
           <td data-label="Typ">{{ row.case.get_kind_display }}</td>
-          <td data-label="Cieľ">{{ row.case.target_level|accreditation_level_label }}</td>
+          <td data-label="Cieľ">{% accreditation_level_badge row.case.target_level %}</td>
           <td data-label="Posudky">
             {% if row.counts.total >= 2 %}
               <span class="status status-imported">{{ row.counts.total }}/2 splnené</span>

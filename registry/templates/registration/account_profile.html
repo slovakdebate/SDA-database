@@ -23,8 +23,8 @@
         <h2>Akreditácia</h2>
       </div>
       <dl class="details">
-        <dt>Stupeň</dt><dd>{{ self_profile.accreditation_level }}</dd>
-        <dt>Stav</dt><dd>{{ self_profile.accreditation_status }}</dd>
+        <dt>Stupeň</dt><dd>{% accreditation_level_badge self_profile.accreditation_level self_profile.accreditation_status %}</dd>
+        <dt>Stav</dt><dd>{{ self_profile.accreditation_status_label }}</dd>
       </dl>
     </section>
 

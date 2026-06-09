@@ -144,7 +144,7 @@
       <tbody>
         {% for row in progress_rows %}
           <tr>
-            <td data-label="Stupeň">{{ row.level|accreditation_level_label }}</td>
+            <td data-label="Stupeň">{% accreditation_level_badge row.level %}</td>
             <td data-label="Profily">{{ row.count }}</td>
             <td data-label="Medián debát">{{ row.median|default_if_none:"–" }}</td>
             <td data-label="Priemer debát">{{ row.average|default_if_none:"–" }}</td>
@@ -232,7 +232,7 @@
             <td data-label="Rozhodca/rozhodkyňa">
               <a href="{% url 'judge_detail' milestone.judge_profile.public_id %}">{{ milestone.judge_profile.name }}</a>
             </td>
-            <td data-label="Stupeň">{{ milestone.level|accreditation_level_label }}</td>
+            <td data-label="Stupeň">{% accreditation_level_badge milestone.level %}</td>
             <td data-label="Dátum">{{ milestone.achieved_on|date:"Y-m-d" }}</td>
             <td data-label="Debaty">
               {% if milestone.debates_since_previous_level_pending %}
@@ -263,7 +263,7 @@
               <td data-label="Rozhodca/rozhodkyňa">
                 <a href="{% url 'judge_detail' row.judge.public_id %}">{{ row.judge.name }}</a>
               </td>
-              <td data-label="Aktuálny stav">{{ row.judge.get_accreditation_level_display }}</td>
+              <td data-label="Aktuálny stav">{% accreditation_level_badge row.judge.accreditation_level row.judge.accreditation_status %}</td>
               <td data-label="Chýbajúce stupne">
                 {% for level in row.missing_levels %}
                   {{ level|accreditation_level_label }}{% if not forloop.last %}, {% endif %}

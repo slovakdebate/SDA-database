@@ -3,7 +3,7 @@
 <div class="profile-milestone-list">
   {% for milestone in historical_milestones %}
     <div class="profile-milestone-row">
-      <span>{{ milestone.level|accreditation_level_label }}</span>
+      <span>{% accreditation_level_badge milestone.level %}</span>
       <strong>{{ milestone.achieved_on|date:"j. n. Y" }}</strong>
       <small>
         {% if milestone.debates_since_previous_level_pending %}
@@ -17,7 +17,7 @@
   {% endfor %}
   {% for level in missing_historical_levels %}
     <div class="profile-milestone-row profile-milestone-pending">
-      <span>{{ level|accreditation_level_label }}</span>
+      <span>{% accreditation_level_badge level %}</span>
       <strong>Neznáme dáta</strong>
     </div>
   {% endfor %}

@@ -117,7 +117,7 @@
       <tbody>
         {% for milestone in historical_milestones %}
           <tr>
-            <td data-label="Stupeň">{{ milestone.level|accreditation_level_label }}</td>
+            <td data-label="Stupeň">{% accreditation_level_badge milestone.level %}</td>
             <td data-label="Dátum">{{ milestone.achieved_on|date:"Y-m-d" }}</td>
             <td data-label="Trvalo debát">
               {% if milestone.debates_since_previous_level_pending %}

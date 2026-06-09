@@ -19,91 +19,99 @@
   </div>
 </section>
 
-<section class="profile-grid">
-  <div class="panel">
-    <div class="panel-title">
-      <h2>Mini profil</h2>
+<section class="decision">
+  <header class="decision-head">
+    <div class="who">
+      {% accreditation_level_badge judge.accreditation_level judge.accreditation_status %}
+      <h2>{{ review_case.get_kind_display }}</h2>
+    </div>
+    <div class="move">
+      <span>{{ review_case.target_level|accreditation_level_label }}</span>
       <span class="status status-received">{{ review_case.get_status_display }}</span>
     </div>
-    <dl class="details">
-      <dt>Email</dt><dd>{{ judge.primary_email|default:"–" }}</dd>
-      <dt>Akreditácia</dt><dd>{{ judge.get_accreditation_level_display }} · {{ judge.accreditation_status|accreditation_status_label }}</dd>
-      <dt>Cieľ kontroly</dt><dd>{{ review_case.target_level|accreditation_level_label }}</dd>
-      <dt>Otvorené</dt><dd>{{ review_case.opened_at|date:"Y-m-d H:i" }}</dd>
-      <dt>Dôvod</dt><dd>{{ review_case.opening_note|linebreaksbr|default:"–" }}</dd>
-    </dl>
+  </header>
+  <div class="decision-body">
+    <div class="grid-two decision-summary-grid">
+      <div>
+        <h3>Mini profil</h3>
+        <dl class="details">
+          <dt>Email</dt><dd>{{ judge.primary_email|default:"–" }}</dd>
+          <dt>Akreditácia</dt><dd>{% accreditation_level_badge judge.accreditation_level judge.accreditation_status %} · {{ judge.accreditation_status|accreditation_status_label }}</dd>
+          <dt>Cieľ kontroly</dt><dd>{{ review_case.target_level|accreditation_level_label }}</dd>
+          <dt>Otvorené</dt><dd>{{ review_case.opened_at|date:"Y-m-d H:i" }}</dd>
+          <dt>Dôvod</dt><dd>{{ review_case.opening_note|linebreaksbr|default:"–" }}</dd>
+        </dl>
+      </div>
+      <div>
+        <h3>Stav posudkov</h3>
+        <dl class="details">
+          <dt>Pozitívne</dt><dd><span class="pos-num">+{{ assessment_counts.positive }}</span></dd>
+          <dt>Neutrálne</dt><dd>{{ assessment_counts.neutral }}</dd>
+          <dt>Negatívne</dt><dd><span class="neg-num">-{{ assessment_counts.negative }}</span></dd>
+          <dt>Chýba</dt><dd>{{ assessment_counts.remaining }}</dd>
+        </dl>
+      </div>
+    </div>
+
+    <section class="requirement">
+      <div class="requirement-head">
+        <h3>Dva nové posudky</h3>
+        {% if has_required_assessments %}
+          <span class="req-status met">Splnené</span>
+        {% else %}
+          <span class="req-status unmet">Chýba</span>
+        {% endif %}
+      </div>
+      <ul class="criteria">
+        <li class="{% if has_required_assessments %}met{% else %}unmet{% endif %}">
+          <span class="ck" aria-hidden="true">{% if has_required_assessments %}✓{% else %}!{% endif %}</span>
+          <span class="ct"><b>Nové posudky od otvorenia kontroly</b><span>Komisia môže rozhodnúť aj skôr, ale stav musí byť viditeľný.</span></span>
+          <span class="cv">{{ assessment_counts.total }} <small>/ 2</small></span>
+        </li>
+      </ul>
+    </section>
   </div>
 
-  <div class="panel">
-    <div class="panel-title">
-      <h2>Stav posudkov</h2>
-      {% if has_required_assessments %}
-        <span class="status status-imported">{{ assessment_counts.total }}/2 splnené</span>
+  {% if review_case.status == "open" %}
+    <div class="decision-actions">
+      {% if review_case.kind == "rejected_increase" %}
+        <div class="act approve">
+          <h4>Potvrdiť zvýšenie</h4>
+          <form method="post" action="{% url 'accreditation_review_approve_increase' review_case.id %}" class="form-stack">
+            {% csrf_token %}
+            <textarea name="decision_note" rows="3" placeholder="Komentár k rozhodnutiu"></textarea>
+            <button type="submit" class="primary-button">Potvrdiť zvýšenie</button>
+          </form>
+        </div>
+        <div class="act reject">
+          <h4>Zamietnuť</h4>
+          <form method="post" action="{% url 'accreditation_review_reject_increase' review_case.id %}" class="form-stack">
+            {% csrf_token %}
+            <textarea name="decision_note" rows="3" placeholder="Komentár je povinný"></textarea>
+            <button type="submit" class="secondary-button danger-action">Zamietnuť</button>
+          </form>
+        </div>
       {% else %}
-        <span class="status status-replayed">{{ assessment_counts.total }}/2 čaká</span>
+        <div class="act reject">
+          <h4>Pozastaviť akreditáciu</h4>
+          <form method="post" action="{% url 'accreditation_review_suspend' review_case.id %}" class="form-stack">
+            {% csrf_token %}
+            <textarea name="decision_note" rows="3" placeholder="Komentár k pozastaveniu"></textarea>
+            <button type="submit" class="primary-button danger-action">Pozastaviť akreditáciu</button>
+          </form>
+        </div>
+        <div class="act">
+          <h4>Zrušiť návrh</h4>
+          <form method="post" action="{% url 'accreditation_review_cancel' review_case.id %}" class="form-stack">
+            {% csrf_token %}
+            <textarea name="decision_note" rows="3" placeholder="Voliteľný komentár"></textarea>
+            <button type="submit" class="secondary-button">Zrušiť návrh</button>
+          </form>
+        </div>
       {% endif %}
     </div>
-    <dl class="details">
-      <dt>Pozitívne</dt><dd>{{ assessment_counts.positive }}</dd>
-      <dt>Neutrálne</dt><dd>{{ assessment_counts.neutral }}</dd>
-      <dt>Negatívne</dt><dd>{{ assessment_counts.negative }}</dd>
-      <dt>Chýba</dt><dd>{{ assessment_counts.remaining }}</dd>
-    </dl>
-    {% if not has_required_assessments %}
-      <p class="message warning">Chýbajú dva nové posudky. Rozhodnúť sa dá aj skôr.</p>
-    {% endif %}
-  </div>
+  {% endif %}
 </section>
-
-{% if review_case.status == "open" %}
-  <section class="grid-two">
-    {% if review_case.kind == "rejected_increase" %}
-      <div class="panel">
-        <div class="panel-title">
-          <h2>Potvrdiť zvýšenie</h2>
-        </div>
-        <form method="post" action="{% url 'accreditation_review_approve_increase' review_case.id %}" class="form-stack">
-          {% csrf_token %}
-          <textarea name="decision_note" rows="3" placeholder="Komentár k rozhodnutiu"></textarea>
-          <button type="submit" class="primary-button">Potvrdiť zvýšenie</button>
-        </form>
-      </div>
-
-      <div class="panel">
-        <div class="panel-title">
-          <h2>Zamietnuť</h2>
-        </div>
-        <form method="post" action="{% url 'accreditation_review_reject_increase' review_case.id %}" class="form-stack">
-          {% csrf_token %}
-          <textarea name="decision_note" rows="3" placeholder="Komentár je povinný"></textarea>
-          <button type="submit" class="secondary-button danger-action">Zamietnuť</button>
-        </form>
-      </div>
-    {% else %}
-      <div class="panel">
-        <div class="panel-title">
-          <h2>Pozastaviť akreditáciu</h2>
-        </div>
-        <form method="post" action="{% url 'accreditation_review_suspend' review_case.id %}" class="form-stack">
-          {% csrf_token %}
-          <textarea name="decision_note" rows="3" placeholder="Komentár k pozastaveniu"></textarea>
-          <button type="submit" class="primary-button danger-action">Pozastaviť akreditáciu</button>
-        </form>
-      </div>
-
-      <div class="panel">
-        <div class="panel-title">
-          <h2>Zrušiť návrh</h2>
-        </div>
-        <form method="post" action="{% url 'accreditation_review_cancel' review_case.id %}" class="form-stack">
-          {% csrf_token %}
-          <textarea name="decision_note" rows="3" placeholder="Voliteľný komentár"></textarea>
-          <button type="submit" class="secondary-button">Zrušiť návrh</button>
-        </form>
-      </div>
-    {% endif %}
-  </section>
-{% endif %}
 
 <section class="grid-two">
   <div class="panel">

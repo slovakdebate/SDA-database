@@ -66,8 +66,12 @@
       {% for proposal in page_obj %}
         <tr>
           <td data-label="Profil"><a href="{% url 'judge_detail' proposal.judge_profile.public_id %}">{{ proposal.judge_profile.name }}</a></td>
-          <td data-label="Aktuálne">{{ proposal.judge_profile.accreditation_level|accreditation_level_label }}</td>
-          <td data-label="Cieľ">{{ proposal.target_level|accreditation_level_label }}</td>
+          <td data-label="Aktuálne">{% accreditation_level_badge proposal.judge_profile.accreditation_level proposal.judge_profile.accreditation_status %}</td>
+          <td data-label="Cieľ">
+            <span class="promo">
+              {% accreditation_level_badge proposal.target_level %}
+            </span>
+          </td>
           <td data-label="Návrh od">{{ proposal.proposed_by|default:"–" }}</td>
           <td data-label="Dátum">{{ proposal.proposed_at|date:"Y-m-d H:i" }}</td>
           <td data-label="Akcia"><a class="record-action" href="{% url 'accreditation_proposal_detail' proposal.id %}">Otvoriť</a></td>

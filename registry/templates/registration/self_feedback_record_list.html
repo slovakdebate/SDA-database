@@ -1,7 +1,7 @@
 {% load registry_extras %}
 <div class="feedback-records">
   {% for feedback in feedback_rows %}
-    <article class="feedback-record self-feedback-record">
+    <article class="feedback-record self-feedback-record{% if feedback.ignored %} is-ignored{% elif not feedback.counts_now %} is-not-counted{% endif %}">
       <header>
         <div>
           <div class="record-kicker">
@@ -14,7 +14,7 @@
             {% else %}
               {{ feedback.source_display_name|default:"Neznámy profil" }}
             {% endif %}
-            → {{ feedback.judge_profile.name }}
+            <span class="arrow" aria-hidden="true">→</span> {{ feedback.judge_profile.name }}
           </div>
           <div class="record-meta">
             {% if feedback.assessment_expires_at %}Platí do {{ feedback.assessment_expires_at|date:"Y-m-d" }}{% else %}Bez dátumu expirácie{% endif %}

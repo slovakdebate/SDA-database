@@ -352,7 +352,8 @@ class DataViewAccessTests(TestCase):
         self.assertContains(response, imported_assessor.name)
         self.assertContains(response, manual_assessor.name)
         self.assertNotContains(response, "Gymnázium 1")
-        self.assertContains(response, "<th>Posudok</th>", html=True)
+        self.assertContains(response, "feedback-record")
+        self.assertContains(response, "assessment-positive")
         self.assertContains(response, "Výsledok posudku")
 
     def test_records_tournament_filter_is_scoped_to_selected_season(self):
@@ -584,11 +585,52 @@ class DataViewAccessTests(TestCase):
 
         self.assertContains(response, "2024/2025")
         self.assertContains(response, "67 %")
-        self.assertContains(response, "+2")
-        self.assertContains(response, "-1")
+        self.assertContains(response, "ratio-bar")
         summary = accreditation_summary(judge)
         self.assertEqual(summary["positive_count"], 0)
         self.assertEqual(summary["negative_count"], 0)
+
+    def test_dashboard_shows_real_accreditation_action_queue_for_deciders(self):
+        user = get_user_model().objects.create_user("dashboard-decider", password="secret")
+        self.grant_registry_permissions(
+            user,
+            "view_dashboard",
+            "decide_accreditationproposal",
+        )
+        self.client.login(username="dashboard-decider", password="secret")
+        proposer = get_user_model().objects.create_user("dashboard-proposer", password="secret")
+        pending_judge = JudgeProfile.objects.create(name="Pending Dashboard Judge")
+        AccreditationProposal.objects.create(
+            judge_profile=pending_judge,
+            target_level=1,
+            proposed_by=proposer,
+        )
+        review_judge = JudgeProfile.objects.create(name="Review Dashboard Judge")
+        AccreditationReviewCase.objects.create(
+            judge_profile=review_judge,
+            kind=AccreditationReviewCase.KIND_REJECTED_INCREASE,
+            target_level=1,
+        )
+        candidate = JudgeProfile.objects.create(
+            name="Candidate Dashboard Judge",
+            accreditation_level=0,
+        )
+        assessors = [
+            JudgeProfile.objects.create(name=f"Dashboard Assessor {index}", accreditation_level=3)
+            for index in range(1, 3)
+        ]
+        for index, assessor in enumerate([assessors[0], assessors[1], assessors[0]], start=1):
+            self.create_counting_assessment(candidate, assessor, index)
+
+        response = self.client.get(reverse("dashboard"))
+
+        self.assertContains(response, "Vyžaduje pozornosť")
+        self.assertContains(response, "Návrhy čakajú na rozhodnutie")
+        self.assertContains(response, "Odporúčania na zvýšenie")
+        self.assertContains(response, "Otvorené kontroly")
+        self.assertEqual(response.context["pending_proposal_count"], 1)
+        self.assertEqual(response.context["candidate_count"], 1)
+        self.assertEqual(response.context["open_review_count"], 1)
 
     def test_dashboard_shows_debate_activity_by_season(self):
         user = get_user_model().objects.create_user("activity-dashboard", password="secret")
@@ -1165,8 +1207,8 @@ class DataViewAccessTests(TestCase):
         self.assertContains(response, "Štatistiky")
         self.assertContains(response, "SZ252 · 3. západ")
         self.assertContains(response, "Neznáme dáta")
-        self.assertContains(response, "2. Stupeň")
-        self.assertContains(response, "3. Stupeň")
+        self.assertContains(response, "2. stupeň")
+        self.assertContains(response, "3. stupeň")
         self.assertContains(response, timezone.now().date().isoformat())
 
         response = self.client.get(reverse("judge_detail", args=[judge.public_id]))
@@ -1177,7 +1219,7 @@ class DataViewAccessTests(TestCase):
         self.assertContains(response, "Trvalo 2 debát")
         self.assertContains(response, "Trvalo 5 debát")
         self.assertContains(response, "Neznáme dáta")
-        self.assertContains(response, "3. Stupeň")
+        self.assertContains(response, "3. stupeň")
 
     def test_enabled_2fa_requires_code_after_login(self):
         user = get_user_model().objects.create_user("twofactor", password="secret")
@@ -1740,6 +1782,7 @@ class DataViewAccessTests(TestCase):
         self.assertContains(response, "S akreditáciou")
         self.assertContains(response, "2025/2026")
         self.assertContains(response, "Získanie akreditácie")
+        self.assertContains(response, "1. stupeň")
         self.assertNotContains(response, "Tajný prijatý komentár")
         self.assertNotContains(response, "Udelený komentár")
         self.assertNotContains(response, "Team Feedback Source")
@@ -3205,6 +3248,8 @@ class DataViewAccessTests(TestCase):
         )
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Posudky na cieľový stupeň")
+        self.assertContains(response, "Minimum na návrh")
+        self.assertContains(response, "Odmietnuť návrh")
 
     def test_authenticated_user_without_decider_permission_cannot_see_review(self):
         get_user_model().objects.create_user("review-viewer", password="secret")
@@ -3296,6 +3341,8 @@ class DataViewAccessTests(TestCase):
         self.assertContains(response, "Must Candidate")
         self.assertContains(response, "Vyžaduje návrh")
         self.assertContains(response, "Návrh čaká")
+        self.assertContains(response, "min.: 3+, 2 zdroje, 60 %")
+        self.assertContains(response, "povinné: 5+, 3 zdroje, 60 %")
         self.assertNotContains(response, "Below Threshold")
         content = response.content.decode()
         self.assertLess(
@@ -3474,8 +3521,8 @@ class DataViewAccessTests(TestCase):
         response = self.client.get(reverse("accreditation_review_detail", args=[review_case.id]))
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "1/2 čaká")
-        self.assertContains(response, "Chýbajú dva nové posudky")
+        self.assertContains(response, "Dva nové posudky")
+        self.assertContains(response, "Komisia môže rozhodnúť aj skôr")
         self.assertContains(response, "Ignorované")
 
     def test_review_reject_requires_comment(self):
