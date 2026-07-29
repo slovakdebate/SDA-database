@@ -89,6 +89,7 @@ urlpatterns = [
         name="accreditation_proposal_reject",
     ),
     path("judges/", views.judge_list, name="judge_list"),
+    path("judges/new/", views.judge_profile_create, name="judge_profile_create"),
     path("administration/", views.management_hub, name="management_hub"),
     path(
         "administration/accreditation/bulk/",

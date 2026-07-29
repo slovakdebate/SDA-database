@@ -12,6 +12,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from registry.models import (
+    AccreditationCycle,
     AccreditationEvent,
     AccreditationProposal,
     AccreditationReviewCase,
@@ -3172,6 +3173,135 @@ class DataViewAccessTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 403)
+
+    def login_profile_creator(self):
+        user = get_user_model().objects.create_user("profile-creator", password="secret")
+        self.grant_registry_permissions(user, "add_judgeprofile", "view_judgeprofile")
+        self.client.login(username="profile-creator", password="secret")
+        return user
+
+    def test_add_user_can_create_judge_profile(self):
+        user = self.login_profile_creator()
+
+        response = self.client.get(reverse("judge_profile_create"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Nový profil")
+        self.assertContains(response, "Stupeň akreditácie")
+
+        response = self.client.post(
+            reverse("judge_profile_create"),
+            {
+                "name": "Jozef Nový",
+                "primary_email": "jozef.novy@example.com",
+                "additional_emails_text": "jozef.alt@example.com",
+                "external_id": "",
+                "active": "on",
+                "accreditation_level": 2,
+                "accreditation_status": JudgeProfile.ACCREDITATION_ACTIVE,
+                "notes": "Pridaný ručne.",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        judge = JudgeProfile.objects.get(primary_email="jozef.novy@example.com")
+        self.assertRedirects(
+            response, reverse("judge_detail", args=[judge.public_id])
+        )
+        self.assertEqual(judge.name, "Jozef Nový")
+        self.assertEqual(judge.additional_emails, ["jozef.alt@example.com"])
+        self.assertEqual(judge.accreditation_level, 2)
+        self.assertIsNone(judge.external_id)
+        self.assertTrue(judge.active)
+        self.assertIsNotNone(judge.activity_baseline_at)
+        self.assertTrue(
+            AccreditationEvent.objects.filter(
+                judge_profile=judge,
+                action=AccreditationEvent.ACTION_NOTE,
+                note="Profil bol manuálne vytvorený.",
+                created_by=user,
+            ).exists()
+        )
+        cycle = AccreditationCycle.objects.get(
+            judge_profile=judge, ended_at__isnull=True
+        )
+        self.assertEqual(cycle.start_level, 2)
+        self.assertEqual(cycle.target_level, 3)
+
+    def test_profile_create_rejects_duplicate_primary_email(self):
+        self.login_profile_creator()
+        existing = self.feedback.judge_profile
+        existing.primary_email = "duplicate@example.com"
+        existing.save(update_fields=["primary_email", "updated_at"])
+        profile_count = JudgeProfile.objects.count()
+
+        response = self.client.post(
+            reverse("judge_profile_create"),
+            {
+                "name": "Iné Meno",
+                "primary_email": "Duplicate@Example.com",
+                "additional_emails_text": "",
+                "external_id": "",
+                "active": "on",
+                "accreditation_level": 0,
+                "accreditation_status": JudgeProfile.ACCREDITATION_ACTIVE,
+                "notes": "",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(JudgeProfile.objects.count(), profile_count)
+        self.assertContains(response, "už existuje")
+        self.assertContains(
+            response, reverse("judge_detail", args=[existing.public_id])
+        )
+
+    def test_profile_create_rejects_email_matching_additional_email(self):
+        self.login_profile_creator()
+        existing = self.feedback.judge_profile
+        existing.additional_emails = ["alias@example.com"]
+        existing.save(update_fields=["additional_emails", "updated_at"])
+        profile_count = JudgeProfile.objects.count()
+
+        response = self.client.post(
+            reverse("judge_profile_create"),
+            {
+                "name": "Iné Meno",
+                "primary_email": "brand.new@example.com",
+                "additional_emails_text": "alias@example.com",
+                "external_id": "",
+                "active": "on",
+                "accreditation_level": 0,
+                "accreditation_status": JudgeProfile.ACCREDITATION_ACTIVE,
+                "notes": "",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(JudgeProfile.objects.count(), profile_count)
+        self.assertContains(response, "už existuje")
+
+    def test_profile_create_requires_add_permission(self):
+        user = get_user_model().objects.create_user(
+            "profile-create-viewer", password="secret"
+        )
+        self.grant_registry_permissions(user, "view_judgeprofile")
+        self.client.login(username="profile-create-viewer", password="secret")
+
+        response = self.client.get(reverse("judge_profile_create"))
+        self.assertEqual(response.status_code, 403)
+
+        response = self.client.get(reverse("judge_list"))
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, reverse("judge_profile_create"))
+
+    def test_judge_list_shows_create_action_for_permitted_user(self):
+        self.login_profile_creator()
+
+        response = self.client.get(reverse("judge_list"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, reverse("judge_profile_create"))
+        self.assertContains(response, "Nový profil")
 
     def test_authenticated_user_without_manage_permission_cannot_create_accreditation_proposal(self):
         user = get_user_model().objects.create_user("proposer", password="secret")

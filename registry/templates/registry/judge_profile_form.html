@@ -6,7 +6,11 @@
 <section class="page-header">
   <div>
     <h1>{{ title }}</h1>
-    <p><a href="{% url 'judge_detail' judge.public_id %}">{{ judge.name }}</a> · profil</p>
+    {% if judge %}
+      <p><a href="{% url 'judge_detail' judge.public_id %}">{{ judge.name }}</a> · profil</p>
+    {% else %}
+      <p>Nový rozhodcovský profil v registri.</p>
+    {% endif %}
   </div>
 </section>
 
@@ -49,6 +53,14 @@
         {{ form.accreditation_status }}
         {{ form.accreditation_status.errors }}
       </label>
+      {% if form.accreditation_level %}
+        <label>
+          {{ form.accreditation_level.label }}
+          {{ form.accreditation_level }}
+          {% if form.accreditation_level.help_text %}<span class="muted">{{ form.accreditation_level.help_text }}</span>{% endif %}
+          {{ form.accreditation_level.errors }}
+        </label>
+      {% endif %}
     </div>
 
     <div class="checkbox-row">
@@ -62,8 +74,8 @@
     </label>
 
     <div class="form-actions">
-      <button type="submit" class="primary-button">Uložiť profil</button>
-      <a class="secondary-button" href="{% url 'judge_detail' judge.public_id %}">Zrušiť</a>
+      <button type="submit" class="primary-button">{{ submit_label }}</button>
+      <a class="secondary-button" href="{{ cancel_url }}">Zrušiť</a>
     </div>
   </form>
 </section>

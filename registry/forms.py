@@ -6,10 +6,12 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import PasswordChangeForm, PasswordResetForm
 from django.contrib.auth import password_validation
 from django.db.models import Q
+from django.urls import reverse
 from django.utils import timezone
+from django.utils.html import format_html
 
 from .models import Complaint, Feedback, JudgeProfile, Tournament, VerifiedEmailIdentity
-from .services import normalize_email
+from .services import find_profiles_by_emails, normalize_email
 
 
 class TwoFactorCodeForm(forms.Form):
@@ -245,6 +247,44 @@ class JudgeProfileForm(forms.ModelForm):
             instance.save()
             self.save_m2m()
         return instance
+
+
+class JudgeProfileCreateForm(JudgeProfileForm):
+    class Meta(JudgeProfileForm.Meta):
+        fields = JudgeProfileForm.Meta.fields + ["accreditation_level"]
+        labels = {
+            **JudgeProfileForm.Meta.labels,
+            "accreditation_level": "Stupeň akreditácie",
+        }
+        help_texts = {
+            **JudgeProfileForm.Meta.help_texts,
+            "accreditation_level": "Stupeň, na ktorom profil v registri začína.",
+        }
+
+    def clean(self):
+        cleaned_data = super().clean()
+        primary_email = cleaned_data.get("primary_email") or ""
+        additional_emails = cleaned_data.get("additional_emails_text") or []
+        matches = find_profiles_by_emails(
+            [primary_email, *additional_emails], exclude_pk=self.instance.pk
+        )
+        primary_key = normalize_email(primary_email)
+        for judge, matched_keys in matches:
+            field = (
+                "primary_email"
+                if primary_key in matched_keys
+                else "additional_emails_text"
+            )
+            self.add_error(
+                field,
+                format_html(
+                    'Profil s emailom {} už existuje: <a href="{}">{}</a>.',
+                    matched_keys[0],
+                    reverse("judge_detail", args=[judge.public_id]),
+                    judge.name,
+                ),
+            )
+        return cleaned_data
 
 
 class AccreditationActionForm(forms.Form):

@@ -52,6 +52,7 @@ from .forms import (
     ComplaintForm,
     EmailChangeRequestForm,
     JudgeMergeForm,
+    JudgeProfileCreateForm,
     JudgeProfileForm,
     ManualFeedbackForm,
     RegistrationEmailForm,
@@ -3664,6 +3665,38 @@ def judge_toggle_profile_activity(request, public_id):
     return redirect("judge_detail", public_id=judge.public_id)
 
 
+@permission_required("registry.add_judgeprofile", raise_exception=True)
+def judge_profile_create(request):
+    if request.method == "POST":
+        form = JudgeProfileCreateForm(request.POST)
+        if form.is_valid():
+            judge = form.save(commit=False)
+            if judge.active:
+                judge.activity_baseline_at = timezone.now()
+            judge.save()
+            AccreditationEvent.objects.create(
+                judge_profile=judge,
+                action=AccreditationEvent.ACTION_NOTE,
+                note="Profil bol manuálne vytvorený.",
+                created_by=request.user,
+            )
+            messages.success(request, "Profil bol vytvorený.")
+            return redirect("judge_detail", public_id=judge.public_id)
+    else:
+        form = JudgeProfileCreateForm()
+    return render(
+        request,
+        "registry/judge_profile_form.html",
+        {
+            "form": form,
+            "judge": None,
+            "title": "Nový profil",
+            "submit_label": "Vytvoriť profil",
+            "cancel_url": reverse("judge_list"),
+        },
+    )
+
+
 @permission_required("registry.manage_accreditation", raise_exception=True)
 def judge_profile_edit(request, public_id):
     judge = get_object_or_404(JudgeProfile, public_id=public_id)
@@ -3692,6 +3725,8 @@ def judge_profile_edit(request, public_id):
             "form": form,
             "judge": judge,
             "title": "Upraviť profil",
+            "submit_label": "Uložiť profil",
+            "cancel_url": reverse("judge_detail", args=[judge.public_id]),
         },
     )
 

@@ -11,12 +11,18 @@
 </section>
 
 <section class="management-grid">
-  {% if perms.registry.merge_judgeprofile or perms.registry.manage_accreditation %}
+  {% if perms.registry.add_judgeprofile or perms.registry.merge_judgeprofile or perms.registry.manage_accreditation %}
     <section class="panel management-group">
       <div class="panel-title">
         <h2>Profily</h2>
       </div>
       <div class="management-tools">
+        {% if perms.registry.add_judgeprofile %}
+          <a class="management-tool" href="{% url 'judge_profile_create' %}">
+            <strong>Nový profil</strong>
+            <span>Vytvor rozhodcovský profil ručne, mimo importov.</span>
+          </a>
+        {% endif %}
         {% if perms.registry.merge_judgeprofile %}
           <a class="management-tool" href="{% url 'judge_duplicate_profiles' %}">
             <strong>Duplicitné profily</strong>

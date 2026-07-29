@@ -385,6 +385,23 @@ def judge_email_keys(judge):
     return [normalize_email(email) for email in judge_email_values(judge)]
 
 
+def find_profiles_by_emails(emails, exclude_pk=None):
+    keys = {key for key in (normalize_email(email) for email in emails) if key}
+    if not keys:
+        return []
+    queryset = JudgeProfile.objects.only(
+        "public_id", "name", "primary_email", "additional_emails"
+    )
+    if exclude_pk:
+        queryset = queryset.exclude(pk=exclude_pk)
+    matches = []
+    for judge in queryset:
+        matched = keys.intersection(judge_email_keys(judge))
+        if matched:
+            matches.append((judge, sorted(matched)))
+    return matches
+
+
 def normalize_person_name(value):
     text = unicodedata.normalize("NFKD", str(value or ""))
     text = "".join(character for character in text if not unicodedata.combining(character))

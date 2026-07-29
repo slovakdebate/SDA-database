@@ -9,6 +9,11 @@
     <h1>Profily</h1>
     <p>Rozhodcovské profily, posudky, feedbacky a odrozhodované debaty.</p>
   </div>
+  {% if perms.registry.add_judgeprofile %}
+    <div class="header-actions">
+      <a class="primary-button" href="{% url 'judge_profile_create' %}">Nový profil</a>
+    </div>
+  {% endif %}
 </section>
 
 <details class="mobile-disclosure filters-disclosure" data-mobile-disclosure open>
