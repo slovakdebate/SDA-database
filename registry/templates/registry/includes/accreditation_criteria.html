@@ -2,7 +2,7 @@
 <section class="requirement">
   <div class="requirement-head">
     <h3>{{ title }}</h3>
-    <span class="req-status {% if all_met %}met{% else %}unmet{% endif %}">
+    <span class="status {% if all_met %}status-met{% else %}status-pending{% endif %}">
       {% if all_met %}Splnené{% else %}Chýba{% endif %}
     </span>
   </div>

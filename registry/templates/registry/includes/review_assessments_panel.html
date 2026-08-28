@@ -1,0 +1,8 @@
+{% load registry_extras %}
+<div class="panel">
+  <div class="panel-title">
+    <h2>Nové posudky od otvorenia kontroly</h2>
+    <span class="muted">{% slovak_count assessments|length "posudok" "posudky" "posudkov" %}</span>
+  </div>
+  {% include "registry/feedback_record_list.html" with feedback_rows=assessments empty_message="Zatiaľ neboli pridané žiadne nové posudky pre túto kontrolu." %}
+</div>

@@ -90,6 +90,41 @@ def query_url(context, **updates):
 
 
 @register.filter
+def complaint_status_chip(value):
+    """Map a complaint status onto the shared status-chip vocabulary.
+
+    Magenta is reserved for suspended accreditation, so an open complaint is
+    pending (gold) rather than urgent.
+    """
+    return {
+        "open": "status-pending",
+        "resolved": "status-met",
+        "dismissed": "status-info",
+    }.get(value, "status-info")
+
+
+@register.simple_tag
+def slovak_count(count, one, few, many):
+    """Render a Slovak count phrase with the correct plural form.
+
+    Slovak takes three forms: 1 prípad, 2-4 prípady, 0 and 5+ prípadov.
+    Returning the whole phrase keeps the number and its noun together instead
+    of concatenating fragments in the template.
+    """
+    try:
+        number = int(count)
+    except (TypeError, ValueError):
+        return f"{count} {many}"
+    if abs(number) == 1:
+        word = one
+    elif 2 <= abs(number) <= 4:
+        word = few
+    else:
+        word = many
+    return f"{number} {word}"
+
+
+@register.filter
 def accreditation_level_label(value):
     if value in ("", None):
         return "Najvyšší stupeň"

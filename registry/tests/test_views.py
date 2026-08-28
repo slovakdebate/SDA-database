@@ -3757,6 +3757,161 @@ class DataViewAccessTests(TestCase):
         self.assertEqual(review_case.status, AccreditationReviewCase.STATUS_CANCELLED)
         self.assertEqual(judge.accreditation_status, JudgeProfile.ACCREDITATION_ACTIVE)
 
+    def _review_decider(self, username):
+        user = get_user_model().objects.create_user(username, password="secret")
+        user.user_permissions.add(
+            Permission.objects.get(
+                content_type__app_label="registry",
+                codename="decide_accreditationproposal",
+            )
+        )
+        self.client.login(username=username, password="secret")
+        return user
+
+    def test_review_list_status_filter_separates_open_and_decided(self):
+        decider = self._review_decider("review-status-filter")
+        judge = self.feedback.judge_profile
+        open_case = AccreditationReviewCase.objects.create(
+            judge_profile=judge,
+            kind=AccreditationReviewCase.KIND_REJECTED_INCREASE,
+            target_level=1,
+        )
+        decided_case = AccreditationReviewCase.objects.create(
+            judge_profile=judge,
+            kind=AccreditationReviewCase.KIND_SUSPENSION_REVIEW,
+            target_level=judge.accreditation_level,
+            status=AccreditationReviewCase.STATUS_CANCELLED,
+            decided_by=decider,
+            decided_at=timezone.now(),
+            decision_note="Sťažnosť bola neopodstatnená.",
+        )
+
+        default_ids = [
+            row["case"].id
+            for row in self.client.get(reverse("accreditation_review_list")).context["rows"]
+        ]
+        self.assertEqual(default_ids, [open_case.id])
+
+        decided = self.client.get(reverse("accreditation_review_list"), {"status": "decided"})
+        self.assertEqual([row["case"].id for row in decided.context["rows"]], [decided_case.id])
+        self.assertFalse(decided.context["showing_open"])
+        # The list shows outcomes, not the committee's written reasoning.
+        self.assertNotContains(decided, "Sťažnosť bola neopodstatnená.")
+
+        exact = self.client.get(
+            reverse("accreditation_review_list"),
+            {"status": AccreditationReviewCase.STATUS_CANCELLED},
+        )
+        self.assertEqual([row["case"].id for row in exact.context["rows"]], [decided_case.id])
+
+    def test_decided_review_detail_renders_the_decision_record(self):
+        decider = self._review_decider("review-decided-detail")
+        judge = self.feedback.judge_profile
+        review_case = AccreditationReviewCase.objects.create(
+            judge_profile=judge,
+            kind=AccreditationReviewCase.KIND_SUSPENSION_REVIEW,
+            target_level=judge.accreditation_level,
+            status=AccreditationReviewCase.STATUS_CANCELLED,
+            decided_by=decider,
+            decided_at=timezone.now(),
+            decision_note="Sťažnosť bola neopodstatnená.",
+            opening_note="Tri sťažnosti za sezónu.",
+        )
+
+        response = self.client.get(
+            reverse("accreditation_review_detail", args=[review_case.id])
+        )
+
+        self.assertEqual(response.status_code, 200)
+        # The closed case is a record, not a dead page.
+        self.assertContains(response, "Sťažnosť bola neopodstatnená.")
+        self.assertContains(response, "review-decided-detail")
+        # and it offers no way to decide it again.
+        self.assertNotContains(response, "Pozastaviť akreditáciu</button>")
+        # The reason it was opened is still on the page.
+        self.assertContains(response, "Tri sťažnosti za sezónu.")
+
+    def test_slovak_count_uses_the_three_plural_forms(self):
+        from registry.templatetags.registry_extras import slovak_count
+
+        forms = ("prípad", "prípady", "prípadov")
+        self.assertEqual(slovak_count(0, *forms), "0 prípadov")
+        self.assertEqual(slovak_count(1, *forms), "1 prípad")
+        self.assertEqual(slovak_count(2, *forms), "2 prípady")
+        self.assertEqual(slovak_count(4, *forms), "4 prípady")
+        self.assertEqual(slovak_count(5, *forms), "5 prípadov")
+        self.assertEqual(slovak_count(21, *forms), "21 prípadov")
+
+    def test_review_decision_message_names_the_judge(self):
+        self._review_decider("review-message-names")
+        judge = self.feedback.judge_profile
+        review_case = AccreditationReviewCase.objects.create(
+            judge_profile=judge,
+            kind=AccreditationReviewCase.KIND_SUSPENSION_REVIEW,
+            target_level=judge.accreditation_level,
+        )
+
+        response = self.client.post(
+            reverse("accreditation_review_cancel", args=[review_case.id]),
+            {"decision_note": "Zrušené."},
+            follow=True,
+        )
+
+        self.assertContains(response, judge.name)
+        messages = [str(m) for m in response.context["messages"]]
+        self.assertEqual(
+            messages,
+            [f"Návrh na pozastavenie pre {judge.name} bol zrušený."],
+        )
+
+    def test_review_list_falls_back_to_open_for_unknown_status(self):
+        self._review_decider("review-status-unknown")
+        response = self.client.get(
+            reverse("accreditation_review_list"), {"status": "../../etc/passwd"}
+        )
+        self.assertEqual(response.context["status"], AccreditationReviewCase.STATUS_OPEN)
+        self.assertTrue(response.context["showing_open"])
+
+    def test_review_decision_returns_to_the_filtered_list(self):
+        self._review_decider("review-return-filters")
+        judge = self.feedback.judge_profile
+        review_case = AccreditationReviewCase.objects.create(
+            judge_profile=judge,
+            kind=AccreditationReviewCase.KIND_SUSPENSION_REVIEW,
+            target_level=judge.accreditation_level,
+        )
+
+        response = self.client.post(
+            reverse("accreditation_review_cancel", args=[review_case.id]),
+            {"decision_note": "Zrušené.", "list_query": "q=test&status=decided"},
+        )
+
+        self.assertEqual(
+            response["Location"],
+            reverse("accreditation_review_list") + "?q=test&status=decided",
+        )
+
+    def test_review_decision_return_query_drops_unknown_params(self):
+        self._review_decider("review-return-sanitised")
+        judge = self.feedback.judge_profile
+        review_case = AccreditationReviewCase.objects.create(
+            judge_profile=judge,
+            kind=AccreditationReviewCase.KIND_SUSPENSION_REVIEW,
+            target_level=judge.accreditation_level,
+        )
+
+        response = self.client.post(
+            reverse("accreditation_review_cancel", args=[review_case.id]),
+            {
+                "decision_note": "Zrušené.",
+                "list_query": "next=https://evil.example/&q=test",
+            },
+        )
+
+        self.assertEqual(
+            response["Location"], reverse("accreditation_review_list") + "?q=test"
+        )
+
     def test_rejected_judge_can_be_proposed_again_and_approval_hides_old_rejections(self):
         proposer = get_user_model().objects.create_user("second-proposer", password="secret")
         decider = get_user_model().objects.create_user("approval-decider", password="secret")

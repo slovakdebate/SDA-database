@@ -292,6 +292,13 @@
     });
   }
 
+  function focusPageMessages() {
+    const region = document.getElementById("page-messages");
+    if (region && region.querySelector(".message.error")) {
+      region.focus();
+    }
+  }
+
   setupMobileNav();
   setupMobileDisclosures();
   setupActivityRegionSelects();
@@ -301,9 +308,21 @@
     setupMobileDisclosures();
   });
 
+  focusPageMessages();
+
   document.addEventListener("submit", (event) => {
     const form = event.target;
-    if (!(form instanceof HTMLFormElement) || form.dataset.skipSubmitState === "true") {
+    if (!(form instanceof HTMLFormElement)) {
+      return;
+    }
+    const confirmMessage = form.dataset.confirm;
+    if (confirmMessage && !window.confirm(confirmMessage)) {
+      event.preventDefault();
+      return;
+    }
+    // A cancelled confirm (here or in an inline onsubmit) must not leave the
+    // button stuck in its submitting state.
+    if (event.defaultPrevented || form.dataset.skipSubmitState === "true") {
       return;
     }
     const button = form.querySelector('button[type="submit"]');
