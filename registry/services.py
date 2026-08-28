@@ -35,8 +35,10 @@ from .models import (
     JudgeProfile,
     JudgeProfileMergeAlias,
     JudgeProfileMergeIgnore,
+    Season,
     Tournament,
 )
+from .seasons import season_name_for_date
 
 
 class PayloadValidationError(Exception):
@@ -350,12 +352,10 @@ def require_value(payload, key):
 
 
 def derive_season(created_at):
+    """Season label for a tournament that arrived without one."""
     if not created_at:
         return ""
-    year = created_at.year
-    if created_at.month >= 9:
-        return f"{year}/{year + 1}"
-    return f"{year - 1}/{year}"
+    return season_name_for_date(created_at)
 
 
 def normalize_email(value):
@@ -2067,6 +2067,21 @@ def merge_judge_profiles(source, target, user=None):
     target.save(update_fields=["last_activity_at", "updated_at"])
     result.source_deleted, result.leftover_reason = try_delete_merged_source(source)
     return result
+
+
+def assign_milestone_seasons(milestones):
+    """Set ``season`` from ``achieved_on`` on milestones headed for bulk_create.
+
+    ``bulk_create`` bypasses ``Model.save()``, so every bulk writer has to run
+    its rows through here or they land in the database without a season.
+    """
+    cache = {}
+    for milestone in milestones:
+        name = season_name_for_date(milestone.achieved_on)
+        if name not in cache:
+            cache[name] = Season.objects.for_name(name)
+        milestone.season = cache[name]
+    return milestones
 
 
 def record_live_accreditation_milestone(judge, level, note=""):

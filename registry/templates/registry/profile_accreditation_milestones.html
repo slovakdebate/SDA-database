@@ -6,6 +6,7 @@
       <span>{% accreditation_level_badge milestone.level %}</span>
       <strong>{{ milestone.achieved_on|date:"j. n. Y" }}</strong>
       <small>
+        {% if milestone.season %}Sezóna {{ milestone.season.name }}.{% endif %}
         {% if milestone.debates_since_previous_level_pending %}
           Trvalo: Neznáme dáta.
         {% else %}

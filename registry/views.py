@@ -1,7 +1,7 @@
 import json
 import uuid
 from base64 import b64encode
-from datetime import timedelta
+from datetime import date, timedelta
 from io import BytesIO
 from statistics import median
 from urllib.parse import urlencode, urlparse
@@ -82,9 +82,11 @@ from .models import (
     JudgeActivityTournament,
     JudgeProfile,
     JudgeProfileMergeIgnore,
+    Season,
     Tournament,
     UserTwoFactorConfig,
 )
+from .seasons import normalize_season_name
 from .services import (
     PayloadConflictError,
     PayloadValidationError,
@@ -156,9 +158,9 @@ ACCREDITATION_STATUS_LABELS = {
 }
 
 
-def paginate(request, queryset, per_page=25):
+def paginate(request, queryset, per_page=25, page_param="page"):
     paginator = Paginator(queryset, per_page)
-    return paginator.get_page(request.GET.get("page"))
+    return paginator.get_page(request.GET.get(page_param))
 
 
 def search_feedback_queryset(queryset, query):
@@ -370,7 +372,10 @@ def activity_catalog_filter_state(request, tournament_queryset=None):
         )
         selected_activity_season = _catalog_object(season_options, season_value)
     elif season_value and season_value != "all":
-        legacy_season = season_value
+        # Without a league the season may be a global one, whose slug does not
+        # match the season name stored on tournaments.
+        global_season = _catalog_object(Season.objects.all(), season_value)
+        legacy_season = global_season.name if global_season else season_value
 
     region_options = ActivitySeasonRegion.objects.none()
     selected_region = None
@@ -495,6 +500,12 @@ def activity_filter_catalog_payload(tournament_queryset=None):
         "seasons": list(seasons.values()),
         "regions": list(regions.values()),
         "tournaments": tournaments,
+        # League-independent seasons, for filters that count accreditations
+        # rather than tournament activity.
+        "globalSeasons": [
+            {"id": season.slug, "label": season.name}
+            for season in Season.objects.all()
+        ],
     }
 
 
@@ -1587,15 +1598,24 @@ def debate_activity_list(request):
 
     progress_rows = []
     milestone_rows = []
+    milestone_page = None
+    accreditation_season_rows = []
+    accreditation_seasons = []
+    selected_accreditation_season = None
     missing_milestone_profiles = []
     if view_mode == "stats":
-        milestones = JudgeAccreditationMilestone.objects.select_related(
-            "judge_profile", "activity_tournament"
+        accreditation_seasons = list(Season.objects.all())
+        selected_accreditation_season = resolve_accreditation_season(
+            catalog_state, request.GET.get("season", "")
         )
-        milestones = apply_activity_catalog_filters(
-            milestones,
-            catalog_state,
-            prefix="activity_tournament__",
+        # Accreditations are counted by the day they were achieved, never
+        # through the activity tournament: that link is optional (nothing granted
+        # inside the app has one) and can point at another league or season.
+        milestones = JudgeAccreditationMilestone.objects.select_related(
+            "judge_profile",
+            "season",
+            "activity_tournament",
+            "activity_tournament__activity_season__league",
         )
         if query:
             milestone_filter = (
@@ -1609,9 +1629,15 @@ def debate_activity_list(request):
                 | Q(activity_tournament__season_name__icontains=query)
             )
             milestones = milestones.filter(milestone_filter)
-        milestone_list = list(milestones.order_by("level", "achieved_on"))
+        accreditation_season_rows = accreditation_season_summary(milestones)
+        if selected_accreditation_season:
+            milestones = milestones.filter(season=selected_accreditation_season)
+        milestone_list = list(
+            milestones.order_by("-achieved_on", "level", "judge_profile__name")
+        )
         progress_rows = milestone_progress_summary(milestone_list)
-        milestone_rows = milestone_list[:50]
+        milestone_page = paginate(request, milestone_list, 50, page_param="mpage")
+        milestone_rows = list(milestone_page.object_list)
         missing_milestone_profiles = missing_historical_milestone_profiles(query)
 
     page_size = 50 if view_mode == "stats" else 30
@@ -1652,8 +1678,16 @@ def debate_activity_list(request):
         "summary": activity_summary,
         "progress_rows": progress_rows,
         "milestone_rows": milestone_rows,
+        "milestone_page": milestone_page,
+        "accreditation_season_rows": accreditation_season_rows,
+        "accreditation_seasons": accreditation_seasons,
+        "selected_accreditation_season": selected_accreditation_season,
         "missing_milestone_profiles": missing_milestone_profiles,
-        "selected_season_label": catalog_state["selected_season_label"],
+        "selected_season_label": (
+            selected_accreditation_season.name
+            if view_mode == "stats" and selected_accreditation_season
+            else catalog_state["selected_season_label"]
+        ),
     }
     return render(request, "registry/debate_activity_list.html", context)
 
@@ -1691,10 +1725,91 @@ def sort_debate_activity_rows(rows, sort, direction):
     )
 
 
+def resolve_accreditation_season(catalog_state, season_value):
+    """Return the global season the accreditation panels should be scoped to.
+
+    A league season implies its global season, so picking "SDL / 2025/2026"
+    still counts every accreditation achieved in 2025/2026 — including the ones
+    that never touched SDL. Without a league the season value is resolved
+    against the global seasons directly.
+    """
+    league_season = catalog_state["selected_activity_season"]
+    if league_season is not None and league_season.season_id:
+        return league_season.season
+
+    value = (season_value or "").strip()
+    if not value or value == "all":
+        return None
+
+    season = _catalog_object(Season.objects.all(), value)
+    if season is not None:
+        return season
+
+    canonical = normalize_season_name(value)
+    if canonical:
+        season = Season.objects.filter(name=canonical).first()
+        if season is not None:
+            return season
+
+    fallback = (
+        ActivityLeagueSeason.objects.filter(slug=value, season__isnull=False)
+        .select_related("season")
+        .first()
+    )
+    return fallback.season if fallback else None
+
+
+def accreditation_season_summary(milestones):
+    """Count accreditations per season and level, from ``achieved_on`` alone."""
+    counts = (
+        milestones.order_by()
+        .values("season_id", "level")
+        .annotate(
+            total=Count("id"),
+            pending=Count(
+                "id", filter=Q(debates_since_previous_level_pending=True)
+            ),
+            without_tournament=Count("id", filter=Q(activity_tournament__isnull=True)),
+        )
+    )
+    seasons_by_id = Season.objects.in_bulk()
+    buckets = {}
+    for item in counts:
+        bucket = buckets.setdefault(
+            item["season_id"],
+            {
+                "season": seasons_by_id.get(item["season_id"]),
+                "level_counts": {1: 0, 2: 0, 3: 0},
+                "total": 0,
+                "pending": 0,
+                "without_tournament": 0,
+            },
+        )
+        bucket["level_counts"][item["level"]] = item["total"]
+        bucket["total"] += item["total"]
+        bucket["pending"] += item["pending"]
+        bucket["without_tournament"] += item["without_tournament"]
+
+    rows = list(buckets.values())
+    rows.sort(
+        key=lambda row: (
+            row["season"] is not None,
+            row["season"].starts_on if row["season"] else date.min,
+        ),
+        reverse=True,
+    )
+    for row in rows:
+        row["label"] = row["season"].name if row["season"] else "Bez sezóny"
+        row["level_row"] = [row["level_counts"][level] for level in (1, 2, 3)]
+    return rows
+
+
 def milestone_progress_summary(milestones):
+    counts_by_level = {1: 0, 2: 0, 3: 0}
     values_by_level = {1: [], 2: [], 3: []}
     cumulative_by_level = {1: [], 2: [], 3: []}
     for milestone in milestones:
+        counts_by_level[milestone.level] += 1
         if milestone.debates_since_previous_level_pending:
             continue
         values_by_level[milestone.level].append(milestone.debates_since_previous_level)
@@ -1706,7 +1821,11 @@ def milestone_progress_summary(milestones):
         rows.append(
             {
                 "level": level,
-                "count": len(values),
+                # Every accreditation at this level, including the ones whose
+                # debate progress could not be reconstructed.
+                "count": counts_by_level[level],
+                "measured_count": len(values),
+                "pending_count": counts_by_level[level] - len(values),
                 "average": round(sum(values) / len(values), 1) if values else None,
                 "median": median(values) if values else None,
                 "cumulative_average": round(sum(cumulative) / len(cumulative), 1)
@@ -3269,9 +3388,9 @@ def judge_detail_section(request, public_id, section):
 
 def judge_historical_statistics(judge):
     milestones = list(
-        judge.historical_accreditation_milestones.select_related("activity_tournament").order_by(
-            "level", "achieved_on"
-        )
+        judge.historical_accreditation_milestones.select_related(
+            "activity_tournament", "season"
+        ).order_by("level", "achieved_on")
     )
     imported_levels = {milestone.level for milestone in milestones}
     missing_levels = [

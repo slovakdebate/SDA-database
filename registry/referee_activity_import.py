@@ -13,6 +13,7 @@ from django.utils.text import slugify
 from openpyxl import load_workbook
 
 from .models import JudgeActivityStat, JudgeActivityTournament, JudgeProfile, JudgeProfileMergeAlias
+from .seasons import season_name_for_date
 from .services import (
     assign_activity_catalog_if_known,
     normalize_person_name,
@@ -103,9 +104,7 @@ def _positive_int(value):
 
 
 def _school_year_for_date(value):
-    if value.month >= 8:
-        return f"{value.year}/{value.year + 1}"
-    return f"{value.year - 1}/{value.year}"
+    return season_name_for_date(value)
 
 
 def _season_end_year(season):

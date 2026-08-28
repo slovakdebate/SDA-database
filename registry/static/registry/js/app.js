@@ -160,6 +160,7 @@
     }
 
     const seasons = Array.isArray(catalog.seasons) ? catalog.seasons : [];
+    const globalSeasons = Array.isArray(catalog.globalSeasons) ? catalog.globalSeasons : [];
     const regions = Array.isArray(catalog.regions) ? catalog.regions : [];
     const tournaments = Array.isArray(catalog.tournaments) ? catalog.tournaments : [];
 
@@ -196,11 +197,18 @@
         return;
       }
 
+      const usesGlobalSeasons = form.hasAttribute("data-activity-filter-global-seasons");
+
       const updateFromLeague = () => {
         const leagueId = leagueSelect.value;
         const previousSeason = seasonSelect.value;
         const matchingSeasons = seasons.filter((season) => season.leagueId === leagueId);
-        if (!leagueId) {
+        if (!leagueId && usesGlobalSeasons) {
+          // Accreditations are counted per season across every league, so the
+          // season stays selectable without picking a league first.
+          replaceOptions(seasonSelect, "Všetky sezóny", globalSeasons, previousSeason);
+          updateDisabledState(seasonSelect, globalSeasons.length > 0);
+        } else if (!leagueId) {
           replaceOptions(seasonSelect, "Najprv vyber ligu", [], "");
           updateDisabledState(seasonSelect, true);
         } else {
@@ -220,6 +228,13 @@
         const seasonId = seasonSelect.value;
         const previousRegion = regionSelect.value;
         const previousTournament = tournamentSelect.value;
+        if (!leagueId && usesGlobalSeasons) {
+          replaceOptions(regionSelect, "Najprv vyber ligu", [], "");
+          replaceOptions(tournamentSelect, "Najprv vyber ligu", [], "");
+          updateDisabledState(regionSelect, false);
+          updateDisabledState(tournamentSelect, false);
+          return;
+        }
         const matchingRegions = regions.filter(
           (region) => region.leagueId === leagueId && region.seasonId === seasonId,
         );

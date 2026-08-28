@@ -30,7 +30,7 @@
       {{ selected_view_label }}{% if selected_activity_league %} · {{ selected_activity_league.name }}{% endif %} · {{ selected_season_label }}{% if selected_region_label %} · {{ selected_region_label }}{% endif %}{% if selected_tournament_label %} · {{ selected_tournament_label }}{% endif %}{% if query %} · {{ query }}{% endif %}
     </span>
   </summary>
-  <form method="get" class="filters debate-season-filter" data-activity-filter-form>
+  <form method="get" class="filters debate-season-filter" data-activity-filter-form{% if view_mode == "stats" %} data-activity-filter-global-seasons{% endif %}>
     <input type="hidden" name="view" value="{{ view_mode }}">
     <label>
       Hľadať
@@ -48,14 +48,19 @@
     <label>
       Sezóna
       <select name="season" data-activity-filter-season>
-        {% if not selected_activity_league %}
+        {% if view_mode == "stats" and not selected_activity_league %}
+          <option value="">Všetky sezóny</option>
+          {% for season in accreditation_seasons %}
+            <option value="{{ season.slug }}" {% if selected_accreditation_season == season %}selected{% endif %}>{{ season.name }}</option>
+          {% endfor %}
+        {% elif not selected_activity_league %}
           <option value="">Najprv vyber ligu</option>
         {% else %}
           <option value="">Všetky sezóny ligy</option>
+          {% for season in seasons %}
+            <option value="{{ season.slug }}" {% if selected_activity_season == season %}selected{% endif %}>{{ season.name }}</option>
+          {% endfor %}
         {% endif %}
-        {% for season in seasons %}
-          <option value="{{ season.slug }}" {% if selected_activity_season == season %}selected{% endif %}>{{ season.name }}</option>
-        {% endfor %}
       </select>
     </label>
     <label>
@@ -135,17 +140,58 @@
 {% if view_mode == "stats" %}
   <section class="panel">
     <div class="panel-title">
+      <h2>Akreditácie podľa sezón</h2>
+      <span class="muted">podľa dátumu získania</span>
+    </div>
+    <p class="muted">
+      Akreditácia patrí do sezóny, v ktorej bola získaná (sezóna trvá od 1. septembra do 31. augusta),
+      naprieč ligami aj mimo nich. Filter ligy, regiónu a turnaja sa vzťahuje len na
+      rebríček rozhodovania nižšie.
+    </p>
+    <table>
+      <thead>
+        <tr><th>Sezóna</th><th>1. stupeň</th><th>2. stupeň</th><th>3. stupeň</th><th>Spolu</th><th>Bez turnaja</th></tr>
+      </thead>
+      <tbody>
+        {% for row in accreditation_season_rows %}
+          <tr {% if selected_accreditation_season == row.season %}class="is-selected"{% endif %}>
+            <td data-label="Sezóna">
+              {% if row.season %}
+                <a href="{% query_url season=row.season.slug league='' region='' tournament='' %}">{{ row.label }}</a>
+              {% else %}
+                {{ row.label }}
+              {% endif %}
+            </td>
+            <td data-label="1. stupeň">{{ row.level_row.0 }}</td>
+            <td data-label="2. stupeň">{{ row.level_row.1 }}</td>
+            <td data-label="3. stupeň">{{ row.level_row.2 }}</td>
+            <td data-label="Spolu"><strong>{{ row.total }}</strong></td>
+            <td data-label="Bez turnaja">{{ row.without_tournament }}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="6" class="muted">Zatiaľ bez akreditačných míľnikov.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  <section class="panel">
+    <div class="panel-title">
       <h2>Progres akreditácií</h2>
+      <span class="muted">{% if selected_accreditation_season %}{{ selected_accreditation_season.name }}{% else %}Všetky sezóny{% endif %}</span>
     </div>
     <table>
       <thead>
-        <tr><th>Stupeň</th><th>Profily</th><th>Medián debát</th><th>Priemer debát</th><th>Priemer celkom</th></tr>
+        <tr><th>Stupeň</th><th>Akreditácie</th><th>Medián debát</th><th>Priemer debát</th><th>Priemer celkom</th></tr>
       </thead>
       <tbody>
         {% for row in progress_rows %}
           <tr>
             <td data-label="Stupeň">{% accreditation_level_badge row.level %}</td>
-            <td data-label="Profily">{{ row.count }}</td>
+            <td data-label="Akreditácie">
+              {{ row.count }}
+              {% if row.pending_count %}<span class="muted block">z toho {{ row.pending_count }} bez známeho progresu</span>{% endif %}
+            </td>
             <td data-label="Medián debát">{{ row.median|default_if_none:"–" }}</td>
             <td data-label="Priemer debát">{{ row.average|default_if_none:"–" }}</td>
             <td data-label="Priemer celkom">{{ row.cumulative_average|default_if_none:"–" }}</td>
@@ -220,11 +266,11 @@
   <section class="panel">
     <div class="panel-title">
       <h2>Akreditačné míľniky</h2>
-      <span class="muted">{{ milestone_rows|length }} zobrazených</span>
+      <span class="muted">{{ milestone_page.paginator.count }} celkovo</span>
     </div>
     <table>
       <thead>
-        <tr><th>Rozhodca/rozhodkyňa</th><th>Stupeň</th><th>Dátum</th><th>Debaty od predošlého stupňa</th></tr>
+        <tr><th>Rozhodca/rozhodkyňa</th><th>Stupeň</th><th>Dátum</th><th>Sezóna</th><th>Turnaj</th><th>Debaty od predošlého stupňa</th></tr>
       </thead>
       <tbody>
         {% for milestone in milestone_rows %}
@@ -234,6 +280,14 @@
             </td>
             <td data-label="Stupeň">{% accreditation_level_badge milestone.level %}</td>
             <td data-label="Dátum">{{ milestone.achieved_on|date:"Y-m-d" }}</td>
+            <td data-label="Sezóna">{{ milestone.season.name|default:"–" }}</td>
+            <td data-label="Turnaj">
+              {% if milestone.activity_tournament %}
+                {{ milestone.activity_tournament.tournament_short_name|default:milestone.activity_tournament.tournament_name }}
+              {% else %}
+                <span class="muted">Bez turnaja</span>
+              {% endif %}
+            </td>
             <td data-label="Debaty">
               {% if milestone.debates_since_previous_level_pending %}
                 Neznáme dáta
@@ -243,10 +297,11 @@
             </td>
           </tr>
         {% empty %}
-          <tr><td colspan="4" class="muted">Zatiaľ bez historických míľnikov.</td></tr>
+          <tr><td colspan="6" class="muted">Zatiaľ bez historických míľnikov.</td></tr>
         {% endfor %}
       </tbody>
     </table>
+    {% include "registry/pagination_named.html" with page_obj=milestone_page page_param="mpage" %}
   </section>
 
   {% if missing_milestone_profiles %}

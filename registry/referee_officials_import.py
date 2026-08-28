@@ -13,6 +13,10 @@ from django.utils.text import slugify
 from openpyxl import load_workbook
 from openpyxl.utils.cell import column_index_from_string, get_column_letter, range_boundaries
 
+from .accreditation_date_import import (
+    DERIVED_ACCREDITATION_DATE_SOURCE_CODE,
+    MANUAL_ACCREDITATION_DATE_SOURCE_CODE,
+)
 from .models import (
     JudgeAccreditationMilestone,
     JudgeActivityRoundRecord,
@@ -28,8 +32,10 @@ from .referee_activity_import import (
     _source_break_tournament_id,
     _source_season_id,
 )
+from .seasons import season_name_for_date
 from .services import (
     assign_activity_catalog_if_known,
+    assign_milestone_seasons,
     normalize_person_name,
     resolve_merged_judge_profile,
     update_judge_activity,
@@ -37,6 +43,13 @@ from .services import (
 
 
 REFEREE_OFFICIALS_SOURCE_SYSTEM = JudgeAccreditationMilestone.SOURCE_REFEREE_OFFICIALS
+# Milestones written by the curated accreditation-date batches. They carry this
+# importer's source_system but are not derived from the workbook, so a re-import
+# must not delete them.
+CURATED_MILESTONE_SOURCE_CODES = (
+    MANUAL_ACCREDITATION_DATE_SOURCE_CODE,
+    DERIVED_ACCREDITATION_DATE_SOURCE_CODE,
+)
 OFFICIALS_SHEET_NAME = "hlavná"
 OFFICIALS_TABLE_NAME = "Roz_master"
 LATEST_COMPLETE_OFFICIALS_SEASON = "2024/2025"
@@ -132,9 +145,7 @@ def _normalize_search(value):
 
 
 def _school_year_for_date(value):
-    if value.month >= 8:
-        return f"{value.year}/{value.year + 1}"
-    return f"{value.year - 1}/{value.year}"
+    return season_name_for_date(value)
 
 
 def _date_to_datetime(value):
@@ -922,7 +933,7 @@ def import_referee_officials_workbook(path, *, calendar_ics_path=None, commit=Fa
         JudgeActivityRoundRecord.objects.filter(activity_tournament__in=old_tournaments).delete()
         JudgeAccreditationMilestone.objects.filter(
             source_system=REFEREE_OFFICIALS_SOURCE_SYSTEM
-        ).delete()
+        ).exclude(source_code__in=CURATED_MILESTONE_SOURCE_CODES).delete()
         old_tournaments.delete()
 
         tournaments_by_code = {}
@@ -1047,7 +1058,9 @@ def import_referee_officials_workbook(path, *, calendar_ics_path=None, commit=Fa
                     note=milestone["note"],
                 )
             )
-        JudgeAccreditationMilestone.objects.bulk_create(milestone_objects)
+        JudgeAccreditationMilestone.objects.bulk_create(
+            assign_milestone_seasons(milestone_objects)
+        )
         summary.milestone_count = len(milestone_objects)
         summary.written_milestone_count = len(milestone_objects)
 

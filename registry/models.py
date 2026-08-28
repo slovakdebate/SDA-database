@@ -6,6 +6,13 @@ from django.db import models
 from django.db.models import Q
 from django.utils import timezone
 
+from .seasons import (
+    normalize_season_name,
+    season_bounds,
+    season_name_for_date,
+    season_slug_for_name,
+)
+
 
 def accreditation_level_label(value):
     if value is None:
@@ -731,6 +738,60 @@ class ImportEvent(TimeStampedModel):
         return f"{self.status}: {self.idempotency_key}"
 
 
+class SeasonManager(models.Manager):
+    def for_name(self, name):
+        """Return (creating if needed) the season identified by ``name``.
+
+        Returns ``None`` for a name that does not follow the "YYYY/YYYY"
+        convention, because such a season has no date range and therefore
+        cannot anchor an accreditation.
+        """
+        canonical = normalize_season_name(name)
+        if not canonical:
+            return None
+        bounds = season_bounds(canonical)
+        season, _created = self.get_or_create(
+            name=canonical,
+            defaults={
+                "slug": season_slug_for_name(canonical),
+                "starts_on": bounds[0],
+                "ends_on": bounds[1],
+            },
+        )
+        return season
+
+    def for_date(self, value):
+        """Return (creating if needed) the season that contains ``value``."""
+        if value is None:
+            return None
+        return self.for_name(season_name_for_date(value))
+
+
+class Season(TimeStampedModel):
+    """A league-independent season window.
+
+    Seasons sit *above* leagues: ``ActivityLeagueSeason`` is a league's slice of
+    a season, while an accreditation belongs to the season that contains the day
+    it was achieved, whatever league the judge was active in — or none at all.
+    """
+
+    name = models.CharField(max_length=40, unique=True)
+    slug = models.SlugField(max_length=80, unique=True)
+    starts_on = models.DateField()
+    ends_on = models.DateField()
+
+    objects = SeasonManager()
+
+    class Meta:
+        ordering = ["-starts_on"]
+
+    def __str__(self):
+        return self.name
+
+    def contains(self, value):
+        return self.starts_on <= value <= self.ends_on
+
+
 class ActivityLeague(TimeStampedModel):
     name = models.CharField(max_length=80, unique=True)
     slug = models.SlugField(max_length=80, unique=True)
@@ -747,6 +808,13 @@ class ActivityLeagueSeason(TimeStampedModel):
         ActivityLeague,
         on_delete=models.PROTECT,
         related_name="seasons",
+    )
+    season = models.ForeignKey(
+        Season,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="league_seasons",
     )
     name = models.CharField(max_length=40)
     slug = models.SlugField(max_length=80)
@@ -766,6 +834,16 @@ class ActivityLeagueSeason(TimeStampedModel):
 
     def __str__(self):
         return f"{self.league} / {self.name}"
+
+    def save(self, *args, **kwargs):
+        if self.season_id is None:
+            season = Season.objects.for_name(self.name)
+            if season is not None:
+                self.season = season
+                update_fields = kwargs.get("update_fields")
+                if update_fields is not None:
+                    kwargs["update_fields"] = list(update_fields) + ["season"]
+        super().save(*args, **kwargs)
 
 
 class ActivitySeasonRegion(TimeStampedModel):
@@ -948,6 +1026,13 @@ class JudgeAccreditationMilestone(TimeStampedModel):
         choices=[(1, "1. Stupeň"), (2, "2. Stupeň"), (3, "3. Stupeň")]
     )
     achieved_on = models.DateField()
+    season = models.ForeignKey(
+        Season,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="accreditation_milestones",
+    )
     activity_tournament = models.ForeignKey(
         JudgeActivityTournament,
         on_delete=models.SET_NULL,
@@ -974,10 +1059,27 @@ class JudgeAccreditationMilestone(TimeStampedModel):
         indexes = [
             models.Index(fields=["source_system", "level"]),
             models.Index(fields=["achieved_on"]),
+            models.Index(fields=["season", "level"]),
         ]
 
     def __str__(self):
         return f"{self.judge_profile} / {accreditation_level_label(self.level)}"
+
+    def save(self, *args, **kwargs):
+        """Keep ``season`` in step with ``achieved_on``.
+
+        The achieved date is the only trustworthy season signal: a milestone may
+        have no activity tournament at all (every accreditation granted inside
+        the app is like that), and a tournament it does have may belong to a
+        different league or even a different season.
+        """
+        season = Season.objects.for_date(self.achieved_on)
+        if season is not None and season.pk != self.season_id:
+            self.season = season
+            update_fields = kwargs.get("update_fields")
+            if update_fields is not None and "season" not in update_fields:
+                kwargs["update_fields"] = list(update_fields) + ["season"]
+        super().save(*args, **kwargs)
 
 
 class JudgeActivityImportEvent(TimeStampedModel):

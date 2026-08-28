@@ -76,6 +76,15 @@ def querystring_without_page(request):
 
 
 @register.simple_tag(takes_context=True)
+def paged_url(context, page_param, page_number):
+    """Build a URL that moves one paginator without disturbing the others."""
+    request = context["request"]
+    params = request.GET.copy()
+    params[page_param] = page_number
+    return f"?{params.urlencode()}"
+
+
+@register.simple_tag(takes_context=True)
 def query_url(context, **updates):
     request = context["request"]
     params = request.GET.copy()

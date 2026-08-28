@@ -1030,7 +1030,7 @@ class DataViewAccessTests(TestCase):
         self.assertEqual(response.context["activity_summary"]["tournament_count"], 1)
         self.assertEqual(response.context["activity_summary"]["total_count"], 5)
 
-    def test_activity_filter_catalog_payload_uses_single_query(self):
+    def test_activity_filter_catalog_payload_uses_constant_queries(self):
         first = create_activity_tournament(24, name="Catalog First")
         attach_activity_catalog(
             first,
@@ -1039,7 +1039,7 @@ class DataViewAccessTests(TestCase):
             region_slug="zapad",
         )
 
-        with self.assertNumQueries(1):
+        with self.assertNumQueries(2):
             initial_payload = activity_filter_catalog_payload()
 
         for identifier in range(25, 30):
@@ -1054,7 +1054,7 @@ class DataViewAccessTests(TestCase):
                 region_slug="zapad",
             )
 
-        with self.assertNumQueries(1):
+        with self.assertNumQueries(2):
             expanded_payload = activity_filter_catalog_payload()
 
         self.assertEqual(len(initial_payload["tournaments"]), 1)
@@ -1109,7 +1109,9 @@ class DataViewAccessTests(TestCase):
         self.assertEqual(response.context["view_mode"], "stats")
         self.assertContains(response, "Stats Judge")
         self.assertContains(response, "SZ252")
-        self.assertNotContains(response, "3. západ")
+        # The milestone table names the tournament it was derived from, as
+        # provenance for the accreditation.
+        self.assertContains(response, "3. západ")
         self.assertNotContains(response, "Účasť bez rozhodovania")
         self.assertNotContains(response, "attendance")
 

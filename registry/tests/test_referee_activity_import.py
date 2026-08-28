@@ -1,4 +1,5 @@
 import tempfile
+from datetime import date
 from io import StringIO
 from pathlib import Path
 
@@ -15,6 +16,7 @@ from registry.models import (
     JudgeActivityTournament,
     JudgeProfile,
 )
+from registry.accreditation_date_import import MANUAL_ACCREDITATION_DATE_SOURCE_CODE
 from registry.referee_activity_import import parse_referee_activity_workbook
 from registry.referee_officials_import import parse_referee_officials_workbook
 
@@ -468,6 +470,33 @@ END:VCALENDAR
         self.assertEqual(tournaments[0].code, "SC241")
         self.assertEqual(tournaments[0].starts_on.isoformat(), "2024-10-04")
         self.assertEqual(tournaments[0].calendar_summary, "SDP Prvý turnaj sezóny 2024/2025")
+
+    def test_import_keeps_curated_milestones_and_assigns_seasons(self):
+        curated_judge = JudgeProfile.objects.create(name="Kurátorka Dát")
+        curated = JudgeAccreditationMilestone.objects.create(
+            judge_profile=curated_judge,
+            level=1,
+            achieved_on=date(2026, 4, 17),
+            source_system=JudgeAccreditationMilestone.SOURCE_REFEREE_OFFICIALS,
+            source_code=MANUAL_ACCREDITATION_DATE_SOURCE_CODE,
+        )
+
+        workbook = Workbook()
+        add_officials_sheet(workbook)
+        path = save_workbook(workbook)
+
+        call_command(
+            "import_referee_officials_xlsx",
+            str(path),
+            "--commit",
+            stdout=StringIO(),
+        )
+
+        curated.refresh_from_db()
+        self.assertEqual(curated.season.name, "2025/2026")
+        derived = JudgeAccreditationMilestone.objects.exclude(pk=curated.pk)
+        self.assertTrue(derived.exists())
+        self.assertFalse(derived.filter(season__isnull=True).exists())
 
     def test_milestones_count_unmatched_shadow_tournaments_by_sheet_order(self):
         workbook = Workbook()
