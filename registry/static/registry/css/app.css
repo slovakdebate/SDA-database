@@ -146,8 +146,9 @@ a:hover {
 
 .brand-logo {
   display: block;
-  width: 118px;
-  height: auto;
+  width: 140px;
+  height: 70px;
+  object-fit: contain;
 }
 
 .mobile-nav-toggle {
