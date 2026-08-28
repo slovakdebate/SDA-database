@@ -7,7 +7,7 @@
 <section class="page-header">
   <div>
     <h1>Akreditácie</h1>
-    <p>Kontrolné prípady, pri ktorých sa čaká na ďalšie dva posudky alebo finálne rozhodnutie.</p>
+    <p>{{ page_intro }}</p>
   </div>
 </section>
 
@@ -42,14 +42,22 @@
         {% endfor %}
       </select>
     </label>
+    <label>
+      Stav
+      <select name="status">
+        {% for value, label in status_choices %}
+          <option value="{{ value }}" {% if status == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </label>
     <button type="submit">Filtrovať</button>
   </form>
 </details>
 
 <section class="panel">
   <div class="panel-title">
-    <h2>Otvorené kontroly</h2>
-    <span class="muted">{{ page_obj.paginator.count }} prípadov</span>
+    <h2>{{ panel_heading }}</h2>
+    <span class="muted">{% slovak_count page_obj.paginator.count "prípad" "prípady" "prípadov" %}</span>
   </div>
   <table>
     <thead>
@@ -57,8 +65,14 @@
         <th>Profil</th>
         <th>Typ</th>
         <th>Cieľ</th>
-        <th>Posudky</th>
-        <th>Otvorené</th>
+        {% if showing_open %}
+          <th>Posudky</th>
+          <th>Otvorené</th>
+        {% else %}
+          <th>Rozhodnutie</th>
+          <th>Rozhodol</th>
+          <th>Rozhodnuté</th>
+        {% endif %}
         <th></th>
       </tr>
     </thead>
@@ -68,18 +82,28 @@
           <td data-label="Profil"><a href="{% url 'judge_detail' row.case.judge_profile.public_id %}">{{ row.case.judge_profile.name }}</a></td>
           <td data-label="Typ">{{ row.case.get_kind_display }}</td>
           <td data-label="Cieľ">{% accreditation_level_badge row.case.target_level %}</td>
-          <td data-label="Posudky">
-            {% if row.counts.total >= 2 %}
-              <span class="status status-imported">{{ row.counts.total }}/2 splnené</span>
-            {% else %}
-              <span class="status status-replayed">{{ row.counts.total }}/2 čaká</span>
-            {% endif %}
-          </td>
-          <td data-label="Otvorené">{{ row.case.opened_at|date:"Y-m-d H:i" }}</td>
-          <td data-label="Akcia"><a class="record-action" href="{% url 'accreditation_review_detail' row.case.id %}">Otvoriť</a></td>
+          {% if showing_open %}
+            <td data-label="Posudky">
+              {% if row.counts.total >= 2 %}
+                <span class="status status-imported">{{ row.counts.total }}/2 splnené</span>
+              {% else %}
+                <span class="status status-replayed">{{ row.counts.total }}/2 čaká</span>
+              {% endif %}
+            </td>
+            <td data-label="Otvorené">{{ row.case.opened_at|date:"Y-m-d H:i" }}</td>
+          {% else %}
+            <td data-label="Rozhodnutie"><span class="status {{ row.status_chip }}">{{ row.case.get_status_display }}</span></td>
+            <td data-label="Rozhodol">{{ row.case.decided_by|default:"–" }}</td>
+            <td data-label="Rozhodnuté">{{ row.case.decided_at|date:"Y-m-d H:i"|default:"–" }}</td>
+          {% endif %}
+          <td data-label="Akcia"><a class="record-action card-action" href="{% url 'accreditation_review_detail' row.case.id %}{% if list_query %}?{{ list_query }}{% endif %}">Otvoriť</a></td>
         </tr>
       {% empty %}
-        <tr><td colspan="6" class="muted">Žiadne kontroly nie sú otvorené.</td></tr>
+        <tr><td colspan="{% if showing_open %}6{% else %}7{% endif %}" class="muted">
+          {% if query or request.GET.kind %}Žiadne kontroly nezodpovedajú zadanému filtru.
+          {% elif showing_open %}Žiadne kontroly nie sú otvorené.
+          {% else %}V tomto stave zatiaľ nie je žiadna rozhodnutá kontrola.{% endif %}
+        </td></tr>
       {% endfor %}
     </tbody>
   </table>

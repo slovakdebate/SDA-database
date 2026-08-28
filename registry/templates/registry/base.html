@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="{% static 'registry/css/app.css' %}">
 </head>
 <body>
+  <a class="skip-link" href="#obsah">Preskočiť na obsah</a>
   <header class="topbar">
     <a class="brand" href="{% if request.user.is_authenticated and not perms.registry.view_dashboard %}{% url 'account_profile' %}{% else %}{% url 'dashboard' %}{% endif %}">
       <img class="brand-logo" src="{% static 'registry/img/sda-logo.png' %}" alt="SDA">
@@ -49,11 +50,11 @@
     {% endif %}
   </header>
 
-  <main class="page">
+  <main class="page" id="obsah" tabindex="-1">
     {% if messages %}
-      <div class="messages">
+      <div class="messages" id="page-messages" tabindex="-1">
         {% for message in messages %}
-          <div class="message {{ message.tags }}">{{ message }}</div>
+          <div class="message {{ message.tags }}" role="{% if 'error' in message.tags|default:'' %}alert{% else %}status{% endif %}">{{ message }}</div>
         {% endfor %}
       </div>
     {% endif %}

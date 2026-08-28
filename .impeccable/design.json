@@ -1,0 +1,528 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-08-28T09:40:10.753Z",
+  "title": "Design System: SDA rozhodcovská databáza",
+  "extensions": {
+    "colorMeta": {
+      "federation-green": {
+        "role": "primary",
+        "displayName": "Federation Green",
+        "purpose": "The association's own green. Marks state — active accreditation, pozitívny posudok, achieved stupeň, current nav. Fills only the primary button.",
+        "tonalRamp": [
+          "oklch(15.0% 0.1422 151.4)",
+          "oklch(26.4% 0.1688 151.4)",
+          "oklch(37.9% 0.1865 151.4)",
+          "oklch(49.3% 0.1954 151.4)",
+          "oklch(60.7% 0.1954 151.4)",
+          "oklch(72.1% 0.1865 151.4)",
+          "oklch(83.6% 0.1688 151.4)",
+          "oklch(95.0% 0.1422 151.4)"
+        ]
+      },
+      "deep-pitch-green": {
+        "role": "primary",
+        "displayName": "Deep Pitch Green",
+        "purpose": "Reading-weight companion. Every inline link and panel action, where the bright green would vibrate against body copy.",
+        "tonalRamp": [
+          "oklch(15.0% 0.0441 180.4)",
+          "oklch(26.4% 0.0524 180.4)",
+          "oklch(37.9% 0.0579 180.4)",
+          "oklch(49.3% 0.0607 180.4)",
+          "oklch(60.7% 0.0607 180.4)",
+          "oklch(72.1% 0.0579 180.4)",
+          "oklch(83.6% 0.0524 180.4)",
+          "oklch(95.0% 0.0441 180.4)"
+        ]
+      },
+      "ink-black": {
+        "role": "secondary",
+        "displayName": "Ink Black",
+        "purpose": "A drawing colour, not a text colour: button keylines, focus outlines, link hover, the mobile hamburger rules.",
+        "tonalRamp": [
+          "oklch(15.0% 0 0)",
+          "oklch(26.4% 0 0)",
+          "oklch(37.9% 0 0)",
+          "oklch(49.3% 0 0)",
+          "oklch(60.7% 0 0)",
+          "oklch(72.1% 0 0)",
+          "oklch(83.6% 0 0)",
+          "oklch(95.0% 0 0)"
+        ]
+      },
+      "signal-red": {
+        "role": "tertiary",
+        "displayName": "Signal Red",
+        "purpose": "Negatívny assessment, failed import, destructive action. Outlines, never fills.",
+        "tonalRamp": [
+          "oklch(15.0% 0.1686 26.2)",
+          "oklch(26.4% 0.2001 26.2)",
+          "oklch(37.9% 0.2212 26.2)",
+          "oklch(49.3% 0.2317 26.2)",
+          "oklch(60.7% 0.2317 26.2)",
+          "oklch(72.1% 0.2212 26.2)",
+          "oklch(83.6% 0.2001 26.2)",
+          "oklch(95.0% 0.1686 26.2)"
+        ]
+      },
+      "caution-gold": {
+        "role": "tertiary",
+        "displayName": "Caution Gold",
+        "purpose": "Neutrálny assessment and replayed import — counts as seen, not as evidence.",
+        "tonalRamp": [
+          "oklch(15.0% 0.1139 76.0)",
+          "oklch(26.4% 0.1352 76.0)",
+          "oklch(37.9% 0.1494 76.0)",
+          "oklch(49.3% 0.1565 76.0)",
+          "oklch(60.7% 0.1565 76.0)",
+          "oklch(72.1% 0.1494 76.0)",
+          "oklch(83.6% 0.1352 76.0)",
+          "oklch(95.0% 0.1139 76.0)"
+        ]
+      },
+      "civic-blue": {
+        "role": "tertiary",
+        "displayName": "Civic Blue",
+        "purpose": "Informational status with no judgement attached.",
+        "tonalRamp": [
+          "oklch(15.0% 0.0973 243.4)",
+          "oklch(26.4% 0.1155 243.4)",
+          "oklch(37.9% 0.1277 243.4)",
+          "oklch(49.3% 0.1338 243.4)",
+          "oklch(60.7% 0.1338 243.4)",
+          "oklch(72.1% 0.1277 243.4)",
+          "oklch(83.6% 0.1155 243.4)",
+          "oklch(95.0% 0.0973 243.4)"
+        ]
+      },
+      "alert-magenta": {
+        "role": "tertiary",
+        "displayName": "Alert Magenta",
+        "purpose": "Suspended (Pozastavená) accreditation only, including the suspended stupeň glyph. Reserved for that one state.",
+        "tonalRamp": [
+          "oklch(15.0% 0.1921 350.5)",
+          "oklch(26.4% 0.2281 350.5)",
+          "oklch(37.9% 0.2521 350.5)",
+          "oklch(49.3% 0.2641 350.5)",
+          "oklch(60.7% 0.2641 350.5)",
+          "oklch(72.1% 0.2521 350.5)",
+          "oklch(83.6% 0.2281 350.5)",
+          "oklch(95.0% 0.1921 350.5)"
+        ]
+      },
+      "chalk-ground": {
+        "role": "neutral",
+        "displayName": "Chalk Ground",
+        "purpose": "The page. A green-leaning off-white that keeps white panels reading as objects on paper.",
+        "tonalRamp": [
+          "oklch(15.0% 0.0032 134.8)",
+          "oklch(26.4% 0.0039 134.8)",
+          "oklch(37.9% 0.0043 134.8)",
+          "oklch(49.3% 0.0045 134.8)",
+          "oklch(60.7% 0.0045 134.8)",
+          "oklch(72.1% 0.0043 134.8)",
+          "oklch(83.6% 0.0039 134.8)",
+          "oklch(95.0% 0.0032 134.8)"
+        ]
+      },
+      "surface-raised": {
+        "role": "neutral",
+        "displayName": "Surface Raised",
+        "purpose": "Row hover and mobile row-cards. Step two of the tonal ladder that replaces elevation.",
+        "tonalRamp": [
+          "oklch(15.0% 0.0012 145.6)",
+          "oklch(26.4% 0.0014 145.6)",
+          "oklch(37.9% 0.0016 145.6)",
+          "oklch(49.3% 0.0017 145.6)",
+          "oklch(60.7% 0.0017 145.6)",
+          "oklch(72.1% 0.0016 145.6)",
+          "oklch(83.6% 0.0014 145.6)",
+          "oklch(95.0% 0.0012 145.6)"
+        ]
+      },
+      "surface-muted": {
+        "role": "neutral",
+        "displayName": "Surface Muted",
+        "purpose": "Fill for tags, hovered nav, inset form intros, and skeleton blocks.",
+        "tonalRamp": [
+          "oklch(15.0% 0.0060 157.1)",
+          "oklch(26.4% 0.0071 157.1)",
+          "oklch(37.9% 0.0078 157.1)",
+          "oklch(49.3% 0.0082 157.1)",
+          "oklch(60.7% 0.0082 157.1)",
+          "oklch(72.1% 0.0078 157.1)",
+          "oklch(83.6% 0.0071 157.1)",
+          "oklch(95.0% 0.0060 157.1)"
+        ]
+      },
+      "text": {
+        "role": "neutral",
+        "displayName": "Text",
+        "purpose": "Body and table values. Near-black with a green cast; never pure #000.",
+        "tonalRamp": [
+          "oklch(15.0% 0.0063 153.1)",
+          "oklch(26.4% 0.0075 153.1)",
+          "oklch(37.9% 0.0082 153.1)",
+          "oklch(49.3% 0.0086 153.1)",
+          "oklch(60.7% 0.0086 153.1)",
+          "oklch(72.1% 0.0082 153.1)",
+          "oklch(83.6% 0.0075 153.1)",
+          "oklch(95.0% 0.0063 153.1)"
+        ]
+      },
+      "text-soft": {
+        "role": "neutral",
+        "displayName": "Text Soft",
+        "purpose": "Field labels, nav at rest, page-header lead paragraphs.",
+        "tonalRamp": [
+          "oklch(15.0% 0.0154 158.3)",
+          "oklch(26.4% 0.0183 158.3)",
+          "oklch(37.9% 0.0203 158.3)",
+          "oklch(49.3% 0.0212 158.3)",
+          "oklch(60.7% 0.0212 158.3)",
+          "oklch(72.1% 0.0203 158.3)",
+          "oklch(83.6% 0.0183 158.3)",
+          "oklch(95.0% 0.0154 158.3)"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Muted",
+        "purpose": "Column heads, secondary counts, mobile data-labels.",
+        "tonalRamp": [
+          "oklch(15.0% 0.0138 156.5)",
+          "oklch(26.4% 0.0164 156.5)",
+          "oklch(37.9% 0.0181 156.5)",
+          "oklch(49.3% 0.0189 156.5)",
+          "oklch(60.7% 0.0189 156.5)",
+          "oklch(72.1% 0.0181 156.5)",
+          "oklch(83.6% 0.0164 156.5)",
+          "oklch(95.0% 0.0138 156.5)"
+        ]
+      },
+      "faint": {
+        "role": "neutral",
+        "displayName": "Faint",
+        "purpose": "The quietest tier — text that must exist but must not compete.",
+        "tonalRamp": [
+          "oklch(15.0% 0.0132 151.0)",
+          "oklch(26.4% 0.0157 151.0)",
+          "oklch(37.9% 0.0173 151.0)",
+          "oklch(49.3% 0.0181 151.0)",
+          "oklch(60.7% 0.0181 151.0)",
+          "oklch(72.1% 0.0173 151.0)",
+          "oklch(83.6% 0.0157 151.0)",
+          "oklch(95.0% 0.0132 151.0)"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Line",
+        "purpose": "The system's real structure: row rules and panel bounds at 1px.",
+        "tonalRamp": [
+          "oklch(15.0% 0.0073 155.1)",
+          "oklch(26.4% 0.0087 155.1)",
+          "oklch(37.9% 0.0096 155.1)",
+          "oklch(49.3% 0.0101 155.1)",
+          "oklch(60.7% 0.0101 155.1)",
+          "oklch(72.1% 0.0096 155.1)",
+          "oklch(83.6% 0.0087 155.1)",
+          "oklch(95.0% 0.0073 155.1)"
+        ]
+      },
+      "line-strong": {
+        "role": "neutral",
+        "displayName": "Line Strong",
+        "purpose": "Input bounds, so a field reads visibly heavier than a divider.",
+        "tonalRamp": [
+          "oklch(15.0% 0.0113 158.1)",
+          "oklch(26.4% 0.0134 158.1)",
+          "oklch(37.9% 0.0149 158.1)",
+          "oklch(49.3% 0.0156 158.1)",
+          "oklch(60.7% 0.0156 158.1)",
+          "oklch(72.1% 0.0149 158.1)",
+          "oklch(83.6% 0.0134 158.1)",
+          "oklch(95.0% 0.0113 158.1)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Page titles (h1). One per screen."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Panel titles (h2)."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Sub-panel headings (h3), and the lead paragraph size in a page header."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Default page text. Page-header leads capped at 760px."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Uppercase table column heads and mobile data-label prefixes; also chips and tags at weight 730, sentence case."
+      },
+      "micro": {
+        "displayName": "Micro",
+        "purpose": "Below 820px only: mobile data-label prefixes, stat captions, compact checkbox rows. Never on desktop."
+      },
+      "mono": {
+        "displayName": "Mono",
+        "purpose": "Machine identifiers only — UUID public_id, external_id, Tabbycat idempotency keys. Marks a value as a system string to copy, never retype."
+      },
+      "field-mobile": {
+        "displayName": "Field (mobile)",
+        "purpose": "Input, select, and textarea below 820px. 16px is the iOS Safari zoom threshold, not a type preference."
+      }
+    },
+    "shadows": [
+      {
+        "name": "menu",
+        "value": "0 14px 34px rgba(0, 0, 0, 0.12)",
+        "purpose": "The only real shadow in the system. Dropdown menus that genuinely float above the page. Removed on mobile, where menus render inline."
+      },
+      {
+        "name": "panel",
+        "value": "0 1px 0 rgba(0, 0, 0, 0.03)",
+        "purpose": "A hairline seat, not a lift. Nearly imperceptible by design."
+      },
+      {
+        "name": "focus-ring-field",
+        "value": "0 0 0 3px rgba(33, 212, 110, 0.14)",
+        "purpose": "Fields only, paired with a black border. Buttons and links use a 2px black outline at 2px offset instead."
+      },
+      {
+        "name": "nav-active",
+        "value": "inset 0 -2px 0 #21D46E",
+        "purpose": "The active nav item's underline, drawn inside the element. Becomes inset 4px 0 0 below 820px."
+      },
+      {
+        "name": "row-marker",
+        "value": "inset 3px 0 0 #21D46E",
+        "purpose": "Left-edge marker on highlighted rows and list items."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-standard",
+        "value": "cubic-bezier(0.2, 0, 0, 1)",
+        "purpose": "The only easing curve. Every transition and the skeleton shimmer use it."
+      },
+      {
+        "name": "duration-fast",
+        "value": "140ms",
+        "purpose": "State transitions: hover, focus, press, row highlight."
+      },
+      {
+        "name": "duration-base",
+        "value": "220ms",
+        "purpose": "Larger movements such as disclosure panels."
+      },
+      {
+        "name": "button-progress",
+        "value": "700ms linear infinite",
+        "purpose": "The submitting button's 16px spinner. Label goes transparent so nothing reflows."
+      },
+      {
+        "name": "skeleton-shimmer",
+        "value": "900ms ease-standard infinite",
+        "purpose": "Green-tinted sweep across loading skeletons — the one place the green animates."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "prefers-reduced-motion: reduce → 1ms, 1 iteration",
+        "purpose": "All animation and transition durations collapse. Honour this in every new component."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "lg",
+        "value": "980px"
+      },
+      {
+        "name": "md",
+        "value": "820px"
+      },
+      {
+        "name": "sm",
+        "value": "640px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The committing action. Federation Green fill with a hard black keyline; presses down 1px.",
+      "html": "<button class=\"ds-btn-primary\" type=\"button\">Schváliť zvýšenie</button>",
+      "css": ".ds-btn-primary{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:8px 16px;border:1px solid var(--sda-black, #000);border-radius:4px;cursor:pointer;font-size:13px;font-weight:730;line-height:1.2;font-family: var(--font-family, \"Epilogue\", Helvetica, Arial, sans-serif);transition:background-color 140ms cubic-bezier(0.2,0,0,1),border-color 140ms cubic-bezier(0.2,0,0,1),color 140ms cubic-bezier(0.2,0,0,1),transform 140ms cubic-bezier(0.2,0,0,1);background:var(--accent, #21D46E);color:var(--sda-black, #000);}.ds-btn-primary:hover{border-color:var(--sda-black, #000);color:var(--sda-black, #000);}.ds-btn-primary:active{transform:translateY(1px);}.ds-btn-primary:focus-visible{outline:2px solid var(--sda-black, #000);outline-offset:2px;}.ds-btn-primary:disabled{opacity:.58;cursor:not-allowed;}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Identical geometry and keyline on a plain surface. Any non-committing action.",
+      "html": "<button class=\"ds-btn-secondary\" type=\"button\">Zrušiť</button>",
+      "css": ".ds-btn-secondary{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:8px 16px;border:1px solid var(--sda-black, #000);border-radius:4px;cursor:pointer;font-size:13px;font-weight:730;line-height:1.2;font-family: var(--font-family, \"Epilogue\", Helvetica, Arial, sans-serif);transition:background-color 140ms cubic-bezier(0.2,0,0,1),border-color 140ms cubic-bezier(0.2,0,0,1),color 140ms cubic-bezier(0.2,0,0,1),transform 140ms cubic-bezier(0.2,0,0,1);background:var(--surface, #fff);color:var(--text, #101411);}.ds-btn-secondary:active{transform:translateY(1px);}.ds-btn-secondary:focus-visible{outline:2px solid var(--sda-black, #000);outline-offset:2px;}"
+    },
+    {
+      "name": "Danger Button",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "Destructive actions are outlined in red, never filled with it.",
+      "html": "<button class=\"ds-btn-danger\" type=\"button\">Pozastaviť akreditáciu</button>",
+      "css": ".ds-btn-danger{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:8px 16px;border:1px solid var(--sda-black, #000);border-radius:4px;cursor:pointer;font-size:13px;font-weight:730;line-height:1.2;font-family: var(--font-family, \"Epilogue\", Helvetica, Arial, sans-serif);transition:background-color 140ms cubic-bezier(0.2,0,0,1),border-color 140ms cubic-bezier(0.2,0,0,1),color 140ms cubic-bezier(0.2,0,0,1),transform 140ms cubic-bezier(0.2,0,0,1);background:var(--surface, #fff);border-color:rgba(232,21,37,.55);color:var(--danger, #E81525);}.ds-btn-danger:active{transform:translateY(1px);}.ds-btn-danger:focus-visible{outline:2px solid var(--sda-black, #000);outline-offset:2px;}"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Label above field, always. White fill so the field reads as a hole, not a tile; focus draws a black border and a 14% green ring.",
+      "html": "<label class=\"ds-field\"><span>Meno rozhodcu</span><input class=\"ds-input\" type=\"text\" placeholder=\"Zadajte meno\"></label>",
+      "css": ".ds-field{display:grid;gap:8px;color:var(--text-soft, #3E4B43);font-size:13px;font-weight:730;font-family: var(--font-family, \"Epilogue\", Helvetica, Arial, sans-serif);}.ds-input{width:100%;min-height:38px;padding:8px 12px;border:1px solid var(--line-strong, #AEB9B2);border-radius:4px;background:#fff;color:var(--text, #101411);font-size:15px;font-weight:450;font-family: var(--font-family, \"Epilogue\", Helvetica, Arial, sans-serif);transition:border-color 140ms cubic-bezier(0.2,0,0,1),box-shadow 140ms cubic-bezier(0.2,0,0,1);}.ds-input:focus{border-color:var(--sda-black, #000);box-shadow:0 0 0 3px var(--accent-muted, rgba(33,212,110,.14));outline:0;}"
+    },
+    {
+      "name": "Status Chip",
+      "kind": "chip",
+      "refersTo": "status-chip",
+      "description": "The Edge Rule in its purest form: a 5px stripe carries the state, the chip body never changes colour. Set --indicator-color per state. Requirement states (met/pending) use this same chip rather than a separate pill.",
+      "html": "<span class=\"ds-status ds-status-positive\">Pozitívny</span> <span class=\"ds-status ds-status-met\">Splnené</span> <span class=\"ds-status ds-status-pending\">Chýba</span> <span class=\"ds-status ds-status-neutral\">Neutrálny</span> <span class=\"ds-status ds-status-negative\">Negatívny</span> <span class=\"ds-status ds-status-urgent\">Pozastavená</span>",
+      "css": ".ds-status{--indicator-color:var(--line-strong, #AEB9B2);position:relative;display:inline-flex;align-items:center;min-height:24px;padding:3px 8px 3px 13px;overflow:hidden;border:1px solid var(--line, #D7DED9);border-radius:4px;background:var(--surface, #fff);color:var(--text, #101411);font-size:12px;font-weight:730;line-height:1.2;white-space:nowrap;font-family: var(--font-family, \"Epilogue\", Helvetica, Arial, sans-serif);}.ds-status::before{position:absolute;top:0;bottom:0;left:0;width:5px;background:var(--indicator-color);content:\"\";}.ds-status-positive{--indicator-color:var(--accent, #21D46E);}.ds-status-neutral{--indicator-color:var(--warning, #F2A922);}.ds-status-negative{--indicator-color:var(--danger, #E81525);}.ds-status-urgent{--indicator-color:var(--urgent, #FF1FA9);}.ds-status-met{--indicator-color:var(--accent, #21D46E);}.ds-status-pending{--indicator-color:var(--warning, #F2A922);}"
+    },
+    {
+      "name": "Tag",
+      "kind": "chip",
+      "refersTo": "tag",
+      "description": "The quiet counterpart to a status chip: metadata, not state. No border, muted fill.",
+      "html": "<span class=\"ds-tag\">2025/2026</span> <span class=\"ds-tag\">Archivovaný</span>",
+      "css": ".ds-tag{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:4px;background:var(--surface-muted, #EEF4F0);color:var(--muted, #647068);font-size:12px;font-weight:730;font-family: var(--font-family, \"Epilogue\", Helvetica, Arial, sans-serif);}"
+    },
+    {
+      "name": "Panel",
+      "kind": "card",
+      "refersTo": "panel",
+      "description": "The container for everything. Flat by keyline: 1px border, 8px corners, a hairline seat rather than a shadow.",
+      "html": "<section class=\"ds-panel\"><div class=\"ds-panel-title\"><h2>Aktuálne návrhy</h2><a href=\"#\">Zobraziť všetky</a></div><p class=\"ds-panel-body\">Panely nesú 24px vnútorného priestoru a 1px linku.</p></section>",
+      "css": ".ds-panel{padding:24px;background:var(--surface, #fff);border:1px solid var(--line, #D7DED9);border-radius:8px;box-shadow:0 1px 0 rgba(0,0,0,.03);font-family: var(--font-family, \"Epilogue\", Helvetica, Arial, sans-serif);}.ds-panel-title{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:20px;}.ds-panel-title h2{margin:0;font-size:24px;font-weight:820;line-height:1.08;letter-spacing:0;color:var(--text, #101411);}.ds-panel-title a{color:var(--sda-dark-green, #0F4B42);font-size:13px;font-weight:730;text-decoration:none;}.ds-panel-title a:hover{color:var(--sda-black, #000);text-decoration:underline;}.ds-panel-body{margin:0;color:var(--text, #101411);font-size:15px;font-weight:450;line-height:1.5;}"
+    },
+    {
+      "name": "Navigation",
+      "kind": "nav",
+      "refersTo": "nav-link",
+      "description": "Sticky header with a 4px green top rule. The active item is marked by an inset underline drawn inside the element, never by a fill.",
+      "html": "<nav class=\"ds-nav\"><a href=\"#\">Prehľad</a><a href=\"#\" aria-current=\"page\">Profily</a><a href=\"#\">Akreditácie</a><a href=\"#\">Správa</a></nav>",
+      "css": ".ds-nav{display:flex;align-items:center;gap:4px;padding:8px 24px;background:rgba(255,255,255,.96);border-top:4px solid var(--accent, #21D46E);border-bottom:1px solid var(--line, #D7DED9);backdrop-filter:blur(14px);font-family: var(--font-family, \"Epilogue\", Helvetica, Arial, sans-serif);}.ds-nav a{display:inline-flex;align-items:center;min-height:36px;padding:7px 12px;border:1px solid transparent;border-radius:4px;color:var(--text-soft, #3E4B43);font-size:13px;font-weight:730;line-height:1.2;text-decoration:none;white-space:nowrap;transition:color 140ms cubic-bezier(0.2,0,0,1),background-color 140ms cubic-bezier(0.2,0,0,1),border-color 140ms cubic-bezier(0.2,0,0,1);}.ds-nav a:hover,.ds-nav a[aria-current=\"page\"]{background:var(--surface-muted, #EEF4F0);border-color:var(--line, #D7DED9);color:var(--sda-black, #000);}.ds-nav a[aria-current=\"page\"]{box-shadow:inset 0 -2px 0 var(--accent, #21D46E);}.ds-nav a:focus-visible{outline:2px solid var(--sda-black, #000);outline-offset:2px;}"
+    },
+    {
+      "name": "Stupeň Glyph",
+      "kind": "custom",
+      "refersTo": null,
+      "description": "Signature component. Accreditation level as three ascending bars — green when achieved, Alert Magenta when the accreditation is suspended. A stupeň is a height you have climbed, not a badge you hold.",
+      "html": "<span class=\"ds-level\"><span class=\"ds-bricks\"><span class=\"ds-b ds-b1 on\"></span><span class=\"ds-b ds-b2 on\"></span><span class=\"ds-b ds-b3\"></span></span><span class=\"ds-level-name\">2. Stupeň</span></span> <span class=\"ds-level\"><span class=\"ds-bricks ds-suspended\"><span class=\"ds-b ds-b1 on\"></span><span class=\"ds-b ds-b2 on\"></span><span class=\"ds-b ds-b3 on\"></span></span><span class=\"ds-level-name\">3. Stupeň — Pozastavená</span></span>",
+      "css": ".ds-level{display:inline-flex;align-items:center;gap:8px;max-width:100%;vertical-align:middle;font-family: var(--font-family, \"Epilogue\", Helvetica, Arial, sans-serif);}.ds-bricks{display:inline-flex;align-items:flex-end;flex:none;gap:2px;width:max-content;height:22px;vertical-align:middle;}.ds-b{width:8px;border-radius:2px;background:var(--line-strong, #AEB9B2);}.ds-b.on{background:var(--accent, #21D46E);}.ds-b1{height:7px;}.ds-b2{height:11px;}.ds-b3{height:15px;}.ds-suspended .ds-b.on{background:var(--urgent, #FF1FA9);}.ds-level-name{color:var(--text, #101411);font-size:13px;font-weight:730;line-height:1.2;white-space:nowrap;}"
+    },
+    {
+      "name": "Ratio Bar",
+      "kind": "custom",
+      "refersTo": null,
+      "description": "Signature component. The positive/negative share of a judge's posudky as a 7px pill track, with tabular numerals beside it so columns of ratios align.",
+      "html": "<span class=\"ds-ratio\"><span class=\"ds-ratio-bar\"><span class=\"ds-pos\" style=\"width:72%\"></span><span class=\"ds-neg\" style=\"width:28%\"></span></span><span class=\"ds-counts\"><b class=\"ds-pos-num\">+5</b><b class=\"ds-neg-num\">−2</b><span class=\"ds-neu-num\">1 neutrálny</span></span></span>",
+      "css": ".ds-ratio{display:inline-grid;grid-template-columns:minmax(74px,96px) auto;align-items:center;gap:12px;min-width:0;font-family: var(--font-family, \"Epilogue\", Helvetica, Arial, sans-serif);}.ds-ratio-bar{display:flex;width:100%;min-width:74px;height:7px;overflow:hidden;background:var(--surface-muted, #EEF4F0);border-radius:999px;}.ds-pos{background:var(--accent, #21D46E);}.ds-neg{background:var(--danger, #E81525);}.ds-counts{display:inline-flex;flex-wrap:wrap;gap:8px;align-items:center;}.ds-pos-num,.ds-neg-num{font-weight:730;font-variant-numeric:tabular-nums;font-size:15px;}.ds-pos-num{color:var(--sda-dark-green, #0F4B42);}.ds-neg-num{color:var(--danger, #E81525);}.ds-neu-num{color:var(--muted, #647068);font-size:12px;font-weight:730;font-variant-numeric:tabular-nums;}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Officiating Ledger",
+    "overview": "This is a federation's record book, not an admin panel. The structure is ledger structure — ruled rows, uppercase micro-labels above every value, tabular numerals that align down a column, and a hard rule under each row so the eye can travel sideways without losing its place. Everything a committee needs to defend a decision is on the page as a legible record, and the layout's job is to keep that record scannable at density rather than to make it pretty.\n\nBut it is not clerical. The mood is sporting and confident: Epilogue at weight 820 for every heading, a saturated Federation Green that reads as energy rather than as a UI accent, and controls drawn with a hard pure-black keyline that press down a real pixel when you click them. The tension between ledger discipline and federation energy is the identity. A screen that reads as a tax form has lost half of it; a screen that reads as a marketing page has lost the other half.\n\nThe surface world is flat and drawn, not lifted. Depth comes from 1px keylines and a three-step tonal ground (chalk page → white surface → muted fill), and the palette is deliberately restrained far below what the brand holds in reserve. Colour is applied as an edge — a 5px stripe, an inset rule, a left border — almost never as a fill. Confirmed anti-reference: the generic SaaS dashboard. No gradient hero cards, no glassmorphism, no floating soft-shadow tiles, no purple-blue accents, no big rounded corners.",
+    "keyCharacteristics": [
+      "Ledger-dense tables at 13px with uppercase 12px column heads",
+      "Colour as an edge, not a fill",
+      "Hard 1px pure-black keylines on every control",
+      "Flat surfaces; exactly one real shadow in the whole system",
+      "Tabular numerals wherever numbers are compared",
+      "Heavy display weights (820) against a light body weight (450)",
+      "Tables that become labelled cards on phones, not horizontal scrollers"
+    ],
+    "rules": [
+      {
+        "name": "The Edge Rule",
+        "body": "Colour marks an edge; it does not fill a shape. Statuses carry a 5px stripe (::before, not a background). Messages and form intros carry a 5px left border. The active nav item carries an inset rule (inset 0 -2px 0, inset 4px 0 0 on mobile). Attention panels carry a 3px top border. The only permitted colour fill in the entire system is the primary button and the achieved bars of the stupeň glyph.",
+        "section": "colors"
+      },
+      {
+        "name": "The Reserve Palette Rule",
+        "body": "The full SDA brand palette is declared in :root and is binding identity — but Pink (#FFAFD3), Yellow (#FFD900), Cyan (#00E0FF), Sky (#00C1F2) and Pea (#8CC53F) are deliberately held in reserve and used nowhere in the interface. They are available to the brand, not to this UI. Do not reach for one to differentiate a new state; extend the existing status spectrum instead.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Suspension Colour Rule",
+        "body": "Alert Magenta means suspended accreditation and nothing else. Never use it for a generic warning, a highlight, or an unrelated urgent state — its whole value is that it is unambiguous on a judge's record. It appears on the suspended stupen glyph, the suspended status chip, and the edge of the control that suspends. Never as label text: at 3.49:1 it clears the 3:1 bar for a border and fails the 4.5:1 bar for type.",
+        "section": "colors"
+      },
+      {
+        "name": "The Untracked Caps Rule",
+        "body": "Uppercase labels take letter-spacing: 0. The conventional move is to add tracking to caps; this system explicitly does not. Headings set it to 0 too. Do not introduce letter-spacing anywhere.",
+        "section": "typography"
+      },
+      {
+        "name": "The Tabular Numeral Rule",
+        "body": "Any number a user will compare against another number gets font-variant-numeric: tabular-nums — ratios, signed posudok counts, activity totals. A count that sits in a column and does not align is a defect.",
+        "section": "typography"
+      },
+      {
+        "name": "The No Horizontal Scroll Rule",
+        "body": "Below 820px, tables stop being tables. thead is hidden, each tr becomes a bordered card on Surface Raised, and each td becomes a two-column row whose label comes from content: attr(data-label). Every <td> in a data table must carry a data-label attribute matching its column head — a cell without one silently loses its label on mobile. Never solve narrow screens by letting a table scroll sideways.",
+        "section": "layout"
+      },
+      {
+        "name": "The 44px Touch Rule",
+        "body": "Below 820px every interactive target — nav links, logout, buttons — goes to a minimum height of 44px and full width. Judges use this at tournaments on phones.",
+        "section": "layout"
+      },
+      {
+        "name": "The One Shadow Rule",
+        "body": "If a new component wants a shadow, it is either a floating menu — in which case it uses the Menu shadow verbatim — or it does not get one. Adding a third shadow value breaks the flat world.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Machine String Rule",
+        "body": "Monospace is reserved for strings a machine generated and a human only ever copies — UUIDs, external IDs, idempotency keys. It is never used for emphasis, code-styling of ordinary content, or numbers. If a human wrote it or a human compares it, it is Epilogue.",
+        "section": "typography"
+      },
+      {
+        "name": "The 16px Field Rule",
+        "body": "Below 820px, input, select, and textarea go to font-size: 16px and min-height: 44px. The 16px is not a type decision — it is the threshold below which iOS Safari zooms the viewport on focus. Never let a mobile field drop under it.",
+        "section": "layout"
+      }
+    ],
+    "dos": [
+      "Do apply colour as an edge — a 5px stripe, an inset rule, a left border. The Edge Rule is the system's strongest signature.",
+      "Do put a hard 1px pure-black keyline on every button. It is what separates a control from a coloured rectangle.",
+      "Do give every <td> in a data table a data-label matching its column head, so it survives the 820px card transformation.",
+      "Do use font-variant-numeric: tabular-nums on any number a user compares against another number.",
+      "Do reach for the tonal ladder (Surface → Surface Raised → Surface Muted) when you need separation, before you reach for a border, and long before you reach for a shadow.",
+      "Do keep table body text at 13px. The density is deliberate; a committee scans hundreds of rows.",
+      "Do give the stupeň glyph its suspended variant wherever a level is shown — a level without its status is an incomplete record.",
+      "Do hold headings at weight 820 and body at 450. That gap is the hierarchy.",
+      "Do set mobile fields to 16px so iOS Safari does not zoom on focus.",
+      "Do mark machine-generated identifiers with .mono so a user knows to copy rather than retype them."
+    ],
+    "donts": [
+      "Don't add a third shadow value. Menus get 0 14px 34px rgba(0,0,0,0.12); everything else gets the hairline or nothing.",
+      "Don't fill a shape with a state colour. Statuses, messages, and intros stripe their edge; only the primary button and the achieved stupeň bars are filled.",
+      "Don't use Alert Magenta (#FF1FA9) for anything but a suspended accreditation.",
+      "Don't introduce Pink, Yellow, Cyan, Sky, or Pea from the reserve palette into the interface. They are brand identity, not UI tokens.",
+      "Don't add letter-spacing — not to uppercase labels, not to headings. The Untracked Caps Rule is explicit in the CSS.",
+      "Don't solve a narrow viewport with horizontal table scrolling. Tables become cards at 820px.",
+      "Don't introduce a second typeface. Epilogue carries the whole hierarchy; the monospace stack is a system fallback for machine strings, not a design choice.",
+      "Don't use pure black (#000) for body text — it is the drawing colour, not the reading colour. Text is #101411.",
+      "Don't add a large corner radius. Nothing above 8px exists except the two pill cases (ratio bar, spinner).",
+      "Don't build gradient hero cards, glass panels, floating soft-shadow tiles, or purple-blue accents. The generic SaaS dashboard is the confirmed anti-reference.",
+      "Don't use the 10-11px Micro tier on desktop. It exists only below 820px."
+    ]
+  }
+}
