@@ -41,6 +41,7 @@ from .activity_counts import (
     fsdl_activity_count_expr,
     normalize_activity_row,
     overall_activity_count_expr,
+    trainee_activity_count_expr,
 )
 from .forms import (
     AccountPasswordChangeForm,
@@ -1450,6 +1451,12 @@ def debate_activity_list(request):
     }
     if sort not in sort_defaults:
         sort = "total"
+    # Shadow judging can be taken out of the data completely: judges left with
+    # nothing but shadow rounds drop off the list, and everyone else keeps only
+    # their accredited and FSDL debates.
+    include_shadow = request.GET.get("no_shadow", "") != "1"
+    if not include_shadow and sort == "shadow":
+        sort = "total"
     sort_direction = request.GET.get("dir", sort_defaults[sort]).strip()
     if sort_direction not in {"asc", "desc"}:
         sort_direction = sort_defaults[sort]
@@ -1492,7 +1499,9 @@ def debate_activity_list(request):
             | Q(activity_tournament__season_name__icontains=query)
         )
 
-    activity_summary = aggregate_activity_stats(activity_stats)
+    activity_summary = aggregate_activity_stats(
+        activity_stats, include_shadow=include_shadow
+    )
     activity_summary.update(activity_stats.aggregate(
         tournament_count=Count("activity_tournament", distinct=True),
         judge_count=Count("judge_profile", distinct=True),
@@ -1516,8 +1525,12 @@ def debate_activity_list(request):
         ).annotate(
             accredited_count=Coalesce(Sum(accredited_activity_count_expr()), 0),
             separate_fsdl_count=Coalesce(Sum(fsdl_activity_count_expr()), 0),
-            separate_trainee_count=Coalesce(Sum("trainee_count"), 0),
-            overall_total_count=Coalesce(Sum(overall_activity_count_expr()), 0),
+            separate_trainee_count=Coalesce(
+                Sum(trainee_activity_count_expr(include_shadow=include_shadow)), 0
+            ),
+            overall_total_count=Coalesce(
+                Sum(overall_activity_count_expr(include_shadow=include_shadow)), 0
+            ),
         )
         row_map = {}
         for item in raw_rows:
@@ -1553,6 +1566,12 @@ def debate_activity_list(request):
             for row in row_map.values()
             if row["total_count"] > 0 or row["fsdl_count"] > 0 or row["trainee_count"] > 0
         ]
+        if not include_shadow:
+            rows = [
+                row
+                for row in rows
+                if row["accredited_count"] > 0 or row["fsdl_count"] > 0
+            ]
         for row in rows:
             row["tournament_cells"] = [
                 {
@@ -1576,15 +1595,14 @@ def debate_activity_list(request):
                 tournament_count=Count("activity_tournament", distinct=True),
                 accredited_count=Coalesce(Sum(accredited_activity_count_expr()), 0),
                 separate_fsdl_count=Coalesce(Sum(fsdl_activity_count_expr()), 0),
-                separate_trainee_count=Coalesce(Sum("trainee_count"), 0),
-                overall_total_count=Coalesce(Sum(overall_activity_count_expr()), 0),
+                separate_trainee_count=Coalesce(
+                    Sum(trainee_activity_count_expr(include_shadow=include_shadow)), 0
+                ),
+                overall_total_count=Coalesce(
+                    Sum(overall_activity_count_expr(include_shadow=include_shadow)), 0
+                ),
             )
-            .filter(
-                Q(overall_total_count__gt=0)
-                | Q(accredited_count__gt=0)
-                | Q(separate_fsdl_count__gt=0)
-                | Q(separate_trainee_count__gt=0)
-            )
+            .filter(activity_row_visibility_filter(include_shadow))
             .order_by(
                 "-overall_total_count",
                 "-accredited_count",
@@ -1673,9 +1691,10 @@ def debate_activity_list(request):
         "season_tournament_columns": season_tournament_columns,
         "season_tournament_colspan": (
             len(season_tournament_columns) + 4 if view_mode == "tournaments" else 5
-        ),
+        ) - (0 if include_shadow else 1),
         "activity_summary": activity_summary,
         "summary": activity_summary,
+        "include_shadow": include_shadow,
         "progress_rows": progress_rows,
         "milestone_rows": milestone_rows,
         "milestone_page": milestone_page,
@@ -1690,6 +1709,14 @@ def debate_activity_list(request):
         ),
     }
     return render(request, "registry/debate_activity_list.html", context)
+
+
+def activity_row_visibility_filter(include_shadow=True):
+    """Keep rows that carry activity, shadow-only ones only when shadow counts."""
+    visible = Q(accredited_count__gt=0) | Q(separate_fsdl_count__gt=0)
+    if include_shadow:
+        visible |= Q(overall_total_count__gt=0) | Q(separate_trainee_count__gt=0)
+    return visible
 
 
 def sort_debate_activity_rows(rows, sort, direction):

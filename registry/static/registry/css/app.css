@@ -1151,6 +1151,12 @@ textarea:focus {
   font-weight: var(--weight-semibold);
 }
 
+.filters .filter-toggle {
+  align-self: end;
+  gap: var(--space-2);
+  padding-bottom: var(--space-2);
+}
+
 .checkbox-row input,
 .checkbox-cell input,
 .inline-checkbox input {

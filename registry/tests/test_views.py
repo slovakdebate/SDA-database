@@ -781,6 +781,77 @@ class DataViewAccessTests(TestCase):
             ["Anna Overall", "Beata Overall", "Cyril Trainee"],
         )
 
+    def test_debate_activity_list_can_exclude_shadow_completely(self):
+        user = get_user_model().objects.create_user("debate-shadow", password="secret")
+        self.grant_registry_permissions(user, "view_judgeprofile")
+        self.client.login(username="debate-shadow", password="secret")
+        anna = JudgeProfile.objects.create(name="Anna Mixed")
+        cyril = JudgeProfile.objects.create(name="Cyril Shadow Only")
+        tournament = create_activity_tournament(
+            40,
+            name="Shadow Toggle Open",
+            short_name="ST1",
+            season="2026/2027",
+        )
+        season, _ = attach_activity_catalog(tournament, season_slug="sdl-2026-2027")
+        JudgeActivityStat.objects.create(
+            activity_tournament=tournament,
+            judge_profile=anna,
+            chair_count=6,
+            panellist_count=3,
+            trainee_count=4,
+            total_count=9,
+        )
+        JudgeActivityStat.objects.create(
+            activity_tournament=tournament,
+            judge_profile=cyril,
+            trainee_count=7,
+            total_count=0,
+        )
+
+        response = self.client.get(reverse("debate_activity_list"))
+        rows = {row["judge_name"]: row for row in response.context["rows"]}
+        self.assertEqual(rows["Anna Mixed"]["total_count"], 13)
+        self.assertEqual(rows["Anna Mixed"]["trainee_count"], 4)
+        self.assertEqual(rows["Cyril Shadow Only"]["total_count"], 7)
+        self.assertEqual(response.context["activity_summary"]["total_count"], 20)
+
+        response = self.client.get(reverse("debate_activity_list") + "?no_shadow=1")
+
+        self.assertFalse(response.context["include_shadow"])
+        rows = {row["judge_name"]: row for row in response.context["rows"]}
+        # A judge left with nothing but shadow rounds drops off the list.
+        self.assertNotIn("Cyril Shadow Only", rows)
+        self.assertNotContains(response, "Cyril Shadow Only")
+        # Everyone else keeps only their accredited and FSDL debates.
+        self.assertEqual(rows["Anna Mixed"]["total_count"], 9)
+        self.assertEqual(rows["Anna Mixed"]["trainee_count"], 0)
+        self.assertEqual(response.context["activity_summary"]["total_count"], 9)
+        self.assertEqual(response.context["activity_summary"]["trainee_count"], 0)
+        # The column and its sort link go with it.
+        self.assertNotContains(response, "shadow rozhodovanie")
+        self.assertContains(response, 'name="no_shadow"')
+
+        response = self.client.get(
+            reverse("debate_activity_list")
+            + f"?view=tournaments&league=sdl&season={season.slug}&no_shadow=1"
+        )
+        self.assertEqual(
+            [row["judge_name"] for row in response.context["rows"]], ["Anna Mixed"]
+        )
+        self.assertEqual(response.context["rows"][0]["total_count"], 9)
+
+    def test_debate_activity_list_shadow_sort_falls_back_when_shadow_is_excluded(self):
+        user = get_user_model().objects.create_user("debate-shadow-sort", password="secret")
+        self.grant_registry_permissions(user, "view_judgeprofile")
+        self.client.login(username="debate-shadow-sort", password="secret")
+
+        response = self.client.get(
+            reverse("debate_activity_list") + "?sort=shadow&no_shadow=1"
+        )
+
+        self.assertEqual(response.context["sort"], "total")
+
     def test_debate_activity_list_filters_by_season_and_keeps_descending_order(self):
         user = get_user_model().objects.create_user("debate-season", password="secret")
         self.grant_registry_permissions(user, "view_judgeprofile")

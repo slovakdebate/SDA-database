@@ -37,21 +37,31 @@ def fsdl_activity_count_expr(prefix=""):
     )
 
 
-def overall_activity_count_expr(prefix=""):
-    return ExpressionWrapper(
-        accredited_activity_count_expr(prefix)
-        + fsdl_activity_count_expr(prefix)
-        + F(f"{prefix}trainee_count"),
-        output_field=IntegerField(),
-    )
+def overall_activity_count_expr(prefix="", include_shadow=True):
+    """Total judged debates, optionally leaving shadow judging out entirely."""
+    total = accredited_activity_count_expr(prefix) + fsdl_activity_count_expr(prefix)
+    if include_shadow:
+        total = total + F(f"{prefix}trainee_count")
+    return ExpressionWrapper(total, output_field=IntegerField())
 
 
-def aggregate_activity_stats(queryset):
+def trainee_activity_count_expr(prefix="", include_shadow=True):
+    """Shadow judging, or a constant zero when shadow is excluded."""
+    if not include_shadow:
+        return Value(0, output_field=IntegerField())
+    return F(f"{prefix}trainee_count")
+
+
+def aggregate_activity_stats(queryset, include_shadow=True):
     totals = queryset.aggregate(
         accredited_count=Coalesce(Sum(accredited_activity_count_expr()), 0),
         separate_fsdl_count=Coalesce(Sum(fsdl_activity_count_expr()), 0),
-        separate_trainee_count=Coalesce(Sum("trainee_count"), 0),
-        overall_total_count=Coalesce(Sum(overall_activity_count_expr()), 0),
+        separate_trainee_count=Coalesce(
+            Sum(trainee_activity_count_expr(include_shadow=include_shadow)), 0
+        ),
+        overall_total_count=Coalesce(
+            Sum(overall_activity_count_expr(include_shadow=include_shadow)), 0
+        ),
     )
     return {
         "accredited_count": totals["accredited_count"],
