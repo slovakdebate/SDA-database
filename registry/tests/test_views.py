@@ -1029,6 +1029,8 @@ class DataViewAccessTests(TestCase):
         )
         self.assertEqual(response.context["activity_summary"]["tournament_count"], 1)
         self.assertEqual(response.context["activity_summary"]["total_count"], 5)
+        # The summary line reports the judged total for the current filters.
+        self.assertContains(response, "5 rozhodovaní")
 
     def test_activity_filter_catalog_payload_uses_constant_queries(self):
         first = create_activity_tournament(24, name="Catalog First")

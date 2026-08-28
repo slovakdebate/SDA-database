@@ -98,7 +98,10 @@
 {{ activity_filter_catalog|json_script:"activity-filter-catalog" }}
 
 <p class="debate-subtle-summary">
-  {{ page_obj.paginator.count }} profilov · {{ activity_summary.tournament_count }} turnajov
+  {{ page_obj.paginator.count }} profilov · {{ activity_summary.tournament_count }} turnajov ·
+  <span title="S akreditáciou {{ activity_summary.accredited_count }} · FSDL {{ activity_summary.fsdl_count }} · Shadow {{ activity_summary.trainee_count }}">
+    {{ activity_summary.total_count }} rozhodovaní
+  </span>
 </p>
 
 <details class="mobile-disclosure mobile-sort-disclosure" data-mobile-disclosure>
