@@ -11,17 +11,7 @@
   </div>
 </section>
 
-<nav class="view-switcher" aria-label="Zobrazenie akreditácií">
-  <a href="{% url 'accreditation_proposal_list' %}">
-    <strong>Návrhy{% if proposal_count %} · {{ proposal_count }}{% endif %}</strong>
-  </a>
-  <a href="{% url 'accreditation_candidate_list' %}" class="active" aria-current="page">
-    <strong>Odporúčania{% if candidate_count %} · {{ candidate_count }}{% endif %}</strong>
-  </a>
-  <a href="{% url 'accreditation_review_list' %}">
-    <strong>Kontroly{% if open_review_count %} · {{ open_review_count }}{% endif %}</strong>
-  </a>
-</nav>
+{% include "registry/includes/accreditation_tabs.html" with active_tab="candidates" %}
 
 <details class="mobile-disclosure filters-disclosure" data-mobile-disclosure open>
   <summary>

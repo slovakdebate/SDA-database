@@ -44,7 +44,7 @@
             <a href="{% url 'debate_activity_list' %}" {% if request.resolver_match.url_name == "debate_activity_list" or request.resolver_match.url_name == "statistics_dashboard" %}aria-current="page"{% endif %}>Debaty</a>
           {% endif %}
           {% if perms.registry.decide_accreditationproposal %}
-            <a href="{% url 'accreditation_proposal_list' %}" {% if request.resolver_match.url_name == "accreditation_proposal_list" or request.resolver_match.url_name == "accreditation_proposal_detail" or request.resolver_match.url_name == "accreditation_candidate_list" or request.resolver_match.url_name == "accreditation_review_list" or request.resolver_match.url_name == "accreditation_review_detail" %}aria-current="page"{% endif %}>Akreditácie</a>
+            <a href="{% url 'accreditation_proposal_list' %}" {% if request.resolver_match.url_name == "accreditation_proposal_list" or request.resolver_match.url_name == "accreditation_proposal_detail" or request.resolver_match.url_name == "accreditation_candidate_list" or request.resolver_match.url_name == "accreditation_review_list" or request.resolver_match.url_name == "accreditation_review_detail" or request.resolver_match.url_name == "accreditation_assessor_ranking" %}aria-current="page"{% endif %}>Akreditácie</a>
           {% endif %}
           {% if perms.registry.view_feedback %}
             <a href="{% url 'feedback_list' %}" {% if request.resolver_match.url_name == "feedback_list" or request.resolver_match.url_name == "feedback_edit" %}aria-current="page"{% endif %}>Záznamy</a>

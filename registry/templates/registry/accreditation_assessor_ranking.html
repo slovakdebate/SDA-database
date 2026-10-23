@@ -1,0 +1,84 @@
+{% extends "registry/base.html" %}
+{% load registry_extras %}
+
+{% block title %}Poradie posudzovateľov | SDA rozhodcovská databáza{% endblock %}
+
+{% block content %}
+<section class="page-header">
+  <div>
+    <h1>Akreditácie</h1>
+    <p>Poradie posudzovateľov podľa počtu odovzdaných posudkov v sezóne.</p>
+  </div>
+</section>
+
+{% include "registry/includes/accreditation_tabs.html" with active_tab="ranking" %}
+
+<details class="mobile-disclosure filters-disclosure" data-mobile-disclosure open>
+  <summary>
+    <span>Filtre</span>
+    <span class="mobile-disclosure-meta">{{ selected_season_label }}{% if query %} · {{ query }}{% endif %}</span>
+  </summary>
+  <form method="get" class="filters">
+    <input type="hidden" name="sort" value="{{ sort }}">
+    <input type="hidden" name="dir" value="{{ sort_direction }}">
+    <label>
+      Hľadať
+      <input type="search" name="q" value="{{ query }}" placeholder="Meno, email, externé ID">
+    </label>
+    <label>
+      Sezóna
+      <select name="season">
+        <option value="all">Všetky sezóny</option>
+        {% for season in seasons %}
+          <option value="{{ season }}" {% if selected_season == season %}selected{% endif %}>{{ season }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button type="submit">Zobraziť</button>
+  </form>
+</details>
+
+<p class="muted">{% slovak_count page_obj.paginator.count "posudzovateľ" "posudzovatelia" "posudzovateľov" %} · {% slovak_count total_count "posudok" "posudky" "posudkov" %}</p>
+
+<section class="panel debate-ranking-panel">
+  <div class="panel-title">
+    <h2>{{ selected_season_label }}</h2>
+  </div>
+  <p class="muted">Počítajú sa aj expirované a archivované posudky. Ignorované posudky sa nezapočítavajú. Sezóna sa určuje podľa turnaja.</p>
+  <table class="debate-ranking-table assessor-ranking-table">
+    <thead>
+      <tr>
+        <th aria-sort="{% if sort == 'name' %}{% if sort_direction == 'asc' %}ascending{% else %}descending{% endif %}{% else %}none{% endif %}">
+          <a class="sort-link" href="{% debate_sort_url 'name' %}" aria-label="{% debate_sort_aria_label 'name' 'meno' %}">
+            Posudzovateľ/posudzovateľka <span>{% debate_sort_indicator 'name' %}</span>
+          </a>
+        </th>
+        <th aria-sort="{% if sort == 'total' %}{% if sort_direction == 'asc' %}ascending{% else %}descending{% endif %}{% else %}none{% endif %}">
+          <a class="sort-link" href="{% debate_sort_url 'total' %}" aria-label="{% debate_sort_aria_label 'total' 'počet posudkov' %}">
+            Počet posudkov <span>{% debate_sort_indicator 'total' %}</span>
+          </a>
+        </th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in page_obj %}
+        <tr>
+          <td data-label="Posudzovateľ/posudzovateľka">
+            <span class="ranking-position">{{ page_obj.start_index|add:forloop.counter0 }}.</span>
+            <a class="debate-ranking-name" href="{% url 'judge_detail' row.judge_public_id %}">{{ row.judge_name }}</a>
+            {% if row.judge_email %}<span class="muted block">{{ row.judge_email }}</span>{% endif %}
+          </td>
+          <td data-label="Počet posudkov"><strong>{{ row.total_count }}</strong></td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="2" class="muted">Pre tieto filtre zatiaľ nie sú evidované žiadne posudky.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% if unlinked_count %}
+    <p class="muted">Posudky bez priradeného profilu posudzovateľa v tejto sezóne: {{ unlinked_count }}. Nie sú zahrnuté v poradí.</p>
+  {% endif %}
+</section>
+
+{% include "registry/pagination.html" %}
+{% endblock %}

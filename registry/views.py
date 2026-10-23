@@ -2015,6 +2015,75 @@ def judge_list(request):
 
 
 @permission_required("registry.decide_accreditationproposal", raise_exception=True)
+def accreditation_assessor_ranking(request):
+    assessments = Feedback.objects.filter(
+        source_type=Feedback.SOURCE_ADJUDICATOR, ignored=False
+    )
+    seasons = list(
+        assessments.exclude(tournament__season="")
+        .order_by("-tournament__season")
+        .values_list("tournament__season", flat=True)
+        .distinct()
+    )
+    selected_season = request.GET.get("season", "all").strip() or "all"
+    if selected_season not in seasons:
+        selected_season = "all"
+    if selected_season != "all":
+        assessments = assessments.filter(tournament__season=selected_season)
+
+    # Historical work still counts, even after a cycle closes or a review expires.
+    unlinked_count = assessments.filter(source_judge_profile__isnull=True).count()
+    assessments = assessments.filter(source_judge_profile__isnull=False)
+    query = request.GET.get("q", "").strip()
+    if query:
+        assessments = assessments.filter(
+            Q(source_judge_profile__name__icontains=query)
+            | Q(source_judge_profile__primary_email__icontains=query)
+            | Q(source_judge_profile__external_id__icontains=query)
+        )
+
+    rows = assessments.order_by().values(
+        judge_id=F("source_judge_profile_id"),
+        judge_public_id=F("source_judge_profile__public_id"),
+        judge_name=F("source_judge_profile__name"),
+        judge_email=F("source_judge_profile__primary_email"),
+    ).annotate(total_count=Count("pk"))
+    sort = request.GET.get("sort", "total")
+    if sort not in {"name", "total"}:
+        sort = "total"
+    default_direction = "asc" if sort == "name" else "desc"
+    direction = request.GET.get("dir", default_direction)
+    if direction not in {"asc", "desc"}:
+        direction = default_direction
+    rows = sort_debate_activity_rows(list(rows), sort, direction)
+
+    return render(
+        request,
+        "registry/accreditation_assessor_ranking.html",
+        {
+            "page_obj": paginate(request, rows, 50),
+            "query": query,
+            "seasons": seasons,
+            "selected_season": selected_season,
+            "selected_season_label": (
+                "Všetky sezóny" if selected_season == "all" else selected_season
+            ),
+            "total_count": sum(row["total_count"] for row in rows),
+            "unlinked_count": unlinked_count,
+            "sort": sort,
+            "sort_direction": direction,
+            "proposal_count": AccreditationProposal.objects.filter(
+                status=AccreditationProposal.STATUS_PENDING
+            ).count(),
+            "open_review_count": AccreditationReviewCase.objects.filter(
+                status=AccreditationReviewCase.STATUS_OPEN
+            ).count(),
+            "candidate_count": accreditation_candidate_count(),
+        },
+    )
+
+
+@permission_required("registry.decide_accreditationproposal", raise_exception=True)
 def accreditation_proposal_list(request):
     queryset = AccreditationProposal.objects.select_related(
         "judge_profile", "proposed_by"

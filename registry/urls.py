@@ -39,6 +39,11 @@ urlpatterns = [
         name="accreditation_proposal_list",
     ),
     path(
+        "accreditation/assessor-ranking/",
+        views.accreditation_assessor_ranking,
+        name="accreditation_assessor_ranking",
+    ),
+    path(
         "accreditation/candidates/",
         views.accreditation_candidate_list,
         name="accreditation_candidate_list",
