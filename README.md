@@ -121,6 +121,17 @@ Po migráciách sa vytvoria skupiny:
 
 Používateľov do nich priraďte cez Django admin alebo shell. Django `is_superuser` má naďalej všetky oprávnenia.
 
+## Export emailov
+
+V záložke **Profily** tlačidlo **Exportovať emaily** pripraví adresy aktívnych,
+neaktívnych alebo všetkých rozhodcov, prípadne zúžené aktuálnym vyhľadávaním.
+Export je dostupný každému s oprávnením `view_judgeprofile` a zahŕňa všetky stránky
+výsledkov. Predvolene používa primárne adresy; ďalšie emaily možno zahrnúť prepínačom.
+Duplicity a neplatné adresy sa automaticky vynechajú a zobrazia v prehľade.
+Adresy možno kopírovať s čiarkami alebo bodkočiarkami a stiahnuť ako TXT alebo CSV.
+Súbory vznikajú v prehliadači z rovnakého výsledku ako náhľad; adresy sa neukladajú
+do trvalého úložiska prehliadača.
+
 ## 2FA
 
 Každý prihlásený používateľ si vie zapnúť TOTP dvojfaktorové overenie na

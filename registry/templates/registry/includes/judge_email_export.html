@@ -1,0 +1,69 @@
+<dialog id="email-export-dialog" class="email-export-dialog" aria-labelledby="email-export-title" aria-describedby="email-export-description" data-endpoint="{% url 'judge_email_export' %}">
+  <div class="email-export-heading">
+    <div>
+      <h2 id="email-export-title">Exportovať emaily</h2>
+      <p id="email-export-description" class="muted">Vyber príjemcov a skopíruj adresy priamo do mailu alebo ich stiahni.</p>
+    </div>
+    <button type="button" class="secondary-button email-export-close" data-email-export-close aria-label="Zavrieť export emailov">×</button>
+  </div>
+
+  <div class="email-export-body">
+    <form class="email-export-options" data-email-export-options>
+      <div class="email-export-fields">
+        <label for="email-export-status">
+          Príjemcovia
+          <select id="email-export-status" name="active" autofocus>
+            <option value="active" {% if active == 'active' %}selected{% endif %}>Aktívni rozhodcovia</option>
+            <option value="inactive" {% if active == 'inactive' %}selected{% endif %}>Neaktívni rozhodcovia</option>
+            <option value="all" {% if active == 'all' %}selected{% endif %}>Všetci rozhodcovia</option>
+          </select>
+        </label>
+        <label for="email-export-separator">
+          Formát príjemcov
+          <select id="email-export-separator" name="separator">
+            <option value=",">Čiarka · Gmail</option>
+            <option value=";">Bodkočiarka · Outlook</option>
+          </select>
+        </label>
+      </div>
+      <label class="inline-checkbox email-export-checkbox">
+        <input type="checkbox" name="include_additional">
+        <span>Zahrnúť aj ďalšie emaily <span class="muted block">Jeden rozhodca môže mať viac adries.</span></span>
+      </label>
+      {% if query %}
+        <label class="inline-checkbox email-export-checkbox">
+          <input type="checkbox" name="use_query" value="{{ query }}" checked>
+          <span>Použiť aktuálne vyhľadávanie <span class="muted block">„{{ query }}“</span></span>
+        </label>
+      {% endif %}
+    </form>
+
+    <section class="email-export-result" data-email-export-result aria-busy="false" aria-label="Náhľad exportu">
+      <p class="email-export-summary" data-email-export-summary></p>
+      <div class="email-export-counts">
+        <div><strong data-email-export-profiles>–</strong><span>Vybraných profilov</span></div>
+        <div><strong data-email-export-emails>–</strong><span>Unikátnych adries</span></div>
+      </div>
+      <p class="muted" data-email-export-status role="status" aria-live="polite"></p>
+      <button type="button" class="secondary-button" data-email-export-retry hidden>Skúsiť znova</button>
+      <div class="email-export-preview-heading">
+        <label for="email-export-preview">Adresy na vloženie do mailu</label>
+        <button type="button" class="secondary-button" data-email-export-select disabled>Označiť všetko</button>
+      </div>
+      <textarea id="email-export-preview" class="email-export-preview" rows="4" readonly spellcheck="false" autocomplete="off" placeholder="Tu sa zobrazia adresy vybraných príjemcov."></textarea>
+      <p class="muted email-export-hint">Pri hromadnom mailovaní môžeš adresy vložiť do skrytej kópie (BCC).</p>
+      <details class="email-export-issues" data-email-export-issues hidden>
+        <summary data-email-export-issues-summary>Vynechané položky</summary>
+        <p class="muted">Kontrolujeme formát adresy, nie existenciu schránky. Duplicity porovnávame naprieč celým výberom.</p>
+        <ul data-email-export-issues-list></ul>
+      </details>
+    </section>
+  </div>
+
+  <div class="email-export-actions">
+    <button type="button" data-email-export-copy disabled>Kopírovať adresy</button>
+    <button type="button" class="secondary-button" data-email-export-txt disabled>Stiahnuť TXT</button>
+    <button type="button" class="secondary-button" data-email-export-csv disabled>Stiahnuť CSV</button>
+  </div>
+  <p class="email-export-feedback" data-email-export-feedback role="status" aria-live="polite"></p>
+</dialog>

@@ -1,5 +1,5 @@
 {% extends "registry/base.html" %}
-{% load registry_extras %}
+{% load registry_extras static %}
 
 {% block title %}Profily | SDA rozhodcovská databáza{% endblock %}
 
@@ -9,11 +9,12 @@
     <h1>Profily</h1>
     <p>Rozhodcovské profily, posudky, feedbacky a odrozhodované debaty.</p>
   </div>
-  {% if perms.registry.add_judgeprofile %}
-    <div class="header-actions">
+  <div class="header-actions">
+    <button type="button" class="secondary-button" data-email-export-open aria-haspopup="dialog" aria-controls="email-export-dialog" hidden>Exportovať emaily</button>
+    {% if perms.registry.add_judgeprofile %}
       <a class="primary-button" href="{% url 'judge_profile_create' %}">Nový profil</a>
-    </div>
-  {% endif %}
+    {% endif %}
+  </div>
 </section>
 
 <details class="mobile-disclosure filters-disclosure" data-mobile-disclosure open>
@@ -164,4 +165,9 @@
 </section>
 
 {% include "registry/pagination.html" %}
+{% include "registry/includes/judge_email_export.html" %}
+{% endblock %}
+
+{% block extra_scripts %}
+<script defer src="{% static 'registry/js/judge_email_export.js' %}"></script>
 {% endblock %}

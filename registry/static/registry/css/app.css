@@ -547,6 +547,231 @@ h3 {
   display: block;
 }
 
+/* Mailing-list export uses native dialog focus trapping and the shared theme. */
+.email-export-dialog {
+  width: min(720px, calc(100vw - 32px));
+  max-width: none;
+  max-height: calc(100dvh - 48px);
+  margin: auto;
+  padding: var(--space-6);
+  overflow: hidden;
+  overscroll-behavior: contain;
+  border: 1px solid var(--keyline);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-menu);
+}
+
+.email-export-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.email-export-body {
+  min-height: 0;
+  margin: -3px;
+  padding: 3px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.email-export-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.email-export-dialog [hidden],
+[data-email-export-open][hidden] {
+  display: none;
+}
+
+.email-export-heading,
+.email-export-preview-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.email-export-heading,
+.email-export-actions,
+.email-export-feedback {
+  flex-shrink: 0;
+}
+
+.email-export-heading h2 {
+  margin: 0;
+  font-size: var(--font-xl);
+}
+
+.email-export-heading p {
+  margin: var(--space-2) 0 0;
+  font-size: var(--font-sm);
+}
+
+.email-export-close {
+  flex: 0 0 38px;
+  padding: var(--space-2);
+  font-size: var(--font-xl);
+}
+
+.email-export-options {
+  display: grid;
+  gap: var(--space-4);
+  margin: var(--space-6) 0;
+}
+
+.email-export-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-4);
+}
+
+.email-export-dialog .email-export-checkbox {
+  justify-content: flex-start;
+  align-items: flex-start;
+  gap: var(--space-3);
+  color: var(--text);
+  font-size: var(--font-sm);
+}
+
+.email-export-checkbox input {
+  flex: 0 0 18px;
+  margin-top: 2px;
+}
+
+.email-export-checkbox .muted {
+  margin-top: var(--space-1);
+  font-weight: var(--weight-regular);
+  overflow-wrap: anywhere;
+}
+
+.email-export-result {
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--line);
+}
+
+.email-export-summary {
+  margin: 0 0 var(--space-4);
+  font-size: var(--font-sm);
+  font-weight: var(--weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.email-export-counts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-muted);
+}
+
+.email-export-counts > div {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.email-export-counts strong {
+  color: var(--text-strong);
+  font-size: var(--font-xl);
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.email-export-counts span,
+.email-export-result > p,
+.email-export-issues,
+.email-export-feedback {
+  font-size: var(--font-sm);
+}
+
+.email-export-preview-heading {
+  align-items: center;
+  margin: var(--space-4) 0 var(--space-2);
+}
+
+.email-export-preview-heading label {
+  color: var(--text);
+  font-size: var(--font-sm);
+}
+
+.email-export-preview-heading button {
+  flex-shrink: 0;
+}
+
+.email-export-preview {
+  width: 100%;
+  min-height: 100px;
+  max-height: 220px;
+  resize: vertical;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  overflow-wrap: anywhere;
+}
+
+.email-export-hint {
+  margin: var(--space-2) 0 0;
+}
+
+.email-export-issues {
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+}
+
+.email-export-issues summary {
+  color: var(--text-soft);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.email-export-issues ul {
+  max-height: 180px;
+  padding-left: var(--space-5);
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
+.email-export-issues li + li {
+  margin-top: var(--space-2);
+}
+
+.email-export-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-6);
+}
+
+.email-export-feedback {
+  margin: var(--space-3) 0 0;
+  overflow-wrap: anywhere;
+}
+
+.email-export-feedback:empty {
+  display: none;
+}
+
+@media (max-width: 540px) {
+  .email-export-dialog {
+    max-height: calc(100dvh - 24px);
+    padding: var(--space-4);
+  }
+
+  .email-export-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .email-export-dialog :is(select, textarea) {
+    font-size: 16px;
+  }
+
+  .email-export-actions button {
+    flex: 1 1 100%;
+  }
+}
+
 .header-actions,
 .form-actions {
   display: flex;

@@ -31,6 +31,7 @@ from django.utils import timezone
 from django.utils.crypto import constant_time_compare
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.text import slugify
+from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 
@@ -60,6 +61,11 @@ from .forms import (
     RegistrationPasswordForm,
     TwoFactorCodeForm,
     feedback_form_initial,
+)
+from .judge_email_export import (
+    PROFILE_STATUSES,
+    build_judge_email_export,
+    filter_judge_profiles,
 )
 from .middleware import TWO_FACTOR_SESSION_KEY
 from .models import (
@@ -1955,19 +1961,7 @@ def judge_list(request):
     ).order_by("name", "primary_email")
     query = request.GET.get("q", "").strip()
     active = request.GET.get("active", "active")
-    if query:
-        queryset = queryset.filter(
-            Q(name__icontains=query)
-            | Q(primary_email__icontains=query)
-            | Q(external_id__icontains=query)
-        )
-    if active == "inactive":
-        queryset = queryset.filter(active=False)
-    elif active == "all":
-        pass
-    else:
-        queryset = queryset.filter(active=True)
-
+    queryset = filter_judge_profiles(queryset, query=query, active=active)
     sort_key = request.GET.get("sort", "name")
     sort_direction = request.GET.get("dir", "")
     sort_defaults = {
@@ -2011,10 +2005,31 @@ def judge_list(request):
     context = {
         "page_obj": paginate(request, queryset, 30),
         "query": query,
+        "active": active if active in PROFILE_STATUSES else "active",
         "sort": sort_key,
         "sort_direction": sort_direction,
     }
     return render(request, "registry/judge_list.html", context)
+
+
+@never_cache
+@permission_required("registry.view_judgeprofile", raise_exception=True)
+@require_GET
+def judge_email_export(request):
+    active = request.GET.get("active", "active")
+    include_additional = request.GET.get("include_additional", "0")
+    if active not in PROFILE_STATUSES or include_additional not in {"0", "1"}:
+        return JsonResponse({"error": "Neplatný výber príjemcov."}, status=400)
+    query = request.GET.get("q", "").strip()
+    queryset = filter_judge_profiles(
+        JudgeProfile.objects.all(), query=query, active=active
+    )
+    return JsonResponse(build_judge_email_export(
+        queryset,
+        active=active,
+        query=query,
+        include_additional=include_additional == "1",
+    ))
 
 
 @permission_required("registry.decide_accreditationproposal", raise_exception=True)
