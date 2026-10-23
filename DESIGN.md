@@ -173,7 +173,15 @@ A restrained working palette on a warm-cool paper ground, where the green carrie
 
 ### Dark appearance
 
-The header sun/moon icon toggles between light and dark mode. Before a manual choice, the appearance follows the system. Dark mode uses neutral charcoal for the page (`#141414`), panels (`#1D1D1D`), raised surfaces (`#232323`), and muted fills (`#2A2A2A`), with SDA green reserved for actions and status accents. Text, keylines, links, and status colors use semantic CSS tokens. Primary actions keep black text on green. Dark mode uses the supplied white-lettered SDA logo directly, preserving the original green tag and pink artwork. Its SVG viewport trims only the transparent export margins; the PNG is unchanged. The shared logo include selects the appropriate asset for each theme. QR codes always retain a white backing for scanning. `theme.js` applies the saved browser preference before styles load.
+The header sun/moon icon toggles between light and dark mode. Before a manual choice, the appearance follows the system. `theme.js` applies the saved browser preference before styles load. Light mode retains the palette and typography documented below.
+
+Dark mode uses neutral charcoal for the page (`#181818`), panels (`#202020`), raised surfaces (`#262626`), and muted/hover fills (`#2C2C2C`). Headings and active controls use `#DEDEDE`, body text and data `#C6C6C6`, secondary text `#ACACAC`, and help text/placeholders `#989898`. Accreditation decision headers follow the same hierarchy rather than using pure white. Dividers use `#3B3B3B`, field borders `#707070`, and button keylines `#777777`. Field borders sit on panel surfaces; button keylines also remain distinguishable on hover fills.
+
+The dark-only `Epilogue Dark` family points to the existing variable font, independently of the static Bold face used in light mode. Headings use weight 740, navigation and emphasis 650, field labels and ordinary numeric values 580, and form values/body text 450. Ranking totals use 650. Font sizes and layout remain unchanged. Inactive tabs use secondary text; active tabs retain brighter text and a green underline. Placeholder color and opacity are explicit, and help text uses the muted token.
+
+SDA green remains on primary actions and status accents, and identifies field focus and keyboard focus. Primary actions keep black text on green. The weakest neutral text contrast is 4.84:1 (`#989898` on `#2C2C2C`); field borders reach 3.29:1 on panels, button keylines 3.12:1 on hover fills, and green focus 7.12:1 on hover fills. Decorative dividers are intentionally quieter than interactive boundaries.
+
+Dark mode uses the supplied white-lettered SDA logo directly, preserving the original green tag and pink artwork without filters or color adjustments. Its SVG viewport trims only the transparent export margins; the PNG is unchanged. The shared logo include selects the appropriate asset for each theme. QR codes always retain a white backing for scanning.
 
 ### Primary
 
