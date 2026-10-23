@@ -83,6 +83,50 @@ class AssessorRankingTests(TestCase):
         response = self.client.get(self.url, {"q": "Recipient"})
         self.assertEqual(response.context["total_count"], 0)
 
+    def test_counts_by_recorded_target_level_with_season_filter(self):
+        # Today's accreditation must not change the level of past assessments.
+        self.target.accreditation_level = 3
+        self.target.save()
+        for level in (1, 1, 2, 3, None):
+            self.assessment(
+                self.anna, assessment_target_level=level,
+                assessor_accreditation_level=3,
+                assessment_expires_at=timezone.now() - timedelta(days=400),
+            )
+        self.assessment(self.anna, self.previous, assessment_target_level=2)
+        self.assessment(self.anna, assessment_target_level=3, ignored=True)
+        self.assessment(
+            self.anna, assessment_target_level=3, source_type=Feedback.SOURCE_TEAM
+        )
+        response = self.client.get(self.url, {"season": "2025/2026"})
+        row = response.context["page_obj"][0]
+        self.assertEqual(
+            [row[key] for key in (
+                "level_one_count", "level_two_count", "level_three_count",
+                "unspecified_count", "total_count",
+            )],
+            [2, 1, 1, 1, 5],
+        )
+        for level in (1, 2, 3):
+            self.assertContains(response, f'data-label="{level}. akreditácia"')
+        self.assertContains(response, "Bez určeného stupňa: 1")
+        response = self.client.get(self.url)
+        self.assertEqual(response.context["page_obj"][0]["level_two_count"], 2)
+
+    def test_each_target_level_column_can_be_sorted(self):
+        for level in (1, 2, 3):
+            self.assessment(self.boris, assessment_target_level=level)
+        self.assessment(self.anna)
+        for column in ("level_one", "level_two", "level_three"):
+            for direction, expected in [
+                ("desc", ["Boris", "Anna"]), ("asc", ["Anna", "Boris"]),
+            ]:
+                with self.subTest(column=column, direction=direction):
+                    response = self.client.get(self.url, {"sort": column, "dir": direction})
+                    self.assertEqual(
+                        [row["judge_name"] for row in response.context["page_obj"]], expected
+                    )
+
     def test_sorting_and_invalid_filters(self):
         self.assessment(self.anna)
         self.assessment(self.boris)

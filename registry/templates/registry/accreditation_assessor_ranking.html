@@ -45,12 +45,27 @@
     <h2>{{ selected_season_label }}</h2>
   </div>
   <p class="muted">Počítajú sa aj expirované a archivované posudky. Ignorované posudky sa nezapočítavajú. Sezóna sa určuje podľa turnaja.</p>
-  <table class="debate-ranking-table assessor-ranking-table">
+  <table class="debate-ranking-table">
     <thead>
       <tr>
         <th aria-sort="{% if sort == 'name' %}{% if sort_direction == 'asc' %}ascending{% else %}descending{% endif %}{% else %}none{% endif %}">
           <a class="sort-link" href="{% debate_sort_url 'name' %}" aria-label="{% debate_sort_aria_label 'name' 'meno' %}">
             Posudzovateľ/posudzovateľka <span>{% debate_sort_indicator 'name' %}</span>
+          </a>
+        </th>
+        <th aria-sort="{% if sort == 'level_one' %}{% if sort_direction == 'asc' %}ascending{% else %}descending{% endif %}{% else %}none{% endif %}">
+          <a class="sort-link" href="{% debate_sort_url 'level_one' %}" aria-label="{% debate_sort_aria_label 'level_one' 'posudky na 1. akreditáciu' %}">
+            1. akreditácia <span>{% debate_sort_indicator 'level_one' %}</span>
+          </a>
+        </th>
+        <th aria-sort="{% if sort == 'level_two' %}{% if sort_direction == 'asc' %}ascending{% else %}descending{% endif %}{% else %}none{% endif %}">
+          <a class="sort-link" href="{% debate_sort_url 'level_two' %}" aria-label="{% debate_sort_aria_label 'level_two' 'posudky na 2. akreditáciu' %}">
+            2. akreditácia <span>{% debate_sort_indicator 'level_two' %}</span>
+          </a>
+        </th>
+        <th aria-sort="{% if sort == 'level_three' %}{% if sort_direction == 'asc' %}ascending{% else %}descending{% endif %}{% else %}none{% endif %}">
+          <a class="sort-link" href="{% debate_sort_url 'level_three' %}" aria-label="{% debate_sort_aria_label 'level_three' 'posudky na 3. akreditáciu' %}">
+            3. akreditácia <span>{% debate_sort_indicator 'level_three' %}</span>
           </a>
         </th>
         <th aria-sort="{% if sort == 'total' %}{% if sort_direction == 'asc' %}ascending{% else %}descending{% endif %}{% else %}none{% endif %}">
@@ -68,10 +83,16 @@
             <a class="debate-ranking-name" href="{% url 'judge_detail' row.judge_public_id %}">{{ row.judge_name }}</a>
             {% if row.judge_email %}<span class="muted block">{{ row.judge_email }}</span>{% endif %}
           </td>
-          <td data-label="Počet posudkov"><strong>{{ row.total_count }}</strong></td>
+          <td data-label="1. akreditácia">{{ row.level_one_count }}</td>
+          <td data-label="2. akreditácia">{{ row.level_two_count }}</td>
+          <td data-label="3. akreditácia">{{ row.level_three_count }}</td>
+          <td data-label="Počet posudkov">
+            <strong>{{ row.total_count }}</strong>
+            {% if row.unspecified_count %}<small class="muted block">Bez určeného stupňa: {{ row.unspecified_count }}</small>{% endif %}
+          </td>
         </tr>
       {% empty %}
-        <tr><td colspan="2" class="muted">Pre tieto filtre zatiaľ nie sú evidované žiadne posudky.</td></tr>
+        <tr><td colspan="5" class="muted">Pre tieto filtre zatiaľ nie sú evidované žiadne posudky.</td></tr>
       {% endfor %}
     </tbody>
   </table>

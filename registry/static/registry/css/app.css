@@ -3721,10 +3721,6 @@ pre {
     padding: var(--space-3);
   }
 
-  .assessor-ranking-table tbody tr {
-    grid-template-columns: 1fr;
-  }
-
   .debate-ranking-table td {
     display: grid;
     grid-template-columns: 1fr;

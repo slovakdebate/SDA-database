@@ -1725,6 +1725,9 @@ def sort_debate_activity_rows(rows, sort, direction):
         "accredited": "accredited_count",
         "fsdl": "fsdl_count",
         "shadow": "trainee_count",
+        "level_one": "level_one_count",
+        "level_two": "level_two_count",
+        "level_three": "level_three_count",
         "total": "total_count",
     }
     if sort == "name":
@@ -2047,15 +2050,24 @@ def accreditation_assessor_ranking(request):
         judge_public_id=F("source_judge_profile__public_id"),
         judge_name=F("source_judge_profile__name"),
         judge_email=F("source_judge_profile__primary_email"),
-    ).annotate(total_count=Count("pk"))
+    ).annotate(
+        level_one_count=Count("pk", filter=Q(assessment_target_level=1)),
+        level_two_count=Count("pk", filter=Q(assessment_target_level=2)),
+        level_three_count=Count("pk", filter=Q(assessment_target_level=3)),
+        total_count=Count("pk"),
+    )
     sort = request.GET.get("sort", "total")
-    if sort not in {"name", "total"}:
+    if sort not in {"name", "level_one", "level_two", "level_three", "total"}:
         sort = "total"
     default_direction = "asc" if sort == "name" else "desc"
     direction = request.GET.get("dir", default_direction)
     if direction not in {"asc", "desc"}:
         direction = default_direction
     rows = sort_debate_activity_rows(list(rows), sort, direction)
+    for row in rows:
+        row["unspecified_count"] = row["total_count"] - sum(
+            row[field] for field in ("level_one_count", "level_two_count", "level_three_count")
+        )
 
     return render(
         request,
