@@ -171,6 +171,10 @@ The surface world is flat and drawn, not lifted. Depth comes from 1px keylines a
 
 A restrained working palette on a warm-cool paper ground, where the green carries state and the neutrals carry everything else.
 
+### Dark appearance
+
+The header sun/moon icon toggles between light and dark mode. Before a manual choice, the appearance follows the system. Dark mode uses neutral charcoal for the page (`#141414`), panels (`#1D1D1D`), raised surfaces (`#232323`), and muted fills (`#2A2A2A`), with SDA green reserved for actions and status accents. Text, keylines, links, and status colors use semantic CSS tokens. Primary actions keep black text on green. Dark mode uses the supplied white-lettered SDA logo directly, preserving the original green tag and pink artwork. Its SVG viewport trims only the transparent export margins; the PNG is unchanged. The shared logo include selects the appropriate asset for each theme. QR codes always retain a white backing for scanning. `theme.js` applies the saved browser preference before styles load.
+
 ### Primary
 
 - **Federation Green** (`#21D46E`): The association's own green, and the only colour permitted to signal "on." It marks an active accreditation, a pozitívny posudok, the achieved bars in the stupeň glyph, the current nav item, and the positive share of a ratio bar. It fills exactly one thing — the primary button — and edges everything else.

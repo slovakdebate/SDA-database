@@ -138,6 +138,14 @@ emailom priradeným presne k jednému rozhodcovskému profilu; registračný odk
 overí mailbox pred vytvorením účtu. Vlastný profil potom ukazuje iba osobné
 posudkové počty, akreditáciu a debate štatistiky, nie spätné väzby ani komentáre.
 
+## Vzhľad
+
+Ikona mesiaca alebo slnka v hlavičke prepína medzi svetlým a tmavým režimom,
+aj pred prihlásením. Bez uloženej voľby vzhľad sleduje nastavenie zariadenia.
+Manuálny výber sa ukladá v prehliadači a synchronizuje medzi otvorenými kartami.
+Farby rozhrania sú definované v `app.css`; `theme.js` nastaví vzhľad pred
+načítaním štýlov, aby stránka nepreblikla opačnou témou.
+
 ## Testy
 
 ```bash
