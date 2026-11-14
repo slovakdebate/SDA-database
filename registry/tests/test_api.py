@@ -526,6 +526,87 @@ class TabbycatFeedbackApiTests(TestCase):
         self.assertEqual(summary["positive_count"], 0)
         self.assertEqual(summary["ratio"], 0)
 
+    def assessment_payload(self, feedback_id, source):
+        payload = copy.deepcopy(sample_payload())
+        payload["feedback_id"] = feedback_id
+        payload["idempotency_key"] = f"tabbycat-sda:feedback:{feedback_id}:v1"
+        payload["source"] = source
+        payload["answers"] = [
+            {
+                "question_reference": "assessment",
+                "question_text": "Aký je výsledok posudku?",
+                "answer_type": "choice",
+                "raw_value": "Pozitívny",
+                "value": "Pozitívny",
+            }
+        ]
+        return payload
+
+    def test_assessor_with_local_id_matches_existing_profile_by_email(self):
+        assessor = JudgeProfile.objects.create(
+            name="Peter Kováč",
+            primary_email="peter@example.com",
+            accreditation_level=2,
+        )
+        AssessorAuthorization.objects.create(judge_profile=assessor, target_level=1)
+        payload = self.assessment_payload(
+            901,
+            {
+                "type": "adjudicator",
+                "local_id": 77,
+                "display_name": "Peter Kováč",
+                "email": "Peter@Example.com",
+            },
+        )
+
+        response = self.post_payload(payload)
+
+        self.assertEqual(response.status_code, 201)
+        feedback = Feedback.objects.get()
+        self.assertEqual(feedback.source_judge_profile, assessor)
+        self.assertTrue(feedback.assessment_counts_toward_accreditation)
+        self.assertEqual(JudgeProfile.objects.filter(primary_email__iexact="peter@example.com").count(), 1)
+
+    def test_assessor_with_unknown_profile_id_matches_existing_profile_by_email(self):
+        assessor = JudgeProfile.objects.create(
+            name="Peter Kováč",
+            primary_email="peter@example.com",
+            accreditation_level=2,
+        )
+        AssessorAuthorization.objects.create(judge_profile=assessor, target_level=1)
+        payload = self.assessment_payload(
+            902,
+            {
+                "type": "adjudicator",
+                "local_id": 77,
+                "display_name": "Peter Kováč",
+                "judge_profile_id": "new-tabbycat-id",
+                "email": "peter@example.com",
+            },
+        )
+
+        response = self.post_payload(payload)
+
+        self.assertEqual(response.status_code, 201)
+        feedback = Feedback.objects.get()
+        self.assertEqual(feedback.source_judge_profile, assessor)
+        self.assertTrue(feedback.assessment_counts_toward_accreditation)
+        assessor.refresh_from_db()
+        self.assertEqual(assessor.external_id, "new-tabbycat-id")
+
+    def test_target_with_unknown_profile_id_matches_existing_profile_by_email(self):
+        judge = JudgeProfile.objects.create(
+            name="Anna Nováková",
+            primary_email="anna@example.com",
+            accreditation_level=1,
+        )
+
+        response = self.post_payload()
+
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(Feedback.objects.get().judge_profile, judge)
+        self.assertEqual(JudgeProfile.objects.count(), 1)
+
 
 @override_settings(TABBYCAT_FEEDBACK_API_TOKEN="secret-token")
 class TabbycatAdjudicatorStatsApiTests(TestCase):

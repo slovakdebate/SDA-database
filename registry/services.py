@@ -704,10 +704,16 @@ def find_or_update_judge(target, source_system=""):
     if alias_target:
         judge = alias_target
     elif external_id:
-        judge, _ = JudgeProfile.objects.get_or_create(
-            external_id=external_id,
-            defaults={"name": name, "primary_email": email},
-        )
+        # An unknown source ID must not shadow an existing profile with the
+        # same email: that profile carries the accreditation and assessor
+        # authorizations, and a fresh duplicate would have neither.
+        judge = JudgeProfile.objects.filter(external_id=external_id).first()
+        if judge is None and email:
+            judge = find_judge_by_email(email)
+        if judge is None:
+            judge = JudgeProfile.objects.create(
+                name=name, primary_email=email, external_id=external_id
+            )
     elif email:
         judge = find_judge_by_email(email)
         if judge is None:
@@ -756,7 +762,9 @@ def find_or_update_source_judge(source, source_system):
         clean_string(source.get("judge_profile_id"), "source.judge_profile_id", 128)
         or clean_string(source.get("external_id"), "source.external_id", 128)
     )
-    if not external_id and source.get("local_id") not in ("", None):
+    # Tabbycat's local adjudicator ID is per-instance; use it only when there
+    # is no email to identify the person (same rule as the target side).
+    if not external_id and not email and source.get("local_id") not in ("", None):
         external_id = clean_string(
             f"{source_system}:adjudicator:{source.get('local_id')}",
             "source.local_id",
@@ -1907,6 +1915,7 @@ class JudgeMergeResult:
     merged_authorizations: int = 0
     moved_activity_stats: int = 0
     merged_activity_stat_conflicts: int = 0
+    recalculated_assessments: int = 0
     source_deleted: bool = False
     leftover_reason: str = ""
 
@@ -2065,8 +2074,68 @@ def merge_judge_profiles(source, target, user=None):
     source.save(update_fields=["active", "external_id", "notes", "updated_at"])
     target.last_activity_at = calculate_judge_last_activity(target)
     target.save(update_fields=["last_activity_at", "updated_at"])
+    # Feedback rows moved over still carry eligibility computed for the source
+    # profile (e.g. "not authorized" for a duplicate without authorizations).
+    result.recalculated_assessments = len(recalculate_open_assessments([target.pk]))
     result.source_deleted, result.leftover_reason = try_delete_merged_source(source)
     return result
+
+
+ASSESSMENT_METADATA_FIELDS = [
+    "assessment_expires_at",
+    "assessment_cycle",
+    "assessment_target_level",
+    "assessor_accreditation_level",
+    "assessment_counts_toward_accreditation",
+    "assessment_ineligibility_reason",
+]
+
+
+def recalculate_open_assessments(profile_pks, extra_filter=None):
+    """Recompute accreditation eligibility of assessments in open cycles.
+
+    Covers assessments received or written by the given profiles. Archived
+    cycles stay untouched. Returns a list of (feedback, before, after) for the
+    rows whose state changed.
+    """
+    profile_filter = Q(judge_profile__in=profile_pks) | Q(source_judge_profile__in=profile_pks)
+    if extra_filter is not None:
+        profile_filter |= extra_filter
+    queryset = (
+        Feedback.objects.filter(
+            source_type=Feedback.SOURCE_ADJUDICATOR,
+            assessment_cycle__isnull=False,
+            assessment_cycle__ended_at__isnull=True,
+        )
+        .filter(profile_filter)
+        .select_related("judge_profile", "source_judge_profile", "assessment_cycle")
+    )
+    changes = []
+    for feedback in queryset:
+        before = (
+            feedback.assessment_counts_toward_accreditation,
+            feedback.assessment_ineligibility_reason,
+            feedback.assessment_target_level,
+        )
+        metadata = build_assessment_metadata(
+            feedback.judge_profile,
+            feedback.source_judge_profile,
+            feedback.source_type,
+            feedback.adjudicator_assessment,
+            feedback.source_created_at,
+            feedback.ignored,
+        )
+        for field, value in metadata.items():
+            setattr(feedback, field, value)
+        after = (
+            feedback.assessment_counts_toward_accreditation,
+            feedback.assessment_ineligibility_reason,
+            feedback.assessment_target_level,
+        )
+        if before != after:
+            feedback.save(update_fields=[*ASSESSMENT_METADATA_FIELDS, "updated_at"])
+            changes.append((feedback, before, after))
+    return changes
 
 
 def assign_milestone_seasons(milestones):
