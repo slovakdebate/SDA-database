@@ -133,6 +133,11 @@ urlpatterns = [
         name="judge_duplicate_profiles_merge",
     ),
     path(
+        "judges/duplicates/repair-import/",
+        views.judge_duplicate_profiles_repair_import,
+        name="judge_duplicate_profiles_repair_import",
+    ),
+    path(
         "judges/duplicates/ignore/",
         views.judge_duplicate_profiles_ignore,
         name="judge_duplicate_profiles_ignore",

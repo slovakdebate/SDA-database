@@ -6,57 +6,14 @@ import created a fresh profile for people who already had one. Those fresh
 profiles have no assessor authorizations, so every assessment they wrote was
 stored as "assessor is not authorized for target level".
 
-The command merges each such duplicate into the original profile with the same
-email and then recalculates the accreditation metadata of assessments in open
-cycles. Dry-run by default.
+Same logic as the "Opraviť a prepočítať" button on the duplicate profiles
+page. Dry-run by default.
 """
 
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
-from django.db.models import Q
 
-from registry.models import JudgeProfile, UserJudgeProfileClaim
-from registry.services import (
-    judge_email_keys,
-    merge_judge_profiles,
-    recalculate_open_assessments,
-)
-
-UNAUTHORIZED_REASON = "assessor is not authorized for target level"
-
-
-def is_fresh_import_duplicate(judge):
-    """True for a profile that carries nothing an admin set by hand."""
-    return (
-        judge.accreditation_level == 0
-        and not judge.assessor_authorizations.exists()
-        and not judge.historical_accreditation_milestones.exists()
-        and not UserJudgeProfileClaim.objects.filter(judge_profile=judge).exists()
-    )
-
-
-def find_duplicate_pairs():
-    """Yield (duplicate, original, email) for same-email groups."""
-    groups = {}
-    for judge in JudgeProfile.objects.filter(active=True).order_by("created_at", "pk"):
-        for key in judge_email_keys(judge):
-            groups.setdefault(key, []).append(judge)
-
-    seen = set()
-    pairs = []
-    skipped = []
-    for email, members in groups.items():
-        members = [m for m in members if m.pk not in seen]
-        if len(members) < 2:
-            continue
-        original, *newer = members  # oldest profile is the original
-        for duplicate in newer:
-            if is_fresh_import_duplicate(duplicate):
-                pairs.append((duplicate, original, email))
-                seen.add(duplicate.pk)
-            else:
-                skipped.append((duplicate, original, email))
-    return pairs, skipped
+from registry.services import repair_import_duplicates
 
 
 class Command(BaseCommand):
@@ -76,38 +33,30 @@ class Command(BaseCommand):
         self.stdout.write(f"Oprava duplicitných profilov: {'COMMIT' if commit else 'DRY-RUN'}")
 
         with transaction.atomic():
-            pairs, skipped = find_duplicate_pairs()
-            self.stdout.write(f"Duplikáty na zlúčenie: {len(pairs)}")
-            for duplicate, original, email in pairs:
+            result = repair_import_duplicates()
+            self.stdout.write(f"Duplikáty na zlúčenie: {len(result.merged)}")
+            for duplicate, original, email in result.merged:
                 self.stdout.write(
                     f" - {duplicate.name} [{duplicate.public_id}, vytvorený "
                     f"{duplicate.created_at:%Y-%m-%d}] -> {original.name} "
                     f"[{original.public_id}, {original.accreditation_level}. st.] ({email})"
                 )
-            if skipped:
+            if result.skipped:
                 self.stdout.write(
-                    f"Preskočené (duplikát má ručne nastavené údaje, zlúč ručne): {len(skipped)}"
+                    "Preskočené (duplikát má ručne nastavené údaje, zlúč ručne): "
+                    f"{len(result.skipped)}"
                 )
-                for duplicate, original, email in skipped:
+                for duplicate, original, email in result.skipped:
                     self.stdout.write(
                         f" - {duplicate.name} [{duplicate.public_id}] / "
                         f"{original.name} [{original.public_id}] ({email})"
                     )
-
-            recalculated = 0
-            for duplicate, original, _ in pairs:
-                # merge_judge_profiles recalculates the merged profile itself.
-                recalculated += merge_judge_profiles(duplicate, original).recalculated_assessments
-            self.stdout.write(f"Posudky prepočítané pri zlúčení: {recalculated}")
-
-            # Also catch profiles that were already merged by hand before the
-            # merge started recalculating.
-            changes = recalculate_open_assessments(
-                [], extra_filter=Q(assessment_ineligibility_reason=UNAUTHORIZED_REASON)
+            self.stdout.write(f"Posudky prepočítané pri zlúčení: {result.recalculated_on_merge}")
+            self.stdout.write(
+                f"Ďalšie posudky so zmeneným stavom: {len(result.recalculated_changes)} "
+                f"(teraz sa započítava: {result.now_counting})"
             )
-            fixed = sum(1 for _, _, after in changes if after[0])
-            self.stdout.write(f"Ďalšie posudky so zmeneným stavom: {len(changes)} (teraz sa započítava: {fixed})")
-            for feedback, before, after in changes:
+            for feedback, before, after in result.recalculated_changes:
                 self.stdout.write(
                     f" - #{feedback.pk} {feedback.source_judge_profile} -> {feedback.judge_profile}: "
                     f"{before[1] or 'započítaný'} -> {after[1] or 'započítaný'}"

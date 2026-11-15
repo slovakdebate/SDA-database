@@ -118,6 +118,9 @@ from .services import (
     duplicate_pair_key,
     duplicate_profile_suggestions,
     leftover_merged_profiles,
+    find_import_duplicate_pairs,
+    repair_import_duplicates,
+    unauthorized_open_assessments,
     propose_accreditation_increase,
     record_feedback_activity,
     record_failed_activity_import,
@@ -3364,9 +3367,13 @@ def judge_duplicate_profiles(request):
     )
     suggestions = filter_duplicate_suggestions(request, suggestions)
     leftovers = leftover_merged_profiles()
+    import_pairs, import_skipped = find_import_duplicate_pairs()
     context = {
         "suggestions": suggestions,
         "leftovers": leftovers,
+        "import_pairs": import_pairs,
+        "import_skipped": import_skipped,
+        "unauthorized_assessment_count": unauthorized_open_assessments().count(),
         "confidence": request.GET.get("confidence", ""),
         "query": request.GET.get("q", ""),
         "active": request.GET.get("active", "all"),
@@ -3402,6 +3409,26 @@ def judge_duplicate_profiles_merge(request):
     )
     if leftover_count:
         message += f" Zvyšné profily po spojení na kontrolu: {leftover_count}."
+        messages.warning(request, message)
+    else:
+        messages.success(request, message)
+    return redirect("judge_duplicate_profiles")
+
+
+@permission_required("registry.merge_judgeprofile", raise_exception=True)
+@require_POST
+@transaction.atomic
+def judge_duplicate_profiles_repair_import(request):
+    result = repair_import_duplicates(user=request.user)
+    recalculated = result.recalculated_on_merge + len(result.recalculated_changes)
+    message = (
+        f"Spojené duplikáty z importu: {len(result.merged)}. "
+        f"Prepočítané posudky: {recalculated}."
+    )
+    if result.skipped:
+        message += (
+            f" Na ručnú kontrolu: {len(result.skipped)} (duplikát má ručne nastavené údaje)."
+        )
         messages.warning(request, message)
     else:
         messages.success(request, message)

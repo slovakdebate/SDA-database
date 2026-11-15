@@ -44,6 +44,60 @@
   <button type="submit">Filtrovať</button>
 </form>
 
+<section class="panel duplicate-panel">
+  <div class="panel-heading">
+    <div>
+      <h2>Oprava po importe z Tabbycatu</h2>
+      <p class="muted">
+        Spojí nové profily, ktoré import vytvoril pre ľudí s už existujúcim profilom (rovnaký email),
+        a prepočíta posudky v otvorených cykloch, ktoré sú vedené ako „Profil nemá oprávnenie“.
+      </p>
+    </div>
+    <form method="post" action="{% url 'judge_duplicate_profiles_repair_import' %}">
+      {% csrf_token %}
+      <button type="submit" {% if not import_pairs and not unauthorized_assessment_count %}disabled{% endif %}>Opraviť a prepočítať</button>
+    </form>
+  </div>
+  <p>
+    Duplikáty z importu: <strong>{{ import_pairs|length }}</strong> ·
+    Posudky „Profil nemá oprávnenie“ v otvorených cykloch: <strong>{{ unauthorized_assessment_count }}</strong>
+  </p>
+  {% if import_pairs %}
+    <table>
+      <thead>
+        <tr>
+          <th>Nový profil z importu</th>
+          <th>Spojí sa do</th>
+          <th>Email</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for duplicate, original, email in import_pairs %}
+          <tr>
+            <td data-label="Nový profil z importu">
+              <a href="{% url 'judge_detail' duplicate.public_id %}">{{ duplicate.name }}</a>
+              <span class="muted block">vytvorený {{ duplicate.created_at|date:"j. n. Y" }}</span>
+            </td>
+            <td data-label="Spojí sa do">
+              <a href="{% url 'judge_detail' original.public_id %}">{{ original.name }}</a>
+              <span class="muted block">{{ original.accreditation_level }}. stupeň</span>
+            </td>
+            <td data-label="Email">{{ email }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% endif %}
+  {% if import_skipped %}
+    <p class="muted">
+      Na ručnú kontrolu ({{ import_skipped|length }}), novší profil má ručne nastavené údaje:
+      {% for duplicate, original, email in import_skipped %}
+        <a href="{% url 'judge_detail' duplicate.public_id %}">{{ duplicate.name }}</a> ({{ email }}){% if not forloop.last %}, {% endif %}
+      {% endfor %}
+    </p>
+  {% endif %}
+</section>
+
 <form id="bulk-merge-form" method="post" action="{% url 'judge_duplicate_profiles_merge' %}">
   {% csrf_token %}
 </form>

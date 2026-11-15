@@ -37,6 +37,7 @@ from .models import (
     JudgeProfileMergeIgnore,
     Season,
     Tournament,
+    UserJudgeProfileClaim,
 )
 from .seasons import season_name_for_date
 
@@ -2136,6 +2137,87 @@ def recalculate_open_assessments(profile_pks, extra_filter=None):
             feedback.save(update_fields=[*ASSESSMENT_METADATA_FIELDS, "updated_at"])
             changes.append((feedback, before, after))
     return changes
+
+
+UNAUTHORIZED_ASSESSOR_REASON = "assessor is not authorized for target level"
+
+
+def is_fresh_import_duplicate(judge):
+    """True for a profile that carries nothing an admin set by hand."""
+    return (
+        judge.accreditation_level == 0
+        and not judge.assessor_authorizations.exists()
+        and not judge.historical_accreditation_milestones.exists()
+        and not UserJudgeProfileClaim.objects.filter(judge_profile=judge).exists()
+    )
+
+
+def find_import_duplicate_pairs():
+    """Return (pairs, skipped) of (duplicate, original, email) for same-email profiles.
+
+    The oldest active profile with an email is the original. A newer one is
+    merged automatically only when it is a fresh import duplicate; the rest
+    are reported for a manual merge.
+    """
+    groups = {}
+    for judge in JudgeProfile.objects.filter(active=True).order_by("created_at", "pk"):
+        for key in judge_email_keys(judge):
+            groups.setdefault(key, []).append(judge)
+
+    seen = set()
+    pairs = []
+    skipped = []
+    for email, members in groups.items():
+        members = [m for m in members if m.pk not in seen]
+        if len(members) < 2:
+            continue
+        original, *newer = members
+        for duplicate in newer:
+            if is_fresh_import_duplicate(duplicate):
+                pairs.append((duplicate, original, email))
+                seen.add(duplicate.pk)
+            else:
+                skipped.append((duplicate, original, email))
+    return pairs, skipped
+
+
+def unauthorized_open_assessments():
+    return Feedback.objects.filter(
+        source_type=Feedback.SOURCE_ADJUDICATOR,
+        assessment_cycle__isnull=False,
+        assessment_cycle__ended_at__isnull=True,
+        assessment_ineligibility_reason=UNAUTHORIZED_ASSESSOR_REASON,
+    )
+
+
+@dataclass
+class ImportRepairResult:
+    merged: list
+    skipped: list
+    recalculated_on_merge: int
+    recalculated_changes: list
+
+    @property
+    def now_counting(self):
+        return sum(1 for _, _, after in self.recalculated_changes if after[0])
+
+
+def repair_import_duplicates(user=None):
+    """Merge same-email import duplicates and recount 'not authorized' assessments.
+
+    Also recounts assessments whose assessor got an authorization only after
+    the assessment was imported. Run inside a transaction.
+    """
+    pairs, skipped = find_import_duplicate_pairs()
+    recalculated_on_merge = 0
+    for duplicate, original, _ in pairs:
+        recalculated_on_merge += merge_judge_profiles(
+            duplicate, original, user=user
+        ).recalculated_assessments
+    changes = recalculate_open_assessments(
+        [], extra_filter=Q(assessment_ineligibility_reason=UNAUTHORIZED_ASSESSOR_REASON)
+    )
+    return ImportRepairResult(pairs, skipped, recalculated_on_merge, changes)
 
 
 def assign_milestone_seasons(milestones):
