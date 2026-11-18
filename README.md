@@ -86,8 +86,6 @@ Full instructions are in the [development docs](docs/development.md).
 
 ## Documentation
 
-The documentation is in Slovak.
-
 - [Development](docs/development.md): local setup, tests, CI
 - [Deployment](docs/deployment.md): production configuration, Render, Heroku, VPS
 - [Tabbycat API](docs/tabbycat-api.md): endpoint and import idempotency

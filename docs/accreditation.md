@@ -1,48 +1,53 @@
-# Posudky, akreditácie a sezóny
+# Assessments, accreditation and seasons
 
-Doménové pravidlá, podľa ktorých databáza počíta akreditačný progres.
+The domain rules the database uses to calculate accreditation progress.
 
-## Posudky
+The interface is in Slovak, so a few Slovak terms appear below:
+*posudok* (assessment, plural *posudky*), *stupeň* (accreditation level),
+*posudzovateľ* (assessor).
 
-Feedback so `source.type = "adjudicator"` sa v UI zobrazuje ako posudok rozhodca → rozhodca. Ak niektorá odpoveď obsahuje hodnotu `Pozitívny`, `Neutrálny` alebo `Negatívny`, import ju uloží do samostatného poľa `adjudicator_assessment`. Feedback so `source.type = "team"` ostáva ako debaterský feedback a na detaile rozhodcu sa zobrazuje oddelene, vždy s úplnými odpoveďami.
+## Assessments
 
-Posudky majú expiráciu 365 dní od `created_at` z Tabbycatu. Expirované a archivované posudky zostávajú dostupné, ale nerátajú sa do aktuálnych akreditačných počítadiel. Pri zvýšení akreditácie sa uzavrie aktuálny `AccreditationCycle`, otvorí nový a staré posudky ostanú v archíve.
+Feedback with `source.type = "adjudicator"` is shown in the UI as a judge → judge assessment (posudok). If any answer contains `Pozitívny`, `Neutrálny` or `Negatívny` (positive, neutral, negative), the import stores it in a separate `adjudicator_assessment` field. Feedback with `source.type = "team"` stays as debater feedback and is shown separately on the judge detail page, always with full answers.
 
-Pozitívny posudok sa ráta na najbližší vyšší level kandidáta. Posudok sa ráta
-iba vtedy, ak má posudzovateľ explicitne priradené oprávnenie na cieľový stupeň
-v časti `Správa → Posudzovatelia`; samotná výška akreditácie už oprávnenie
-automaticky nevytvára. Neutrálny posudok sa zobrazuje, ale neráta sa do pomeru
-pozitívnych posudkov.
+Assessments expire 365 days after the Tabbycat `created_at`. Expired and archived assessments remain available but do not count toward current accreditation counters. When a judge's accreditation is raised, the current `AccreditationCycle` is closed, a new one is opened, and older assessments stay in the archive.
 
-`score` z Tabbycatu sa v aplikácii nepoužíva: neukladá sa do samostatného modelového poľa, nezobrazuje sa, nefiltrovať podľa neho a nevstupuje do výpočtov. Ak príde v payloade, ostane len v sanitizovanom import logu.
+A positive assessment counts toward the candidate's next higher level. It counts
+only if the assessor has an explicit authorization for the target level in
+`Správa → Posudzovatelia` (Administration → Assessors); the assessor's own
+accreditation level no longer grants that authorization automatically. Neutral
+assessments are shown but do not count toward the positive ratio.
 
-Sezóna turnaja sa preferuje z `tournament.season`, ak príde v payloade. Ak nepríde, aplikácia ju odvodí zo `created_at`: september až december ako `YYYY/YYYY+1`, január až august ako `YYYY-1/YYYY`.
+The Tabbycat `score` is not used by the application: it is not stored in a model field, not displayed, not filterable and not part of any calculation. If it arrives in the payload, it remains only in the sanitized import log.
 
-## Sezóny a akreditácie
+A tournament's season is taken from `tournament.season` when the payload includes it. Otherwise the application derives it from `created_at`: September to December as `YYYY/YYYY+1`, January to August as `YYYY-1/YYYY`.
 
-`Season` je globálna sezóna nezávislá od ligy: má názov (`2025/2026`), slug a
-dátumový rozsah. Sezóna trvá od **1. septembra do 31. augusta** nasledujúceho
-roka (`registry/seasons.py`). `ActivityLeagueSeason` je ligový výsek globálnej
-sezóny. Turnaje ostávajú pod ligou, ale sezóna je nad ňou.
+## Seasons and accreditation
 
-Akreditačný míľnik (`JudgeAccreditationMilestone`) patrí do sezóny podľa
-`achieved_on`, nikdy nie podľa naviazaného turnaja. Väzba na turnaj je
-nepovinná (akreditácia udelená priamo v aplikácii žiadny turnaj nemá) a môže
-ukazovať na inú ligu alebo inú sezónu, takže sa používa len ako pôvod dát.
-Sezóna sa dopĺňa automaticky pri ukladaní; hromadné importy ju priraďujú cez
-`assign_milestone_seasons`.
+`Season` is a global season independent of leagues: it has a name (`2025/2026`),
+a slug and a date range. A season runs from **1 September to 31 August** of the
+following year (`registry/seasons.py`). `ActivityLeagueSeason` is a league's slice
+of a global season. Tournaments stay under a league, but the season sits above it.
 
-Karta `Debaty → Akreditačný progres` preto počíta akreditácie podľa dátumu
-získania naprieč ligami. Filter ligy, regiónu a turnaja sa vzťahuje len na
-rebríček rozhodovania, nie na počty akreditácií.
+An accreditation milestone (`JudgeAccreditationMilestone`) belongs to a season by
+its `achieved_on` date, never by its linked tournament. The tournament link is
+optional (accreditation granted directly in the application has no tournament)
+and may point to a different league or season, so it is used only as data
+provenance. The season is filled in automatically on save; bulk imports assign
+it through `assign_milestone_seasons`.
 
-Opravu alebo doplnenie sezón na existujúcich dátach spustí:
+The `Debaty → Akreditačný progres` (Debates → Accreditation progress) tab
+therefore counts accreditations by the date they were achieved, across leagues.
+The league, region and tournament filters apply only to the judging leaderboard,
+not to accreditation counts.
+
+To fix or backfill seasons on existing data, run:
 
 ```bash
 python manage.py sync_accreditation_seasons          # dry-run
 python manage.py sync_accreditation_seasons --commit
 ```
 
-Rovnaké pravidlo používajú aj `derive_season` pre turnaje z Tabbycatu a oba
-importy z XLSX. Všetky volajú `registry.seasons.season_name_for_date`, takže
-hranica sezóny je v aplikácii na jednom mieste.
+The same rule is used by `derive_season` for Tabbycat tournaments and by both
+XLSX imports. They all call `registry.seasons.season_name_for_date`, so the
+season boundary is defined in one place.

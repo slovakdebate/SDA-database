@@ -1,12 +1,12 @@
 # Deployment
 
-Projekt je pripravený na deploy ako klasická Django aplikácia s PostgreSQL.
-Python verzia je určená v `.python-version`, závislosti v `requirements.txt`,
-web proces v `Procfile` a Render blueprint v `render.yaml`.
+The project deploys as a standard Django application with PostgreSQL.
+The Python version is set in `.python-version`, dependencies in `requirements.txt`,
+the web process in `Procfile` and the Render blueprint in `render.yaml`.
 
-## Produkčná konfigurácia
+## Production configuration
 
-Pre produkciu nastavte minimálne:
+In production, set at least:
 
 ```bash
 DJANGO_SECRET_KEY=...
@@ -29,20 +29,20 @@ DJANGO_SECURE_HSTS_SECONDS=31536000
 DJANGO_TRUST_X_FORWARDED_PROTO=True
 ```
 
-`DJANGO_DEBUG` je bez explicitného nastavenia vypnuté. Pri `DJANGO_DEBUG=False`
-aplikácia nenaštartuje bez `DJANGO_SECRET_KEY` a `DATABASE_URL`. Lokálne
-vývojové fallbacky sú povolené iba pri explicitnom `DJANGO_DEBUG=True`, ako v
-`.env.example`.
+`DJANGO_DEBUG` is off unless set explicitly. With `DJANGO_DEBUG=False` the
+application refuses to start without `DJANGO_SECRET_KEY` and `DATABASE_URL`.
+Local development fallbacks are only allowed with an explicit `DJANGO_DEBUG=True`,
+as in `.env.example`.
 
 ## Render
 
-1. Vytvorte nový Blueprint z GitHub repozitára.
-2. Render použije `render.yaml`, vytvorí PostgreSQL databázu a web service.
-3. Po prvom deployi nastavte:
-   - `DJANGO_ALLOWED_HOSTS` na Render doménu alebo vlastnú doménu,
-   - `DJANGO_CSRF_TRUSTED_ORIGINS` vo formáte `https://...`,
-   - `TABBYCAT_FEEDBACK_API_TOKEN` na dlhý náhodný token, ak ho nechcete ponechať vygenerovaný.
-4. `render.yaml` spúšťa migrácie ako pre-deploy command. Po prvom deployi vytvorte admin používateľa cez Render shell:
+1. Create a new Blueprint from the GitHub repository.
+2. Render uses `render.yaml` to create a PostgreSQL database and a web service.
+3. After the first deploy, set:
+   - `DJANGO_ALLOWED_HOSTS` to the Render domain or your own domain,
+   - `DJANGO_CSRF_TRUSTED_ORIGINS` in the form `https://...`,
+   - `TABBYCAT_FEEDBACK_API_TOKEN` to a long random token, unless you keep the generated one.
+4. `render.yaml` runs migrations as a pre-deploy command. After the first deploy, create an admin user from the Render shell:
 
 ```bash
 python manage.py createsuperuser
@@ -50,9 +50,9 @@ python manage.py createsuperuser
 
 ## Heroku
 
-1. Vytvorte Heroku app a PostgreSQL add-on.
-2. Nastavte config vars z [produkčnej konfigurácie](#produkčná-konfigurácia).
-3. Pushnite repo na Heroku. `Procfile` obsahuje `release` fázu pre migrácie a `web` proces pre Gunicorn.
+1. Create a Heroku app with a PostgreSQL add-on.
+2. Set the config vars from the [production configuration](#production-configuration).
+3. Push the repository to Heroku. `Procfile` has a `release` phase for migrations and a `web` process for Gunicorn.
 
 ```bash
 git push heroku main
@@ -61,11 +61,11 @@ heroku run python manage.py createsuperuser
 
 ## VPS
 
-Na VPS použite rovnaké env premenné, PostgreSQL, `python manage.py collectstatic --noinput`,
-`python manage.py migrate` a procesový manažér pre:
+On a VPS, use the same environment variables, PostgreSQL, `python manage.py collectstatic --noinput`,
+`python manage.py migrate` and a process manager running:
 
 ```bash
 gunicorn sda_judges.wsgi --bind 0.0.0.0:8000
 ```
 
-Pred aplikáciu dajte reverse proxy s HTTPS.
+Put an HTTPS reverse proxy in front of the application.

@@ -1,10 +1,8 @@
 # Tabbycat API
 
-Tabbycat posiela spätné väzby do databázy cez autentifikované API.
+Tabbycat sends feedback to the database through an authenticated API.
 
 ## Endpoint
-
-Endpoint:
 
 ```http
 POST /api/tabbycat/feedback/
@@ -13,4 +11,4 @@ Idempotency-Key: tabbycat-sda:feedback:12345:v1
 Content-Type: application/json
 ```
 
-Import je idempotentný podľa `Idempotency-Key` a podľa dvojice `source_system + feedback_id`. Rovnaký request sa vráti ako replay bez vytvorenia duplicitného feedbacku. Nový idempotency key pre rovnaký `source_system + feedback_id` aktualizuje existujúci feedback.
+Imports are idempotent by `Idempotency-Key` and by the pair `source_system + feedback_id`. A repeated request is returned as a replay without creating duplicate feedback. A new idempotency key for the same `source_system + feedback_id` updates the existing feedback.

@@ -84,6 +84,8 @@ Podrobný postup je vo [vývojárskej dokumentácii](docs/development.md).
 
 ## Dokumentácia
 
+Dokumentácia je v angličtine.
+
 - [Vývoj](docs/development.md): lokálne spustenie, testy, CI
 - [Deployment](docs/deployment.md): produkčná konfigurácia, Render, Heroku, VPS
 - [Tabbycat API](docs/tabbycat-api.md): endpoint a idempotencia importu

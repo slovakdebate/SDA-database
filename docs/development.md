@@ -1,8 +1,8 @@
-# Vývoj
+# Development
 
-Lokálne spustenie, testy a CI.
+Local setup, tests and CI.
 
-## Lokálne spustenie
+## Local setup
 
 ```bash
 python3 -m venv .venv
@@ -14,15 +14,15 @@ cp .env.example .env
 .venv/bin/python manage.py runserver
 ```
 
-## Testy
+## Tests
 
 ```bash
 .venv/bin/python manage.py test
 ```
 
-Testy pokrývajú uloženie payloadu, idempotentný replay, zlý token, ignored feedback, answers, sanitizáciu citlivých polí, akreditačné počítadlá, expiráciu posudkov, reset cyklu po zvýšení levelu, sťažnosti a oprávnenia na dátové stránky.
+The tests cover payload storage, idempotent replay, invalid tokens, ignored feedback, answers, sanitization of sensitive fields, accreditation counters, assessment expiry, cycle reset after a level increase, complaints and permissions on data pages.
 
 ## CI
 
-GitHub Actions workflow v `.github/workflows/ci.yml` spúšťa testy proti PostgreSQL,
-kontroluje migrácie a overuje `collectstatic`.
+The GitHub Actions workflow in `.github/workflows/ci.yml` runs the tests against PostgreSQL,
+checks migrations and verifies `collectstatic`.
