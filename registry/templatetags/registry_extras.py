@@ -1,6 +1,7 @@
 import json
 
 from django import template
+from django.utils.translation import gettext as _
 
 register = template.Library()
 
@@ -17,7 +18,7 @@ def display_value(value):
     if value in ("", None):
         return "–"
     if isinstance(value, bool):
-        return "Áno" if value else "Nie"
+        return _("Áno") if value else _("Nie")
     if isinstance(value, (list, dict)):
         return json.dumps(value, ensure_ascii=False)
     return value
@@ -26,24 +27,24 @@ def display_value(value):
 @register.filter
 def counting_status_label(value):
     labels = {
-        "Ignored": "Ignorované",
-        "ignored": "Ignorované",
-        "archived cycle": "Archivovaný cyklus",
-        "expired": "Expirované",
-        "neutral assessment": "Neutrálny posudok",
-        "missing assessment result": "Chýba výsledok posudku",
-        "missing source created_at": "Chýba dátum posudku",
-        "missing assessor profile": "Chýba profil pre posudzovanie",
-        "assessor level is not eligible for target level": "Profil nemá oprávnenie",
-        "assessor is not authorized for target level": "Profil nemá oprávnenie",
-        "legacy abnormality": "Nezrovnalosť v staršom importe",
-        "legacy closed cycle": "Uzatvorený starší cyklus",
-        "legacy not counted": "Neráta sa zo staršieho importu",
-        "max accreditation level": "Najvyšší stupeň",
-        "Neráta sa": "Neráta sa",
-        "Ráta sa": "Ráta sa",
-        "Archivovaný cyklus": "Archivovaný cyklus",
-        "Expirovaný": "Expirované",
+        "Ignored": _("Ignorované"),
+        "ignored": _("Ignorované"),
+        "archived cycle": _("Archivovaný cyklus"),
+        "expired": _("Expirované"),
+        "neutral assessment": _("Neutrálny posudok"),
+        "missing assessment result": _("Chýba výsledok posudku"),
+        "missing source created_at": _("Chýba dátum posudku"),
+        "missing assessor profile": _("Chýba profil pre posudzovanie"),
+        "assessor level is not eligible for target level": _("Profil nemá oprávnenie"),
+        "assessor is not authorized for target level": _("Profil nemá oprávnenie"),
+        "legacy abnormality": _("Nezrovnalosť v staršom importe"),
+        "legacy closed cycle": _("Uzatvorený starší cyklus"),
+        "legacy not counted": _("Neráta sa zo staršieho importu"),
+        "max accreditation level": _("Najvyšší stupeň"),
+        "Neráta sa": _("Neráta sa"),
+        "Ráta sa": _("Ráta sa"),
+        "Archivovaný cyklus": _("Archivovaný cyklus"),
+        "Expirovaný": _("Expirované"),
     }
     return labels.get(value, value)
 
@@ -51,9 +52,9 @@ def counting_status_label(value):
 @register.filter
 def source_type_label(value):
     labels = {
-        "team": "Spätná väzba",
-        "adjudicator": "Posudok",
-        "unknown": "Neznámy zdroj",
+        "team": _("Spätná väzba"),
+        "adjudicator": _("Posudok"),
+        "unknown": _("Neznámy zdroj"),
     }
     return labels.get(value, value)
 
@@ -61,8 +62,8 @@ def source_type_label(value):
 @register.filter
 def accreditation_status_label(value):
     labels = {
-        "active": "Akreditácia aktívna",
-        "suspended": "Akreditácia pozastavená",
+        "active": _("Akreditácia aktívna"),
+        "suspended": _("Akreditácia pozastavená"),
     }
     return labels.get(value, value)
 
@@ -136,12 +137,12 @@ def slovak_count(count, one, few, many):
 @register.filter
 def accreditation_level_label(value):
     if value in ("", None):
-        return "Najvyšší stupeň"
+        return _("Najvyšší stupeň")
     try:
         level = int(value)
     except (TypeError, ValueError):
         return value
-    return f"{level}. stupeň"
+    return _("%(level)s. stupeň") % {"level": level}
 
 
 @register.inclusion_tag("registry/includes/accreditation_level_badge.html")
@@ -165,13 +166,13 @@ def accreditation_level_badge(level, status="", size=""):
 def accreditation_criteria(positive_count, assessor_count, ratio, mode="can"):
     thresholds = {
         "can": {
-            "title": "Minimum na návrh",
+            "title": _("Minimum na návrh"),
             "positive_required": 3,
             "assessor_required": 2,
             "ratio_required": 0.6,
         },
         "must": {
-            "title": "Povinné odporúčanie",
+            "title": _("Povinné odporúčanie"),
             "positive_required": 5,
             "assessor_required": 3,
             "ratio_required": 0.6,
@@ -299,8 +300,9 @@ def sort_aria_label(context, key, label):
         next_direction = "asc" if current_direction == "desc" else "desc"
     else:
         next_direction = default_directions.get(key, "asc")
-    direction_label = "vzostupne" if next_direction == "asc" else "zostupne"
-    return f"Zoradiť {label} {direction_label}"
+    if next_direction == "asc":
+        return _("Zoradiť %(label)s vzostupne") % {"label": label}
+    return _("Zoradiť %(label)s zostupne") % {"label": label}
 
 
 DEBATE_SORT_DEFAULT_DIRECTIONS = {
@@ -354,5 +356,6 @@ def debate_sort_aria_label(context, key, label):
         next_direction = "asc" if current_direction == "desc" else "desc"
     else:
         next_direction = DEBATE_SORT_DEFAULT_DIRECTIONS.get(key, "desc")
-    direction_label = "vzostupne" if next_direction == "asc" else "zostupne"
-    return f"Zoradiť {label} {direction_label}"
+    if next_direction == "asc":
+        return _("Zoradiť %(label)s vzostupne") % {"label": label}
+    return _("Zoradiť %(label)s zostupne") % {"label": label}

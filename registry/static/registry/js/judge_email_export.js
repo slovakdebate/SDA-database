@@ -1,4 +1,6 @@
 (function () {
+  const gettext = window.gettext || ((s) => s);
+  const interpolate = window.interpolate || ((fmt, obj, named) => fmt.replace(/%\(\w+\)s/g, (m) => obj[m.slice(2, -2)]));
   const trigger = document.querySelector("[data-email-export-open]");
   const dialog = document.querySelector("#email-export-dialog");
   if (!trigger || !dialog || typeof dialog.showModal !== "function") return;
@@ -45,8 +47,8 @@
 
   function updateSummary() {
     const scope = status.selectedOptions[0].textContent;
-    const addresses = additional.checked ? "vrátane ďalších emailov" : "iba primárne emaily";
-    const search = useQuery?.checked ? ` · vyhľadávanie „${useQuery.value}“` : "";
+    const addresses = additional.checked ? gettext("vrátane ďalších emailov") : gettext("iba primárne emaily");
+    const search = useQuery?.checked ? ` · ${interpolate(gettext("vyhľadávanie „%(query)s“"), {query: useQuery.value}, true)}` : "";
     find("summary").textContent = `${scope} · ${addresses}${search}`;
   }
 
@@ -56,7 +58,11 @@
     list.replaceChildren();
     details.open = false;
     details.hidden = data.issues.length === 0;
-    find("issues-summary").textContent = `Vynechané položky · bez použiteľnej adresy: ${data.missing_profile_count} · neplatné adresy: ${data.invalid_email_count} · duplicity: ${data.duplicate_email_count}`;
+    find("issues-summary").textContent = interpolate(gettext("Vynechané položky · bez použiteľnej adresy: %(missing)s · neplatné adresy: %(invalid)s · duplicity: %(duplicates)s"), {
+      missing: data.missing_profile_count,
+      invalid: data.invalid_email_count,
+      duplicates: data.duplicate_email_count,
+    }, true);
     for (const issue of data.issues) {
       const row = document.createElement("li");
       const link = document.createElement("a");
@@ -64,12 +70,12 @@
       link.target = "_blank";
       link.rel = "noopener";
       link.textContent = issue.name;
-      link.setAttribute("aria-label", `${issue.name} – otvoriť profil v novej karte`);
+      link.setAttribute("aria-label", interpolate(gettext("%(name)s – otvoriť profil v novej karte"), {name: issue.name}, true));
       row.append(link);
       const reasons = [];
-      if (issue.missing_email) reasons.push("bez použiteľnej adresy");
-      if (issue.invalid_emails.length) reasons.push(`neplatné adresy: ${issue.invalid_emails.join(", ")}`);
-      if (issue.duplicate_count) reasons.push(`odstránené duplicity: ${issue.duplicate_count}`);
+      if (issue.missing_email) reasons.push(gettext("bez použiteľnej adresy"));
+      if (issue.invalid_emails.length) reasons.push(interpolate(gettext("neplatné adresy: %(emails)s"), {emails: issue.invalid_emails.join(", ")}, true));
+      if (issue.duplicate_count) reasons.push(interpolate(gettext("odstránené duplicity: %(count)s"), {count: issue.duplicate_count}, true));
       row.append(document.createTextNode(` — ${reasons.join(" · ")}`));
       list.append(row);
     }
@@ -88,7 +94,7 @@
     find("issues").hidden = true;
     find("issues-list").replaceChildren();
     retry.hidden = true;
-    message.textContent = "Načítavam príjemcov zo všetkých stránok…";
+    message.textContent = gettext("Načítavam príjemcov zo všetkých stránok…");
     result.setAttribute("aria-busy", "true");
     const url = new URL(dialog.dataset.endpoint, window.location.origin);
     url.searchParams.set("active", status.value);
@@ -108,15 +114,17 @@
       find("profiles").textContent = data.profile_count.toLocaleString("sk-SK");
       find("emails").textContent = data.email_count.toLocaleString("sk-SK");
       message.textContent = data.email_count
-        ? "Zahrnuté sú všetky zodpovedajúce profily naprieč stránkami."
+        ? gettext("Zahrnuté sú všetky zodpovedajúce profily naprieč stránkami.")
         : data.profile_count
-          ? `Vybrané profily nemajú použiteľnú adresu. Skontroluj vynechané položky${additional.checked ? "." : " alebo zahrň aj ďalšie emaily."}`
-          : "Tomuto výberu nezodpovedá žiadny profil. Zmeň stav alebo vypni vyhľadávanie.";
+          ? (additional.checked
+            ? gettext("Vybrané profily nemajú použiteľnú adresu. Skontroluj vynechané položky.")
+            : gettext("Vybrané profily nemajú použiteľnú adresu. Skontroluj vynechané položky alebo zahrň aj ďalšie emaily."))
+          : gettext("Tomuto výberu nezodpovedá žiadny profil. Zmeň stav alebo vypni vyhľadávanie.");
       showIssues(data);
       updatePreview();
     } catch (error) {
       if (requestRevision !== revision || error.name === "AbortError" || !dialog.open) return;
-      message.textContent = "Emaily sa nepodarilo načítať. Skús to znova; ak problém pretrváva, obnov stránku a over prihlásenie.";
+      message.textContent = gettext("Emaily sa nepodarilo načítať. Skús to znova; ak problém pretrváva, obnov stránku a over prihlásenie.");
       retry.hidden = false;
     } finally {
       if (requestRevision === revision) result.setAttribute("aria-busy", "false");
@@ -139,13 +147,13 @@
       if (snapshot === copiedSnapshot && separator.value === copiedSeparator && dialog.open) {
         const count = copiedSnapshot.email_count;
         feedback.textContent = count === 1
-          ? "Skopírovaná 1 adresa."
-          : count <= 4 ? `Skopírované ${count} adresy.` : `Skopírovaných ${count} adries.`;
+          ? gettext("Skopírovaná 1 adresa.")
+          : count <= 4 ? interpolate(gettext("Skopírované %(count)s adresy."), {count}, true) : interpolate(gettext("Skopírovaných %(count)s adries."), {count}, true);
       }
     } catch (_) {
       if (snapshot === copiedSnapshot && dialog.open) {
         selectPreview();
-        feedback.textContent = "Automatické kopírovanie nie je dostupné. Adresy sú označené; skopíruj ich pomocou Ctrl+C alebo ⌘C, na mobile podrž označený text.";
+        feedback.textContent = gettext("Automatické kopírovanie nie je dostupné. Adresy sú označené; skopíruj ich pomocou Ctrl+C alebo ⌘C, na mobile podrž označený text.");
       }
     } finally {
       copying = false;

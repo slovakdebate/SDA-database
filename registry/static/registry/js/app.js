@@ -1,4 +1,6 @@
 (function () {
+  const gettext = window.gettext || ((s) => s);
+  const interpolate = window.interpolate || ((fmt, obj, named) => fmt.replace(/%\(\w+\)s/g, (m) => obj[m.slice(2, -2)]));
   const mobileQuery = window.matchMedia("(max-width: 820px)");
 
   function setupMobileNav() {
@@ -74,7 +76,7 @@
       return;
     }
     const activeCount = [...form.elements].filter(filterControlIsActive).length;
-    countTarget.textContent = activeCount === 1 ? "1 aktívny" : `${activeCount} aktívne`;
+    countTarget.textContent = activeCount === 1 ? gettext("1 aktívny") : interpolate(gettext("%(count)s aktívne"), {count: activeCount}, true);
   }
 
   function setupMobileDisclosures(root = document) {
@@ -131,7 +133,7 @@
       const updateRegions = () => {
         const selectedRegion = regionSelect.value || regionSelect.dataset.selectedRegion || "";
         const nextRegions = regionsBySeason.get(seasonSelect.value) || [];
-        regionSelect.replaceChildren(new Option("Bez regiónu", ""));
+        regionSelect.replaceChildren(new Option(gettext("Bez regiónu"), ""));
         nextRegions.forEach((region) => {
           regionSelect.add(new Option(region.label, region.id));
         });
@@ -206,15 +208,15 @@
         if (!leagueId && usesGlobalSeasons) {
           // Accreditations are counted per season across every league, so the
           // season stays selectable without picking a league first.
-          replaceOptions(seasonSelect, "Všetky sezóny", globalSeasons, previousSeason);
+          replaceOptions(seasonSelect, gettext("Všetky sezóny"), globalSeasons, previousSeason);
           updateDisabledState(seasonSelect, globalSeasons.length > 0);
         } else if (!leagueId) {
-          replaceOptions(seasonSelect, "Najprv vyber ligu", [], "");
+          replaceOptions(seasonSelect, gettext("Najprv vyber ligu"), [], "");
           updateDisabledState(seasonSelect, true);
         } else {
           replaceOptions(
             seasonSelect,
-            matchingSeasons.length ? "Všetky sezóny ligy" : "Žiadne sezóny",
+            matchingSeasons.length ? gettext("Všetky sezóny ligy") : gettext("Žiadne sezóny"),
             matchingSeasons,
             previousSeason,
           );
@@ -229,8 +231,8 @@
         const previousRegion = regionSelect.value;
         const previousTournament = tournamentSelect.value;
         if (!leagueId && usesGlobalSeasons) {
-          replaceOptions(regionSelect, "Najprv vyber ligu", [], "");
-          replaceOptions(tournamentSelect, "Najprv vyber ligu", [], "");
+          replaceOptions(regionSelect, gettext("Najprv vyber ligu"), [], "");
+          replaceOptions(tournamentSelect, gettext("Najprv vyber ligu"), [], "");
           updateDisabledState(regionSelect, false);
           updateDisabledState(tournamentSelect, false);
           return;
@@ -243,8 +245,8 @@
         );
 
         if (!seasonId) {
-          replaceOptions(regionSelect, "Najprv vyber sezónu", [], "");
-          replaceOptions(tournamentSelect, "Najprv vyber sezónu", [], "");
+          replaceOptions(regionSelect, gettext("Najprv vyber sezónu"), [], "");
+          replaceOptions(tournamentSelect, gettext("Najprv vyber sezónu"), [], "");
           updateDisabledState(regionSelect, false);
           updateDisabledState(tournamentSelect, false);
           return;
@@ -252,14 +254,14 @@
 
         replaceOptions(
           regionSelect,
-          matchingRegions.length ? "Všetky regióny sezóny" : "Žiadne regióny",
+          matchingRegions.length ? gettext("Všetky regióny sezóny") : gettext("Žiadne regióny"),
           matchingRegions,
           previousRegion,
         );
         updateDisabledState(regionSelect, matchingRegions.length > 0);
         replaceOptions(
           tournamentSelect,
-          matchingTournaments.length ? "Všetky turnaje v sezóne" : "Žiadne turnaje",
+          matchingTournaments.length ? gettext("Všetky turnaje v sezóne") : gettext("Žiadne turnaje"),
           matchingTournaments,
           previousTournament,
         );
@@ -283,7 +285,7 @@
         });
         replaceOptions(
           tournamentSelect,
-          matchingTournaments.length ? "Všetky turnaje v sezóne" : "Žiadne turnaje",
+          matchingTournaments.length ? gettext("Všetky turnaje v sezóne") : gettext("Žiadne turnaje"),
           matchingTournaments,
           previousTournament,
         );

@@ -1,23 +1,23 @@
 {% extends "registry/base.html" %}
-{% load registry_extras %}
+{% load i18n registry_extras %}
 
-{% block title %}Nastavenia účtu | SDA rozhodcovská databáza{% endblock %}
+{% block title %}{% translate "Nastavenia účtu" %} | {% translate "SDA rozhodcovská databáza" %}{% endblock %}
 
 {% block content %}
 <section class="page-header">
   <div>
-    <h1>Nastavenia účtu</h1>
-    <p>Prihlasovanie, email, heslo a dvojfaktorové overenie.</p>
+    <h1>{% translate "Nastavenia účtu" %}</h1>
+    <p>{% translate "Prihlasovanie, email, heslo a dvojfaktorové overenie." %}</p>
   </div>
   <div class="header-actions">
-    <a class="secondary-button" href="{% url 'account_profile' %}">Späť na môj profil</a>
+    <a class="secondary-button" href="{% url 'account_profile' %}">{% translate "Späť na môj profil" %}</a>
   </div>
 </section>
 
 <div class="account-settings-grid">
   <section class="panel">
     <div class="panel-title">
-      <h2>Účet</h2>
+      <h2>{% translate "Účet" %}</h2>
     </div>
     <form method="post" class="form-stack">
       {% csrf_token %}
@@ -47,14 +47,14 @@
         </label>
       </div>
       <div class="form-actions">
-        <button type="submit" class="primary-button">Uložiť profil</button>
+        <button type="submit" class="primary-button">{% translate "Uložiť profil" %}</button>
       </div>
     </form>
   </section>
 
   <section class="panel">
     <div class="panel-title">
-      <h2>Heslo</h2>
+      <h2>{% translate "Heslo" %}</h2>
     </div>
     <form method="post" class="form-stack">
       {% csrf_token %}
@@ -78,7 +78,7 @@
         {{ password_form.new_password2.errors }}
       </label>
       <div class="form-actions">
-        <button type="submit" class="primary-button">Zmeniť heslo</button>
+        <button type="submit" class="primary-button">{% translate "Zmeniť heslo" %}</button>
       </div>
     </form>
   </section>
@@ -86,17 +86,17 @@
 
 <section class="panel account-email-panel">
   <div class="panel-title">
-    <h2>Email účtu</h2>
+    <h2>{% translate "Email účtu" %}</h2>
   </div>
   <dl class="details account-email-details">
-    <dt>Overený email</dt>
+    <dt>{% translate "Overený email" %}</dt>
     <dd>
       {% if verified_email_identity %}
         {{ verified_email_identity.email }}
       {% elif request.user.email %}
-        {{ request.user.email }} <span class="muted">bez overenia self-service emailu</span>
+        {{ request.user.email }} <span class="muted">{% translate "bez overenia self-service emailu" %}</span>
       {% else %}
-        <span class="muted">Zatiaľ bez emailu.</span>
+        <span class="muted">{% translate "Zatiaľ bez emailu." %}</span>
       {% endif %}
     </dd>
   </dl>
@@ -109,7 +109,7 @@
       {{ email_change_form.email.errors }}
     </label>
     <div class="form-actions">
-      <button type="submit" class="secondary-button">Overiť nový email</button>
+      <button type="submit" class="secondary-button">{% translate "Overiť nový email" %}</button>
     </div>
   </form>
 </section>
@@ -118,9 +118,9 @@
   <div class="panel-title">
     <h2>2FA</h2>
     {% if config.enabled %}
-      <span class="status status-imported">Zapnuté</span>
+      <span class="status status-imported">{% translate "Zapnuté" %}</span>
     {% else %}
-      <span class="status status-replayed">Vypnuté</span>
+      <span class="status status-replayed">{% translate "Vypnuté" %}</span>
     {% endif %}
   </div>
 
@@ -128,25 +128,25 @@
     <form method="post" action="{% url 'two_factor_disable' %}" class="form-stack account-two-factor-form">
       {% csrf_token %}
       <label>
-        Aktuálny 2FA kód
+        {% translate "Aktuálny 2FA kód" %}
         {{ two_factor_form.code }}
         {{ two_factor_form.code.errors }}
       </label>
       <div class="form-actions">
-        <button type="submit" class="secondary-button danger-action">Vypnúť 2FA</button>
+        <button type="submit" class="secondary-button danger-action">{% translate "Vypnúť 2FA" %}</button>
       </div>
     </form>
   {% else %}
     <div class="two-factor-grid">
       {% if qr_code_data_uri %}
-        <img class="two-factor-qr" src="{{ qr_code_data_uri }}" alt="QR kód pre 2FA">
+        <img class="two-factor-qr" src="{{ qr_code_data_uri }}" alt="{% translate 'QR kód pre 2FA' %}">
       {% endif %}
       <div class="form-stack">
         <div>
-          <h3>Naskenuj QR kód</h3>
+          <h3>{% translate "Naskenuj QR kód" %}</h3>
         </div>
         <div>
-          <span class="label-text">Manuálny kľúč</span>
+          <span class="label-text">{% translate "Manuálny kľúč" %}</span>
           <code class="secret-key">{{ config.secret }}</code>
         </div>
       </div>
@@ -156,12 +156,12 @@
       {% csrf_token %}
       <input type="hidden" name="action" value="enable_2fa">
       <label>
-        Overovací kód
+        {% translate "Overovací kód" %}
         {{ two_factor_form.code }}
         {{ two_factor_form.code.errors }}
       </label>
       <div class="form-actions">
-        <button type="submit" class="primary-button">Zapnúť 2FA</button>
+        <button type="submit" class="primary-button">{% translate "Zapnúť 2FA" %}</button>
       </div>
     </form>
   {% endif %}

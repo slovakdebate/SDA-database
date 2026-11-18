@@ -1,24 +1,35 @@
-{% load static %}
+{% load static i18n %}
+{% get_current_language as LANGUAGE_CODE %}
 <!doctype html>
-<html lang="sk">
+<html lang="{{ LANGUAGE_CODE }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <title>{% block title %}SDA rozhodcovská databáza{% endblock %}</title>
+  <title>{% block title %}{% translate "SDA rozhodcovská databáza" %}{% endblock %}</title>
   <link rel="icon" type="image/png" href="{% static 'registry/img/favicon.png' %}">
   <link rel="apple-touch-icon" href="{% static 'registry/img/apple-touch-icon.png' %}">
+  <script src="{% url 'javascript_catalog' %}"></script>
   <script src="{% static 'registry/js/theme.js' %}"></script>
   <link rel="stylesheet" href="{% static 'registry/css/app.css' %}">
 </head>
 <body>
-  <a class="skip-link" href="#obsah">Preskočiť na obsah</a>
+  <a class="skip-link" href="#obsah">{% translate "Preskočiť na obsah" %}</a>
   <header class="topbar">
     <a class="brand" href="{% if request.user.is_authenticated and not perms.registry.view_dashboard %}{% url 'account_profile' %}{% else %}{% url 'dashboard' %}{% endif %}">
       {% include "registry/includes/brand_logo.html" with logo_class="brand-logo" %}
     </a>
+    <div class="topbar-tools">
+      <form class="language-switcher" method="post" action="{% url 'set_language' %}" aria-label="{% translate 'Jazyk' %}">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        {% get_available_languages as available_languages %}
+        {% for code, name in available_languages %}
+          <button type="submit" name="language" value="{{ code }}" lang="{{ code }}" title="{{ name }}" aria-label="{{ name }}" aria-pressed="{% if code == LANGUAGE_CODE %}true{% else %}false{% endif %}">{{ code|upper }}</button>
+        {% endfor %}
+      </form>
     <div class="theme-switcher" hidden>
-      <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Zapnúť tmavý režim" title="Zapnúť tmavý režim">
+      <button class="theme-toggle" id="theme-toggle" type="button" aria-label="{% translate 'Zapnúť tmavý režim' %}" title="{% translate 'Zapnúť tmavý režim' %}">
         <svg class="theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
           <path d="M20.9 13.1A9 9 0 0 1 10.9 3.1 9 9 0 1 0 20.9 13.1Z"/>
         </svg>
@@ -28,36 +39,37 @@
         </svg>
       </button>
     </div>
+    </div>
     {% if request.user.is_authenticated %}
-      <button class="mobile-nav-toggle" type="button" aria-label="Otvoriť menu" aria-expanded="false" aria-controls="topbar-panel">
+      <button class="mobile-nav-toggle" type="button" aria-label="{% translate 'Otvoriť menu' %}" aria-expanded="false" aria-controls="topbar-panel">
         <span aria-hidden="true"></span>
         <span aria-hidden="true"></span>
         <span aria-hidden="true"></span>
       </button>
       <div class="topbar-panel" id="topbar-panel">
-        <nav class="nav" aria-label="Hlavná navigácia">
+        <nav class="nav" aria-label="{% translate 'Hlavná navigácia' %}">
           {% if perms.registry.view_dashboard %}
-            <a href="{% url 'dashboard' %}" {% if request.resolver_match.url_name == "dashboard" %}aria-current="page"{% endif %}>Prehľad</a>
+            <a href="{% url 'dashboard' %}" {% if request.resolver_match.url_name == "dashboard" %}aria-current="page"{% endif %}>{% translate "Prehľad" %}</a>
           {% endif %}
           {% if perms.registry.view_judgeprofile %}
-            <a href="{% url 'judge_list' %}" {% if request.resolver_match.url_name == "judge_list" or request.resolver_match.url_name == "judge_detail" %}aria-current="page"{% endif %}>Profily</a>
-            <a href="{% url 'debate_activity_list' %}" {% if request.resolver_match.url_name == "debate_activity_list" or request.resolver_match.url_name == "statistics_dashboard" %}aria-current="page"{% endif %}>Debaty</a>
+            <a href="{% url 'judge_list' %}" {% if request.resolver_match.url_name == "judge_list" or request.resolver_match.url_name == "judge_detail" %}aria-current="page"{% endif %}>{% translate "Profily" %}</a>
+            <a href="{% url 'debate_activity_list' %}" {% if request.resolver_match.url_name == "debate_activity_list" or request.resolver_match.url_name == "statistics_dashboard" %}aria-current="page"{% endif %}>{% translate "Debaty" %}</a>
           {% endif %}
           {% if perms.registry.decide_accreditationproposal %}
-            <a href="{% url 'accreditation_proposal_list' %}" {% if request.resolver_match.url_name == "accreditation_proposal_list" or request.resolver_match.url_name == "accreditation_proposal_detail" or request.resolver_match.url_name == "accreditation_candidate_list" or request.resolver_match.url_name == "accreditation_review_list" or request.resolver_match.url_name == "accreditation_review_detail" or request.resolver_match.url_name == "accreditation_assessor_ranking" %}aria-current="page"{% endif %}>Akreditácie</a>
+            <a href="{% url 'accreditation_proposal_list' %}" {% if request.resolver_match.url_name == "accreditation_proposal_list" or request.resolver_match.url_name == "accreditation_proposal_detail" or request.resolver_match.url_name == "accreditation_candidate_list" or request.resolver_match.url_name == "accreditation_review_list" or request.resolver_match.url_name == "accreditation_review_detail" or request.resolver_match.url_name == "accreditation_assessor_ranking" %}aria-current="page"{% endif %}>{% translate "Akreditácie" %}</a>
           {% endif %}
           {% if perms.registry.view_feedback %}
-            <a href="{% url 'feedback_list' %}" {% if request.resolver_match.url_name == "feedback_list" or request.resolver_match.url_name == "feedback_edit" %}aria-current="page"{% endif %}>Záznamy</a>
+            <a href="{% url 'feedback_list' %}" {% if request.resolver_match.url_name == "feedback_list" or request.resolver_match.url_name == "feedback_edit" %}aria-current="page"{% endif %}>{% translate "Záznamy" %}</a>
           {% endif %}
           {% if perms.registry.view_importevent or perms.registry.manage_accreditation or perms.registry.merge_judgeprofile or request.user.is_staff %}
-            <a href="{% url 'management_hub' %}" {% if request.resolver_match.url_name == "management_hub" or request.resolver_match.url_name == "import_log_list" or request.resolver_match.url_name == "bulk_accreditation_actions" or request.resolver_match.url_name == "assessor_authorization_list" or request.resolver_match.url_name == "judge_activity_management" or request.resolver_match.url_name == "judge_activity_deactivation" or request.resolver_match.url_name == "judge_activity_tournament_management" or request.resolver_match.url_name == "judge_duplicate_profiles" %}aria-current="page"{% endif %}>Správa</a>
+            <a href="{% url 'management_hub' %}" {% if request.resolver_match.url_name == "management_hub" or request.resolver_match.url_name == "import_log_list" or request.resolver_match.url_name == "bulk_accreditation_actions" or request.resolver_match.url_name == "assessor_authorization_list" or request.resolver_match.url_name == "judge_activity_management" or request.resolver_match.url_name == "judge_activity_deactivation" or request.resolver_match.url_name == "judge_activity_tournament_management" or request.resolver_match.url_name == "judge_duplicate_profiles" %}aria-current="page"{% endif %}>{% translate "Správa" %}</a>
           {% endif %}
         </nav>
         <form class="logout" method="post" action="{% url 'logout' %}">
           {% csrf_token %}
-          <a href="{% url 'account_profile' %}">Môj profil</a>
+          <a href="{% url 'account_profile' %}">{% translate "Môj profil" %}</a>
           <span>{{ request.user.email|default:request.user.get_username }}</span>
-          <button type="submit">Odhlásiť</button>
+          <button type="submit">{% translate "Odhlásiť" %}</button>
         </form>
       </div>
     {% endif %}

@@ -27,10 +27,11 @@ from django.http import Http404, JsonResponse, QueryDict
 from django.urls.exceptions import Resolver404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import resolve, reverse
-from django.utils import timezone
+from django.utils import timezone, translation
 from django.utils.crypto import constant_time_compare
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.text import slugify
+from django.utils.translation import gettext as _, gettext_lazy
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
@@ -156,15 +157,15 @@ from .two_factor import (
 
 
 FEEDBACK_SOURCE_TYPE_LABELS = {
-    Feedback.SOURCE_TEAM: "Spätná väzba",
-    Feedback.SOURCE_ADJUDICATOR: "Posudok",
-    Feedback.SOURCE_UNKNOWN: "Neznámy zdroj",
+    Feedback.SOURCE_TEAM: gettext_lazy("Spätná väzba"),
+    Feedback.SOURCE_ADJUDICATOR: gettext_lazy("Posudok"),
+    Feedback.SOURCE_UNKNOWN: gettext_lazy("Neznámy zdroj"),
 }
 
 
 ACCREDITATION_STATUS_LABELS = {
-    JudgeProfile.ACCREDITATION_ACTIVE: "Akreditácia aktívna",
-    JudgeProfile.ACCREDITATION_SUSPENDED: "Akreditácia pozastavená",
+    JudgeProfile.ACCREDITATION_ACTIVE: gettext_lazy("Akreditácia aktívna"),
+    JudgeProfile.ACCREDITATION_SUSPENDED: gettext_lazy("Akreditácia pozastavená"),
 }
 
 
@@ -269,7 +270,7 @@ def feedback_record_filter_state(request):
         "seasons": seasons,
         "selected_season": selected_season,
         "selected_season_label": (
-            "Všetky sezóny" if selected_season == "all" else selected_season
+            _("Všetky sezóny") if selected_season == "all" else selected_season
         ),
         "selected_tournament": selected_tournament,
         "selected_tournament_label": selected_tournament_label,
@@ -320,8 +321,8 @@ def filter_context():
 
 
 ACTIVITY_ROLE_LABELS = {
-    "all": "Všetky",
-    "accredited": "S akreditáciou",
+    "all": gettext_lazy("Všetky"),
+    "accredited": gettext_lazy("S akreditáciou"),
     "fsdl": "FSDL",
     "trainee": "Shadow",
 }
@@ -425,7 +426,7 @@ def activity_catalog_filter_state(request, tournament_queryset=None):
         "selected_season_label": (
             selected_activity_season.name
             if selected_activity_season
-            else legacy_season or "Všetky sezóny"
+            else legacy_season or _("Všetky sezóny")
         ),
         "legacy_season": legacy_season,
         "region_options": region_options,
@@ -605,7 +606,7 @@ def display_answer_value(value):
     if value in ("", None):
         return "–"
     if isinstance(value, bool):
-        return "Áno" if value else "Nie"
+        return _("Áno") if value else _("Nie")
     if isinstance(value, (list, dict)):
         return json.dumps(value, ensure_ascii=False)
     return str(value)
@@ -615,11 +616,11 @@ def answer_label(answer):
     if answer.question_text:
         return answer.question_text
     labels = {
-        "assessment": "Výsledok posudku",
-        "assessment_comment": "Odôvodnenie",
-        "comment": "Komentár",
+        "assessment": _("Výsledok posudku"),
+        "assessment_comment": _("Odôvodnenie"),
+        "comment": _("Komentár"),
     }
-    return labels.get(answer.question_reference, "Odpoveď")
+    return labels.get(answer.question_reference, _("Odpoveď"))
 
 
 def decorate_feedback_records(rows, now):
@@ -655,13 +656,13 @@ def group_assessments_by_target(rows):
         items = grouped.pop(level, [])
         if items:
             label = (
-                f"Na {level}. stupeň akreditácie"
+                _("Na %(level)s. stupeň akreditácie") % {"level": level}
                 if level is not None
-                else "Bez cieľového stupňa"
+                else _("Bez cieľového stupňa")
             )
             groups.append({"label": label, "rows": items})
     for level, items in sorted(grouped.items(), key=lambda item: item[0] or 99):
-        groups.append({"label": f"Na {level}. stupeň akreditácie", "rows": items})
+        groups.append({"label": _("Na %(level)s. stupeň akreditácie") % {"level": level}, "rows": items})
     return groups
 
 
@@ -878,11 +879,11 @@ def self_activity_by_season(judge):
 
 
 SELF_PROFILE_SECTION_TITLES = {
-    "received-current": "Aktuálne posudky o profile",
-    "received-expired": "Expirované posudky o profile",
-    "received-archived": "Archivované posudky z minulých cyklov",
-    "received-all": "Všetky posudky o profile",
-    "given": "Udelené posudky",
+    "received-current": gettext_lazy("Aktuálne posudky o profile"),
+    "received-expired": gettext_lazy("Expirované posudky o profile"),
+    "received-archived": gettext_lazy("Archivované posudky z minulých cyklov"),
+    "received-all": gettext_lazy("Všetky posudky o profile"),
+    "given": gettext_lazy("Udelené posudky"),
 }
 
 
@@ -1003,14 +1004,14 @@ def account_settings(request):
             account_form = AccountProfileForm(request.POST, instance=request.user)
             if account_form.is_valid():
                 account_form.save()
-                messages.success(request, "Profil účtu bol uložený.")
+                messages.success(request, _("Profil účtu bol uložený."))
                 return redirect("account_settings")
         elif action == "password":
             password_form = AccountPasswordChangeForm(request.user, request.POST)
             if password_form.is_valid():
                 user = password_form.save()
                 update_session_auth_hash(request, user)
-                messages.success(request, "Heslo bolo zmenené.")
+                messages.success(request, _("Heslo bolo zmenené."))
                 return redirect("account_settings")
         elif action == "email_change":
             email_change_form = EmailChangeRequestForm(
@@ -1024,7 +1025,7 @@ def account_settings(request):
                 )
                 messages.success(
                     request,
-                    "Na nový email sme poslali odkaz na potvrdenie zmeny.",
+                    _("Na nový email sme poslali odkaz na potvrdenie zmeny."),
                 )
                 return redirect("account_settings")
         elif action == "enable_2fa" or (not action and "code" in request.POST):
@@ -1037,7 +1038,7 @@ def account_settings(request):
                 )
                 if counter is None:
                     two_factor_form.add_error(
-                        "code", "Kód nesedí. Skús nový kód z aplikácie."
+                        "code", _("Kód nesedí. Skús nový kód z aplikácie.")
                     )
                 else:
                     config.enabled = True
@@ -1052,10 +1053,10 @@ def account_settings(request):
                         ]
                     )
                     mark_two_factor_verified(request)
-                    messages.success(request, "Dvojfaktorové overenie bolo zapnuté.")
+                    messages.success(request, _("Dvojfaktorové overenie bolo zapnuté."))
                     return redirect("account_settings")
         else:
-            messages.error(request, "Neznáma akcia profilu.")
+            messages.error(request, _("Neznáma akcia profilu."))
             return redirect("account_settings")
 
     uri = otpauth_uri(request.user, config.secret)
@@ -1130,7 +1131,7 @@ def registration_complete(request, token):
         except ChallengeUnavailableError as exc:
             raise Http404("Odkaz na registráciu neplatí.") from exc
         auth_login(request, user)
-        messages.success(request, "Registrácia bola dokončená.")
+        messages.success(request, _("Registrácia bola dokončená."))
         return redirect("account_profile")
 
     return render(
@@ -1146,7 +1147,7 @@ def account_email_change_confirm(request, token):
         confirm_email_change(request.user, token)
     except ChallengeUnavailableError as exc:
         raise Http404("Odkaz na zmenu emailu neplatí.") from exc
-    messages.success(request, "Nový email účtu bol overený.")
+    messages.success(request, _("Nový email účtu bol overený."))
     return redirect("account_settings")
 
 
@@ -1164,9 +1165,9 @@ def two_factor_verify(request):
     if request.method == "POST" and form.is_valid():
         counter, locked = verify_two_factor_attempt(config, form.cleaned_data["code"])
         if locked:
-            form.add_error("code", "Overovanie je dočasne uzamknuté. Skús to neskôr.")
+            form.add_error("code", _("Overovanie je dočasne uzamknuté. Skús to neskôr."))
         elif counter is None:
-            form.add_error("code", "Kód nesedí alebo už bol použitý.")
+            form.add_error("code", _("Kód nesedí alebo už bol použitý."))
         else:
             mark_two_factor_verified(request)
             return redirect(safe_next_url(request))
@@ -1185,7 +1186,7 @@ def two_factor_disable(request):
     if form.is_valid():
         counter, locked = verify_two_factor_attempt(config, form.cleaned_data["code"])
         if locked:
-            messages.error(request, "Overovanie je dočasne uzamknuté. Skús to neskôr.")
+            messages.error(request, _("Overovanie je dočasne uzamknuté. Skús to neskôr."))
             return redirect("account_settings")
         if counter is not None:
             config.enabled = False
@@ -1202,9 +1203,9 @@ def two_factor_disable(request):
                 ]
             )
             request.session.pop(TWO_FACTOR_SESSION_KEY, None)
-            messages.success(request, "Dvojfaktorové overenie bolo vypnuté.")
+            messages.success(request, _("Dvojfaktorové overenie bolo vypnuté."))
             return redirect("account_settings")
-    messages.error(request, "2FA sa nepodarilo vypnúť. Skontroluj aktuálny kód.")
+    messages.error(request, _("2FA sa nepodarilo vypnúť. Skontroluj aktuálny kód."))
     return redirect("account_settings")
 
 
@@ -1675,9 +1676,9 @@ def debate_activity_list(request):
         "page_obj": page_obj,
         "view_mode": view_mode,
         "selected_view_label": {
-            "ranking": "Rebríček",
-            "tournaments": "Turnaje v sezóne",
-            "stats": "Akreditačný progres",
+            "ranking": _("Rebríček"),
+            "tournaments": _("Turnaje v sezóne"),
+            "stats": _("Akreditačný progres"),
         }[view_mode],
         "sort": sort,
         "sort_direction": sort_direction,
@@ -1838,7 +1839,7 @@ def accreditation_season_summary(milestones):
         reverse=True,
     )
     for row in rows:
-        row["label"] = row["season"].name if row["season"] else "Bez sezóny"
+        row["label"] = row["season"].name if row["season"] else _("Bez sezóny")
         row["level_row"] = [row["level_counts"][level] for level in (1, 2, 3)]
     return rows
 
@@ -2022,7 +2023,7 @@ def judge_email_export(request):
     active = request.GET.get("active", "active")
     include_additional = request.GET.get("include_additional", "0")
     if active not in PROFILE_STATUSES or include_additional not in {"0", "1"}:
-        return JsonResponse({"error": "Neplatný výber príjemcov."}, status=400)
+        return JsonResponse({"error": _("Neplatný výber príjemcov.")}, status=400)
     query = request.GET.get("q", "").strip()
     queryset = filter_judge_profiles(
         JudgeProfile.objects.all(), query=query, active=active
@@ -2096,7 +2097,7 @@ def accreditation_assessor_ranking(request):
             "seasons": seasons,
             "selected_season": selected_season,
             "selected_season_label": (
-                "Všetky sezóny" if selected_season == "all" else selected_season
+                _("Všetky sezóny") if selected_season == "all" else selected_season
             ),
             "total_count": sum(row["total_count"] for row in rows),
             "unlinked_count": unlinked_count,
@@ -2383,8 +2384,8 @@ def accreditation_review_list(request):
         if value != AccreditationReviewCase.STATUS_OPEN
     ]
     status_choices = [
-        (AccreditationReviewCase.STATUS_OPEN, "Otvorené"),
-        (REVIEW_STATUS_DECIDED, "Rozhodnuté"),
+        (AccreditationReviewCase.STATUS_OPEN, _("Otvorené")),
+        (REVIEW_STATUS_DECIDED, _("Rozhodnuté")),
         *decided_choices,
     ]
     valid_statuses = {value for value, _label in status_choices}
@@ -2428,17 +2429,17 @@ def accreditation_review_list(request):
 
     status_label = dict(status_choices)[status]
     if showing_open:
-        panel_heading = "Otvorené kontroly"
-        page_intro = (
+        panel_heading = _("Otvorené kontroly")
+        page_intro = _(
             "Kontrolné prípady, pri ktorých sa čaká na ďalšie dva posudky "
             "alebo finálne rozhodnutie."
         )
     elif status == REVIEW_STATUS_DECIDED:
-        panel_heading = "Rozhodnuté kontroly"
-        page_intro = "Uzavreté kontrolné prípady s rozhodnutím komisie."
+        panel_heading = _("Rozhodnuté kontroly")
+        page_intro = _("Uzavreté kontrolné prípady s rozhodnutím komisie.")
     else:
-        panel_heading = f"Kontroly so stavom: {status_label}"
-        page_intro = "Uzavreté kontrolné prípady s rozhodnutím komisie."
+        panel_heading = _("Kontroly so stavom: %(status)s") % {"status": status_label}
+        page_intro = _("Uzavreté kontrolné prípady s rozhodnutím komisie.")
     return render(
         request,
         "registry/accreditation_review_list.html",
@@ -2509,7 +2510,7 @@ def accreditation_proposal_approve(request, proposal_id):
             approve_accreditation_proposal(
                 proposal, request.user, form.cleaned_data["decision_note"]
             )
-            messages.success(request, "Akreditácia bola zvýšená.")
+            messages.success(request, _("Akreditácia bola zvýšená."))
             return redirect("accreditation_proposal_list")
         except ValueError as exc:
             messages.error(request, str(exc))
@@ -2526,7 +2527,7 @@ def accreditation_proposal_reject(request, proposal_id):
             reject_accreditation_proposal(
                 proposal, request.user, form.cleaned_data["decision_note"]
             )
-            messages.success(request, "Návrh bol odmietnutý.")
+            messages.success(request, _("Návrh bol odmietnutý."))
             review_case = proposal.review_cases.filter(
                 kind=AccreditationReviewCase.KIND_REJECTED_INCREASE,
                 status=AccreditationReviewCase.STATUS_OPEN,
@@ -2551,8 +2552,10 @@ def accreditation_review_approve_increase(request, review_id):
             )
             messages.success(
                 request,
-                f"Akreditácia pre {review_case.judge_profile.name} bola zvýšená "
-                f"na {accreditation_level_label(review_case.target_level)}.",
+                _("Akreditácia pre %(name)s bola zvýšená na %(level)s.") % {
+                    "name": review_case.judge_profile.name,
+                    "level": accreditation_level_label(review_case.target_level),
+                },
             )
             return _review_list_redirect(QueryDict(request.POST.get("list_query", "")))
         except ValueError as exc:
@@ -2560,7 +2563,7 @@ def accreditation_review_approve_increase(request, review_id):
                 request, review_case, form, "approve", exc
             )
     return _review_decision_error(
-        request, review_case, form, "approve", "Formulár rozhodnutia je neplatný."
+        request, review_case, form, "approve", _("Formulár rozhodnutia je neplatný.")
     )
 
 
@@ -2576,8 +2579,9 @@ def accreditation_review_reject_increase(request, review_id):
             )
             messages.success(
                 request,
-                f"Kontrola pre {review_case.judge_profile.name} bola uzavretá "
-                "bez zvýšenia.",
+                _("Kontrola pre %(name)s bola uzavretá bez zvýšenia.") % {
+                    "name": review_case.judge_profile.name,
+                },
             )
             return _review_list_redirect(QueryDict(request.POST.get("list_query", "")))
         except ValueError as exc:
@@ -2585,7 +2589,7 @@ def accreditation_review_reject_increase(request, review_id):
                 request, review_case, form, "reject", exc
             )
     return _review_decision_error(
-        request, review_case, form, "reject", "Formulár rozhodnutia je neplatný."
+        request, review_case, form, "reject", _("Formulár rozhodnutia je neplatný.")
     )
 
 
@@ -2601,7 +2605,9 @@ def accreditation_review_suspend(request, review_id):
             )
             messages.success(
                 request,
-                f"Akreditácia pre {review_case.judge_profile.name} bola pozastavená.",
+                _("Akreditácia pre %(name)s bola pozastavená.") % {
+                    "name": review_case.judge_profile.name,
+                },
             )
             return _review_list_redirect(QueryDict(request.POST.get("list_query", "")))
         except ValueError as exc:
@@ -2609,7 +2615,7 @@ def accreditation_review_suspend(request, review_id):
                 request, review_case, form, "suspend", exc
             )
     return _review_decision_error(
-        request, review_case, form, "suspend", "Formulár rozhodnutia je neplatný."
+        request, review_case, form, "suspend", _("Formulár rozhodnutia je neplatný.")
     )
 
 
@@ -2625,8 +2631,9 @@ def accreditation_review_cancel(request, review_id):
             )
             messages.success(
                 request,
-                f"Návrh na pozastavenie pre {review_case.judge_profile.name} "
-                "bol zrušený.",
+                _("Návrh na pozastavenie pre %(name)s bol zrušený.") % {
+                    "name": review_case.judge_profile.name,
+                },
             )
             return _review_list_redirect(QueryDict(request.POST.get("list_query", "")))
         except ValueError as exc:
@@ -2634,7 +2641,7 @@ def accreditation_review_cancel(request, review_id):
                 request, review_case, form, "cancel", exc
             )
     return _review_decision_error(
-        request, review_case, form, "cancel", "Formulár rozhodnutia je neplatný."
+        request, review_case, form, "cancel", _("Formulár rozhodnutia je neplatný.")
     )
 
 
@@ -2693,7 +2700,9 @@ def bulk_accreditation_actions(request):
                             note,
                         )
                         if event is None:
-                            skipped.append(f"{judge.name}: akreditácia už pozastavená")
+                            skipped.append(
+                                _("%(name)s: akreditácia už pozastavená") % {"name": judge.name}
+                            )
                         else:
                             changed_count += 1
                     elif action == BulkAccreditationForm.ACTION_RESTORE:
@@ -2704,7 +2713,9 @@ def bulk_accreditation_actions(request):
                             note,
                         )
                         if event is None:
-                            skipped.append(f"{judge.name}: akreditácia už aktívna")
+                            skipped.append(
+                                _("%(name)s: akreditácia už aktívna") % {"name": judge.name}
+                            )
                         else:
                             changed_count += 1
                 except ValueError as exc:
@@ -2713,13 +2724,20 @@ def bulk_accreditation_actions(request):
             if changed_count:
                 messages.success(
                     request,
-                    f"{action_labels[action]}: upravené profily ({changed_count}).",
+                    _("%(action)s: upravené profily (%(count)s).") % {
+                        "action": action_labels[action],
+                        "count": changed_count,
+                    },
                 )
             if skipped:
                 suffix = "…" if len(skipped) > 5 else ""
                 messages.warning(
                     request,
-                    f"Preskočené ({len(skipped)}): {'; '.join(skipped[:5])}{suffix}",
+                    _("Preskočené (%(count)s): %(items)s%(suffix)s") % {
+                        "count": len(skipped),
+                        "items": "; ".join(skipped[:5]),
+                        "suffix": suffix,
+                    },
                 )
             return redirect("bulk_accreditation_actions")
     else:
@@ -2839,7 +2857,8 @@ def assessor_authorization_list(request):
 
         messages.success(
             request,
-            f"Oprávnenia posudzovania boli uložené. Zmenené položky: {changed_count}.",
+            _("Oprávnenia posudzovania boli uložené. Zmenené položky: %(count)s.")
+            % {"count": changed_count},
         )
         return redirect(request.get_full_path())
 
@@ -2900,7 +2919,7 @@ def judge_activity_management(request):
                     if isinstance(row, dict) and row.get("id")
                 }
             except (TypeError, ValueError, KeyError):
-                messages.error(request, "Aktivitu profilov sa nepodarilo spracovať.")
+                messages.error(request, _("Aktivitu profilov sa nepodarilo spracovať."))
                 return redirect(request.get_full_path())
         else:
             judge_ids = request.POST.getlist("judge_ids")
@@ -2928,7 +2947,8 @@ def judge_activity_management(request):
 
         messages.success(
             request,
-            f"Aktivita profilov bola uložená. Zmenené profily: {changed_count}.",
+            _("Aktivita profilov bola uložená. Zmenené profily: %(count)s.")
+            % {"count": changed_count},
         )
         return redirect(request.get_full_path())
 
@@ -2946,7 +2966,8 @@ def judge_activity_deactivation(request):
         deactivated = deactivate_inactive_judges(commit=True, user=request.user)
         messages.success(
             request,
-            f"Automatická deaktivácia dokončená. Deaktivované profily: {len(deactivated)}.",
+            _("Automatická deaktivácia dokončená. Deaktivované profily: %(count)s.")
+            % {"count": len(deactivated)},
         )
         return redirect("judge_activity_deactivation")
 
@@ -3094,7 +3115,7 @@ def _handle_activity_catalog_post(request):
     }
     handler = model_actions.get(action)
     if handler is None:
-        messages.error(request, "Neznáma akcia správy ligových dát.")
+        messages.error(request, _("Neznáma akcia správy ligových dát."))
     else:
         handler(request)
     return redirect(request.get_full_path())
@@ -3113,7 +3134,7 @@ def _available_catalog_slug(queryset, name, fallback):
 def _add_activity_league(request):
     name = request.POST.get("name", "").strip()[:80]
     if not name:
-        messages.error(request, "Liga potrebuje názov.")
+        messages.error(request, _("Liga potrebuje názov."))
         return
     try:
         league = ActivityLeague.objects.create(
@@ -3121,24 +3142,24 @@ def _add_activity_league(request):
             slug=_available_catalog_slug(ActivityLeague.objects.all(), name, "liga"),
         )
     except IntegrityError:
-        messages.error(request, "Liga s týmto názvom už existuje.")
+        messages.error(request, _("Liga s týmto názvom už existuje."))
         return
-    messages.success(request, f"Liga {league.name} bola pridaná.")
+    messages.success(request, _("Liga %(name)s bola pridaná.") % {"name": league.name})
 
 
 def _rename_activity_league(request):
     league = get_object_or_404(ActivityLeague, pk=request.POST.get("league_id"))
     name = request.POST.get("name", "").strip()[:80]
     if not name:
-        messages.error(request, "Liga potrebuje názov.")
+        messages.error(request, _("Liga potrebuje názov."))
         return
     league.name = name
     try:
         league.save(update_fields=["name", "updated_at"])
     except IntegrityError:
-        messages.error(request, "Liga s týmto názvom už existuje.")
+        messages.error(request, _("Liga s týmto názvom už existuje."))
         return
-    messages.success(request, "Názov ligy bol uložený.")
+    messages.success(request, _("Názov ligy bol uložený."))
 
 
 def _delete_activity_league(request):
@@ -3147,16 +3168,16 @@ def _delete_activity_league(request):
     try:
         league.delete()
     except ProtectedError:
-        messages.error(request, "Ligu najprv vyprázdni: stále má sezóny alebo turnaje.")
+        messages.error(request, _("Ligu najprv vyprázdni: stále má sezóny alebo turnaje."))
         return
-    messages.success(request, f"Liga {label} bola odstránená.")
+    messages.success(request, _("Liga %(name)s bola odstránená.") % {"name": label})
 
 
 def _add_activity_season(request):
     league = get_object_or_404(ActivityLeague, pk=request.POST.get("league_id"))
     name = request.POST.get("name", "").strip()[:40]
     if not name:
-        messages.error(request, "Sezóna potrebuje názov.")
+        messages.error(request, _("Sezóna potrebuje názov."))
         return
     try:
         season = ActivityLeagueSeason.objects.create(
@@ -3165,24 +3186,28 @@ def _add_activity_season(request):
             slug=_available_catalog_slug(league.seasons.all(), name, "sezona"),
         )
     except IntegrityError:
-        messages.error(request, "Táto liga už má sezónu s rovnakým názvom.")
+        messages.error(request, _("Táto liga už má sezónu s rovnakým názvom."))
         return
-    messages.success(request, f"Sezóna {season.name} bola pridaná do ligy {league.name}.")
+    messages.success(
+        request,
+        _("Sezóna %(season)s bola pridaná do ligy %(league)s.")
+        % {"season": season.name, "league": league.name},
+    )
 
 
 def _rename_activity_season(request):
     season = get_object_or_404(ActivityLeagueSeason, pk=request.POST.get("season_id"))
     name = request.POST.get("name", "").strip()[:40]
     if not name:
-        messages.error(request, "Sezóna potrebuje názov.")
+        messages.error(request, _("Sezóna potrebuje názov."))
         return
     season.name = name
     try:
         season.save(update_fields=["name", "updated_at"])
     except IntegrityError:
-        messages.error(request, "Liga už má sezónu s rovnakým názvom.")
+        messages.error(request, _("Liga už má sezónu s rovnakým názvom."))
         return
-    messages.success(request, "Názov sezóny bol uložený.")
+    messages.success(request, _("Názov sezóny bol uložený."))
 
 
 def _delete_activity_season(request):
@@ -3191,16 +3216,16 @@ def _delete_activity_season(request):
     try:
         season.delete()
     except ProtectedError:
-        messages.error(request, "Sezónu najprv vyprázdni: stále má regióny alebo turnaje.")
+        messages.error(request, _("Sezónu najprv vyprázdni: stále má regióny alebo turnaje."))
         return
-    messages.success(request, f"Sezóna {label} bola odstránená.")
+    messages.success(request, _("Sezóna %(name)s bola odstránená.") % {"name": label})
 
 
 def _add_activity_region(request):
     season = get_object_or_404(ActivityLeagueSeason, pk=request.POST.get("season_id"))
     name = request.POST.get("name", "").strip()[:80]
     if not name:
-        messages.error(request, "Región potrebuje názov.")
+        messages.error(request, _("Región potrebuje názov."))
         return
     try:
         region = ActivitySeasonRegion.objects.create(
@@ -3209,24 +3234,24 @@ def _add_activity_region(request):
             slug=_available_catalog_slug(season.regions.all(), name, "region"),
         )
     except IntegrityError:
-        messages.error(request, "Táto sezóna už má región s rovnakým názvom.")
+        messages.error(request, _("Táto sezóna už má región s rovnakým názvom."))
         return
-    messages.success(request, f"Región {region.name} bol pridaný.")
+    messages.success(request, _("Región %(name)s bol pridaný.") % {"name": region.name})
 
 
 def _rename_activity_region(request):
     region = get_object_or_404(ActivitySeasonRegion, pk=request.POST.get("region_id"))
     name = request.POST.get("name", "").strip()[:80]
     if not name:
-        messages.error(request, "Región potrebuje názov.")
+        messages.error(request, _("Región potrebuje názov."))
         return
     region.name = name
     try:
         region.save(update_fields=["name", "updated_at"])
     except IntegrityError:
-        messages.error(request, "Sezóna už má región s rovnakým názvom.")
+        messages.error(request, _("Sezóna už má región s rovnakým názvom."))
         return
-    messages.success(request, "Názov regiónu bol uložený.")
+    messages.success(request, _("Názov regiónu bol uložený."))
 
 
 def _delete_activity_region(request):
@@ -3235,9 +3260,9 @@ def _delete_activity_region(request):
     try:
         region.delete()
     except ProtectedError:
-        messages.error(request, "Región najprv vyprázdni: stále má priradené turnaje.")
+        messages.error(request, _("Región najprv vyprázdni: stále má priradené turnaje."))
         return
-    messages.success(request, f"Región {label} bol odstránený.")
+    messages.success(request, _("Región %(name)s bol odstránený.") % {"name": label})
 
 
 def _save_activity_tournament_catalog(request):
@@ -3293,9 +3318,14 @@ def _save_activity_tournament_catalog(request):
     if invalid_count:
         messages.error(
             request,
-            f"Preskočené turnaje s regiónom mimo vybranej sezóny: {invalid_count}.",
+            _("Preskočené turnaje s regiónom mimo vybranej sezóny: %(count)s.")
+            % {"count": invalid_count},
         )
-    messages.success(request, f"Zaradenie turnajov bolo uložené. Zmenené turnaje: {changed_count}.")
+    messages.success(
+        request,
+        _("Zaradenie turnajov bolo uložené. Zmenené turnaje: %(count)s.")
+        % {"count": changed_count},
+    )
     return redirect(request.get_full_path())
 
 
@@ -3388,7 +3418,7 @@ def judge_duplicate_profiles(request):
 def judge_duplicate_profiles_merge(request):
     pair_values = request.POST.getlist("merge_pairs")
     if not pair_values:
-        messages.error(request, "Vyber aspoň jeden návrh na spojenie.")
+        messages.error(request, _("Vyber aspoň jeden návrh na spojenie."))
         return redirect("judge_duplicate_profiles")
 
     merged_count = 0
@@ -3403,12 +3433,13 @@ def judge_duplicate_profiles_merge(request):
         else:
             leftover_count += 1
 
-    message = (
-        f"Spojené návrhy: {merged_count}. "
-        f"Zmazané prázdne profily: {deleted_count}."
-    )
+    message = _(
+        "Spojené návrhy: %(merged)s. Zmazané prázdne profily: %(deleted)s."
+    ) % {"merged": merged_count, "deleted": deleted_count}
     if leftover_count:
-        message += f" Zvyšné profily po spojení na kontrolu: {leftover_count}."
+        message += " " + _("Zvyšné profily po spojení na kontrolu: %(count)s.") % {
+            "count": leftover_count
+        }
         messages.warning(request, message)
     else:
         messages.success(request, message)
@@ -3421,14 +3452,13 @@ def judge_duplicate_profiles_merge(request):
 def judge_duplicate_profiles_repair_import(request):
     result = repair_import_duplicates(user=request.user)
     recalculated = result.recalculated_on_merge + len(result.recalculated_changes)
-    message = (
-        f"Spojené duplikáty z importu: {len(result.merged)}. "
-        f"Prepočítané posudky: {recalculated}."
-    )
+    message = _(
+        "Spojené duplikáty z importu: %(merged)s. Prepočítané posudky: %(recalculated)s."
+    ) % {"merged": len(result.merged), "recalculated": recalculated}
     if result.skipped:
-        message += (
-            f" Na ručnú kontrolu: {len(result.skipped)} (duplikát má ručne nastavené údaje)."
-        )
+        message += " " + _(
+            "Na ručnú kontrolu: %(count)s (duplikát má ručne nastavené údaje)."
+        ) % {"count": len(result.skipped)}
         messages.warning(request, message)
     else:
         messages.success(request, message)
@@ -3454,7 +3484,7 @@ def judge_duplicate_profiles_ignore(request):
             "created_by": request.user,
         },
     )
-    messages.success(request, "Návrh bol skrytý ako falošná zhoda.")
+    messages.success(request, _("Návrh bol skrytý ako falošná zhoda."))
     return redirect("judge_duplicate_profiles")
 
 
@@ -3468,9 +3498,9 @@ def judge_duplicate_profiles_delete_leftover(request):
     judge = get_object_or_404(JudgeProfile, public_id=public_id, active=False)
     deleted, reason = delete_leftover_merged_profile(judge, request.user)
     if deleted:
-        messages.success(request, "Zvyšný profil po spojení bol zmazaný.")
+        messages.success(request, _("Zvyšný profil po spojení bol zmazaný."))
     else:
-        messages.error(request, f"Profil sa nedá zmazať: {reason}")
+        messages.error(request, _("Profil sa nedá zmazať: %(reason)s") % {"reason": reason})
     return redirect("judge_duplicate_profiles")
 
 
@@ -3562,7 +3592,7 @@ def judge_historical_statistics(judge):
     )
     for record in records:
         tournament = record.activity_tournament
-        season = tournament.season or "Nezaradené"
+        season = tournament.season or _("Nezaradené")
         season_row = season_rows.setdefault(
             season,
             {"season": season, "shadow": 0, "level_one": 0, "level_two": 0, "level_three": 0},
@@ -3613,7 +3643,11 @@ def manual_answers_from_form(form):
     comment = form.cleaned_data.get("comment") or ""
     if form.source_type == Feedback.SOURCE_ADJUDICATOR:
         assessment = form.cleaned_data["adjudicator_assessment"]
-        assessment_label = dict(Feedback.ASSESSMENT_CHOICES).get(assessment, assessment)
+        # Stored answers stay in Slovak regardless of the UI language.
+        with translation.override(settings.LANGUAGE_CODE):
+            assessment_label = str(
+                dict(Feedback.ASSESSMENT_CHOICES).get(assessment, assessment)
+            )
         built_answers = [
             {
                 "question_reference": "assessment",
@@ -3740,7 +3774,7 @@ def judge_feedback_create(request, public_id, source_type):
         )
         if form.is_valid():
             feedback = save_manual_feedback(form, judge)
-            messages.success(request, "Záznam bol uložený.")
+            messages.success(request, _("Záznam bol uložený."))
             return redirect("judge_detail", public_id=feedback.judge_profile.public_id)
     else:
         now = timezone.localtime(timezone.now()).strftime("%Y-%m-%dT%H:%M")
@@ -3750,7 +3784,11 @@ def judge_feedback_create(request, public_id, source_type):
             simple_adjudicator=source_type == Feedback.SOURCE_ADJUDICATOR,
             initial={"source_created_at": now, "confirmed": True},
         )
-    title = "Pridať posudok" if source_type == Feedback.SOURCE_ADJUDICATOR else "Pridať spätnú väzbu"
+    title = (
+        _("Pridať posudok")
+        if source_type == Feedback.SOURCE_ADJUDICATOR
+        else _("Pridať spätnú väzbu")
+    )
     return render(
         request,
         "registry/feedback_form.html",
@@ -3783,7 +3821,7 @@ def feedback_edit(request, feedback_id):
         )
         if form.is_valid():
             save_manual_feedback(form, judge, instance=feedback)
-            messages.success(request, "Záznam bol upravený.")
+            messages.success(request, _("Záznam bol upravený."))
             return redirect("judge_detail", public_id=judge.public_id)
     else:
         form = ManualFeedbackForm(
@@ -3798,7 +3836,7 @@ def feedback_edit(request, feedback_id):
         {
             "form": form,
             "judge": judge,
-            "title": "Upraviť záznam",
+            "title": _("Upraviť záznam"),
             "source_type": feedback.source_type,
             "feedback": feedback,
             "simple_adjudicator_form": False,
@@ -3816,9 +3854,9 @@ def feedback_delete(request, feedback_id):
     judge = feedback.judge_profile
     feedback.delete()
     if feedback.source_type == Feedback.SOURCE_ADJUDICATOR:
-        messages.success(request, "Posudok bol vymazaný.")
+        messages.success(request, _("Posudok bol vymazaný."))
     else:
-        messages.success(request, "Spätná väzba bola vymazaná.")
+        messages.success(request, _("Spätná väzba bola vymazaná."))
     return redirect("judge_detail", public_id=judge.public_id)
 
 
@@ -3900,16 +3938,16 @@ def build_judge_detail_context(request, judge, section="overview"):
         "given",
     }
     section_titles = {
-        "received-current": "Aktuálne posudky o profile",
-        "received-expired": "Expirované posudky o profile",
-        "received-archived": "Archivované posudky z minulých cyklov",
-        "received-all": "Všetky posudky o profile",
-        "team": "Spätné väzby",
-        "given": "Udelené posudky",
-        "statistics": "Štatistiky",
-        "complaints": "Sťažnosti",
-        "history": "História akreditácie",
-        "actions": "Akcie akreditácie",
+        "received-current": _("Aktuálne posudky o profile"),
+        "received-expired": _("Expirované posudky o profile"),
+        "received-archived": _("Archivované posudky z minulých cyklov"),
+        "received-all": _("Všetky posudky o profile"),
+        "team": _("Spätné väzby"),
+        "given": _("Udelené posudky"),
+        "statistics": _("Štatistiky"),
+        "complaints": _("Sťažnosti"),
+        "history": _("História akreditácie"),
+        "actions": _("Akcie akreditácie"),
     }
     if section not in [*section_rows.keys(), "overview", "statistics", "complaints", "history", "actions"]:
         section = "overview"
@@ -3976,9 +4014,9 @@ def judge_propose_accreditation(request, public_id):
                 judge, request.user, form.cleaned_data["proposal_note"]
             )
             if created:
-                messages.success(request, "Návrh na zvýšenie bol odoslaný.")
+                messages.success(request, _("Návrh na zvýšenie bol odoslaný."))
             else:
-                messages.info(request, "Tento návrh už čaká na rozhodnutie.")
+                messages.info(request, _("Tento návrh už čaká na rozhodnutie."))
             if request.user.has_perm("registry.decide_accreditationproposal"):
                 return redirect("accreditation_proposal_detail", proposal_id=proposal.id)
         except ValueError as exc:
@@ -3996,7 +4034,9 @@ def judge_decrease_accreditation(request, public_id):
             decrease_accreditation(judge, request.user, form.cleaned_data["note"])
             judge.refresh_from_db(fields=["accreditation_level"])
             messages.success(
-                request, f"Akreditácia znížená na {judge.get_accreditation_level_display()}."
+                request,
+                _("Akreditácia znížená na %(level)s.")
+                % {"level": judge.get_accreditation_level_display()},
             )
         except ValueError as exc:
             messages.error(request, str(exc))
@@ -4017,9 +4057,9 @@ def judge_suspend_accreditation(request, public_id):
             note=form.cleaned_data["note"],
         )
         if created:
-            messages.success(request, "Kontrola pozastavenia bola otvorená.")
+            messages.success(request, _("Kontrola pozastavenia bola otvorená."))
         else:
-            messages.info(request, "Tento návrh na pozastavenie už je v kontrole.")
+            messages.info(request, _("Tento návrh na pozastavenie už je v kontrole."))
         if request.user.has_perm("registry.decide_accreditationproposal"):
             return redirect("accreditation_review_detail", review_id=review_case.id)
     return redirect("judge_detail", public_id=judge.public_id)
@@ -4037,7 +4077,7 @@ def judge_restore_accreditation(request, public_id):
             request.user,
             form.cleaned_data["note"],
         )
-        messages.success(request, "Akreditácia bola obnovená.")
+        messages.success(request, _("Akreditácia bola obnovená."))
     return redirect("judge_detail", public_id=judge.public_id)
 
 
@@ -4054,7 +4094,7 @@ def judge_toggle_profile_activity(request, public_id):
             note="Profil bol manuálne deaktivovaný.",
             created_by=request.user,
         )
-        messages.success(request, "Profil bol deaktivovaný.")
+        messages.success(request, _("Profil bol deaktivovaný."))
     else:
         now = timezone.now()
         judge.active = True
@@ -4066,7 +4106,7 @@ def judge_toggle_profile_activity(request, public_id):
             note="Profil bol manuálne aktivovaný.",
             created_by=request.user,
         )
-        messages.success(request, "Profil bol aktivovaný.")
+        messages.success(request, _("Profil bol aktivovaný."))
     return redirect("judge_detail", public_id=judge.public_id)
 
 
@@ -4085,7 +4125,7 @@ def judge_profile_create(request):
                 note="Profil bol manuálne vytvorený.",
                 created_by=request.user,
             )
-            messages.success(request, "Profil bol vytvorený.")
+            messages.success(request, _("Profil bol vytvorený."))
             return redirect("judge_detail", public_id=judge.public_id)
     else:
         form = JudgeProfileCreateForm()
@@ -4095,8 +4135,8 @@ def judge_profile_create(request):
         {
             "form": form,
             "judge": None,
-            "title": "Nový profil",
-            "submit_label": "Vytvoriť profil",
+            "title": _("Nový profil"),
+            "submit_label": _("Vytvoriť profil"),
             "cancel_url": reverse("judge_list"),
         },
     )
@@ -4119,7 +4159,7 @@ def judge_profile_edit(request, public_id):
                 note="Profil bol manuálne upravený.",
                 created_by=request.user,
             )
-            messages.success(request, "Profil bol uložený.")
+            messages.success(request, _("Profil bol uložený."))
             return redirect("judge_detail", public_id=judge.public_id)
     else:
         form = JudgeProfileForm(instance=judge)
@@ -4129,8 +4169,8 @@ def judge_profile_edit(request, public_id):
         {
             "form": form,
             "judge": judge,
-            "title": "Upraviť profil",
-            "submit_label": "Uložiť profil",
+            "title": _("Upraviť profil"),
+            "submit_label": _("Uložiť profil"),
             "cancel_url": reverse("judge_detail", args=[judge.public_id]),
         },
     )
@@ -4153,12 +4193,12 @@ def judge_add_complaint(request, public_id):
         if created:
             messages.success(
                 request,
-                "Sťažnosť bola uložená a kontrola pozastavenia bola otvorená.",
+                _("Sťažnosť bola uložená a kontrola pozastavenia bola otvorená."),
             )
         else:
-            messages.success(request, "Sťažnosť bola uložená.")
+            messages.success(request, _("Sťažnosť bola uložená."))
     else:
-        messages.error(request, "Sťažnosť sa nepodarilo uložiť. Skontroluj formulár.")
+        messages.error(request, _("Sťažnosť sa nepodarilo uložiť. Skontroluj formulár."))
     return redirect("judge_detail", public_id=judge.public_id)
 
 
@@ -4175,8 +4215,15 @@ def judge_merge(request, public_id):
             result = merge_judge_profiles(source, target, request.user)
             messages.success(
                 request,
-                f"Do profilu {target.name} bolo presunutých {result.moved_received} prijatých "
-                f"a {result.moved_given} udelených záznamov.",
+                _(
+                    "Do profilu %(name)s bolo presunutých %(received)s prijatých "
+                    "a %(given)s udelených záznamov."
+                )
+                % {
+                    "name": target.name,
+                    "received": result.moved_received,
+                    "given": result.moved_given,
+                },
             )
             return redirect("judge_detail", public_id=target.public_id)
     else:
@@ -4211,7 +4258,7 @@ def feedback_list(request):
         "page_obj": page_obj,
         "view_mode": view_mode,
         "selected_view_label": (
-            "Posudky" if is_assessment_view else "Spätné väzby"
+            _("Posudky") if is_assessment_view else _("Spätné väzby")
         ),
         "assessment_choices": Feedback.ASSESSMENT_CHOICES,
         **filter_state,

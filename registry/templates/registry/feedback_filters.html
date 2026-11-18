@@ -1,29 +1,30 @@
+{% load i18n %}
 <details class="mobile-disclosure filters-disclosure" data-mobile-disclosure open>
   <summary>
-    <span>Filtre</span>
-    <span class="mobile-disclosure-meta" data-filter-count>0 aktívne</span>
+    <span>{% translate "Filtre" %}</span>
+    <span class="mobile-disclosure-meta" data-filter-count>{% translate "0 aktívne" %}</span>
   </summary>
   <form method="get" class="filters">
     {% if active_section %}
       <input type="hidden" name="section" value="{{ active_section }}">
     {% endif %}
     <label>
-      Hľadať
-      <input type="search" name="q" value="{{ request.GET.q }}" placeholder="Profil, zdroj, ID spätnej väzby">
+      {% translate "Hľadať" %}
+      <input type="search" name="q" value="{{ request.GET.q }}" placeholder="{% translate 'Profil, zdroj, ID spätnej väzby' %}">
     </label>
     <label>
-      Turnaj
+      {% translate "Turnaj" %}
       <select name="tournament">
-        <option value="">Všetky</option>
+        <option value="">{% translate "Všetky" %}</option>
         {% for tournament in tournaments %}
           <option value="{{ tournament.id }}" {% if request.GET.tournament == tournament.id|stringformat:"s" %}selected{% endif %}>{{ tournament }}</option>
         {% endfor %}
       </select>
     </label>
     <label>
-      Sezóna
+      {% translate "Sezóna" %}
       <select name="season">
-        <option value="">Všetky</option>
+        <option value="">{% translate "Všetky" %}</option>
         {% for season in seasons %}
           <option value="{{ season }}" {% if request.GET.season == season %}selected{% endif %}>{{ season }}</option>
         {% endfor %}
@@ -31,9 +32,9 @@
     </label>
     {% if not active_section %}
       <label>
-        Typ
+        {% translate "Typ" %}
         <select name="source_type">
-          <option value="">Všetky</option>
+          <option value="">{% translate "Všetky" %}</option>
           {% for value, label in source_types %}
             <option value="{{ value }}" {% if request.GET.source_type == value %}selected{% endif %}>{{ label }}</option>
           {% endfor %}
@@ -42,9 +43,9 @@
     {% endif %}
     {% if not active_section or active_section != "team" %}
       <label>
-        Posudok
+        {% translate "Posudok" %}
         <select name="assessment">
-          <option value="">Všetky</option>
+          <option value="">{% translate "Všetky" %}</option>
           {% for value, label in assessment_choices %}
             <option value="{{ value }}" {% if request.GET.assessment == value %}selected{% endif %}>{{ label }}</option>
           {% endfor %}
@@ -52,24 +53,24 @@
       </label>
     {% endif %}
     <label>
-      Ignorované
+      {% translate "Ignorované" %}
       <select name="ignored">
-        <option value="included" {% if current_ignored == "included" %}selected{% endif %}>Neignorované</option>
-        <option value="ignored" {% if current_ignored == "ignored" %}selected{% endif %}>Iba ignorované</option>
-        <option value="all" {% if current_ignored == "all" %}selected{% endif %}>Všetky</option>
+        <option value="included" {% if current_ignored == "included" %}selected{% endif %}>{% translate "Neignorované" %}</option>
+        <option value="ignored" {% if current_ignored == "ignored" %}selected{% endif %}>{% translate "Iba ignorované" %}</option>
+        <option value="all" {% if current_ignored == "all" %}selected{% endif %}>{% translate "Všetky" %}</option>
       </select>
     </label>
     {% if not active_section %}
       <label>
-        Otázka
+        {% translate "Otázka" %}
         <select name="question">
-          <option value="">Všetky</option>
+          <option value="">{% translate "Všetky" %}</option>
           {% for question in questions %}
             <option value="{{ question }}" {% if request.GET.question == question %}selected{% endif %}>{{ question }}</option>
           {% endfor %}
         </select>
       </label>
     {% endif %}
-    <button type="submit">Filtrovať</button>
+    <button type="submit">{% translate "Filtrovať" %}</button>
   </form>
 </details>

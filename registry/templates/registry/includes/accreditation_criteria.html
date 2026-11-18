@@ -1,25 +1,25 @@
-{% load registry_extras %}
+{% load i18n registry_extras %}
 <section class="requirement">
   <div class="requirement-head">
     <h3>{{ title }}</h3>
     <span class="status {% if all_met %}status-met{% else %}status-pending{% endif %}">
-      {% if all_met %}Splnené{% else %}Chýba{% endif %}
+      {% if all_met %}{% translate "Splnené" %}{% else %}{% translate "Chýba" %}{% endif %}
     </span>
   </div>
   <ul class="criteria">
     <li class="{% if positive_met %}met{% else %}unmet{% endif %}">
       <span class="ck" aria-hidden="true">{% if positive_met %}✓{% else %}!{% endif %}</span>
-      <span class="ct"><b>Pozitívne posudky</b><span>Rátajú sa len aktuálne posudky v cykle.</span></span>
+      <span class="ct"><b>{% translate "Pozitívne posudky" %}</b><span>{% translate "Rátajú sa len aktuálne posudky v cykle." %}</span></span>
       <span class="cv">{{ positive }} <small>/ {{ positive_required }}</small></span>
     </li>
     <li class="{% if assessor_met %}met{% else %}unmet{% endif %}">
       <span class="ck" aria-hidden="true">{% if assessor_met %}✓{% else %}!{% endif %}</span>
-      <span class="ct"><b>Zdroje posudkov</b><span>Počítajú sa rôzni posudzovatelia pri pozitívnych posudkoch.</span></span>
+      <span class="ct"><b>{% translate "Zdroje posudkov" %}</b><span>{% translate "Počítajú sa rôzni posudzovatelia pri pozitívnych posudkoch." %}</span></span>
       <span class="cv">{{ assessors }} <small>/ {{ assessor_required }}</small></span>
     </li>
     <li class="{% if ratio_met %}met{% else %}unmet{% endif %}">
       <span class="ck" aria-hidden="true">{% if ratio_met %}✓{% else %}!{% endif %}</span>
-      <span class="ct"><b>Pomer pozitívnych</b><span>Zo všetkých pozitívnych a negatívnych posudkov.</span></span>
+      <span class="ct"><b>{% translate "Pomer pozitívnych" %}</b><span>{% translate "Zo všetkých pozitívnych a negatívnych posudkov." %}</span></span>
       <span class="cv">{{ ratio|percent }} <small>/ {{ ratio_required|percent }}</small></span>
     </li>
   </ul>

@@ -1,4 +1,4 @@
-{% load registry_extras %}
+{% load i18n registry_extras %}
 
 <div class="profile-milestone-list">
   {% for milestone in historical_milestones %}
@@ -6,23 +6,23 @@
       <span>{% accreditation_level_badge milestone.level %}</span>
       <strong>{{ milestone.achieved_on|date:"j. n. Y" }}</strong>
       <small>
-        {% if milestone.season %}Sezóna {{ milestone.season.name }}.{% endif %}
+        {% if milestone.season %}{% blocktranslate with season=milestone.season.name %}Sezóna {{ season }}.{% endblocktranslate %}{% endif %}
         {% if milestone.debates_since_previous_level_pending %}
-          Trvalo: Neznáme dáta.
+          {% translate "Trvalo: Neznáme dáta." %}
         {% else %}
-          Trvalo {{ milestone.debates_since_previous_level }} debát.
+          {% blocktranslate with n=milestone.debates_since_previous_level %}Trvalo {{ n }} debát.{% endblocktranslate %}
         {% endif %}
-        Celkovo pred míľnikom {{ milestone.cumulative_debates }}.
+        {% blocktranslate with n=milestone.cumulative_debates %}Celkovo pred míľnikom {{ n }}.{% endblocktranslate %}
       </small>
     </div>
   {% endfor %}
   {% for level in missing_historical_levels %}
     <div class="profile-milestone-row profile-milestone-pending">
       <span>{% accreditation_level_badge level %}</span>
-      <strong>Neznáme dáta</strong>
+      <strong>{% translate "Neznáme dáta" %}</strong>
     </div>
   {% endfor %}
   {% if not historical_milestones and not missing_historical_levels %}
-    <span class="muted">Zatiaľ bez historických dát.</span>
+    <span class="muted">{% translate "Zatiaľ bez historických dát." %}</span>
   {% endif %}
 </div>

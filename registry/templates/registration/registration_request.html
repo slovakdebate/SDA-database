@@ -1,24 +1,24 @@
 {% extends "registry/base.html" %}
-{% load static %}
+{% load static i18n %}
 
-{% block title %}Registrácia | SDA rozhodcovská databáza{% endblock %}
+{% block title %}{% translate "Registrácia" %} | {% translate "SDA rozhodcovská databáza" %}{% endblock %}
 
 {% block content %}
 <section class="auth-panel">
   <div class="auth-brand">
     {% include "registry/includes/brand_logo.html" with logo_class="auth-logo" %}
   </div>
-  <h1>Registrácia</h1>
+  <h1>{% translate "Registrácia" %}</h1>
   {% if request_sent %}
     <p class="{% if registration_message_level == 'error' %}form-error{% endif %}">{{ registration_message }}</p>
     <div class="auth-actions">
-      <a href="{% url 'login' %}">Späť na prihlásenie</a>
+      <a href="{% url 'login' %}">{% translate "Späť na prihlásenie" %}</a>
       {% if registration_message_level == "error" %}
-        <a href="{% url 'registration_request' %}">Skúsiť iný email</a>
+        <a href="{% url 'registration_request' %}">{% translate "Skúsiť iný email" %}</a>
       {% endif %}
     </div>
   {% else %}
-    <p class="muted auth-subtitle">Použi email, ktorý je priradený k tvojmu profilu.</p>
+    <p class="muted auth-subtitle">{% translate "Použi email, ktorý je priradený k tvojmu profilu." %}</p>
     <form method="post" class="form-stack">
       {% csrf_token %}
       <label>
@@ -26,10 +26,10 @@
         {{ form.email }}
         {{ form.email.errors }}
       </label>
-      <button type="submit" class="primary-button">Poslať odkaz</button>
+      <button type="submit" class="primary-button">{% translate "Poslať odkaz" %}</button>
     </form>
     <div class="auth-actions">
-      <a href="{% url 'login' %}">Už mám účet</a>
+      <a href="{% url 'login' %}">{% translate "Už mám účet" %}</a>
     </div>
   {% endif %}
 </section>

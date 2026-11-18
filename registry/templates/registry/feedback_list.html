@@ -1,22 +1,22 @@
 {% extends "registry/base.html" %}
-{% load registry_extras %}
+{% load i18n registry_extras %}
 
-{% block title %}Záznamy | SDA rozhodcovská databáza{% endblock %}
+{% block title %}{% translate "Záznamy" %} | {% translate "SDA rozhodcovská databáza" %}{% endblock %}
 
 {% block content %}
 <section class="page-header">
   <div>
-    <h1>Záznamy</h1>
-    <p>Spätné väzby od tímov a posudky od rozhodcov oddelene.</p>
+    <h1>{% translate "Záznamy" %}</h1>
+    <p>{% translate "Spätné väzby od tímov a posudky od rozhodcov oddelene." %}</p>
   </div>
 </section>
 
-<nav class="view-switcher records-view-switcher" aria-label="Zobrazenie záznamov">
+<nav class="view-switcher records-view-switcher" aria-label="{% translate 'Zobrazenie záznamov' %}">
   <a href="{% query_url view='feedbacks' assessment='' %}" class="{% if view_mode == 'feedbacks' %}active{% endif %}" {% if view_mode == "feedbacks" %}aria-current="page"{% endif %}>
-    <strong>Spätné väzby</strong>
+    <strong>{% translate "Spätné väzby" %}</strong>
   </a>
   <a href="{% query_url view='assessments' %}" class="{% if view_mode == 'assessments' %}active{% endif %}" {% if view_mode == "assessments" %}aria-current="page"{% endif %}>
-    <strong>Posudky</strong>
+    <strong>{% translate "Posudky" %}</strong>
   </a>
 </nav>
 
@@ -25,9 +25,9 @@
 <section class="panel">
   <div class="panel-title">
     <h2>{{ selected_view_label }}</h2>
-    <span class="muted">{{ page_obj.paginator.count }} výsledkov</span>
+    <span class="muted">{% blocktranslate with count_value=page_obj.paginator.count %}{{ count_value }} výsledkov{% endblocktranslate %}</span>
   </div>
-  {% include "registry/feedback_record_list.html" with feedback_rows=page_obj empty_message="Nenašli sa žiadne záznamy." %}
+  {% include "registry/feedback_record_list.html" with feedback_rows=page_obj empty_message=_("Nenašli sa žiadne záznamy.") %}
 </section>
 
 {% include "registry/pagination.html" %}

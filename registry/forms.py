@@ -9,6 +9,7 @@ from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import format_html
+from django.utils.translation import gettext, gettext_lazy as _
 
 from .models import Complaint, Feedback, JudgeProfile, Tournament, VerifiedEmailIdentity
 from .services import find_profiles_by_emails, normalize_email
@@ -16,7 +17,7 @@ from .services import find_profiles_by_emails, normalize_email
 
 class TwoFactorCodeForm(forms.Form):
     code = forms.CharField(
-        label="Overovací kód",
+        label=_("Overovací kód"),
         min_length=6,
         max_length=6,
         widget=forms.TextInput(
@@ -32,7 +33,7 @@ class TwoFactorCodeForm(forms.Form):
     def clean_code(self):
         code = "".join(self.cleaned_data["code"].split())
         if not code.isdigit():
-            raise forms.ValidationError("Kód musí obsahovať iba číslice.")
+            raise forms.ValidationError(_("Kód musí obsahovať iba číslice."))
         return code
 
 
@@ -41,9 +42,9 @@ class AccountProfileForm(forms.ModelForm):
         model = get_user_model()
         fields = ["username", "first_name", "last_name"]
         labels = {
-            "username": "Prihlasovacie meno",
-            "first_name": "Meno",
-            "last_name": "Priezvisko",
+            "username": _("Prihlasovacie meno"),
+            "first_name": _("Meno"),
+            "last_name": _("Priezvisko"),
         }
         widgets = {
             "username": forms.TextInput(attrs={"autocomplete": "username"}),
@@ -59,24 +60,24 @@ class AccountProfileForm(forms.ModelForm):
             .filter(username__iexact=username)
             .exists()
         ):
-            raise forms.ValidationError("Toto prihlasovacie meno už používa iný účet.")
+            raise forms.ValidationError(_("Toto prihlasovacie meno už používa iný účet."))
         return username
 
 class RegistrationEmailForm(forms.Form):
     email = forms.EmailField(
-        label="Email",
+        label=_("Email"),
         widget=forms.EmailInput(attrs={"autocomplete": "email"}),
     )
 
 
 class RegistrationPasswordForm(forms.Form):
     password1 = forms.CharField(
-        label="Heslo",
+        label=_("Heslo"),
         strip=False,
         widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
     )
     password2 = forms.CharField(
-        label="Heslo ešte raz",
+        label=_("Heslo ešte raz"),
         strip=False,
         widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
     )
@@ -86,7 +87,7 @@ class RegistrationPasswordForm(forms.Form):
         password1 = cleaned_data.get("password1")
         password2 = cleaned_data.get("password2")
         if password1 and password2 and password1 != password2:
-            self.add_error("password2", "Heslá sa nezhodujú.")
+            self.add_error("password2", _("Heslá sa nezhodujú."))
         if password1:
             password_validation.validate_password(password1)
         return cleaned_data
@@ -94,7 +95,7 @@ class RegistrationPasswordForm(forms.Form):
 
 class EmailChangeRequestForm(forms.Form):
     email = forms.EmailField(
-        label="Nový email účtu",
+        label=_("Nový email účtu"),
         widget=forms.EmailInput(attrs={"autocomplete": "email"}),
     )
 
@@ -111,7 +112,7 @@ class EmailChangeRequestForm(forms.Form):
         ).exists() or user_model.objects.exclude(pk=self.user.pk).filter(
             email__iexact=email
         ).exists():
-            raise forms.ValidationError("Tento email už používa iný účet.")
+            raise forms.ValidationError(_("Tento email už používa iný účet."))
         return email
 
 
@@ -129,30 +130,30 @@ class VerifiedEmailPasswordResetForm(PasswordResetForm):
 
 class AccountPasswordChangeForm(PasswordChangeForm):
     old_password = forms.CharField(
-        label="Aktuálne heslo",
+        label=_("Aktuálne heslo"),
         strip=False,
         widget=forms.PasswordInput(attrs={"autocomplete": "current-password"}),
     )
     new_password1 = forms.CharField(
-        label="Nové heslo",
+        label=_("Nové heslo"),
         strip=False,
         widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
     )
     new_password2 = forms.CharField(
-        label="Nové heslo ešte raz",
+        label=_("Nové heslo ešte raz"),
         strip=False,
         widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
     )
 
 
 class JudgeMergeForm(forms.Form):
-    target_public_id = forms.UUIDField(label="UUID cieľového profilu")
+    target_public_id = forms.UUIDField(label=_("UUID cieľového profilu"))
 
     def __init__(self, *args, source_judge=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.source_judge = source_judge
         self.fields["target_public_id"].widget.attrs.update(
-            {"placeholder": "Vlož UUID cieľového profilu"}
+            {"placeholder": _("Vlož UUID cieľového profilu")}
         )
 
     def clean_target_public_id(self):
@@ -160,24 +161,24 @@ class JudgeMergeForm(forms.Form):
         try:
             target = JudgeProfile.objects.get(public_id=target_public_id)
         except JudgeProfile.DoesNotExist as exc:
-            raise forms.ValidationError("Cieľový profil neexistuje.") from exc
+            raise forms.ValidationError(_("Cieľový profil neexistuje.")) from exc
         if self.source_judge and target.pk == self.source_judge.pk:
-            raise forms.ValidationError("Vyber iný cieľový profil.")
+            raise forms.ValidationError(_("Vyber iný cieľový profil."))
         self.cleaned_data["target"] = target
         return target_public_id
 
 
 class JudgeProfileForm(forms.ModelForm):
     additional_emails_text = forms.CharField(
-        label="Ďalšie emaily",
+        label=_("Ďalšie emaily"),
         required=False,
         widget=forms.Textarea(
             attrs={
                 "rows": 4,
-                "placeholder": "Jeden email na riadok, prípadne oddelené čiarkou",
+                "placeholder": _("Jeden email na riadok, prípadne oddelené čiarkou"),
             }
         ),
-        help_text="Primárny email sem netreba pridávať.",
+        help_text=_("Primárny email sem netreba pridávať."),
     )
 
     class Meta:
@@ -192,25 +193,25 @@ class JudgeProfileForm(forms.ModelForm):
             "notes",
         ]
         labels = {
-            "name": "Meno",
-            "primary_email": "Primárny email",
-            "external_id": "Zdrojové ID (technické)",
-            "active": "Aktivita profilu",
-            "accreditation_status": "Stav akreditácie",
-            "notes": "Poznámky",
+            "name": _("Meno"),
+            "primary_email": _("Primárny email"),
+            "external_id": _("Zdrojové ID (technické)"),
+            "active": _("Aktivita profilu"),
+            "accreditation_status": _("Stav akreditácie"),
+            "notes": _("Poznámky"),
         }
         help_texts = {
-            "external_id": (
+            "external_id": _(
                 "Technický identifikátor zo zdrojových importov. "
                 "Bežne ho neupravuj manuálne."
             ),
         }
         widgets = {
-            "name": forms.TextInput(attrs={"placeholder": "Meno a priezvisko"}),
+            "name": forms.TextInput(attrs={"placeholder": _("Meno a priezvisko")}),
             "primary_email": forms.EmailInput(attrs={"placeholder": "email@example.com"}),
-            "external_id": forms.TextInput(attrs={"placeholder": "Zdrojové ID"}),
+            "external_id": forms.TextInput(attrs={"placeholder": _("Zdrojové ID")}),
             "notes": forms.Textarea(
-                attrs={"rows": 6, "placeholder": "Interné poznámky k profilu"}
+                attrs={"rows": 6, "placeholder": _("Interné poznámky k profilu")}
             ),
         }
 
@@ -254,11 +255,11 @@ class JudgeProfileCreateForm(JudgeProfileForm):
         fields = JudgeProfileForm.Meta.fields + ["accreditation_level"]
         labels = {
             **JudgeProfileForm.Meta.labels,
-            "accreditation_level": "Stupeň akreditácie",
+            "accreditation_level": _("Stupeň akreditácie"),
         }
         help_texts = {
             **JudgeProfileForm.Meta.help_texts,
-            "accreditation_level": "Stupeň, na ktorom profil v registri začína.",
+            "accreditation_level": _("Stupeň, na ktorom profil v registri začína."),
         }
 
     def clean(self):
@@ -278,10 +279,12 @@ class JudgeProfileCreateForm(JudgeProfileForm):
             self.add_error(
                 field,
                 format_html(
-                    'Profil s emailom {} už existuje: <a href="{}">{}</a>.',
-                    matched_keys[0],
-                    reverse("judge_detail", args=[judge.public_id]),
-                    judge.name,
+                    gettext(
+                        'Profil s emailom {email} už existuje: <a href="{url}">{name}</a>.'
+                    ),
+                    email=matched_keys[0],
+                    url=reverse("judge_detail", args=[judge.public_id]),
+                    name=judge.name,
                 ),
             )
         return cleaned_data
@@ -289,28 +292,28 @@ class JudgeProfileCreateForm(JudgeProfileForm):
 
 class AccreditationActionForm(forms.Form):
     note = forms.CharField(
-        label="Poznámka",
+        label=_("Poznámka"),
         required=False,
-        widget=forms.Textarea(attrs={"rows": 3, "placeholder": "Interná poznámka"}),
+        widget=forms.Textarea(attrs={"rows": 3, "placeholder": _("Interná poznámka")}),
     )
 
 
 class AccreditationProposalForm(forms.Form):
     proposal_note = forms.CharField(
-        label="Poznámka k návrhu",
+        label=_("Poznámka k návrhu"),
         required=False,
         widget=forms.Textarea(
-            attrs={"rows": 3, "placeholder": "Prečo navrhuješ zvýšenie?"}
+            attrs={"rows": 3, "placeholder": _("Prečo navrhuješ zvýšenie?")}
         ),
     )
 
 
 class AccreditationProposalDecisionForm(forms.Form):
     decision_note = forms.CharField(
-        label="Komentár",
+        label=_("Komentár"),
         required=False,
         widget=forms.Textarea(
-            attrs={"rows": 3, "placeholder": "Komentár k rozhodnutiu"}
+            attrs={"rows": 3, "placeholder": _("Komentár k rozhodnutiu")}
         ),
     )
 
@@ -321,25 +324,25 @@ class BulkAccreditationForm(forms.Form):
     ACTION_SUSPEND = "suspend"
     ACTION_RESTORE = "restore"
     ACTION_CHOICES = [
-        (ACTION_INCREASE, "Zvýšiť o 1. stupeň"),
-        (ACTION_DECREASE, "Znížiť o 1. stupeň"),
-        (ACTION_SUSPEND, "Pozastaviť akreditáciu"),
-        (ACTION_RESTORE, "Obnoviť akreditáciu"),
+        (ACTION_INCREASE, _("Zvýšiť o 1. stupeň")),
+        (ACTION_DECREASE, _("Znížiť o 1. stupeň")),
+        (ACTION_SUSPEND, _("Pozastaviť akreditáciu")),
+        (ACTION_RESTORE, _("Obnoviť akreditáciu")),
     ]
 
     judges = forms.ModelMultipleChoiceField(
-        label="Profily",
+        label=_("Profily"),
         queryset=JudgeProfile.objects.none(),
-        error_messages={"required": "Vyber aspoň jeden záznam."},
+        error_messages={"required": _("Vyber aspoň jeden záznam.")},
     )
-    action = forms.ChoiceField(label="Akcia", choices=ACTION_CHOICES)
+    action = forms.ChoiceField(label=_("Akcia"), choices=ACTION_CHOICES)
     note = forms.CharField(
-        label="Poznámka",
+        label=_("Poznámka"),
         required=False,
         widget=forms.Textarea(
             attrs={
                 "rows": 3,
-                "placeholder": "Interná poznámka k hromadnej zmene",
+                "placeholder": _("Interná poznámka k hromadnej zmene"),
             }
         ),
     )
@@ -354,58 +357,58 @@ class ComplaintForm(forms.ModelForm):
         model = Complaint
         fields = ["club", "complaint_date", "description", "status"]
         widgets = {
-            "club": forms.TextInput(attrs={"placeholder": "Klub / zdroj"}),
+            "club": forms.TextInput(attrs={"placeholder": _("Klub / zdroj")}),
             "complaint_date": forms.DateInput(attrs={"type": "date"}),
             "description": forms.Textarea(
-                attrs={"rows": 3, "placeholder": "Stručný popis sťažnosti"}
+                attrs={"rows": 3, "placeholder": _("Stručný popis sťažnosti")}
             ),
         }
 
 
 class ManualFeedbackForm(forms.Form):
     source_created_at = forms.DateTimeField(
-        label="Dátum záznamu",
+        label=_("Dátum záznamu"),
         input_formats=["%Y-%m-%dT%H:%M", "%Y-%m-%d %H:%M:%S", "%Y-%m-%d"],
         widget=forms.DateTimeInput(attrs={"type": "datetime-local"}),
     )
     tournament = forms.ModelChoiceField(
-        label="Turnaj",
+        label=_("Turnaj"),
         queryset=Tournament.objects.none(),
     )
-    round_abbreviation = forms.CharField(label="Kolo skratka", required=False)
-    round_name = forms.CharField(label="Kolo názov", required=False)
-    debate_id = forms.IntegerField(label="Debate ID", required=False)
-    target_judge_role = forms.CharField(label="Rola hodnoteného profilu", required=False)
+    round_abbreviation = forms.CharField(label=_("Kolo skratka"), required=False)
+    round_name = forms.CharField(label=_("Kolo názov"), required=False)
+    debate_id = forms.IntegerField(label=_("Debate ID"), required=False)
+    target_judge_role = forms.CharField(label=_("Rola hodnoteného profilu"), required=False)
     source_judge_profile = forms.ModelChoiceField(
-        label="Profil pre posudzovanie",
+        label=_("Profil pre posudzovanie"),
         queryset=JudgeProfile.objects.none(),
         required=False,
         error_messages={
-            "invalid_choice": "Vybraný profil nemá oprávnenie na cieľový stupeň.",
+            "invalid_choice": _("Vybraný profil nemá oprávnenie na cieľový stupeň."),
         },
     )
     source_display_name = forms.CharField(
-        label="Zdroj / tím",
+        label=_("Zdroj / tím"),
         required=False,
-        widget=forms.TextInput(attrs={"placeholder": "Napr. Gymnázium 1"}),
+        widget=forms.TextInput(attrs={"placeholder": _("Napr. Gymnázium 1")}),
     )
     adjudicator_assessment = forms.ChoiceField(
-        label="Posudok",
+        label=_("Posudok"),
         choices=[("", "---------"), *Feedback.ASSESSMENT_CHOICES],
         required=False,
     )
-    confirmed = forms.BooleanField(label="Potvrdené", required=False, initial=True)
-    ignored = forms.BooleanField(label="Ignorované", required=False)
+    confirmed = forms.BooleanField(label=_("Potvrdené"), required=False, initial=True)
+    ignored = forms.BooleanField(label=_("Ignorované"), required=False)
     comment = forms.CharField(
-        label="Komentár",
+        label=_("Komentár"),
         required=False,
         widget=forms.Textarea(attrs={"rows": 4}),
     )
     answers_json = forms.CharField(
-        label="Odpovede JSON",
+        label=_("Odpovede JSON"),
         required=False,
         widget=forms.Textarea(attrs={"rows": 9, "class": "mono"}),
-        help_text="Voliteľné. Ak je vyplnené, uloží sa presne tento zoznam odpovedí.",
+        help_text=_("Voliteľné. Ak je vyplnené, uloží sa presne tento zoznam odpovedí."),
     )
 
     def __init__(
@@ -429,11 +432,11 @@ class ManualFeedbackForm(forms.Form):
         self.fields["source_judge_profile"].queryset = source_judges
 
         if source_type == Feedback.SOURCE_ADJUDICATOR:
-            self.fields["source_created_at"].label = "Dátum posudku"
-            self.fields["comment"].label = "Odôvodnenie posudku"
+            self.fields["source_created_at"].label = _("Dátum posudku")
+            self.fields["comment"].label = _("Odôvodnenie posudku")
             self.fields["comment"].widget.attrs.setdefault(
                 "placeholder",
-                "Stručne vysvetli, prečo bol posudok pozitívny, neutrálny alebo negatívny.",
+                _("Stručne vysvetli, prečo bol posudok pozitívny, neutrálny alebo negatívny."),
             )
             self.fields["source_display_name"].required = False
             self.fields["adjudicator_assessment"].required = True
@@ -443,13 +446,13 @@ class ManualFeedbackForm(forms.Form):
                 self.fields["confirmed"].initial = True
                 self.fields["ignored"].initial = False
             target_label = (
-                f"{self.assessment_target_level}. stupeň"
+                gettext("%(level)s. stupeň") % {"level": self.assessment_target_level}
                 if self.assessment_target_level
-                else "cieľový stupeň"
+                else gettext("cieľový stupeň")
             )
-            self.fields[
-                "source_judge_profile"
-            ].help_text = f"Zobrazujú sa iba profily s oprávnením na {target_label}."
+            self.fields["source_judge_profile"].help_text = gettext(
+                "Zobrazujú sa iba profily s oprávnením na %(target)s."
+            ) % {"target": target_label}
         else:
             self.fields["source_display_name"].required = True
             self.fields["source_judge_profile"].widget = forms.HiddenInput()
@@ -481,12 +484,12 @@ class ManualFeedbackForm(forms.Form):
         try:
             parsed = json.loads(value)
         except json.JSONDecodeError as exc:
-            raise forms.ValidationError("Odpovede musia byť platný JSON.") from exc
+            raise forms.ValidationError(_("Odpovede musia byť platný JSON.")) from exc
         if not isinstance(parsed, list):
-            raise forms.ValidationError("Odpovede musia byť JSON zoznam.")
+            raise forms.ValidationError(_("Odpovede musia byť JSON zoznam."))
         for item in parsed:
             if not isinstance(item, dict):
-                raise forms.ValidationError("Každá odpoveď musí byť JSON objekt.")
+                raise forms.ValidationError(_("Každá odpoveď musí byť JSON objekt."))
         return parsed
 
     def clean(self):
@@ -498,14 +501,14 @@ class ManualFeedbackForm(forms.Form):
             and source_judge
             and source_judge.pk == self.judge.pk
         ):
-            self.add_error("source_judge_profile", "Profil pre posudzovanie nemôže byť rovnaký ako hodnotený profil.")
+            self.add_error("source_judge_profile", _("Profil pre posudzovanie nemôže byť rovnaký ako hodnotený profil."))
         if self.source_type == Feedback.SOURCE_ADJUDICATOR and not self.assessment_target_level:
             self.add_error(
                 "source_judge_profile",
-                "Profil je už na najvyššom stupni, preto nemá cieľový stupeň pre nový posudok.",
+                _("Profil je už na najvyššom stupni, preto nemá cieľový stupeň pre nový posudok."),
             )
         if not cleaned.get("answers_json") and not cleaned.get("comment"):
-            self.add_error("comment", "Vyplň komentár alebo odpovede JSON.")
+            self.add_error("comment", _("Vyplň komentár alebo odpovede JSON."))
         return cleaned
 
 

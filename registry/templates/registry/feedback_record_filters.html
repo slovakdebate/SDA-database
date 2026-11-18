@@ -1,30 +1,31 @@
+{% load i18n %}
 <details class="mobile-disclosure filters-disclosure" data-mobile-disclosure open>
   <summary>
-    <span>Filtre</span>
-    <span class="mobile-disclosure-meta" data-filter-count>0 aktívne</span>
+    <span>{% translate "Filtre" %}</span>
+    <span class="mobile-disclosure-meta" data-filter-count>{% translate "0 aktívne" %}</span>
   </summary>
   <form method="get" class="filters records-filter">
     <input type="hidden" name="view" value="{{ view_mode }}">
     <label>
-      Hľadať
-      <input type="search" name="q" value="{{ query }}" placeholder="Profil, zdroj, ID">
+      {% translate "Hľadať" %}
+      <input type="search" name="q" value="{{ query }}" placeholder="{% translate 'Profil, zdroj, ID' %}">
     </label>
     <label>
-      Sezóna
+      {% translate "Sezóna" %}
       <select name="season">
-        <option value="all" {% if selected_season == "all" %}selected{% endif %}>Všetky sezóny</option>
+        <option value="all" {% if selected_season == "all" %}selected{% endif %}>{% translate "Všetky sezóny" %}</option>
         {% for season in seasons %}
           <option value="{{ season }}" {% if selected_season == season %}selected{% endif %}>{{ season }}</option>
         {% endfor %}
       </select>
     </label>
     <label>
-      Turnaj
+      {% translate "Turnaj" %}
       <select name="tournament" {% if selected_season == "all" %}disabled{% endif %}>
         {% if selected_season == "all" %}
-          <option value="">Najprv vyber sezónu</option>
+          <option value="">{% translate "Najprv vyber sezónu" %}</option>
         {% else %}
-          <option value="">Všetky turnaje v sezóne</option>
+          <option value="">{% translate "Všetky turnaje v sezóne" %}</option>
           {% for tournament in tournament_options %}
             <option value="{{ tournament.pk }}" {% if selected_tournament == tournament.pk|stringformat:"s" %}selected{% endif %}>{{ tournament }}</option>
           {% endfor %}
@@ -33,9 +34,9 @@
     </label>
     {% if view_mode == "assessments" %}
       <label>
-        Výsledok posudku
+        {% translate "Výsledok posudku" %}
         <select name="assessment">
-          <option value="">Všetky</option>
+          <option value="">{% translate "Všetky" %}</option>
           {% for value, label in assessment_choices %}
             <option value="{{ value }}" {% if selected_assessment == value %}selected{% endif %}>{{ label }}</option>
           {% endfor %}
@@ -43,13 +44,13 @@
       </label>
     {% endif %}
     <label>
-      Ignorované
+      {% translate "Ignorované" %}
       <select name="ignored">
-        <option value="included" {% if current_ignored == "included" %}selected{% endif %}>Neignorované</option>
-        <option value="ignored" {% if current_ignored == "ignored" %}selected{% endif %}>Iba ignorované</option>
-        <option value="all" {% if current_ignored == "all" %}selected{% endif %}>Všetky</option>
+        <option value="included" {% if current_ignored == "included" %}selected{% endif %}>{% translate "Neignorované" %}</option>
+        <option value="ignored" {% if current_ignored == "ignored" %}selected{% endif %}>{% translate "Iba ignorované" %}</option>
+        <option value="all" {% if current_ignored == "all" %}selected{% endif %}>{% translate "Všetky" %}</option>
       </select>
     </label>
-    <button type="submit">Zobraziť</button>
+    <button type="submit">{% translate "Zobraziť" %}</button>
   </form>
 </details>

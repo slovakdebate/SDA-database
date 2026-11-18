@@ -1,7 +1,7 @@
 {% extends "registry/base.html" %}
-{% load registry_extras %}
+{% load i18n registry_extras %}
 
-{% block title %}Kontrola akreditácie | SDA rozhodcovská databáza{% endblock %}
+{% block title %}{% translate "Kontrola akreditácie" %} | {% translate "SDA rozhodcovská databáza" %}{% endblock %}
 
 {% block content %}
 <section class="page-header">
@@ -15,7 +15,7 @@
     </p>
   </div>
   <div class="header-actions">
-    <a class="secondary-button" href="{% url 'accreditation_review_list' %}{% if list_query %}?{{ list_query }}{% endif %}">Späť na kontroly</a>
+    <a class="secondary-button" href="{% url 'accreditation_review_list' %}{% if list_query %}?{{ list_query }}{% endif %}">{% translate "Späť na kontroly" %}</a>
   </div>
 </section>
 
@@ -29,7 +29,7 @@
       {% if not is_suspension %}
         <span>{{ judge.accreditation_level|accreditation_level_label }}</span>
         <span class="to" aria-hidden="true">→</span>
-        <span class="sr-only">na</span>
+        <span class="sr-only">{% translate "na" %}</span>
         <span>{{ review_case.target_level|accreditation_level_label }}</span>
       {% endif %}
       <span class="status {{ status_chip }}">{{ review_case.get_status_display }}</span>
@@ -38,44 +38,44 @@
   <div class="decision-body">
     <div class="grid-two decision-summary-grid">
       <div>
-        <h3>Mini profil</h3>
+        <h3>{% translate "Mini profil" %}</h3>
         <dl class="details">
-          <dt>Email</dt><dd>{{ judge.primary_email|default:"–" }}</dd>
-          <dt>Akreditácia</dt><dd>{% accreditation_level_badge judge.accreditation_level judge.accreditation_status %} · {{ judge.accreditation_status|accreditation_status_label }}</dd>
-          {% if not is_suspension %}<dt>Cieľ kontroly</dt><dd>{{ review_case.target_level|accreditation_level_label }}</dd>{% endif %}
+          <dt>{% translate "Email" %}</dt><dd>{{ judge.primary_email|default:"–" }}</dd>
+          <dt>{% translate "Akreditácia" %}</dt><dd>{% accreditation_level_badge judge.accreditation_level judge.accreditation_status %} · {{ judge.accreditation_status|accreditation_status_label }}</dd>
+          {% if not is_suspension %}<dt>{% translate "Cieľ kontroly" %}</dt><dd>{{ review_case.target_level|accreditation_level_label }}</dd>{% endif %}
         </dl>
       </div>
       <div>
-        <h3>Stav posudkov</h3>
+        <h3>{% translate "Stav posudkov" %}</h3>
         <dl class="details">
-          <dt>Pozitívne</dt><dd>{% if assessment_counts.positive %}<span class="pos-num">+{{ assessment_counts.positive }}</span>{% else %}0{% endif %}</dd>
-          <dt>Neutrálne</dt><dd>{{ assessment_counts.neutral }}</dd>
-          <dt>Negatívne</dt><dd>{% if assessment_counts.negative %}<span class="neg-num">−{{ assessment_counts.negative }}</span>{% else %}0{% endif %}</dd>
-          {% if review_case.status == "open" %}<dt>Chýba</dt><dd>{{ assessment_counts.remaining }}</dd>{% endif %}
+          <dt>{% translate "Pozitívne" %}</dt><dd>{% if assessment_counts.positive %}<span class="pos-num">+{{ assessment_counts.positive }}</span>{% else %}0{% endif %}</dd>
+          <dt>{% translate "Neutrálne" %}</dt><dd>{{ assessment_counts.neutral }}</dd>
+          <dt>{% translate "Negatívne" %}</dt><dd>{% if assessment_counts.negative %}<span class="neg-num">−{{ assessment_counts.negative }}</span>{% else %}0{% endif %}</dd>
+          {% if review_case.status == "open" %}<dt>{% translate "Chýba" %}</dt><dd>{{ assessment_counts.remaining }}</dd>{% endif %}
         </dl>
       </div>
     </div>
 
     <section class="case-origin">
-      <h3>Dôvod otvorenia</h3>
+      <h3>{% translate "Dôvod otvorenia" %}</h3>
       <p class="case-origin-note">{{ review_case.opening_note|linebreaksbr|default:"–" }}</p>
-      <p class="case-origin-meta">Otvoril {{ review_case.opened_by|default:"–" }} · {{ review_case.opened_at|date:"Y-m-d H:i" }}</p>
+      <p class="case-origin-meta">{% blocktranslate with opened_by=review_case.opened_by|default:"–" %}Otvoril {{ opened_by }}{% endblocktranslate %} · {{ review_case.opened_at|date:"Y-m-d H:i" }}</p>
     </section>
 
     {% if review_case.status == "open" %}
     <section class="requirement">
       <div class="requirement-head">
-        <h3>Dva nové posudky</h3>
+        <h3>{% translate "Dva nové posudky" %}</h3>
         {% if has_required_assessments %}
-          <span class="status status-met">Splnené</span>
+          <span class="status status-met">{% translate "Splnené" %}</span>
         {% else %}
-          <span class="status status-pending">Chýba</span>
+          <span class="status status-pending">{% translate "Chýba" %}</span>
         {% endif %}
       </div>
       <ul class="criteria">
         <li class="{% if has_required_assessments %}met{% else %}unmet{% endif %}">
           <span class="ck" aria-hidden="true">{% if has_required_assessments %}✓{% else %}!{% endif %}</span>
-          <span class="ct"><b>Nové posudky od otvorenia kontroly</b><span>Komisia môže rozhodnúť aj skôr, ale stav musí byť viditeľný.</span></span>
+          <span class="ct"><b>{% translate "Nové posudky od otvorenia kontroly" %}</b><span>{% translate "Komisia môže rozhodnúť aj skôr, ale stav musí byť viditeľný." %}</span></span>
           <span class="cv">{{ assessment_counts.total }} <small>/ 2</small></span>
         </li>
       </ul>
@@ -89,22 +89,22 @@
 <section class="evidence-stack">
   <div class="panel">
     <div class="panel-title">
-      <h2>Relevantné sťažnosti</h2>
-      <span class="muted">{% slovak_count complaints|length "sťažnosť" "sťažnosti" "sťažností" %}</span>
+      <h2>{% translate "Relevantné sťažnosti" %}</h2>
+      <span class="muted">{% slovak_count complaints|length _("sťažnosť") _("sťažnosti") _("sťažností") %}</span>
     </div>
-    <p class="panel-note">Sťažnosti podané v roku pred otvorením kontroly. Zamietnuté sa nezobrazujú.</p>
+    <p class="panel-note">{% translate "Sťažnosti podané v roku pred otvorením kontroly. Zamietnuté sa nezobrazujú." %}</p>
     <table>
-      <thead><tr><th scope="col">Dátum</th><th scope="col">Klub</th><th scope="col">Stav</th><th scope="col">Popis</th></tr></thead>
+      <thead><tr><th scope="col">{% translate "Dátum" %}</th><th scope="col">{% translate "Klub" %}</th><th scope="col">{% translate "Stav" %}</th><th scope="col">{% translate "Popis" %}</th></tr></thead>
       <tbody>
         {% for complaint in complaints %}
           <tr>
-            <td class="cell-date" data-label="Dátum">{{ complaint.complaint_date|date:"Y-m-d" }}</td>
-            <td data-label="Klub">{{ complaint.club }}</td>
-            <td data-label="Stav"><span class="status {{ complaint.status|complaint_status_chip }}">{{ complaint.get_status_display }}</span></td>
-            <td class="cell-wrap" data-label="Popis">{{ complaint.description|default:"–" }}</td>
+            <td class="cell-date" data-label="{% translate 'Dátum' %}">{{ complaint.complaint_date|date:"Y-m-d" }}</td>
+            <td data-label="{% translate 'Klub' %}">{{ complaint.club }}</td>
+            <td data-label="{% translate 'Stav' %}"><span class="status {{ complaint.status|complaint_status_chip }}">{{ complaint.get_status_display }}</span></td>
+            <td class="cell-wrap" data-label="{% translate 'Popis' %}">{{ complaint.description|default:"–" }}</td>
           </tr>
         {% empty %}
-          <tr><td colspan="4" class="muted">Bez relevantných sťažností.</td></tr>
+          <tr><td colspan="4" class="muted">{% translate "Bez relevantných sťažností." %}</td></tr>
         {% endfor %}
       </tbody>
     </table>
@@ -118,16 +118,16 @@
 
   <div class="panel">
     <div class="panel-title">
-      <h2>Pôvodné zamietnutie</h2>
+      <h2>{% translate "Pôvodné zamietnutie" %}</h2>
     </div>
     {% if review_case.source_proposal %}
       <dl class="details">
-        <dt>Rozhodnutie od</dt><dd>{{ review_case.source_proposal.decided_by|default:"–" }}</dd>
-        <dt>Dátum</dt><dd>{{ review_case.source_proposal.decided_at|date:"Y-m-d H:i" }}</dd>
-        <dt>Komentár</dt><dd>{{ review_case.source_proposal.decision_note|linebreaksbr|default:"–" }}</dd>
+        <dt>{% translate "Rozhodnutie od" %}</dt><dd>{{ review_case.source_proposal.decided_by|default:"–" }}</dd>
+        <dt>{% translate "Dátum" %}</dt><dd>{{ review_case.source_proposal.decided_at|date:"Y-m-d H:i" }}</dd>
+        <dt>{% translate "Komentár" %}</dt><dd>{{ review_case.source_proposal.decision_note|linebreaksbr|default:"–" }}</dd>
       </dl>
     {% else %}
-      <p class="muted">Kontrola nemá priradený pôvodný návrh.</p>
+      <p class="muted">{% translate "Kontrola nemá priradený pôvodný návrh." %}</p>
     {% endif %}
   </div>
 </section>
@@ -135,75 +135,75 @@
 
   {% if review_case.status == "open" %}
     <section class="decision-panel">
-      <h2>Rozhodnutie</h2>
+      <h2>{% translate "Rozhodnutie" %}</h2>
       <div class="decision-recap">
-        <span class="status {% if has_required_assessments %}status-met{% else %}status-pending{% endif %}">Posudky {{ assessment_counts.total }} / 2</span>
+        <span class="status {% if has_required_assessments %}status-met{% else %}status-pending{% endif %}">{% blocktranslate with total=assessment_counts.total %}Posudky {{ total }} / 2{% endblocktranslate %}</span>
         <span class="recap-counts">
           {% if assessment_counts.positive %}<span class="pos-num">+{{ assessment_counts.positive }}</span>{% endif %}
           {% if assessment_counts.negative %}<span class="neg-num">−{{ assessment_counts.negative }}</span>{% endif %}
-          {% if assessment_counts.neutral %}<span class="neu-num">{{ assessment_counts.neutral }} neutrálne</span>{% endif %}
+          {% if assessment_counts.neutral %}<span class="neu-num">{% blocktranslate with count_value=assessment_counts.neutral %}{{ count_value }} neutrálne{% endblocktranslate %}</span>{% endif %}
         </span>
         {% if is_suspension %}
-          <span class="tag">{% slovak_count complaint_open_count "otvorená sťažnosť" "otvorené sťažnosti" "otvorených sťažností" %}</span>
+          <span class="tag">{% slovak_count complaint_open_count _("otvorená sťažnosť") _("otvorené sťažnosti") _("otvorených sťažností") %}</span>
         {% endif %}
       </div>
       <div class="decision-actions">
       {% if review_case.kind == "rejected_increase" %}
         <div class="act approve">
-          <h3>Potvrdiť zvýšenie</h3>
-          <p class="act-consequence">Uzavrie aktuálny akreditačný cyklus. Doterajšie posudky prejdú do archívu.</p>
-          <form method="post" action="{% url 'accreditation_review_approve_increase' review_case.id %}" class="form-stack" data-confirm="Potvrdiť zvýšenie na {{ review_case.target_level|accreditation_level_label }} pre {{ judge.name }}? Aktuálny akreditačný cyklus sa uzavrie a doterajšie posudky prejdú do archívu.">
+          <h3>{% translate "Potvrdiť zvýšenie" %}</h3>
+          <p class="act-consequence">{% translate "Uzavrie aktuálny akreditačný cyklus. Doterajšie posudky prejdú do archívu." %}</p>
+          <form method="post" action="{% url 'accreditation_review_approve_increase' review_case.id %}" class="form-stack" data-confirm="{% blocktranslate trimmed with level=review_case.target_level|accreditation_level_label name=judge.name %}Potvrdiť zvýšenie na {{ level }} pre {{ name }}? Aktuálny akreditačný cyklus sa uzavrie a doterajšie posudky prejdú do archívu.{% endblocktranslate %}">
             {% csrf_token %}
             <input type="hidden" name="list_query" value="{{ list_query }}">
             {% if decision_action == "approve" and decision_error %}<p class="form-error" role="alert">{{ decision_error }}</p>{% endif %}
             <label for="note-approve">
-              <span>Komentár k rozhodnutiu</span>
+              <span>{% translate "Komentár k rozhodnutiu" %}</span>
               <textarea id="note-approve" name="decision_note" rows="3">{% if decision_action == "approve" %}{{ decision_form.decision_note.value|default:"" }}{% endif %}</textarea>
             </label>
-            <button type="submit" class="primary-button">Potvrdiť zvýšenie</button>
+            <button type="submit" class="primary-button">{% translate "Potvrdiť zvýšenie" %}</button>
           </form>
         </div>
         <div class="act reject">
-          <h3>Zamietnuť</h3>
-          <p class="act-consequence">Uzavrie kontrolu bez zvýšenia stupňa.</p>
-          <form method="post" action="{% url 'accreditation_review_reject_increase' review_case.id %}" class="form-stack" data-confirm="Zamietnuť zvýšenie pre {{ judge.name }}? Kontrola sa uzavrie bez zvýšenia stupňa.">
+          <h3>{% translate "Zamietnuť" %}</h3>
+          <p class="act-consequence">{% translate "Uzavrie kontrolu bez zvýšenia stupňa." %}</p>
+          <form method="post" action="{% url 'accreditation_review_reject_increase' review_case.id %}" class="form-stack" data-confirm="{% blocktranslate trimmed with name=judge.name %}Zamietnuť zvýšenie pre {{ name }}? Kontrola sa uzavrie bez zvýšenia stupňa.{% endblocktranslate %}">
             {% csrf_token %}
             <input type="hidden" name="list_query" value="{{ list_query }}">
             {% if decision_action == "reject" and decision_error %}<p class="form-error" role="alert">{{ decision_error }}</p>{% endif %}
             <label for="note-reject">
-              <span>Komentár <span class="label-req">povinný</span></span>
+              <span>{% translate "Komentár" %} <span class="label-req">{% translate "povinný" %}</span></span>
               <textarea id="note-reject" name="decision_note" rows="3" required aria-required="true">{% if decision_action == "reject" %}{{ decision_form.decision_note.value|default:"" }}{% endif %}</textarea>
             </label>
-            <button type="submit" class="secondary-button danger-action">Zamietnuť</button>
+            <button type="submit" class="secondary-button danger-action">{% translate "Zamietnuť" %}</button>
           </form>
         </div>
       {% else %}
         <div class="act suspend">
-          <h3>Pozastaviť akreditáciu</h3>
-          <p class="act-consequence">Stav profilu sa zmení na Pozastavená.</p>
-          <form method="post" action="{% url 'accreditation_review_suspend' review_case.id %}" class="form-stack" data-confirm="Pozastaviť akreditáciu pre {{ judge.name }}? Stav profilu sa zmení na Pozastavená.">
+          <h3>{% translate "Pozastaviť akreditáciu" %}</h3>
+          <p class="act-consequence">{% translate "Stav profilu sa zmení na Pozastavená." %}</p>
+          <form method="post" action="{% url 'accreditation_review_suspend' review_case.id %}" class="form-stack" data-confirm="{% blocktranslate trimmed with name=judge.name %}Pozastaviť akreditáciu pre {{ name }}? Stav profilu sa zmení na Pozastavená.{% endblocktranslate %}">
             {% csrf_token %}
             <input type="hidden" name="list_query" value="{{ list_query }}">
             {% if decision_action == "suspend" and decision_error %}<p class="form-error" role="alert">{{ decision_error }}</p>{% endif %}
             <label for="note-suspend">
-              <span>Komentár k pozastaveniu</span>
+              <span>{% translate "Komentár k pozastaveniu" %}</span>
               <textarea id="note-suspend" name="decision_note" rows="3">{% if decision_action == "suspend" %}{{ decision_form.decision_note.value|default:"" }}{% endif %}</textarea>
             </label>
-            <button type="submit" class="secondary-button suspend-action">Pozastaviť akreditáciu</button>
+            <button type="submit" class="secondary-button suspend-action">{% translate "Pozastaviť akreditáciu" %}</button>
           </form>
         </div>
         <div class="act">
-          <h3>Ponechať akreditáciu</h3>
-          <p class="act-consequence">Uzavrie kontrolu bez opatrenia, akreditácia ostáva bez zmeny.</p>
-          <form method="post" action="{% url 'accreditation_review_cancel' review_case.id %}" class="form-stack" data-confirm="Uzavrieť kontrolu pre {{ judge.name }} bez opatrenia? Akreditácia ostáva bez zmeny.">
+          <h3>{% translate "Ponechať akreditáciu" %}</h3>
+          <p class="act-consequence">{% translate "Uzavrie kontrolu bez opatrenia, akreditácia ostáva bez zmeny." %}</p>
+          <form method="post" action="{% url 'accreditation_review_cancel' review_case.id %}" class="form-stack" data-confirm="{% blocktranslate trimmed with name=judge.name %}Uzavrieť kontrolu pre {{ name }} bez opatrenia? Akreditácia ostáva bez zmeny.{% endblocktranslate %}">
             {% csrf_token %}
             <input type="hidden" name="list_query" value="{{ list_query }}">
             {% if decision_action == "cancel" and decision_error %}<p class="form-error" role="alert">{{ decision_error }}</p>{% endif %}
             <label for="note-cancel">
-              <span>Voliteľný komentár</span>
+              <span>{% translate "Voliteľný komentár" %}</span>
               <textarea id="note-cancel" name="decision_note" rows="3">{% if decision_action == "cancel" %}{{ decision_form.decision_note.value|default:"" }}{% endif %}</textarea>
             </label>
-            <button type="submit" class="secondary-button">Ponechať akreditáciu</button>
+            <button type="submit" class="secondary-button">{% translate "Ponechať akreditáciu" %}</button>
           </form>
         </div>
       {% endif %}
@@ -211,13 +211,13 @@
     </section>
   {% else %}
     <section class="decision-panel">
-      <h2>Rozhodnutie</h2>
+      <h2>{% translate "Rozhodnutie" %}</h2>
       <div class="decision-record">
         <dl class="details">
-          <dt>Výsledok</dt><dd><span class="status {{ status_chip }}">{{ review_case.get_status_display }}</span></dd>
-          <dt>Rozhodol</dt><dd>{{ review_case.decided_by|default:"–" }}</dd>
-          <dt>Rozhodnuté</dt><dd>{{ review_case.decided_at|date:"Y-m-d H:i"|default:"–" }}</dd>
-          <dt>Komentár</dt><dd>{{ review_case.decision_note|linebreaksbr|default:"–" }}</dd>
+          <dt>{% translate "Výsledok" %}</dt><dd><span class="status {{ status_chip }}">{{ review_case.get_status_display }}</span></dd>
+          <dt>{% translate "Rozhodol" %}</dt><dd>{{ review_case.decided_by|default:"–" }}</dd>
+          <dt>{% translate "Rozhodnuté" %}</dt><dd>{{ review_case.decided_at|date:"Y-m-d H:i"|default:"–" }}</dd>
+          <dt>{% translate "Komentár" %}</dt><dd>{{ review_case.decision_note|linebreaksbr|default:"–" }}</dd>
         </dl>
       </div>
     </section>

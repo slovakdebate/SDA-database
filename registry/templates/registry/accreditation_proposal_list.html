@@ -1,13 +1,13 @@
 {% extends "registry/base.html" %}
-{% load registry_extras %}
+{% load i18n registry_extras %}
 
-{% block title %}Akreditácie | SDA rozhodcovská databáza{% endblock %}
+{% block title %}{% translate "Akreditácie" %} | {% translate "SDA rozhodcovská databáza" %}{% endblock %}
 
 {% block content %}
 <section class="page-header">
   <div>
-    <h1>Akreditácie</h1>
-    <p>Návrhy na zvýšenie akreditácie čakajúce na rozhodnutie.</p>
+    <h1>{% translate "Akreditácie" %}</h1>
+    <p>{% translate "Návrhy na zvýšenie akreditácie čakajúce na rozhodnutie." %}</p>
   </div>
 </section>
 
@@ -15,59 +15,59 @@
 
 <details class="mobile-disclosure filters-disclosure" data-mobile-disclosure open>
   <summary>
-    <span>Filtre</span>
-    <span class="mobile-disclosure-meta" data-filter-count>0 aktívne</span>
+    <span>{% translate "Filtre" %}</span>
+    <span class="mobile-disclosure-meta" data-filter-count>{% translate "0 aktívne" %}</span>
   </summary>
   <form method="get" class="filters">
     <label>
-      Hľadať
-      <input type="search" name="q" value="{{ query }}" placeholder="Meno, email, externé ID">
+      {% translate "Hľadať" %}
+      <input type="search" name="q" value="{{ query }}" placeholder="{% translate 'Meno, email, externé ID' %}">
     </label>
     <label>
-      Cieľový stupeň
+      {% translate "Cieľový stupeň" %}
       <select name="target_level">
-        <option value="">Všetky</option>
+        <option value="">{% translate "Všetky" %}</option>
         {% for value, label in target_level_choices %}
           <option value="{{ value }}" {% if request.GET.target_level == value|stringformat:"s" %}selected{% endif %}>{{ label }}</option>
         {% endfor %}
       </select>
     </label>
-    <button type="submit">Filtrovať</button>
+    <button type="submit">{% translate "Filtrovať" %}</button>
   </form>
 </details>
 
 <section class="panel">
   <div class="panel-title">
-    <h2>Čakajúce návrhy</h2>
-    <span class="muted">{{ page_obj.paginator.count }} návrhov</span>
+    <h2>{% translate "Čakajúce návrhy" %}</h2>
+    <span class="muted">{% blocktranslate with count_value=page_obj.paginator.count %}{{ count_value }} návrhov{% endblocktranslate %}</span>
   </div>
   <table>
     <thead>
       <tr>
-        <th>Profil</th>
-        <th>Aktuálne</th>
-        <th>Cieľ</th>
-        <th>Návrh od</th>
-        <th>Dátum</th>
+        <th>{% translate "Profil" %}</th>
+        <th>{% translate "Aktuálne" %}</th>
+        <th>{% translate "Cieľ" %}</th>
+        <th>{% translate "Návrh od" %}</th>
+        <th>{% translate "Dátum" %}</th>
         <th></th>
       </tr>
     </thead>
     <tbody>
       {% for proposal in page_obj %}
         <tr>
-          <td data-label="Profil"><a href="{% url 'judge_detail' proposal.judge_profile.public_id %}">{{ proposal.judge_profile.name }}</a></td>
-          <td data-label="Aktuálne">{% accreditation_level_badge proposal.judge_profile.accreditation_level proposal.judge_profile.accreditation_status %}</td>
-          <td data-label="Cieľ">
+          <td data-label="{% translate 'Profil' %}"><a href="{% url 'judge_detail' proposal.judge_profile.public_id %}">{{ proposal.judge_profile.name }}</a></td>
+          <td data-label="{% translate 'Aktuálne' %}">{% accreditation_level_badge proposal.judge_profile.accreditation_level proposal.judge_profile.accreditation_status %}</td>
+          <td data-label="{% translate 'Cieľ' %}">
             <span class="promo">
               {% accreditation_level_badge proposal.target_level %}
             </span>
           </td>
-          <td data-label="Návrh od">{{ proposal.proposed_by|default:"–" }}</td>
-          <td data-label="Dátum">{{ proposal.proposed_at|date:"Y-m-d H:i" }}</td>
-          <td data-label="Akcia"><a class="record-action" href="{% url 'accreditation_proposal_detail' proposal.id %}">Otvoriť</a></td>
+          <td data-label="{% translate 'Návrh od' %}">{{ proposal.proposed_by|default:"–" }}</td>
+          <td data-label="{% translate 'Dátum' %}">{{ proposal.proposed_at|date:"Y-m-d H:i" }}</td>
+          <td data-label="{% translate 'Akcia' %}"><a class="record-action" href="{% url 'accreditation_proposal_detail' proposal.id %}">{% translate "Otvoriť" %}</a></td>
         </tr>
       {% empty %}
-        <tr><td colspan="6" class="muted">Žiadne návrhy nečakajú na rozhodnutie.</td></tr>
+        <tr><td colspan="6" class="muted">{% translate "Žiadne návrhy nečakajú na rozhodnutie." %}</td></tr>
       {% endfor %}
     </tbody>
   </table>

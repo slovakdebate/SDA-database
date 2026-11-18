@@ -1,12 +1,12 @@
-{% load registry_extras %}
+{% load i18n registry_extras %}
 {% if page_obj.paginator.num_pages > 1 %}
   <nav class="pagination">
     {% if page_obj.has_previous %}
-      <a href="{% paged_url page_param page_obj.previous_page_number %}">Predchádzajúca</a>
+      <a href="{% paged_url page_param page_obj.previous_page_number %}">{% translate "Predchádzajúca" %}</a>
     {% endif %}
-    <span>Strana {{ page_obj.number }} z {{ page_obj.paginator.num_pages }}</span>
+    <span>{% blocktranslate with number=page_obj.number num_pages=page_obj.paginator.num_pages %}Strana {{ number }} z {{ num_pages }}{% endblocktranslate %}</span>
     {% if page_obj.has_next %}
-      <a href="{% paged_url page_param page_obj.next_page_number %}">Ďalšia</a>
+      <a href="{% paged_url page_param page_obj.next_page_number %}">{% translate "Ďalšia" %}</a>
     {% endif %}
   </nav>
 {% endif %}

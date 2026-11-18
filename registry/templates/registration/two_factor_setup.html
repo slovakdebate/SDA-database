@@ -1,42 +1,43 @@
 {% extends "registry/base.html" %}
+{% load i18n %}
 
-{% block title %}2FA | SDA rozhodcovská databáza{% endblock %}
+{% block title %}{% translate "2FA" %} | {% translate "SDA rozhodcovská databáza" %}{% endblock %}
 
 {% block content %}
 <section class="page-header">
   <div>
-    <h1>Dvojfaktorové overenie</h1>
-    <p>Chráni účet jednorazovým kódom z autentifikačnej aplikácie.</p>
+    <h1>{% translate "Dvojfaktorové overenie" %}</h1>
+    <p>{% translate "Chráni účet jednorazovým kódom z autentifikačnej aplikácie." %}</p>
   </div>
 </section>
 
 <section class="panel narrow">
   {% if config.enabled %}
     <div class="form-intro">
-      <strong>2FA je zapnuté.</strong>
-      <span>Pri ďalšom prihlásení bude potrebný overovací kód.</span>
+      <strong>{% translate "2FA je zapnuté." %}</strong>
+      <span>{% translate "Pri ďalšom prihlásení bude potrebný overovací kód." %}</span>
     </div>
     <form method="post" action="{% url 'two_factor_disable' %}" class="form-stack">
       {% csrf_token %}
       <label>
-        Aktuálny 2FA kód na vypnutie
+        {% translate "Aktuálny 2FA kód na vypnutie" %}
         {{ form.code }}
         {{ form.code.errors }}
       </label>
-      <button type="submit" class="secondary-button">Vypnúť 2FA</button>
+      <button type="submit" class="secondary-button">{% translate "Vypnúť 2FA" %}</button>
     </form>
   {% else %}
     <div class="two-factor-grid">
       {% if qr_code_data_uri %}
-        <img class="two-factor-qr" src="{{ qr_code_data_uri }}" alt="QR kód pre 2FA">
+        <img class="two-factor-qr" src="{{ qr_code_data_uri }}" alt="{% translate 'QR kód pre 2FA' %}">
       {% endif %}
       <div class="form-stack">
         <div>
-          <h2>Naskenuj QR kód</h2>
-          <p class="muted">Použi Google Authenticator, 1Password, iCloud Passwords alebo inú TOTP aplikáciu.</p>
+          <h2>{% translate "Naskenuj QR kód" %}</h2>
+          <p class="muted">{% translate "Použi Google Authenticator, 1Password, iCloud Passwords alebo inú TOTP aplikáciu." %}</p>
         </div>
         <div>
-          <span class="label-text">Manuálny kľúč</span>
+          <span class="label-text">{% translate "Manuálny kľúč" %}</span>
           <code class="secret-key">{{ config.secret }}</code>
         </div>
       </div>
@@ -45,11 +46,11 @@
     <form method="post" class="form-stack">
       {% csrf_token %}
       <label>
-        Overovací kód
+        {% translate "Overovací kód" %}
         {{ form.code }}
         {{ form.code.errors }}
       </label>
-      <button type="submit" class="primary-button">Zapnúť 2FA</button>
+      <button type="submit" class="primary-button">{% translate "Zapnúť 2FA" %}</button>
     </form>
   {% endif %}
 </section>

@@ -1,13 +1,13 @@
 {% extends "registry/base.html" %}
-{% load registry_extras %}
+{% load i18n registry_extras %}
 
-{% block title %}Profily na akreditáciu | SDA rozhodcovská databáza{% endblock %}
+{% block title %}{% translate "Profily na akreditáciu" %} | {% translate "SDA rozhodcovská databáza" %}{% endblock %}
 
 {% block content %}
 <section class="page-header">
   <div>
-    <h1>Akreditácie</h1>
-    <p>Profily, ktoré majú dosť nových posudkov na návrh vyššej akreditácie.</p>
+    <h1>{% translate "Akreditácie" %}</h1>
+    <p>{% translate "Profily, ktoré majú dosť nových posudkov na návrh vyššej akreditácie." %}</p>
   </div>
 </section>
 
@@ -15,94 +15,94 @@
 
 <details class="mobile-disclosure filters-disclosure" data-mobile-disclosure open>
   <summary>
-    <span>Filtre</span>
-    <span class="mobile-disclosure-meta" data-filter-count>0 aktívne</span>
+    <span>{% translate "Filtre" %}</span>
+    <span class="mobile-disclosure-meta" data-filter-count>{% translate "0 aktívne" %}</span>
   </summary>
   <form method="get" class="filters">
     <label>
-      Hľadať
-      <input type="search" name="q" value="{{ query }}" placeholder="Meno, email, externé ID">
+      {% translate "Hľadať" %}
+      <input type="search" name="q" value="{{ query }}" placeholder="{% translate 'Meno, email, externé ID' %}">
     </label>
     <label>
-      Stav
+      {% translate "Stav" %}
       <select name="status">
-        <option value="">Všetky odporúčania</option>
-        <option value="must" {% if status == "must" %}selected{% endif %}>Vyžadujú návrh</option>
-        <option value="can" {% if status == "can" %}selected{% endif %}>Možno navrhnúť</option>
+        <option value="">{% translate "Všetky odporúčania" %}</option>
+        <option value="must" {% if status == "must" %}selected{% endif %}>{% translate "Vyžadujú návrh" %}</option>
+        <option value="can" {% if status == "can" %}selected{% endif %}>{% translate "Možno navrhnúť" %}</option>
       </select>
     </label>
     <label>
-      Cieľový stupeň
+      {% translate "Cieľový stupeň" %}
       <select name="target_level">
-        <option value="">Všetky</option>
+        <option value="">{% translate "Všetky" %}</option>
         {% for value, label in target_level_choices %}
           <option value="{{ value }}" {% if request.GET.target_level == value|stringformat:"s" %}selected{% endif %}>{{ label }}</option>
         {% endfor %}
       </select>
     </label>
-    <button type="submit">Filtrovať</button>
+    <button type="submit">{% translate "Filtrovať" %}</button>
   </form>
 </details>
 
 <section class="panel">
   <div class="panel-title">
-    <h2>Odporúčania</h2>
-    <span class="muted">{{ page_obj.paginator.count }} profilov</span>
+    <h2>{% translate "Odporúčania" %}</h2>
+    <span class="muted">{% blocktranslate with count_value=page_obj.paginator.count %}{{ count_value }} profilov{% endblocktranslate %}</span>
   </div>
   <table>
     <thead>
       <tr>
-        <th>Profil</th>
-        <th>Stav</th>
-        <th>Aktuálne</th>
-        <th>Cieľ</th>
-        <th>Posudky</th>
-        <th>Zdroje posudkov</th>
-        <th>Pomer</th>
+        <th>{% translate "Profil" %}</th>
+        <th>{% translate "Stav" %}</th>
+        <th>{% translate "Aktuálne" %}</th>
+        <th>{% translate "Cieľ" %}</th>
+        <th>{% translate "Posudky" %}</th>
+        <th>{% translate "Zdroje posudkov" %}</th>
+        <th>{% translate "Pomer" %}</th>
         <th></th>
       </tr>
     </thead>
     <tbody>
       {% for row in page_obj %}
         <tr>
-          <td data-label="Profil"><a href="{% url 'judge_detail' row.judge.public_id %}">{{ row.judge.name }}</a></td>
-          <td data-label="Stav">
+          <td data-label="{% translate 'Profil' %}"><a href="{% url 'judge_detail' row.judge.public_id %}">{{ row.judge.name }}</a></td>
+          <td data-label="{% translate 'Stav' %}">
             {% if row.recommendation == "must" %}
-              <span class="status status-replayed">Vyžaduje návrh</span>
+              <span class="status status-replayed">{% translate "Vyžaduje návrh" %}</span>
             {% else %}
-              <span class="status status-imported">Možno navrhnúť</span>
+              <span class="status status-imported">{% translate "Možno navrhnúť" %}</span>
             {% endif %}
           </td>
-          <td data-label="Aktuálne">{% accreditation_level_badge row.judge.accreditation_level row.judge.accreditation_status %}</td>
-          <td data-label="Cieľ">
+          <td data-label="{% translate 'Aktuálne' %}">{% accreditation_level_badge row.judge.accreditation_level row.judge.accreditation_status %}</td>
+          <td data-label="{% translate 'Cieľ' %}">
             <span class="promo">
               {% accreditation_level_badge row.target_level %}
             </span>
           </td>
-          <td data-label="Posudky">
+          <td data-label="{% translate 'Posudky' %}">
             <span class="signed-counts">
               <span class="pos-num">+{{ row.positive_count }}</span>
               <span class="neg-num">-{{ row.negative_count }}</span>
-              {% if row.neutral_count %}<span class="neu-num">{{ row.neutral_count }} neutrálnych</span>{% endif %}
+              {% if row.neutral_count %}<span class="neu-num">{% blocktranslate with count_value=row.neutral_count %}{{ count_value }} neutrálnych{% endblocktranslate %}</span>{% endif %}
             </span>
           </td>
-          <td data-label="Zdroje posudkov">{{ row.assessor_count }}</td>
-          <td data-label="Pomer">
+          <td data-label="{% translate 'Zdroje posudkov' %}">{{ row.assessor_count }}</td>
+          <td data-label="{% translate 'Pomer' %}">
             <span class="cell-ratio">
               <strong>{{ row.ratio|percent }}</strong>
               <span class="subnote">
-                {% if row.recommendation == "must" %}povinné: 5+, 3 zdroje, 60 %{% else %}min.: 3+, 2 zdroje, 60 %{% endif %}
+                {% if row.recommendation == "must" %}{% translate "povinné: 5+, 3 zdroje, 60 %" %}{% else %}{% translate "min.: 3+, 2 zdroje, 60 %" %}{% endif %}
               </span>
             </span>
           </td>
-          <td data-label="Akcia">
+          <td data-label="{% translate 'Akcia' %}">
             {% if row.pending_proposal %}
-              <a class="record-action" href="{% url 'accreditation_proposal_detail' row.pending_proposal.id %}">Návrh čaká</a>
+              <a class="record-action" href="{% url 'accreditation_proposal_detail' row.pending_proposal.id %}">{% translate "Návrh čaká" %}</a>
             {% elif perms.registry.manage_accreditation %}
               <form method="post" action="{% url 'judge_propose_accreditation' row.judge.public_id %}" class="inline-form">
                 {% csrf_token %}
                 <input type="hidden" name="proposal_note" value="Navrhnuté z prehľadu kandidatúr.">
-                <button type="submit" class="record-action">Navrhnúť</button>
+                <button type="submit" class="record-action">{% translate "Navrhnúť" %}</button>
               </form>
             {% else %}
               <span class="muted">–</span>
@@ -110,7 +110,7 @@
           </td>
         </tr>
       {% empty %}
-        <tr><td colspan="8" class="muted">Momentálne tu nie sú žiadne profily podľa vybraných filtrov.</td></tr>
+        <tr><td colspan="8" class="muted">{% translate "Momentálne tu nie sú žiadne profily podľa vybraných filtrov." %}</td></tr>
       {% endfor %}
     </tbody>
   </table>

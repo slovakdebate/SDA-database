@@ -10,6 +10,7 @@ from django.core.mail import send_mail
 from django.db import IntegrityError, transaction
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.translation import gettext, gettext_lazy
 
 from .models import (
     AccountVerificationChallenge,
@@ -21,18 +22,18 @@ from .models import (
 from .services import judge_email_keys, normalize_email
 
 
-REGISTRATION_SUCCESS_MESSAGE = (
+REGISTRATION_SUCCESS_MESSAGE = gettext_lazy(
     "Na tento email sme poslali odkaz na dokončenie registrácie."
 )
 
-REGISTRATION_EMAIL_NOT_FOUND_MESSAGE = (
+REGISTRATION_EMAIL_NOT_FOUND_MESSAGE = gettext_lazy(
     "Email nie je v záznamoch pre registráciu. V záznamoch sú iba rozhodcovia "
     "a rozhodkyne, ktorí rozhodovali v sezóne 2026/2027 alebo neskôr. "
     "Ak ste nerozhodovali v týchto sezónach a máte záujem o prístup k dátam, "
     "kontaktujte administrátora databázy na tabbycat@sda.sk."
 )
 
-REGISTRATION_EMAIL_IN_USE_MESSAGE = (
+REGISTRATION_EMAIL_IN_USE_MESSAGE = gettext_lazy(
     "Tento email už používa existujúci účet. Ak sa neviete prihlásiť, použite "
     "obnovu hesla alebo kontaktujte administrátora databázy na tabbycat@sda.sk."
 )
@@ -161,12 +162,13 @@ def send_registration_challenge(request, email):
         reverse("registration_complete", args=[token])
     )
     send_mail(
-        "Dokončenie registrácie do Databázy Rozhodcov",
-        (
+        gettext("Dokončenie registrácie do Databázy Rozhodcov"),
+        gettext(
             "Registráciu dokončíš otvorením tohto odkazu:\n\n"
-            f"{link}\n\n"
+            "%(link)s\n\n"
             "Odkaz platí obmedzený čas. Ak registrácia nebola vyžiadaná, email ignoruj."
-        ),
+        )
+        % {"link": link},
         settings.DEFAULT_FROM_EMAIL,
         [email],
     )
@@ -185,12 +187,13 @@ def send_email_change_challenge(request, user, email):
         reverse("account_email_change_confirm", args=[token])
     )
     send_mail(
-        "Potvrdenie nového emailu v Databáze Rozhodcov",
-        (
+        gettext("Potvrdenie nového emailu v Databáze Rozhodcov"),
+        gettext(
             "Nový email účtu potvrdíš otvorením tohto odkazu:\n\n"
-            f"{link}\n\n"
+            "%(link)s\n\n"
             "Ak zmena nebola vyžiadaná, email ignoruj."
-        ),
+        )
+        % {"link": link},
         settings.DEFAULT_FROM_EMAIL,
         [email],
     )

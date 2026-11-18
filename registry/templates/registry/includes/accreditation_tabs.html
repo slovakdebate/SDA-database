@@ -1,14 +1,15 @@
-<nav class="view-switcher accreditation-view-switcher" aria-label="Zobrazenie akreditácií">
+{% load i18n %}
+<nav class="view-switcher accreditation-view-switcher" aria-label="{% translate 'Zobrazenie akreditácií' %}">
   <a href="{% url 'accreditation_proposal_list' %}" {% if active_tab == 'proposals' %}class="active" aria-current="page"{% endif %}>
-    <strong>Návrhy{% if proposal_count %} · {{ proposal_count }}{% endif %}</strong>
+    <strong>{% translate "Návrhy" %}{% if proposal_count %} · {{ proposal_count }}{% endif %}</strong>
   </a>
   <a href="{% url 'accreditation_candidate_list' %}" {% if active_tab == 'candidates' %}class="active" aria-current="page"{% endif %}>
-    <strong>Odporúčania{% if candidate_count %} · {{ candidate_count }}{% endif %}</strong>
+    <strong>{% translate "Odporúčania" %}{% if candidate_count %} · {{ candidate_count }}{% endif %}</strong>
   </a>
   <a href="{% url 'accreditation_review_list' %}" {% if active_tab == 'reviews' %}class="active" aria-current="page"{% endif %}>
-    <strong>Kontroly{% if open_review_count %} · {{ open_review_count }}{% endif %}</strong>
+    <strong>{% translate "Kontroly" %}{% if open_review_count %} · {{ open_review_count }}{% endif %}</strong>
   </a>
   <a href="{% url 'accreditation_assessor_ranking' %}" {% if active_tab == 'ranking' %}class="active" aria-current="page"{% endif %}>
-    <strong>Poradie posudzovateľov</strong>
+    <strong>{% translate "Poradie posudzovateľov" %}</strong>
   </a>
 </nav>

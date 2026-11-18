@@ -278,10 +278,44 @@ a:hover {
   border-radius: var(--radius-sm);
 }
 
-.theme-switcher {
+.topbar-tools {
   grid-column: 4;
   grid-row: 1;
   justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.language-switcher {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0;
+}
+
+.language-switcher button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-soft);
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.language-switcher button:hover {
+  background: var(--surface-muted);
+  border-color: var(--line);
+  color: var(--text-strong);
+}
+
+.language-switcher button[aria-pressed="true"] {
+  color: var(--text-strong);
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
 .theme-toggle {
@@ -2897,7 +2931,7 @@ pre {
     align-items: start;
   }
 
-  .theme-switcher {
+  .topbar-tools {
     grid-column: 1;
     grid-row: 1;
     align-self: center;
@@ -2965,7 +2999,7 @@ pre {
     grid-row: 1 / span 2;
   }
 
-  .theme-switcher {
+  .topbar-tools {
     grid-column: 3;
     grid-row: 1 / span 2;
   }
@@ -3001,7 +3035,7 @@ pre {
     justify-self: start;
   }
 
-  .theme-switcher {
+  .topbar-tools {
     grid-column: 2;
   }
 

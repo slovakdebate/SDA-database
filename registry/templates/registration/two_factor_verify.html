@@ -1,24 +1,24 @@
 {% extends "registry/base.html" %}
-{% load static %}
+{% load static i18n %}
 
-{% block title %}Overenie 2FA | SDA rozhodcovská databáza{% endblock %}
+{% block title %}{% translate "Overenie 2FA" %} | {% translate "SDA rozhodcovská databáza" %}{% endblock %}
 
 {% block content %}
 <section class="auth-panel">
   <div class="auth-brand">
     {% include "registry/includes/brand_logo.html" with logo_class="auth-logo" %}
   </div>
-  <h1>Overenie</h1>
-  <p class="muted auth-subtitle">Zadaj 6-miestny kód z autentifikačnej aplikácie.</p>
+  <h1>{% translate "Overenie" %}</h1>
+  <p class="muted auth-subtitle">{% translate "Zadaj 6-miestny kód z autentifikačnej aplikácie." %}</p>
   <form method="post" class="form-stack">
     {% csrf_token %}
     <input type="hidden" name="next" value="{{ next }}">
     <label>
-      Overovací kód
+      {% translate "Overovací kód" %}
       {{ form.code }}
       {{ form.code.errors }}
     </label>
-    <button type="submit" class="primary-button">Overiť</button>
+    <button type="submit" class="primary-button">{% translate "Overiť" %}</button>
   </form>
 </section>
 {% endblock %}

@@ -1,7 +1,10 @@
 from urllib.parse import urlencode
 
+from django.conf import settings
 from django.shortcuts import redirect
 from django.urls import Resolver404, resolve, reverse
+from django.utils import translation
+from django.utils.cache import patch_vary_headers
 
 
 TWO_FACTOR_SESSION_KEY = "two_factor_verified_user_id"
@@ -10,8 +13,10 @@ TWO_FACTOR_SESSION_KEY = "two_factor_verified_user_id"
 class TwoFactorRequiredMiddleware:
     exempt_url_names = {
         "healthcheck",
+        "javascript_catalog",
         "login",
         "logout",
+        "set_language",
         "tabbycat_feedback_api",
         "two_factor_verify",
     }
@@ -46,3 +51,27 @@ class TwoFactorRequiredMiddleware:
         except Resolver404:
             return False
         return match.url_name in self.exempt_url_names
+
+
+class LanguageCookieMiddleware:
+    """Activate the language chosen in the topbar switcher.
+
+    Unlike django.middleware.locale.LocaleMiddleware, this ignores the browser's
+    Accept-Language header: Slovak stays the default until the user explicitly
+    switches to another language, which is remembered in a cookie.
+    """
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+        self.supported = {code for code, _name in settings.LANGUAGES}
+
+    def __call__(self, request):
+        language = request.COOKIES.get(settings.LANGUAGE_COOKIE_NAME)
+        if language not in self.supported:
+            language = settings.LANGUAGE_CODE
+        translation.activate(language)
+        request.LANGUAGE_CODE = language
+        response = self.get_response(request)
+        response.headers.setdefault("Content-Language", language)
+        patch_vary_headers(response, ("Cookie",))
+        return response

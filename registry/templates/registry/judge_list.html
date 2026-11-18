@@ -1,71 +1,71 @@
 {% extends "registry/base.html" %}
-{% load registry_extras static %}
+{% load i18n registry_extras static %}
 
-{% block title %}Profily | SDA rozhodcovská databáza{% endblock %}
+{% block title %}{% translate "Profily" %} | {% translate "SDA rozhodcovská databáza" %}{% endblock %}
 
 {% block content %}
 <section class="page-header">
   <div>
-    <h1>Profily</h1>
-    <p>Rozhodcovské profily, posudky, feedbacky a odrozhodované debaty.</p>
+    <h1>{% translate "Profily" %}</h1>
+    <p>{% translate "Rozhodcovské profily, posudky, feedbacky a odrozhodované debaty." %}</p>
   </div>
   <div class="header-actions">
-    <button type="button" class="secondary-button" data-email-export-open aria-haspopup="dialog" aria-controls="email-export-dialog" hidden>Exportovať emaily</button>
+    <button type="button" class="secondary-button" data-email-export-open aria-haspopup="dialog" aria-controls="email-export-dialog" hidden>{% translate "Exportovať emaily" %}</button>
     {% if perms.registry.add_judgeprofile %}
-      <a class="primary-button" href="{% url 'judge_profile_create' %}">Nový profil</a>
+      <a class="primary-button" href="{% url 'judge_profile_create' %}">{% translate "Nový profil" %}</a>
     {% endif %}
   </div>
 </section>
 
 <details class="mobile-disclosure filters-disclosure" data-mobile-disclosure open>
   <summary>
-    <span>Filtre</span>
-    <span class="mobile-disclosure-meta" data-filter-count>0 aktívne</span>
+    <span>{% translate "Filtre" %}</span>
+    <span class="mobile-disclosure-meta" data-filter-count>{% translate "0 aktívne" %}</span>
   </summary>
   <form method="get" class="filters">
     <label>
-      Hľadať
-      <input type="search" name="q" value="{{ request.GET.q }}" placeholder="Meno, email, externé ID">
+      {% translate "Hľadať" %}
+      <input type="search" name="q" value="{{ request.GET.q }}" placeholder="{% translate 'Meno, email, externé ID' %}">
     </label>
     <label>
-      Stav
+      {% translate "Stav" %}
       <select name="active">
-        <option value="active" {% if request.GET.active == "active" or not request.GET.active %}selected{% endif %}>Aktívne</option>
-        <option value="inactive" {% if request.GET.active == "inactive" %}selected{% endif %}>Neaktívne</option>
-        <option value="all" {% if request.GET.active == "all" %}selected{% endif %}>Všetky</option>
+        <option value="active" {% if request.GET.active == "active" or not request.GET.active %}selected{% endif %}>{% translate "Aktívne" %}</option>
+        <option value="inactive" {% if request.GET.active == "inactive" %}selected{% endif %}>{% translate "Neaktívne" %}</option>
+        <option value="all" {% if request.GET.active == "all" %}selected{% endif %}>{% translate "Všetky" %}</option>
       </select>
     </label>
-    <button type="submit">Filtrovať</button>
+    <button type="submit">{% translate "Filtrovať" %}</button>
   </form>
 </details>
 
 <details class="mobile-disclosure mobile-sort-disclosure" data-mobile-disclosure>
   <summary>
-    <span>Zoradenie</span>
+    <span>{% translate "Zoradenie" %}</span>
     <span class="mobile-disclosure-meta">
-      {% if sort == "name" %}Meno{% elif sort == "email" %}Email{% elif sort == "accreditation" %}Akreditácia{% elif sort == "assessments" %}Posudky{% elif sort == "feedbacks" %}Spätné väzby{% elif sort == "activity" %}Debaty{% else %}Stav{% endif %}
+      {% if sort == "name" %}{% translate "Meno" %}{% elif sort == "email" %}Email{% elif sort == "accreditation" %}{% translate "Akreditácia" %}{% elif sort == "assessments" %}{% translate "Posudky" %}{% elif sort == "feedbacks" %}{% translate "Spätné väzby" %}{% elif sort == "activity" %}{% translate "Debaty" %}{% else %}{% translate "Stav" %}{% endif %}
       {% if sort_direction == "asc" %}↑{% else %}↓{% endif %}
     </span>
   </summary>
   <div class="mobile-sort-grid">
     <a class="mobile-sort-link {% if sort == 'name' %}active{% endif %}" href="{% sort_url 'name' %}">
-      <span>Meno</span>
+      <span>{% translate "Meno" %}</span>
       <strong>{% sort_indicator 'name' %}</strong>
     </a>
     <a class="mobile-sort-link {% if sort == 'accreditation' %}active{% endif %}" href="{% sort_url 'accreditation' %}">
-      <span>Akreditácia</span>
+      <span>{% translate "Akreditácia" %}</span>
       <strong>{% sort_indicator 'accreditation' %}</strong>
     </a>
     <a class="mobile-sort-link {% if sort == 'assessments' %}active{% endif %}" href="{% sort_url 'assessments' %}">
-      <span>Posudky</span>
+      <span>{% translate "Posudky" %}</span>
       <strong>{% sort_indicator 'assessments' %}</strong>
     </a>
     <a class="mobile-sort-link {% if sort == 'feedbacks' %}active{% endif %}" href="{% sort_url 'feedbacks' %}">
-      <span>Spätné väzby</span>
+      <span>{% translate "Spätné väzby" %}</span>
       <strong>{% sort_indicator 'feedbacks' %}</strong>
     </a>
     <a class="mobile-sort-link {% if sort == 'activity' %}active{% endif %}" href="{% sort_url 'activity' %}">
-      <span>Debaty</span>
+      <span>{% translate "Debaty" %}</span>
       <strong>{% sort_indicator 'activity' %}</strong>
     </a>
     <a class="mobile-sort-link {% if sort == 'email' %}active{% endif %}" href="{% sort_url 'email' %}">
@@ -73,7 +73,7 @@
       <strong>{% sort_indicator 'email' %}</strong>
     </a>
     <a class="mobile-sort-link {% if sort == 'status' %}active{% endif %}" href="{% sort_url 'status' %}">
-      <span>Stav</span>
+      <span>{% translate "Stav" %}</span>
       <strong>{% sort_indicator 'status' %}</strong>
     </a>
   </div>
@@ -81,45 +81,45 @@
 
 <section class="panel">
   <div class="panel-title">
-    <h2>Profily</h2>
-    <span class="muted">{{ page_obj.paginator.count }} záznamov</span>
+    <h2>{% translate "Profily" %}</h2>
+    <span class="muted">{% blocktranslate with n=page_obj.paginator.count %}{{ n }} záznamov{% endblocktranslate %}</span>
   </div>
   <table class="judge-directory-table">
     <thead>
       <tr>
         <th>
-          <a class="sort-link" href="{% sort_url 'name' %}" aria-label="{% sort_aria_label 'name' 'meno' %}">
-            Meno <span>{% sort_indicator 'name' %}</span>
+          <a class="sort-link" href="{% sort_url 'name' %}" aria-label="{% sort_aria_label 'name' _('meno') %}">
+            {% translate "Meno" %} <span>{% sort_indicator 'name' %}</span>
           </a>
         </th>
         <th>
-          <a class="sort-link" href="{% sort_url 'email' %}" aria-label="{% sort_aria_label 'email' 'email' %}">
+          <a class="sort-link" href="{% sort_url 'email' %}" aria-label="{% sort_aria_label 'email' _('email') %}">
             Email <span>{% sort_indicator 'email' %}</span>
           </a>
         </th>
         <th>
-          <a class="sort-link" href="{% sort_url 'accreditation' %}" aria-label="{% sort_aria_label 'accreditation' 'akreditáciu' %}">
-            Akreditácia <span>{% sort_indicator 'accreditation' %}</span>
+          <a class="sort-link" href="{% sort_url 'accreditation' %}" aria-label="{% sort_aria_label 'accreditation' _('akreditáciu') %}">
+            {% translate "Akreditácia" %} <span>{% sort_indicator 'accreditation' %}</span>
           </a>
         </th>
         <th>
-          <a class="sort-link" href="{% sort_url 'assessments' %}" aria-label="{% sort_aria_label 'assessments' 'posudky' %}">
-            Posudky <span>{% sort_indicator 'assessments' %}</span>
+          <a class="sort-link" href="{% sort_url 'assessments' %}" aria-label="{% sort_aria_label 'assessments' _('posudky') %}">
+            {% translate "Posudky" %} <span>{% sort_indicator 'assessments' %}</span>
           </a>
         </th>
         <th>
-          <a class="sort-link" href="{% sort_url 'feedbacks' %}" aria-label="{% sort_aria_label 'feedbacks' 'spätné väzby' %}">
-            Spätné väzby <span>{% sort_indicator 'feedbacks' %}</span>
+          <a class="sort-link" href="{% sort_url 'feedbacks' %}" aria-label="{% sort_aria_label 'feedbacks' _('spätné väzby') %}">
+            {% translate "Spätné väzby" %} <span>{% sort_indicator 'feedbacks' %}</span>
           </a>
         </th>
         <th>
-          <a class="sort-link" href="{% sort_url 'activity' %}" aria-label="{% sort_aria_label 'activity' 'debát' %}">
-            Debaty <span>{% sort_indicator 'activity' %}</span>
+          <a class="sort-link" href="{% sort_url 'activity' %}" aria-label="{% sort_aria_label 'activity' _('debát') %}">
+            {% translate "Debaty" %} <span>{% sort_indicator 'activity' %}</span>
           </a>
         </th>
         <th>
-          <a class="sort-link" href="{% sort_url 'status' %}" aria-label="{% sort_aria_label 'status' 'stav' %}">
-            Stav <span>{% sort_indicator 'status' %}</span>
+          <a class="sort-link" href="{% sort_url 'status' %}" aria-label="{% sort_aria_label 'status' _('stav') %}">
+            {% translate "Stav" %} <span>{% sort_indicator 'status' %}</span>
           </a>
         </th>
       </tr>
@@ -127,15 +127,15 @@
     <tbody>
       {% for judge in page_obj %}
         <tr>
-          <td data-label="Meno"><a href="{% url 'judge_detail' judge.public_id %}">{{ judge.name }}</a></td>
+          <td data-label="{% translate 'Meno' %}"><a href="{% url 'judge_detail' judge.public_id %}">{{ judge.name }}</a></td>
           <td data-label="Email">{{ judge.primary_email|default:"–" }}</td>
-          <td data-label="Akreditácia">
+          <td data-label="{% translate 'Akreditácia' %}">
             {% accreditation_level_badge judge.accreditation_level judge.accreditation_status %}
             {% if judge.accreditation_status == "suspended" %}
-              <span class="status status-failed">Akreditácia pozastavená</span>
+              <span class="status status-failed">{% translate "Akreditácia pozastavená" %}</span>
             {% endif %}
           </td>
-          <td data-label="Posudky">
+          <td data-label="{% translate 'Posudky' %}">
             <span class="cell-ratio">
               <span>
                 <strong class="judge-count">{{ judge.adjudicator_feedback_count }}</strong>
@@ -150,15 +150,15 @@
               </span>
             </span>
           </td>
-          <td data-label="Spätné väzby">{{ judge.team_feedback_count }}</td>
-          <td data-label="Debaty">
+          <td data-label="{% translate 'Spätné väzby' %}">{{ judge.team_feedback_count }}</td>
+          <td data-label="{% translate 'Debaty' %}">
             <strong class="judge-count">{{ judge.activity_total_count }}</strong>
-            <span class="muted">S akreditáciou {{ judge.activity_accredited_count }} · FSDL {{ judge.activity_fsdl_count }} · Shadow {{ judge.activity_trainee_count }}</span>
+            <span class="muted">{% blocktranslate with accredited=judge.activity_accredited_count fsdl=judge.activity_fsdl_count trainee=judge.activity_trainee_count %}S akreditáciou {{ accredited }} · FSDL {{ fsdl }} · Shadow {{ trainee }}{% endblocktranslate %}</span>
           </td>
-          <td data-label="Stav">{% if judge.active %}<span class="status status-imported">Aktívne</span>{% else %}<span class="status status-replayed">Neaktívne</span>{% endif %}</td>
+          <td data-label="{% translate 'Stav' %}">{% if judge.active %}<span class="status status-imported">{% translate "Aktívne" %}</span>{% else %}<span class="status status-replayed">{% translate "Neaktívne" %}</span>{% endif %}</td>
         </tr>
       {% empty %}
-        <tr><td colspan="7" class="muted">Nenašli sa žiadne profily.</td></tr>
+        <tr><td colspan="7" class="muted">{% translate "Nenašli sa žiadne profily." %}</td></tr>
       {% endfor %}
     </tbody>
   </table>

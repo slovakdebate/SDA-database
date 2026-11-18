@@ -1,4 +1,5 @@
-<nav class="activity-module-nav" aria-label="Aktivita profilov">
-  <a href="{% url 'judge_activity_management' %}" {% if request.resolver_match.url_name == "judge_activity_management" %}aria-current="page"{% endif %}>Manuálne nastavenie</a>
-  <a href="{% url 'judge_activity_deactivation' %}" {% if request.resolver_match.url_name == "judge_activity_deactivation" %}aria-current="page"{% endif %}>Automatická deaktivácia</a>
+{% load i18n %}
+<nav class="activity-module-nav" aria-label="{% translate 'Aktivita profilov' %}">
+  <a href="{% url 'judge_activity_management' %}" {% if request.resolver_match.url_name == "judge_activity_management" %}aria-current="page"{% endif %}>{% translate "Manuálne nastavenie" %}</a>
+  <a href="{% url 'judge_activity_deactivation' %}" {% if request.resolver_match.url_name == "judge_activity_deactivation" %}aria-current="page"{% endif %}>{% translate "Automatická deaktivácia" %}</a>
 </nav>

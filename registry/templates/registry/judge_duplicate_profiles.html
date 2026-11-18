@@ -1,86 +1,86 @@
 {% extends "registry/base.html" %}
-{% load registry_extras %}
+{% load i18n registry_extras %}
 
-{% block title %}Duplicitné profily | SDA rozhodcovská databáza{% endblock %}
+{% block title %}{% translate "Duplicitné profily" %} | {% translate "SDA rozhodcovská databáza" %}{% endblock %}
 
 {% block content %}
 <section class="page-header">
   <div>
-    <h1>Duplicitné profily</h1>
-    <p>Možné duplicity rozhodcovských profilov pred spojením.</p>
+    <h1>{% translate "Duplicitné profily" %}</h1>
+    <p>{% translate "Možné duplicity rozhodcovských profilov pred spojením." %}</p>
   </div>
 </section>
 
 <form method="get" class="filters">
   <label>
-    Hľadať
-    <input type="search" name="q" value="{{ query }}" placeholder="Meno, email alebo externé ID">
+    {% translate "Hľadať" %}
+    <input type="search" name="q" value="{{ query }}" placeholder="{% translate 'Meno, email alebo externé ID' %}">
   </label>
   <label>
-    Istota zhody
+    {% translate "Istota zhody" %}
     <select name="confidence">
-      <option value="">Všetky</option>
-      <option value="high" {% if confidence == "high" %}selected{% endif %}>Vysoká</option>
-      <option value="medium" {% if confidence == "medium" %}selected{% endif %}>Stredná</option>
-      <option value="low" {% if confidence == "low" %}selected{% endif %}>Nízka</option>
+      <option value="">{% translate "Všetky" %}</option>
+      <option value="high" {% if confidence == "high" %}selected{% endif %}>{% translate "Vysoká" %}</option>
+      <option value="medium" {% if confidence == "medium" %}selected{% endif %}>{% translate "Stredná" %}</option>
+      <option value="low" {% if confidence == "low" %}selected{% endif %}>{% translate "Nízka" %}</option>
     </select>
   </label>
   <label>
-    Aktivita
+    {% translate "Aktivita" %}
     <select name="active">
-      <option value="all" {% if active == "all" %}selected{% endif %}>Všetky</option>
-      <option value="active" {% if active == "active" %}selected{% endif %}>Oba aktívne</option>
-      <option value="inactive" {% if active == "inactive" %}selected{% endif %}>Aspoň jeden neaktívny</option>
+      <option value="all" {% if active == "all" %}selected{% endif %}>{% translate "Všetky" %}</option>
+      <option value="active" {% if active == "active" %}selected{% endif %}>{% translate "Oba aktívne" %}</option>
+      <option value="inactive" {% if active == "inactive" %}selected{% endif %}>{% translate "Aspoň jeden neaktívny" %}</option>
     </select>
   </label>
   <label class="checkbox-label">
     <input type="checkbox" name="activity" value="1" {% if activity == "1" %}checked{% endif %}>
-    Len s debatnými štatistikami
+    {% translate "Len s debatnými štatistikami" %}
   </label>
   <label class="checkbox-label">
     <input type="checkbox" name="ignored" value="show" {% if ignored == "show" %}checked{% endif %}>
-    Zobraziť skryté návrhy
+    {% translate "Zobraziť skryté návrhy" %}
   </label>
-  <button type="submit">Filtrovať</button>
+  <button type="submit">{% translate "Filtrovať" %}</button>
 </form>
 
 <section class="panel duplicate-panel">
   <div class="panel-heading">
     <div>
-      <h2>Oprava po importe z Tabbycatu</h2>
+      <h2>{% translate "Oprava po importe z Tabbycatu" %}</h2>
       <p class="muted">
-        Spojí nové profily, ktoré import vytvoril pre ľudí s už existujúcim profilom (rovnaký email),
-        a prepočíta posudky v otvorených cykloch, ktoré sú vedené ako „Profil nemá oprávnenie“.
+        {% blocktranslate trimmed %}Spojí nové profily, ktoré import vytvoril pre ľudí s už existujúcim profilom (rovnaký email),
+        a prepočíta posudky v otvorených cykloch, ktoré sú vedené ako „Profil nemá oprávnenie“.{% endblocktranslate %}
       </p>
     </div>
     <form method="post" action="{% url 'judge_duplicate_profiles_repair_import' %}">
       {% csrf_token %}
-      <button type="submit" {% if not import_pairs and not unauthorized_assessment_count %}disabled{% endif %}>Opraviť a prepočítať</button>
+      <button type="submit" {% if not import_pairs and not unauthorized_assessment_count %}disabled{% endif %}>{% translate "Opraviť a prepočítať" %}</button>
     </form>
   </div>
   <p>
-    Duplikáty z importu: <strong>{{ import_pairs|length }}</strong> ·
-    Posudky „Profil nemá oprávnenie“ v otvorených cykloch: <strong>{{ unauthorized_assessment_count }}</strong>
+    {% translate "Duplikáty z importu:" %} <strong>{{ import_pairs|length }}</strong> {% blocktranslate trimmed %}·
+    Posudky „Profil nemá oprávnenie“ v otvorených cykloch:{% endblocktranslate %} <strong>{{ unauthorized_assessment_count }}</strong>
   </p>
   {% if import_pairs %}
     <table>
       <thead>
         <tr>
-          <th>Nový profil z importu</th>
-          <th>Spojí sa do</th>
+          <th>{% translate "Nový profil z importu" %}</th>
+          <th>{% translate "Spojí sa do" %}</th>
           <th>Email</th>
         </tr>
       </thead>
       <tbody>
         {% for duplicate, original, email in import_pairs %}
           <tr>
-            <td data-label="Nový profil z importu">
+            <td data-label="{% translate 'Nový profil z importu' %}">
               <a href="{% url 'judge_detail' duplicate.public_id %}">{{ duplicate.name }}</a>
-              <span class="muted block">vytvorený {{ duplicate.created_at|date:"j. n. Y" }}</span>
+              <span class="muted block">{% blocktranslate with date=duplicate.created_at|date:"j. n. Y" %}vytvorený {{ date }}{% endblocktranslate %}</span>
             </td>
-            <td data-label="Spojí sa do">
+            <td data-label="{% translate 'Spojí sa do' %}">
               <a href="{% url 'judge_detail' original.public_id %}">{{ original.name }}</a>
-              <span class="muted block">{{ original.accreditation_level }}. stupeň</span>
+              <span class="muted block">{% blocktranslate with level=original.accreditation_level %}{{ level }}. stupeň{% endblocktranslate %}</span>
             </td>
             <td data-label="Email">{{ email }}</td>
           </tr>
@@ -90,7 +90,7 @@
   {% endif %}
   {% if import_skipped %}
     <p class="muted">
-      Na ručnú kontrolu ({{ import_skipped|length }}), novší profil má ručne nastavené údaje:
+      {% blocktranslate trimmed with n=import_skipped|length %}Na ručnú kontrolu ({{ n }}), novší profil má ručne nastavené údaje:{% endblocktranslate %}
       {% for duplicate, original, email in import_skipped %}
         <a href="{% url 'judge_detail' duplicate.public_id %}">{{ duplicate.name }}</a> ({{ email }}){% if not forloop.last %}, {% endif %}
       {% endfor %}
@@ -105,28 +105,28 @@
 <section class="panel duplicate-panel">
   <div class="panel-heading">
     <div>
-      <h2>Návrhy na spojenie</h2>
-      <p class="muted">{{ suggestions|length }} návrhov. Zhody s nízkou istotou nechávame nezaškrtnuté.</p>
+      <h2>{% translate "Návrhy na spojenie" %}</h2>
+      <p class="muted">{% blocktranslate with n=suggestions|length %}{{ n }} návrhov. Zhody s nízkou istotou nechávame nezaškrtnuté.{% endblocktranslate %}</p>
     </div>
-    <button type="submit" form="bulk-merge-form" {% if not suggestions %}disabled{% endif %}>Spojiť vybrané</button>
+    <button type="submit" form="bulk-merge-form" {% if not suggestions %}disabled{% endif %}>{% translate "Spojiť vybrané" %}</button>
   </div>
 
   <table>
     <thead>
       <tr>
-        <th>Vybrať</th>
-        <th>Cieľový profil</th>
-        <th>Zdrojový profil</th>
-        <th>Istota</th>
-        <th>Dôvod</th>
-        <th>Dáta</th>
-        <th>Akcie</th>
+        <th>{% translate "Vybrať" %}</th>
+        <th>{% translate "Cieľový profil" %}</th>
+        <th>{% translate "Zdrojový profil" %}</th>
+        <th>{% translate "Istota" %}</th>
+        <th>{% translate "Dôvod" %}</th>
+        <th>{% translate "Dáta" %}</th>
+        <th>{% translate "Akcie" %}</th>
       </tr>
     </thead>
     <tbody>
       {% for suggestion in suggestions %}
         <tr>
-          <td data-label="Vybrať">
+          <td data-label="{% translate 'Vybrať' %}">
             <input
               type="checkbox"
               name="merge_pairs"
@@ -135,44 +135,44 @@
               {% if suggestion.default_selected %}checked{% endif %}
             >
           </td>
-          <td data-label="Cieľový profil">
+          <td data-label="{% translate 'Cieľový profil' %}">
             <a href="{% url 'judge_detail' suggestion.target.public_id %}">{{ suggestion.target.name }}</a>
             <span class="muted block">{{ suggestion.target.primary_email|default:"bez emailu" }}</span>
-            {% if suggestion.target.external_id %}<span class="muted block">Zdrojové ID: <span class="mono">{{ suggestion.target.external_id }}</span></span>{% endif %}
+            {% if suggestion.target.external_id %}<span class="muted block">{% translate "Zdrojové ID:" %} <span class="mono">{{ suggestion.target.external_id }}</span></span>{% endif %}
           </td>
-          <td data-label="Zdrojový profil">
+          <td data-label="{% translate 'Zdrojový profil' %}">
             <a href="{% url 'judge_detail' suggestion.source.public_id %}">{{ suggestion.source.name }}</a>
             <span class="muted block">{{ suggestion.source.primary_email|default:"bez emailu" }}</span>
-            {% if suggestion.source.external_id %}<span class="muted block">Zdrojové ID: <span class="mono">{{ suggestion.source.external_id }}</span></span>{% endif %}
+            {% if suggestion.source.external_id %}<span class="muted block">{% translate "Zdrojové ID:" %} <span class="mono">{{ suggestion.source.external_id }}</span></span>{% endif %}
           </td>
-          <td data-label="Istota">
+          <td data-label="{% translate 'Istota' %}">
             <span class="status duplicate-{{ suggestion.confidence }}">
-              {% if suggestion.confidence == "high" %}Vysoká{% elif suggestion.confidence == "medium" %}Stredná{% else %}Nízka{% endif %}
+              {% if suggestion.confidence == "high" %}{% translate "Vysoká" %}{% elif suggestion.confidence == "medium" %}{% translate "Stredná" %}{% else %}{% translate "Nízka" %}{% endif %}
             </span>
             <span class="muted block">{{ suggestion.score }} %</span>
           </td>
-          <td data-label="Dôvod">
+          <td data-label="{% translate 'Dôvod' %}">
             {{ suggestion.reasons|join:", " }}
           </td>
-          <td data-label="Dáta">
-            <span class="block">Zdroj: {{ suggestion.source.merge_received_count }} feedbackov · {{ suggestion.source.merge_given_count }} daných · {{ suggestion.source.merge_activity_total }} debát</span>
-            <span class="muted block">Cieľ: {{ suggestion.target.merge_received_count }} feedbackov · {{ suggestion.target.merge_given_count }} daných · {{ suggestion.target.merge_activity_total }} debát</span>
+          <td data-label="{% translate 'Dáta' %}">
+            <span class="block">{% blocktranslate with received=suggestion.source.merge_received_count given=suggestion.source.merge_given_count debates=suggestion.source.merge_activity_total %}Zdroj: {{ received }} feedbackov · {{ given }} daných · {{ debates }} debát{% endblocktranslate %}</span>
+            <span class="muted block">{% blocktranslate with received=suggestion.target.merge_received_count given=suggestion.target.merge_given_count debates=suggestion.target.merge_activity_total %}Cieľ: {{ received }} feedbackov · {{ given }} daných · {{ debates }} debát{% endblocktranslate %}</span>
           </td>
-          <td data-label="Akcie" class="row-actions">
+          <td data-label="{% translate 'Akcie' %}" class="row-actions">
             <form method="post" action="{% url 'judge_duplicate_profiles_merge' %}">
               {% csrf_token %}
               <input type="hidden" name="merge_pairs" value="{{ suggestion.value }}">
-              <button type="submit" class="secondary-button">Spojiť</button>
+              <button type="submit" class="secondary-button">{% translate "Spojiť" %}</button>
             </form>
             <form method="post" action="{% url 'judge_duplicate_profiles_ignore' %}">
               {% csrf_token %}
               <input type="hidden" name="pair" value="{{ suggestion.value }}">
-              <button type="submit" class="secondary-button">Skryť</button>
+              <button type="submit" class="secondary-button">{% translate "Skryť" %}</button>
             </form>
           </td>
         </tr>
       {% empty %}
-        <tr><td colspan="7" class="muted">Pre tieto filtre nie sú žiadne návrhy.</td></tr>
+        <tr><td colspan="7" class="muted">{% translate "Pre tieto filtre nie sú žiadne návrhy." %}</td></tr>
       {% endfor %}
     </tbody>
   </table>
@@ -181,44 +181,44 @@
 <section class="panel duplicate-panel">
   <div class="panel-heading">
     <div>
-      <h2>Zvyšné profily po spojení</h2>
-      <p class="muted">Neaktívne zdrojové profily, ktoré po spojení ešte ostali v databáze.</p>
+      <h2>{% translate "Zvyšné profily po spojení" %}</h2>
+      <p class="muted">{% translate "Neaktívne zdrojové profily, ktoré po spojení ešte ostali v databáze." %}</p>
     </div>
   </div>
   <table>
     <thead>
       <tr>
-        <th>Profil</th>
-        <th>Cieľ</th>
-        <th>Blokuje zmazanie</th>
-        <th>Akcia</th>
+        <th>{% translate "Profil" %}</th>
+        <th>{% translate "Cieľ" %}</th>
+        <th>{% translate "Blokuje zmazanie" %}</th>
+        <th>{% translate "Akcia" %}</th>
       </tr>
     </thead>
     <tbody>
       {% for leftover in leftovers %}
         <tr>
-          <td data-label="Profil">
+          <td data-label="{% translate 'Profil' %}">
             <a href="{% url 'judge_detail' leftover.judge.public_id %}">{{ leftover.judge.name }}</a>
             <span class="muted block">{{ leftover.judge.primary_email|default:"bez emailu" }}</span>
           </td>
-          <td data-label="Cieľ"><span class="mono">{{ leftover.target_public_id }}</span></td>
-          <td data-label="Blokuje zmazanie">
+          <td data-label="{% translate 'Cieľ' %}"><span class="mono">{{ leftover.target_public_id }}</span></td>
+          <td data-label="{% translate 'Blokuje zmazanie' %}">
             {% if leftover.blockers %}
               {{ leftover.blockers|join:", " }}
             {% else %}
-              <span class="muted">Nič, môže sa zmazať.</span>
+              <span class="muted">{% translate "Nič, môže sa zmazať." %}</span>
             {% endif %}
           </td>
-          <td data-label="Akcia">
+          <td data-label="{% translate 'Akcia' %}">
             <form method="post" action="{% url 'judge_duplicate_profiles_delete_leftover' %}">
               {% csrf_token %}
               <input type="hidden" name="public_id" value="{{ leftover.judge.public_id }}">
-              <button type="submit" class="secondary-button">Skúsiť zmazať</button>
+              <button type="submit" class="secondary-button">{% translate "Skúsiť zmazať" %}</button>
             </form>
           </td>
         </tr>
       {% empty %}
-        <tr><td colspan="4" class="muted">Žiadne zvyšné profily po spojení.</td></tr>
+        <tr><td colspan="4" class="muted">{% translate "Žiadne zvyšné profily po spojení." %}</td></tr>
       {% endfor %}
     </tbody>
   </table>

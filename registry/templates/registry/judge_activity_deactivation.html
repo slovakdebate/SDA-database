@@ -1,13 +1,13 @@
 {% extends "registry/base.html" %}
-{% load registry_extras %}
+{% load i18n registry_extras %}
 
-{% block title %}Aktivita profilov – Automatická deaktivácia | SDA rozhodcovská databáza{% endblock %}
+{% block title %}{% translate "Aktivita profilov – Automatická deaktivácia" %} | {% translate "SDA rozhodcovská databáza" %}{% endblock %}
 
 {% block content %}
 <section class="page-header">
   <div>
-    <h1>Aktivita profilov</h1>
-    <p>Kontrola profilov bez aktivity podľa akreditačnej lehoty.</p>
+    <h1>{% translate "Aktivita profilov" %}</h1>
+    <p>{% translate "Kontrola profilov bez aktivity podľa akreditačnej lehoty." %}</p>
   </div>
 </section>
 
@@ -16,57 +16,57 @@
 <section class="panel">
   <div class="panel-title">
     <div>
-      <h2>Profily na deaktiváciu</h2>
+      <h2>{% translate "Profily na deaktiváciu" %}</h2>
       <p class="muted">
-        Level 0 má lehotu 365 dní, level 1–3 majú lehotu 730 dní.
-        Ignorované spätné väzby a posudky sa ako aktivita nerátajú.
+        {% blocktranslate trimmed %}Level 0 má lehotu 365 dní, level 1–3 majú lehotu 730 dní.
+        Ignorované spätné väzby a posudky sa ako aktivita nerátajú.{% endblocktranslate %}
       </p>
     </div>
     <div class="header-actions">
-      <a class="secondary-button" href="{% url 'judge_activity_deactivation' %}">Skontrolovať profily</a>
+      <a class="secondary-button" href="{% url 'judge_activity_deactivation' %}">{% translate "Skontrolovať profily" %}</a>
       <form method="post">
         {% csrf_token %}
-        <button type="submit" {% if not candidates %}disabled{% endif %}>Deaktivovať profily</button>
+        <button type="submit" {% if not candidates %}disabled{% endif %}>{% translate "Deaktivovať profily" %}</button>
       </form>
     </div>
   </div>
 
   <div class="activity-stats">
-    <span>Na deaktiváciu <strong>{{ candidate_count }}</strong></span>
-    <span>Režim <strong>Dry-run náhľad</strong></span>
+    <span>{% translate "Na deaktiváciu" %} <strong>{{ candidate_count }}</strong></span>
+    <span>{% translate "Režim" %} <strong>{% translate "Dry-run náhľad" %}</strong></span>
   </div>
 
   <table>
     <thead>
       <tr>
-        <th>Profil</th>
-        <th>Akreditácia</th>
-        <th>Posledná aktivita</th>
-        <th>Baseline</th>
-        <th>Termín deaktivácie</th>
-        <th>Lehota</th>
+        <th>{% translate "Profil" %}</th>
+        <th>{% translate "Akreditácia" %}</th>
+        <th>{% translate "Posledná aktivita" %}</th>
+        <th>{% translate "Baseline" %}</th>
+        <th>{% translate "Termín deaktivácie" %}</th>
+        <th>{% translate "Lehota" %}</th>
       </tr>
     </thead>
     <tbody>
       {% for candidate in candidates %}
         <tr>
-          <td data-label="Profil">
+          <td data-label="{% translate 'Profil' %}">
             <a href="{% url 'judge_detail' candidate.judge.public_id %}">{{ candidate.judge.name }}</a>
             {% if candidate.judge.primary_email %}<span class="muted block">{{ candidate.judge.primary_email }}</span>{% endif %}
           </td>
-          <td data-label="Akreditácia">{% accreditation_level_badge candidate.judge.accreditation_level candidate.judge.accreditation_status %}</td>
-          <td data-label="Posledná aktivita">
+          <td data-label="{% translate 'Akreditácia' %}">{% accreditation_level_badge candidate.judge.accreditation_level candidate.judge.accreditation_status %}</td>
+          <td data-label="{% translate 'Posledná aktivita' %}">
             {{ candidate.judge.last_activity_at|date:"Y-m-d H:i"|default:"–" }}
           </td>
-          <td data-label="Baseline">
+          <td data-label="{% translate 'Baseline' %}">
             {{ candidate.judge.activity_baseline_at|date:"Y-m-d H:i"|default:"–" }}
             <span class="muted block">{{ candidate.reference_reason }}</span>
           </td>
-          <td data-label="Termín deaktivácie">{{ candidate.due_at|date:"Y-m-d H:i" }}</td>
-          <td data-label="Lehota">{{ candidate.limit_days }} dní</td>
+          <td data-label="{% translate 'Termín deaktivácie' %}">{{ candidate.due_at|date:"Y-m-d H:i" }}</td>
+          <td data-label="{% translate 'Lehota' %}">{% blocktranslate with n=candidate.limit_days %}{{ n }} dní{% endblocktranslate %}</td>
         </tr>
       {% empty %}
-        <tr><td colspan="6" class="muted">Momentálne nie sú žiadne profily na automatickú deaktiváciu.</td></tr>
+        <tr><td colspan="6" class="muted">{% translate "Momentálne nie sú žiadne profily na automatickú deaktiváciu." %}</td></tr>
       {% endfor %}
     </tbody>
   </table>

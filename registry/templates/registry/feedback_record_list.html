@@ -1,11 +1,11 @@
-{% load registry_extras %}
+{% load i18n registry_extras %}
 <div class="feedback-records">
   {% for feedback in feedback_rows %}
     <article class="feedback-record{% if feedback.ignored %} is-ignored{% elif feedback.source_type == 'adjudicator' and not feedback.counts_now %} is-not-counted{% endif %}">
       <header>
         <div>
           <div class="record-kicker">
-            {{ feedback.tournament }} · {{ feedback.round_abbreviation|default:feedback.round_name|default:"Bez kola" }}
+            {{ feedback.tournament }} · {{ feedback.round_abbreviation|default:feedback.round_name|default:_("Bez kola") }}
             {% if feedback.confirmed_at %} · {{ feedback.confirmed_at|date:"Y-m-d H:i" }}{% endif %}
           </div>
           <div class="record-title">
@@ -13,7 +13,7 @@
               {% if feedback.source_judge_profile %}
                 <a href="{% url 'judge_detail' feedback.source_judge_profile.public_id %}">{{ feedback.source_judge_profile.name }}</a>
               {% else %}
-                {{ feedback.source_display_name|default:"Neznámy profil" }}
+                {{ feedback.source_display_name|default:_("Neznámy profil") }}
               {% endif %}
               <span class="arrow" aria-hidden="true">→</span> <a href="{% url 'judge_detail' feedback.judge_profile.public_id %}">{{ feedback.judge_profile.name }}</a>
             {% else %}
@@ -23,26 +23,26 @@
           </div>
           {% if feedback.source_type == "adjudicator" %}
             <div class="record-meta">
-              {% if feedback.assessment_expires_at %}Platí do {{ feedback.assessment_expires_at|date:"Y-m-d" }}{% else %}Bez dátumu expirácie{% endif %}
+              {% if feedback.assessment_expires_at %}{% translate "Platí do" %} {{ feedback.assessment_expires_at|date:"Y-m-d" }}{% else %}{% translate "Bez dátumu expirácie" %}{% endif %}
             </div>
           {% endif %}
         </div>
         <div class="record-flags">
           {% if perms.registry.change_feedback %}
-            <a class="record-action" href="{% url 'feedback_edit' feedback.id %}">Upraviť</a>
+            <a class="record-action" href="{% url 'feedback_edit' feedback.id %}">{% translate "Upraviť" %}</a>
           {% endif %}
           {% if feedback.adjudicator_assessment %}
             <span class="assessment assessment-{{ feedback.adjudicator_assessment }}">{{ feedback.get_adjudicator_assessment_display }}</span>
           {% endif %}
           {% if feedback.source_type == "adjudicator" %}
             {% if feedback.counts_now %}
-              <span class="status status-imported">Ráta sa</span>
+              <span class="status status-imported">{% translate "Ráta sa" %}</span>
             {% else %}
-              <span class="status status-replayed">{{ feedback.counting_status_label|default:"Neráta sa"|counting_status_label }}</span>
+              <span class="status status-replayed">{{ feedback.counting_status_label|default:_("Neráta sa")|counting_status_label }}</span>
             {% endif %}
           {% endif %}
           {% if feedback.ignored %}
-            <span class="status status-failed">Ignorované</span>
+            <span class="status status-failed">{% translate "Ignorované" %}</span>
           {% endif %}
         </div>
       </header>
@@ -50,7 +50,7 @@
       {% if feedback.source_type == "adjudicator" %}
         {% if feedback.assessment_comment_display %}
           <div class="assessment-comment">
-            <span>Odôvodnenie</span>
+            <span>{% translate "Odôvodnenie" %}</span>
             <p>{{ feedback.assessment_comment_display }}</p>
           </div>
         {% endif %}
@@ -63,7 +63,7 @@
           </dl>
         {% endif %}
         {% if not feedback.assessment_comment_display and not feedback.display_answers %}
-          <p class="muted">Bez odôvodnenia.</p>
+          <p class="muted">{% translate "Bez odôvodnenia." %}</p>
         {% endif %}
       {% else %}
         <dl class="answer-list">
@@ -71,8 +71,8 @@
             <dt>{{ answer.label }}</dt>
             <dd>{{ answer.value }}</dd>
           {% empty %}
-            <dt>Odpovede</dt>
-            <dd class="muted">Bez odpovedí.</dd>
+            <dt>{% translate "Odpovede" %}</dt>
+            <dd class="muted">{% translate "Bez odpovedí." %}</dd>
           {% endfor %}
         </dl>
       {% endif %}

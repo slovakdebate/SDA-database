@@ -12,6 +12,7 @@ from django.db.models.deletion import ProtectedError
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
+from django.utils.translation import gettext, gettext_noop
 
 from .activity_counts import activity_totals_for_judge_period
 from .models import (
@@ -601,12 +602,14 @@ def calculate_judge_last_activity(judge):
 def judge_activity_reference(judge):
     candidates = []
     if judge.last_activity_at:
-        candidates.append((judge.last_activity_at, "posledná aktivita"))
+        candidates.append((judge.last_activity_at, gettext_noop("posledná aktivita")))
     if judge.activity_baseline_at:
-        candidates.append((judge.activity_baseline_at, "manuálna aktivácia"))
+        candidates.append(
+            (judge.activity_baseline_at, gettext_noop("manuálna aktivácia"))
+        )
     if candidates:
         return max(candidates, key=lambda item: item[0])
-    return judge.created_at, "vytvorenie profilu"
+    return judge.created_at, gettext_noop("vytvorenie profilu")
 
 
 def judge_inactivity_limit_days(judge):
@@ -630,7 +633,7 @@ def automatic_deactivation_candidates(at=None):
                 ActivityDeactivationCandidate(
                     judge=judge,
                     reference_at=reference_at,
-                    reference_reason=reference_reason,
+                    reference_reason=gettext(reference_reason),
                     due_at=due_at,
                     limit_days=limit_days,
                 )
@@ -677,7 +680,7 @@ def deactivate_inactive_judges(commit=False, user=None, at=None):
         )
         candidate.judge = judge
         candidate.reference_at = reference_at
-        candidate.reference_reason = reference_reason
+        candidate.reference_reason = gettext(reference_reason)
         candidate.due_at = due_at
         deactivated.append(candidate)
     return deactivated
@@ -1652,10 +1655,10 @@ def duplicate_profile_suggestions(include_ignored=False):
             surname_groups.setdefault(surname, []).append(judge)
 
     for group in email_groups.values():
-        add_group(group, "high", 100, "rovnaký email")
+        add_group(group, "high", 100, gettext("rovnaký email"))
 
     for group in external_id_groups.values():
-        add_group(group, "high", 100, "rovnaké externé ID")
+        add_group(group, "high", 100, gettext("rovnaké externé ID"))
 
     for pair_key in alias_pair_keys - ignored_keys:
         source_public_id, target_public_id = pair_key.split(":", 1)
@@ -1674,14 +1677,14 @@ def duplicate_profile_suggestions(include_ignored=False):
                 second,
                 "high",
                 100,
-                ["existujúci merge alias"],
+                [gettext("existujúci merge alias")],
             )
 
     for group in normalized_name_groups.values():
-        add_group(group, "medium", 90, "rovnaké meno po odstránení diakritiky")
+        add_group(group, "medium", 90, gettext("rovnaké meno po odstránení diakritiky"))
 
     for group in surname_groups.values():
-        add_group(group, "low", 70, "rovnaké priezvisko")
+        add_group(group, "low", 70, gettext("rovnaké priezvisko"))
 
     order = {"high": 0, "medium": 1, "low": 2}
     return sorted(
@@ -1836,15 +1839,15 @@ def cleanup_empty_cycles(judge):
 def judge_delete_blockers(judge):
     cleanup_empty_cycles(judge)
     checks = [
-        ("prijaté feedbacky/posudky", judge.feedbacks),
-        ("udelené posudky", judge.feedbacks_given),
-        ("akreditačné cykly", judge.accreditation_cycles),
-        ("história akreditácie", judge.accreditation_events),
-        ("sťažnosti", judge.complaints),
-        ("návrhy akreditácie", judge.accreditation_proposals),
-        ("review cases", judge.accreditation_review_cases),
-        ("oprávnenia posudzovania", judge.assessor_authorizations),
-        ("odrozhodované debaty", judge.activity_stats),
+        (gettext("prijaté feedbacky/posudky"), judge.feedbacks),
+        (gettext("udelené posudky"), judge.feedbacks_given),
+        (gettext("akreditačné cykly"), judge.accreditation_cycles),
+        (gettext("história akreditácie"), judge.accreditation_events),
+        (gettext("sťažnosti"), judge.complaints),
+        (gettext("návrhy akreditácie"), judge.accreditation_proposals),
+        (gettext("review cases"), judge.accreditation_review_cases),
+        (gettext("oprávnenia posudzovania"), judge.assessor_authorizations),
+        (gettext("odrozhodované debaty"), judge.activity_stats),
     ]
     blockers = []
     for label, manager in checks:
@@ -1924,7 +1927,7 @@ class JudgeMergeResult:
 @transaction.atomic
 def merge_judge_profiles(source, target, user=None):
     if source.pk == target.pk:
-        raise ValueError("Cannot merge a profile into itself.")
+        raise ValueError(gettext("Cannot merge a profile into itself."))
     source = JudgeProfile.objects.select_for_update().get(pk=source.pk)
     target = JudgeProfile.objects.select_for_update().get(pk=target.pk)
     now = timezone.now()
@@ -2284,7 +2287,7 @@ def record_live_accreditation_milestone(judge, level, note=""):
 def increase_accreditation(judge, user=None, note=""):
     judge = JudgeProfile.objects.select_for_update().get(pk=judge.pk)
     if judge.accreditation_level >= 3:
-        raise ValueError("Judge is already at maximum accreditation level.")
+        raise ValueError(gettext("Judge is already at maximum accreditation level."))
     cycle = get_or_create_current_cycle(judge)
     old_level = judge.accreditation_level
     old_status = judge.accreditation_status
@@ -2322,7 +2325,7 @@ def increase_accreditation(judge, user=None, note=""):
 def decrease_accreditation(judge, user=None, note=""):
     judge = JudgeProfile.objects.select_for_update().get(pk=judge.pk)
     if judge.accreditation_level <= 0:
-        raise ValueError("Judge is already at the minimum accreditation level.")
+        raise ValueError(gettext("Judge is already at the minimum accreditation level."))
     cycle = get_or_create_current_cycle(judge)
     old_level = judge.accreditation_level
     old_status = judge.accreditation_status
@@ -2361,7 +2364,7 @@ def set_accreditation_status(judge, status, user=None, note=""):
         JudgeProfile.ACCREDITATION_ACTIVE,
         JudgeProfile.ACCREDITATION_SUSPENDED,
     }:
-        raise ValueError("Unsupported accreditation status.")
+        raise ValueError(gettext("Unsupported accreditation status."))
     old_status = judge.accreditation_status
     if old_status == status:
         return None
@@ -2459,7 +2462,7 @@ def close_review_case(review_case, status, user=None, note=""):
         .get(pk=review_case.pk)
     )
     if review_case.status != AccreditationReviewCase.STATUS_OPEN:
-        raise ValueError("Kontrola už nie je v otvorenom stave.")
+        raise ValueError(gettext("Kontrola už nie je v otvorenom stave."))
     review_case.status = status
     review_case.decided_by = user
     review_case.decided_at = timezone.now()
@@ -2484,12 +2487,12 @@ def approve_increase_review_case(review_case, user=None, note=""):
         .get(pk=review_case.pk)
     )
     if review_case.kind != AccreditationReviewCase.KIND_REJECTED_INCREASE:
-        raise ValueError("Tento kontrolný prípad nie je návrh na zvýšenie.")
+        raise ValueError(gettext("Tento kontrolný prípad nie je návrh na zvýšenie."))
     if review_case.status != AccreditationReviewCase.STATUS_OPEN:
-        raise ValueError("Kontrola už nie je v otvorenom stave.")
+        raise ValueError(gettext("Kontrola už nie je v otvorenom stave."))
     judge = JudgeProfile.objects.select_for_update().get(pk=review_case.judge_profile_id)
     if judge.next_accreditation_level != review_case.target_level:
-        raise ValueError("Cieľ kontroly už nezodpovedá aktuálnemu stupňu profilu.")
+        raise ValueError(gettext("Cieľ kontroly už nezodpovedá aktuálnemu stupňu profilu."))
     increase_accreditation(judge, user=user, note=note or review_case.opening_note)
     AccreditationProposal.objects.filter(
         judge_profile_id=review_case.judge_profile_id,
@@ -2509,9 +2512,9 @@ def approve_increase_review_case(review_case, user=None, note=""):
 def reject_increase_review_case(review_case, user=None, note=""):
     note = (note or "").strip()
     if not note:
-        raise ValueError("Zamietnutie musí mať komentár.")
+        raise ValueError(gettext("Zamietnutie musí mať komentár."))
     if review_case.kind != AccreditationReviewCase.KIND_REJECTED_INCREASE:
-        raise ValueError("Tento kontrolný prípad nie je návrh na zvýšenie.")
+        raise ValueError(gettext("Tento kontrolný prípad nie je návrh na zvýšenie."))
     return close_review_case(
         review_case,
         AccreditationReviewCase.STATUS_INCREASE_REJECTED,
@@ -2523,9 +2526,9 @@ def reject_increase_review_case(review_case, user=None, note=""):
 @transaction.atomic
 def suspend_review_case(review_case, user=None, note=""):
     if review_case.kind != AccreditationReviewCase.KIND_SUSPENSION_REVIEW:
-        raise ValueError("Tento kontrolný prípad nie je návrh na pozastavenie.")
+        raise ValueError(gettext("Tento kontrolný prípad nie je návrh na pozastavenie."))
     if review_case.status != AccreditationReviewCase.STATUS_OPEN:
-        raise ValueError("Kontrola už nie je v otvorenom stave.")
+        raise ValueError(gettext("Kontrola už nie je v otvorenom stave."))
     set_accreditation_status(
         review_case.judge_profile,
         JudgeProfile.ACCREDITATION_SUSPENDED,
@@ -2543,7 +2546,7 @@ def suspend_review_case(review_case, user=None, note=""):
 @transaction.atomic
 def cancel_review_case(review_case, user=None, note=""):
     if review_case.kind != AccreditationReviewCase.KIND_SUSPENSION_REVIEW:
-        raise ValueError("Zrušiť sa dá iba návrh na pozastavenie.")
+        raise ValueError(gettext("Zrušiť sa dá iba návrh na pozastavenie."))
     return close_review_case(
         review_case,
         AccreditationReviewCase.STATUS_CANCELLED,
@@ -2570,7 +2573,7 @@ def propose_accreditation_increase(judge, user=None, note=""):
     judge = JudgeProfile.objects.select_for_update().get(pk=judge.pk)
     target_level = judge.next_accreditation_level
     if target_level is None:
-        raise ValueError("Profil je už na najvyššom stupni akreditácie.")
+        raise ValueError(gettext("Profil je už na najvyššom stupni akreditácie."))
     proposal, created = AccreditationProposal.objects.get_or_create(
         judge_profile=judge,
         target_level=target_level,
@@ -2591,10 +2594,10 @@ def approve_accreditation_proposal(proposal, user=None, note=""):
         .get(pk=proposal.pk)
     )
     if proposal.status != AccreditationProposal.STATUS_PENDING:
-        raise ValueError("Návrh už nie je v stave čakania.")
+        raise ValueError(gettext("Návrh už nie je v stave čakania."))
     judge = JudgeProfile.objects.select_for_update().get(pk=proposal.judge_profile_id)
     if judge.next_accreditation_level != proposal.target_level:
-        raise ValueError("Cieľ návrhu už nezodpovedá aktuálnemu stupňu profilu.")
+        raise ValueError(gettext("Cieľ návrhu už nezodpovedá aktuálnemu stupňu profilu."))
     increase_accreditation(judge, user=user, note=note or proposal.proposal_note)
     proposal.status = AccreditationProposal.STATUS_APPROVED
     proposal.decided_by = user
@@ -2622,14 +2625,14 @@ def approve_accreditation_proposal(proposal, user=None, note=""):
 def reject_accreditation_proposal(proposal, user=None, note=""):
     note = (note or "").strip()
     if not note:
-        raise ValueError("Odmietnutie musí mať komentár.")
+        raise ValueError(gettext("Odmietnutie musí mať komentár."))
     proposal = (
         AccreditationProposal.objects.select_for_update()
         .select_related("judge_profile")
         .get(pk=proposal.pk)
     )
     if proposal.status != AccreditationProposal.STATUS_PENDING:
-        raise ValueError("Návrh už nie je v stave čakania.")
+        raise ValueError(gettext("Návrh už nie je v stave čakania."))
     proposal.status = AccreditationProposal.STATUS_REJECTED
     proposal.decided_by = user
     proposal.decided_at = timezone.now()

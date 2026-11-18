@@ -1,23 +1,23 @@
-{% load registry_extras %}
+{% load i18n registry_extras %}
 <div class="feedback-records">
   {% for feedback in feedback_rows %}
     <article class="feedback-record self-feedback-record{% if feedback.ignored %} is-ignored{% elif not feedback.counts_now %} is-not-counted{% endif %}">
       <header>
         <div>
           <div class="record-kicker">
-            {{ feedback.tournament }} · {{ feedback.round_abbreviation|default:feedback.round_name|default:"Bez kola" }}
+            {{ feedback.tournament }} · {{ feedback.round_abbreviation|default:feedback.round_name|default:_("Bez kola") }}
             {% if feedback.confirmed_at %} · {{ feedback.confirmed_at|date:"Y-m-d H:i" }}{% endif %}
           </div>
           <div class="record-title">
             {% if feedback.source_judge_profile %}
               {{ feedback.source_judge_profile.name }}
             {% else %}
-              {{ feedback.source_display_name|default:"Neznámy profil" }}
+              {{ feedback.source_display_name|default:_("Neznámy profil") }}
             {% endif %}
             <span class="arrow" aria-hidden="true">→</span> {{ feedback.judge_profile.name }}
           </div>
           <div class="record-meta">
-            {% if feedback.assessment_expires_at %}Platí do {{ feedback.assessment_expires_at|date:"Y-m-d" }}{% else %}Bez dátumu expirácie{% endif %}
+            {% if feedback.assessment_expires_at %}{% translate "Platí do" %} {{ feedback.assessment_expires_at|date:"Y-m-d" }}{% else %}{% translate "Bez dátumu expirácie" %}{% endif %}
           </div>
         </div>
         <div class="record-flags">
@@ -25,12 +25,12 @@
             <span class="assessment assessment-{{ feedback.adjudicator_assessment }}">{{ feedback.get_adjudicator_assessment_display }}</span>
           {% endif %}
           {% if feedback.counts_now %}
-            <span class="status status-imported">Ráta sa</span>
+            <span class="status status-imported">{% translate "Ráta sa" %}</span>
           {% else %}
-            <span class="status status-replayed">{{ feedback.counting_status_label|default:"Neráta sa"|counting_status_label }}</span>
+            <span class="status status-replayed">{{ feedback.counting_status_label|default:_("Neráta sa")|counting_status_label }}</span>
           {% endif %}
           {% if feedback.ignored %}
-            <span class="status status-failed">Ignorované</span>
+            <span class="status status-failed">{% translate "Ignorované" %}</span>
           {% endif %}
         </div>
       </header>
@@ -38,7 +38,7 @@
       {% if show_full_detail %}
         {% if feedback.assessment_comment_display %}
           <div class="assessment-comment">
-            <span>Odôvodnenie</span>
+            <span>{% translate "Odôvodnenie" %}</span>
             <p>{{ feedback.assessment_comment_display }}</p>
           </div>
         {% endif %}
@@ -51,7 +51,7 @@
           </dl>
         {% endif %}
         {% if not feedback.assessment_comment_display and not feedback.display_answers %}
-          <p class="muted">Bez odôvodnenia.</p>
+          <p class="muted">{% translate "Bez odôvodnenia." %}</p>
         {% endif %}
       {% endif %}
     </article>

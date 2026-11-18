@@ -1,44 +1,45 @@
 {% extends "registry/base.html" %}
+{% load i18n %}
 
-{% block title %}Odrozhodované debaty | {{ judge.name }} | SDA rozhodcovská databáza{% endblock %}
+{% block title %}{% translate "Odrozhodované debaty" %} | {{ judge.name }} | {% translate "SDA rozhodcovská databáza" %}{% endblock %}
 
 {% block content %}
 <section class="page-header">
   <div>
-    <h1>Odrozhodované debaty</h1>
-    <p><a href="{% url 'judge_detail' judge.public_id %}">{{ judge.name }}</a> · turnaje a počty podľa rolí.</p>
+    <h1>{% translate "Odrozhodované debaty" %}</h1>
+    <p><a href="{% url 'judge_detail' judge.public_id %}">{{ judge.name }}</a> · {% translate "turnaje a počty podľa rolí." %}</p>
   </div>
   <div class="header-actions">
-    <a class="secondary-button" href="{% url 'judge_detail' judge.public_id %}">Späť na profil</a>
+    <a class="secondary-button" href="{% url 'judge_detail' judge.public_id %}">{% translate "Späť na profil" %}</a>
   </div>
 </section>
 
 <details class="mobile-disclosure filters-disclosure" data-mobile-disclosure open>
   <summary>
-    <span>Filtre</span>
-    <span class="mobile-disclosure-meta">{{ page_obj.paginator.count }} záznamov</span>
+    <span>{% translate "Filtre" %}</span>
+    <span class="mobile-disclosure-meta">{% blocktranslate with n=page_obj.paginator.count %}{{ n }} záznamov{% endblocktranslate %}</span>
   </summary>
   <form method="get" class="filters" data-activity-filter-form>
     <label>
-      Hľadať
-      <input type="search" name="q" value="{{ activity_query }}" placeholder="Názov alebo skratka turnaja">
+      {% translate "Hľadať" %}
+      <input type="search" name="q" value="{{ activity_query }}" placeholder="{% translate 'Názov alebo skratka turnaja' %}">
     </label>
     <label>
-      Liga
+      {% translate "Liga" %}
       <select name="league" data-activity-filter-league>
-        <option value="">Všetky ligy</option>
+        <option value="">{% translate "Všetky ligy" %}</option>
         {% for option in activity_leagues %}
           <option value="{{ option.slug }}" {% if activity_league == option.slug %}selected{% endif %}>{{ option.name }}</option>
         {% endfor %}
       </select>
     </label>
     <label>
-      Sezóna
+      {% translate "Sezóna" %}
       <select name="season" data-activity-filter-season {% if not selected_activity_league %}disabled{% endif %}>
         {% if selected_activity_league %}
-          <option value="">Všetky sezóny ligy</option>
+          <option value="">{% translate "Všetky sezóny ligy" %}</option>
         {% else %}
-          <option value="">Najprv vyber ligu</option>
+          <option value="">{% translate "Najprv vyber ligu" %}</option>
         {% endif %}
         {% for option in activity_seasons %}
           <option value="{{ option.slug }}" {% if selected_activity_season == option %}selected{% endif %}>{{ option.name }}</option>
@@ -46,50 +47,50 @@
       </select>
     </label>
     <label>
-      Región
+      {% translate "Región" %}
       <select name="region" data-activity-filter-region {% if not selected_activity_season %}disabled{% endif %}>
         {% if selected_activity_season %}
-          <option value="">Všetky regióny sezóny</option>
+          <option value="">{% translate "Všetky regióny sezóny" %}</option>
           {% for option in activity_regions %}
             <option value="{{ option.slug }}" {% if selected_activity_region == option %}selected{% endif %}>{{ option.name }}</option>
           {% endfor %}
         {% else %}
-          <option value="">Najprv vyber sezónu</option>
+          <option value="">{% translate "Najprv vyber sezónu" %}</option>
         {% endif %}
       </select>
     </label>
     <label>
-      Turnaj
+      {% translate "Turnaj" %}
       <select name="tournament" data-activity-filter-tournament {% if not selected_activity_season %}disabled{% endif %}>
         {% if selected_activity_season %}
-          <option value="">Všetky turnaje v sezóne</option>
+          <option value="">{% translate "Všetky turnaje v sezóne" %}</option>
           {% for tournament in activity_tournaments %}
             <option value="{{ tournament.pk }}" {% if activity_tournament == tournament.pk|stringformat:"s" %}selected{% endif %}>
               {{ tournament.tournament_short_name|default:tournament.tournament_name }}
             </option>
           {% endfor %}
         {% else %}
-          <option value="">Najprv vyber sezónu</option>
+          <option value="">{% translate "Najprv vyber sezónu" %}</option>
         {% endif %}
       </select>
     </label>
     <label>
-      Rola
+      {% translate "Rola" %}
       <select name="role">
         {% for value, label in activity_roles %}
           <option value="{{ value }}" {% if activity_role == value %}selected{% endif %}>{{ label }}</option>
         {% endfor %}
       </select>
     </label>
-    <button type="submit">Filtrovať</button>
+    <button type="submit">{% translate "Filtrovať" %}</button>
   </form>
 </details>
 
 {{ activity_filter_catalog|json_script:"activity-filter-catalog" }}
 
-<section class="activity-summary-grid" aria-label="Súhrn odrozhodovaných debát">
+<section class="activity-summary-grid" aria-label="{% translate 'Súhrn odrozhodovaných debát' %}">
   <div>
-    <span>S akreditáciou</span>
+    <span>{% translate "S akreditáciou" %}</span>
     <strong>{{ activity_totals.accredited_count }}</strong>
   </div>
   <div>
@@ -97,72 +98,72 @@
     <strong>{{ activity_totals.fsdl_count }}</strong>
   </div>
   <div>
-    <span>Shadow</span>
+    <span>{% translate "Shadow" %}</span>
     <strong>{{ activity_totals.trainee_count }}</strong>
   </div>
   <div>
-    <span>Súčet</span>
+    <span>{% translate "Súčet" %}</span>
     <strong>{{ activity_totals.total_count }}</strong>
   </div>
 </section>
 
 <section class="panel">
   <div class="panel-title">
-    <h2>Turnaje</h2>
-    <span class="muted">Celý profil: {{ activity_all_totals.total_count }} debát</span>
+    <h2>{% translate "Turnaje" %}</h2>
+    <span class="muted">{% blocktranslate with n=activity_all_totals.total_count %}Celý profil: {{ n }} debát{% endblocktranslate %}</span>
   </div>
   <table class="activity-detail-table">
     <thead>
       <tr>
-        <th>Turnaj</th>
-        <th>Liga</th>
-        <th>Sezóna</th>
-        <th>Región</th>
-        <th>Dátum importu</th>
-        <th>S akreditáciou</th>
+        <th>{% translate "Turnaj" %}</th>
+        <th>{% translate "Liga" %}</th>
+        <th>{% translate "Sezóna" %}</th>
+        <th>{% translate "Región" %}</th>
+        <th>{% translate "Dátum importu" %}</th>
+        <th>{% translate "S akreditáciou" %}</th>
         <th>FSDL</th>
-        <th>Shadow</th>
-        <th>Súčet</th>
+        <th>{% translate "Shadow" %}</th>
+        <th>{% translate "Súčet" %}</th>
       </tr>
     </thead>
     <tbody>
       {% for stat in page_obj %}
         <tr>
-          <td data-label="Turnaj">
+          <td data-label="{% translate 'Turnaj' %}">
             <strong>{{ stat.activity_tournament.tournament_short_name|default:stat.activity_tournament.tournament_name }}</strong>
             {% if stat.activity_tournament.tournament_short_name %}
               <span class="muted block">{{ stat.activity_tournament.tournament_name }}</span>
             {% endif %}
           </td>
-          <td data-label="Liga">
+          <td data-label="{% translate 'Liga' %}">
             {% if stat.activity_tournament.activity_season %}
               {{ stat.activity_tournament.activity_season.league.name }}
             {% else %}
-              Nezaradené
+              {% translate "Nezaradené" %}
             {% endif %}
           </td>
-          <td data-label="Sezóna">
+          <td data-label="{% translate 'Sezóna' %}">
             {% if stat.activity_tournament.activity_season %}
               {{ stat.activity_tournament.activity_season.name }}
             {% else %}
-              {{ stat.activity_tournament.season|default:"Nezaradené" }}
+              {{ stat.activity_tournament.season|default:_("Nezaradené") }}
             {% endif %}
           </td>
-          <td data-label="Región">{{ stat.activity_tournament.activity_region.name|default:"Nezaradené" }}</td>
-          <td data-label="Dátum importu">
+          <td data-label="{% translate 'Región' %}">{{ stat.activity_tournament.activity_region.name|default:_("Nezaradené") }}</td>
+          <td data-label="{% translate 'Dátum importu' %}">
             {% if stat.activity_tournament.frozen_at %}
               {{ stat.activity_tournament.frozen_at|date:"Y-m-d" }}
             {% else %}
               {{ stat.activity_tournament.updated_at|date:"Y-m-d" }}
             {% endif %}
           </td>
-          <td data-label="S akreditáciou">{{ stat.display_accredited_count }}</td>
+          <td data-label="{% translate 'S akreditáciou' %}">{{ stat.display_accredited_count }}</td>
           <td data-label="FSDL">{{ stat.display_fsdl_count }}</td>
-          <td data-label="Shadow">{{ stat.trainee_count }}</td>
-          <td data-label="Súčet"><strong>{{ stat.display_total_count }}</strong></td>
+          <td data-label="{% translate 'Shadow' %}">{{ stat.trainee_count }}</td>
+          <td data-label="{% translate 'Súčet' %}"><strong>{{ stat.display_total_count }}</strong></td>
         </tr>
       {% empty %}
-        <tr><td colspan="9" class="muted">Pre tieto filtre nie sú žiadne odrozhodované debaty.</td></tr>
+        <tr><td colspan="9" class="muted">{% translate "Pre tieto filtre nie sú žiadne odrozhodované debaty." %}</td></tr>
       {% endfor %}
     </tbody>
   </table>

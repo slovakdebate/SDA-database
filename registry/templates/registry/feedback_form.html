@@ -1,6 +1,7 @@
 {% extends "registry/base.html" %}
+{% load i18n %}
 
-{% block title %}{{ title }} | SDA rozhodcovská databáza{% endblock %}
+{% block title %}{{ title }} | {% translate "SDA rozhodcovská databáza" %}{% endblock %}
 
 {% block content %}
 <section class="page-header">
@@ -8,7 +9,7 @@
     <h1>{{ title }}</h1>
     <p>
       <a href="{% url 'judge_detail' judge.public_id %}">{{ judge.name }}</a>
-      {% if source_type == "adjudicator" %} · posudok medzi profilmi{% else %} · debatérska spätná väzba{% endif %}
+      {% if source_type == "adjudicator" %} · {% translate "posudok medzi profilmi" %}{% else %} · {% translate "debatérska spätná väzba" %}{% endif %}
     </p>
   </div>
 </section>
@@ -31,8 +32,8 @@
       {{ form.answers_json.as_hidden }}
 
       <div class="form-intro">
-        <strong>Vyplň iba údaje, ktoré sú potrebné pre akreditáciu.</strong>
-        <span>Stačí vybrať turnaj, dátum, profil pre posudzovanie, výsledok posudku a krátke odôvodnenie.</span>
+        <strong>{% translate "Vyplň iba údaje, ktoré sú potrebné pre akreditáciu." %}</strong>
+        <span>{% translate "Stačí vybrať turnaj, dátum, profil pre posudzovanie, výsledok posudku a krátke odôvodnenie." %}</span>
       </div>
       <div class="form-grid">
         <label>
@@ -134,7 +135,7 @@
       </label>
 
       <details class="advanced-form-block">
-        <summary>Pokročilé odpovede</summary>
+        <summary>{% translate "Pokročilé odpovede" %}</summary>
         <label>
           {{ form.answers_json.label }}
           {{ form.answers_json }}
@@ -145,8 +146,8 @@
     {% endif %}
 
     <div class="form-actions">
-      <button type="submit" class="primary-button">Uložiť</button>
-      <a class="secondary-button" href="{% url 'judge_detail' judge.public_id %}">Zrušiť</a>
+      <button type="submit" class="primary-button">{% translate "Uložiť" %}</button>
+      <a class="secondary-button" href="{% url 'judge_detail' judge.public_id %}">{% translate "Zrušiť" %}</a>
     </div>
   </form>
 
@@ -155,11 +156,11 @@
       method="post"
       action="{% url 'feedback_delete' feedback.id %}"
       class="delete-record-form"
-      onsubmit="return confirm('{% if source_type == "adjudicator" %}Naozaj vymazať tento posudok?{% else %}Naozaj vymazať túto spätnú väzbu?{% endif %}');"
+      onsubmit="return confirm('{% if source_type == "adjudicator" %}{% translate "Naozaj vymazať tento posudok?" as delete_confirm_message %}{% else %}{% translate "Naozaj vymazať túto spätnú väzbu?" as delete_confirm_message %}{% endif %}{{ delete_confirm_message|escapejs }}');"
     >
       {% csrf_token %}
       <button type="submit" class="secondary-button danger-action">
-        {% if source_type == "adjudicator" %}Vymazať posudok{% else %}Vymazať spätnú väzbu{% endif %}
+        {% if source_type == "adjudicator" %}{% translate "Vymazať posudok" %}{% else %}{% translate "Vymazať spätnú väzbu" %}{% endif %}
       </button>
     </form>
   {% endif %}

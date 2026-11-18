@@ -1,0 +1,4603 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the PACKAGE package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: PACKAGE VERSION\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-11-19 00:25+0100\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: registry/forms.py:20
+#: registry/templates/registration/account_settings.html:159
+#: registry/templates/registration/two_factor_setup.html:49
+#: registry/templates/registration/two_factor_verify.html:17
+msgid "Overovací kód"
+msgstr "Verification code"
+
+#: registry/forms.py:36
+msgid "Kód musí obsahovať iba číslice."
+msgstr "The code must contain digits only."
+
+#: registry/forms.py:45
+msgid "Prihlasovacie meno"
+msgstr "Username"
+
+#: registry/forms.py:46 registry/forms.py:196
+#: registry/templates/registry/assessor_authorization_list.html:38
+#: registry/templates/registry/assessor_authorization_list.html:47
+#: registry/templates/registry/bulk_accreditation.html:87
+#: registry/templates/registry/bulk_accreditation.html:101
+#: registry/templates/registry/debate_activity_list.html:115
+#: registry/templates/registry/debate_activity_list.html:143
+#: registry/templates/registry/judge_activity_management.html:70
+#: registry/templates/registry/judge_activity_management.html:80
+#: registry/templates/registry/judge_list.html:46
+#: registry/templates/registry/judge_list.html:52
+#: registry/templates/registry/judge_list.html:92
+#: registry/templates/registry/judge_list.html:130
+msgid "Meno"
+msgstr "First name"
+
+#: registry/forms.py:47
+msgid "Priezvisko"
+msgstr "Last name"
+
+#: registry/forms.py:63
+msgid "Toto prihlasovacie meno už používa iný účet."
+msgstr "This username is already used by another account."
+
+#: registry/forms.py:68
+#: registry/templates/registration/password_reset_form.html:16
+#: registry/templates/registry/accreditation_review_detail.html:43
+#: registry/templates/registry/bulk_accreditation.html:88
+#: registry/templates/registry/bulk_accreditation.html:102
+msgid "Email"
+msgstr "Email"
+
+#: registry/forms.py:75
+#: registry/templates/registration/account_settings.html:57
+#: registry/templates/registration/login.html:23
+msgid "Heslo"
+msgstr "Password"
+
+#: registry/forms.py:80
+msgid "Heslo ešte raz"
+msgstr "Confirm password"
+
+#: registry/forms.py:90
+msgid "Heslá sa nezhodujú."
+msgstr "Passwords do not match."
+
+#: registry/forms.py:98
+msgid "Nový email účtu"
+msgstr "New account email"
+
+#: registry/forms.py:115
+msgid "Tento email už používa iný účet."
+msgstr "This email is already used by another account."
+
+#: registry/forms.py:133
+msgid "Aktuálne heslo"
+msgstr "Current password"
+
+#: registry/forms.py:138
+#: registry/templates/registration/password_reset_confirm.html:4
+#: registry/templates/registration/password_reset_confirm.html:11
+#: registry/templates/registration/password_reset_confirm.html:17
+msgid "Nové heslo"
+msgstr "New password"
+
+#: registry/forms.py:143
+#: registry/templates/registration/password_reset_confirm.html:22
+msgid "Nové heslo ešte raz"
+msgstr "Confirm new password"
+
+#: registry/forms.py:150
+msgid "UUID cieľového profilu"
+msgstr "Target profile UUID"
+
+#: registry/forms.py:156
+msgid "Vlož UUID cieľového profilu"
+msgstr "Paste the target profile UUID"
+
+#: registry/forms.py:164
+msgid "Cieľový profil neexistuje."
+msgstr "The target profile does not exist."
+
+#: registry/forms.py:166
+msgid "Vyber iný cieľový profil."
+msgstr "Choose a different target profile."
+
+#: registry/forms.py:173 registry/templates/registry/judge_detail.html:140
+#: registry/templates/registry/judge_detail.html:163
+msgid "Ďalšie emaily"
+msgstr "Additional emails"
+
+#: registry/forms.py:178
+msgid "Jeden email na riadok, prípadne oddelené čiarkou"
+msgstr "One email per line, or separated by commas"
+
+#: registry/forms.py:181
+msgid "Primárny email sem netreba pridávať."
+msgstr "Don't add the primary email here."
+
+#: registry/forms.py:197 registry/templates/registry/judge_detail.html:162
+msgid "Primárny email"
+msgstr "Primary email"
+
+#: registry/forms.py:198
+msgid "Zdrojové ID (technické)"
+msgstr "Source ID (technical)"
+
+#: registry/forms.py:199
+#: registry/templates/registry/bulk_accreditation.html:25
+msgid "Aktivita profilu"
+msgstr "Profile activity"
+
+#: registry/forms.py:200
+#: registry/templates/registry/bulk_accreditation.html:42
+msgid "Stav akreditácie"
+msgstr "Accreditation status"
+
+#: registry/forms.py:201 registry/templates/registry/judge_detail.html:145
+#: registry/templates/registry/judge_detail.html:171
+msgid "Poznámky"
+msgstr "Notes"
+
+#: registry/forms.py:205
+msgid ""
+"Technický identifikátor zo zdrojových importov. Bežne ho neupravuj manuálne."
+msgstr ""
+"Technical identifier from source imports. Normally, don't edit it manually."
+
+#: registry/forms.py:210
+msgid "Meno a priezvisko"
+msgstr "Full name"
+
+#: registry/forms.py:212 registry/templates/registry/judge_detail.html:143
+#: registry/templates/registry/judge_detail.html:169
+msgid "Zdrojové ID"
+msgstr "Source ID"
+
+#: registry/forms.py:214
+msgid "Interné poznámky k profilu"
+msgstr "Internal profile notes"
+
+#: registry/forms.py:258
+msgid "Stupeň akreditácie"
+msgstr "Accreditation level"
+
+#: registry/forms.py:262
+msgid "Stupeň, na ktorom profil v registri začína."
+msgstr "The level at which the profile starts in the registry."
+
+#: registry/forms.py:283
+#, python-brace-format
+msgid "Profil s emailom {email} už existuje: <a href=\"{url}\">{name}</a>."
+msgstr ""
+"A profile with the email {email} already exists: <a "
+"href=\"{url}\">{name}</a>."
+
+#: registry/forms.py:295 registry/forms.py:340 registry/models.py:191
+#: registry/templates/registry/accreditation_proposal_detail.html:42
+#: registry/templates/registry/bulk_accreditation.html:71
+#: registry/templates/registry/judge_panel_fragment.html:215
+#: registry/templates/registry/judge_panel_fragment.html:224
+msgid "Poznámka"
+msgstr "Note"
+
+#: registry/forms.py:297
+msgid "Interná poznámka"
+msgstr "Internal note"
+
+#: registry/forms.py:303
+msgid "Poznámka k návrhu"
+msgstr "Proposal note"
+
+#: registry/forms.py:306
+msgid "Prečo navrhuješ zvýšenie?"
+msgstr "Why are you proposing a level increase?"
+
+#: registry/forms.py:313 registry/forms.py:403
+#: registry/templates/registry/accreditation_proposal_detail.html:105
+#: registry/templates/registry/accreditation_proposal_detail.html:111
+#: registry/templates/registry/accreditation_review_detail.html:127
+#: registry/templates/registry/accreditation_review_detail.html:174
+#: registry/templates/registry/accreditation_review_detail.html:220
+#: registry/templates/registry/judge_panel_fragment.html:52
+#: registry/templates/registry/judge_panel_fragment.html:58
+#: registry/views.py:621
+msgid "Komentár"
+msgstr "Comment"
+
+#: registry/forms.py:316
+#: registry/templates/registry/accreditation_review_detail.html:160
+msgid "Komentár k rozhodnutiu"
+msgstr "Decision comment"
+
+#: registry/forms.py:327
+msgid "Zvýšiť o 1. stupeň"
+msgstr "Increase by 1 level"
+
+#: registry/forms.py:328
+msgid "Znížiť o 1. stupeň"
+msgstr "Decrease by 1 level"
+
+#: registry/forms.py:329
+#: registry/templates/registry/accreditation_review_detail.html:182
+#: registry/templates/registry/accreditation_review_detail.html:192
+#: registry/templates/registry/judge_panel_fragment.html:44
+msgid "Pozastaviť akreditáciu"
+msgstr "Suspend accreditation"
+
+#: registry/forms.py:330
+#: registry/templates/registry/judge_panel_fragment.html:38
+msgid "Obnoviť akreditáciu"
+msgstr "Restore accreditation"
+
+#: registry/forms.py:334 registry/templates/registry/base.html:55
+#: registry/templates/registry/bulk_accreditation.html:80
+#: registry/templates/registry/dashboard.html:89
+#: registry/templates/registry/dashboard.html:104
+#: registry/templates/registry/judge_activity_tournament_management.html:238
+#: registry/templates/registry/judge_activity_tournament_management.html:281
+#: registry/templates/registry/judge_list.html:4
+#: registry/templates/registry/judge_list.html:9
+#: registry/templates/registry/judge_list.html:84
+#: registry/templates/registry/management_hub.html:18
+#: registry/templates/registry/statistics_dashboard.html:60
+#: registry/templates/registry/statistics_dashboard.html:87
+#: registry/templates/registry/statistics_dashboard.html:93
+msgid "Profily"
+msgstr "Profiles"
+
+#: registry/forms.py:336
+msgid "Vyber aspoň jeden záznam."
+msgstr "Select at least one record."
+
+#: registry/forms.py:338
+#: registry/templates/registry/accreditation_candidate_list.html:98
+#: registry/templates/registry/accreditation_proposal_list.html:67
+#: registry/templates/registry/accreditation_review_list.html:89
+#: registry/templates/registry/bulk_accreditation.html:67
+#: registry/templates/registry/judge_duplicate_profiles.html:194
+#: registry/templates/registry/judge_duplicate_profiles.html:212
+#: registry/templates/registry/judge_panel_fragment.html:215
+#: registry/templates/registry/judge_panel_fragment.html:219
+msgid "Akcia"
+msgstr "Action"
+
+#: registry/forms.py:345
+msgid "Interná poznámka k hromadnej zmene"
+msgstr "Internal note for the bulk change"
+
+#: registry/forms.py:360
+msgid "Klub / zdroj"
+msgstr "Club / source"
+
+#: registry/forms.py:363
+msgid "Stručný popis sťažnosti"
+msgstr "Brief description of the complaint"
+
+#: registry/forms.py:370
+msgid "Dátum záznamu"
+msgstr "Record date"
+
+#: registry/forms.py:375 registry/templates/registry/dashboard.html:150
+#: registry/templates/registry/dashboard.html:156
+#: registry/templates/registry/debate_activity_list.html:80
+#: registry/templates/registry/debate_activity_list.html:286
+#: registry/templates/registry/debate_activity_list.html:297
+#: registry/templates/registry/feedback_filters.html:16
+#: registry/templates/registry/feedback_record_filters.html:23
+#: registry/templates/registry/feedback_table.html:6
+#: registry/templates/registry/feedback_table.html:18
+#: registry/templates/registry/judge_activity_detail.html:63
+#: registry/templates/registry/judge_activity_detail.html:118
+#: registry/templates/registry/judge_activity_detail.html:132
+#: registry/templates/registry/judge_activity_tournament_management.html:232
+#: registry/templates/registry/judge_activity_tournament_management.html:248
+#: registry/templates/registry/judge_panel_fragment.html:159
+#: registry/templates/registry/judge_panel_fragment.html:163
+#: registry/templates/registry/statistics_dashboard.html:36
+msgid "Turnaj"
+msgstr "Tournament"
+
+#: registry/forms.py:378
+msgid "Kolo skratka"
+msgstr "Round abbreviation"
+
+#: registry/forms.py:379
+msgid "Kolo názov"
+msgstr "Round name"
+
+#: registry/forms.py:380
+msgid "Debate ID"
+msgstr "Debate ID"
+
+#: registry/forms.py:381
+msgid "Rola hodnoteného profilu"
+msgstr "Role of the assessed profile"
+
+#: registry/forms.py:383
+msgid "Profil pre posudzovanie"
+msgstr "Assessor profile"
+
+#: registry/forms.py:387
+msgid "Vybraný profil nemá oprávnenie na cieľový stupeň."
+msgstr ""
+"The selected profile does not have assessor authorization for the target "
+"level."
+
+#: registry/forms.py:391
+msgid "Zdroj / tím"
+msgstr "Source / team"
+
+#: registry/forms.py:393
+msgid "Napr. Gymnázium 1"
+msgstr "E.g. Gymnázium 1"
+
+#: registry/forms.py:396 registry/models.py:670
+#: registry/templates/registry/dashboard.html:150
+#: registry/templates/registry/dashboard.html:165
+#: registry/templates/registry/feedback_filters.html:46
+#: registry/templates/registry/feedback_table.html:9
+#: registry/templates/registry/feedback_table.html:28
+#: registry/templatetags/registry_extras.py:56 registry/views.py:161
+msgid "Posudok"
+msgstr "Assessment"
+
+#: registry/forms.py:400
+msgid "Potvrdené"
+msgstr "Confirmed"
+
+#: registry/forms.py:401
+#: registry/templates/registration/self_feedback_record_list.html:33
+#: registry/templates/registry/dashboard.html:166
+#: registry/templates/registry/feedback_filters.html:56
+#: registry/templates/registry/feedback_record_filters.html:47
+#: registry/templates/registry/feedback_record_list.html:45
+#: registry/templates/registry/feedback_table.html:30
+#: registry/templatetags/registry_extras.py:30
+#: registry/templatetags/registry_extras.py:31
+msgid "Ignorované"
+msgstr "Ignored"
+
+#: registry/forms.py:408
+msgid "Odpovede JSON"
+msgstr "Answers JSON"
+
+#: registry/forms.py:411
+msgid "Voliteľné. Ak je vyplnené, uloží sa presne tento zoznam odpovedí."
+msgstr "Optional. If filled in, exactly this list of answers will be saved."
+
+#: registry/forms.py:435
+msgid "Dátum posudku"
+msgstr "Assessment date"
+
+#: registry/forms.py:436
+msgid "Odôvodnenie posudku"
+msgstr "Assessment rationale"
+
+#: registry/forms.py:439
+msgid ""
+"Stručne vysvetli, prečo bol posudok pozitívny, neutrálny alebo negatívny."
+msgstr "Briefly explain why the assessment was positive, neutral or negative."
+
+#: registry/forms.py:449
+#: registry/templates/registry/judge_duplicate_profiles.html:83
+#: registry/templatetags/registry_extras.py:145
+#, python-format
+msgid "%(level)s. stupeň"
+msgstr "level %(level)s"
+
+#: registry/forms.py:451
+msgid "cieľový stupeň"
+msgstr "target level"
+
+#: registry/forms.py:454
+#, python-format
+msgid "Zobrazujú sa iba profily s oprávnením na %(target)s."
+msgstr "Only profiles authorized for %(target)s are shown."
+
+#: registry/forms.py:487
+msgid "Odpovede musia byť platný JSON."
+msgstr "Answers must be valid JSON."
+
+#: registry/forms.py:489
+msgid "Odpovede musia byť JSON zoznam."
+msgstr "Answers must be a JSON list."
+
+#: registry/forms.py:492
+msgid "Každá odpoveď musí byť JSON objekt."
+msgstr "Each answer must be a JSON object."
+
+#: registry/forms.py:504
+msgid "Profil pre posudzovanie nemôže byť rovnaký ako hodnotený profil."
+msgstr "The assessor profile cannot be the same as the assessed profile."
+
+#: registry/forms.py:508
+msgid ""
+"Profil je už na najvyššom stupni, preto nemá cieľový stupeň pre nový "
+"posudok."
+msgstr ""
+"The profile is already at the highest level, so there is no target level for"
+" a new assessment."
+
+#: registry/forms.py:511
+msgid "Vyplň komentár alebo odpovede JSON."
+msgstr "Fill in a comment or the answers JSON."
+
+#: registry/models.py:20
+msgid "maximum"
+msgstr "maximum"
+
+#: registry/models.py:21
+#, python-format
+msgid "%(level)s. Stupeň"
+msgstr "Level %(level)s"
+
+#: registry/models.py:36
+msgid "Aktívna"
+msgstr "Active"
+
+#: registry/models.py:37
+msgid "Pozastavená"
+msgstr "Suspended"
+
+#: registry/models.py:40
+msgid "0. Stupeň"
+msgstr "Level 0"
+
+#: registry/models.py:41 registry/models.py:241 registry/models.py:373
+#: registry/models.py:978 registry/models.py:1027
+msgid "1. Stupeň"
+msgstr "Level 1"
+
+#: registry/models.py:42 registry/models.py:241 registry/models.py:374
+#: registry/models.py:979 registry/models.py:1027
+msgid "2. Stupeň"
+msgstr "Level 2"
+
+#: registry/models.py:43 registry/models.py:241 registry/models.py:375
+#: registry/models.py:980 registry/models.py:1027
+msgid "3. Stupeň"
+msgstr "Level 3"
+
+#: registry/models.py:139 registry/models.py:187
+msgid "Zvýšenie akreditácie"
+msgstr "Level increase"
+
+#: registry/models.py:140
+msgid "Manuálne ukončenie"
+msgstr "Manual termination"
+
+#: registry/models.py:141
+msgid "Spojenie profilov"
+msgstr "Profile merge"
+
+#: registry/models.py:188
+msgid "Zníženie akreditácie"
+msgstr "Level decrease"
+
+#: registry/models.py:189
+msgid "Pozastavenie"
+msgstr "Suspension"
+
+#: registry/models.py:190
+msgid "Obnovenie"
+msgstr "Restoration"
+
+#: registry/models.py:230
+#: registry/templates/registry/judge_panel_fragment.html:20
+msgid "Čaká na rozhodnutie"
+msgstr "Awaiting decision"
+
+#: registry/models.py:231
+msgid "Schválené"
+msgstr "Approved"
+
+#: registry/models.py:232
+msgid "Odmietnuté"
+msgstr "Rejected"
+
+#: registry/models.py:292 registry/services.py:2628
+msgid "Odmietnutie musí mať komentár."
+msgstr "A rejection must include a comment."
+
+#: registry/models.py:299
+msgid "Zamietnuté zvýšenie"
+msgstr "Rejected level increase"
+
+#: registry/models.py:300
+msgid "Posúdenie pozastavenia"
+msgstr "Suspension review"
+
+#: registry/models.py:309
+#: registry/templates/registry/accreditation_review_list.html:60
+#: registry/templates/registry/accreditation_review_list.html:83
+#: registry/views.py:2387
+msgid "Otvorené"
+msgstr "Open"
+
+#: registry/models.py:310
+msgid "Zvýšenie potvrdené"
+msgstr "Level increase confirmed"
+
+#: registry/models.py:311
+msgid "Zvýšenie zamietnuté"
+msgstr "Level increase rejected"
+
+#: registry/models.py:312
+#: registry/templates/registry/bulk_accreditation.html:106
+#: registry/templates/registry/judge_activity_management.html:87
+#: registry/templates/registry/judge_detail.html:17
+#: registry/templates/registry/judge_detail.html:63
+#: registry/templates/registry/judge_list.html:135
+#: registry/templatetags/registry_extras.py:66 registry/views.py:168
+msgid "Akreditácia pozastavená"
+msgstr "Accreditation suspended"
+
+#: registry/models.py:313
+msgid "Návrh zrušený"
+msgstr "Proposal cancelled"
+
+#: registry/models.py:420
+msgid "2FA nastavenie"
+msgstr "2FA setting"
+
+#: registry/models.py:421
+msgid "2FA nastavenia"
+msgstr "2FA settings"
+
+#: registry/models.py:432
+msgid "Registrácia povolená"
+msgstr "Registration enabled"
+
+#: registry/models.py:436 registry/models.py:437 registry/models.py:449
+msgid "Nastavenia databázy"
+msgstr "Database settings"
+
+#: registry/models.py:464
+msgid "Overený prihlasovací email"
+msgstr "Verified sign-in email"
+
+#: registry/models.py:465
+msgid "Overené prihlasovacie emaily"
+msgstr "Verified sign-in emails"
+
+#: registry/models.py:495
+msgid "Prepojenie účtu s profilom"
+msgstr "Account-profile link"
+
+#: registry/models.py:496
+msgid "Prepojenia účtov s profilmi"
+msgstr "Account-profile links"
+
+#: registry/models.py:506 registry/templates/registration/login.html:31
+#: registry/templates/registration/registration_request.html:4
+#: registry/templates/registration/registration_request.html:11
+msgid "Registrácia"
+msgstr "Registration"
+
+#: registry/models.py:507
+msgid "Zmena emailu"
+msgstr "Email change"
+
+#: registry/models.py:536
+msgid "Overovací odkaz účtu"
+msgstr "Account verification link"
+
+#: registry/models.py:537
+msgid "Overovacie odkazy účtov"
+msgstr "Account verification links"
+
+#: registry/models.py:574
+msgid "Tím"
+msgstr "Team"
+
+#: registry/models.py:575
+msgid "Rozhodca"
+msgstr "Judge"
+
+#: registry/models.py:576
+msgid "Neznámy"
+msgstr "Unknown"
+
+#: registry/models.py:582
+msgid "Pozitívny"
+msgstr "Positive"
+
+#: registry/models.py:583
+msgid "Neutrálny"
+msgstr "Neutral"
+
+#: registry/models.py:584
+msgid "Negatívny"
+msgstr "Negative"
+
+#: registry/models.py:671
+#: registry/templates/registration/account_profile.html:120
+#: registry/templates/registry/accreditation_candidate_list.html:59
+#: registry/templates/registry/accreditation_candidate_list.html:82
+#: registry/templates/registry/accreditation_review_list.html:59
+#: registry/templates/registry/accreditation_review_list.html:76
+#: registry/templates/registry/dashboard.html:57
+#: registry/templates/registry/dashboard.html:63
+#: registry/templates/registry/feedback_list.html:19
+#: registry/templates/registry/judge_list.html:46
+#: registry/templates/registry/judge_list.html:60
+#: registry/templates/registry/judge_list.html:107
+#: registry/templates/registry/judge_list.html:138 registry/views.py:4261
+msgid "Posudky"
+msgstr "Assessments"
+
+#: registry/models.py:678 registry/templatetags/registry_extras.py:55
+#: registry/views.py:160
+msgid "Spätná väzba"
+msgstr "Team feedback"
+
+#: registry/models.py:679 registry/templates/registry/dashboard.html:57
+#: registry/templates/registry/dashboard.html:64
+#: registry/templates/registry/feedback_list.html:16
+#: registry/templates/registry/judge_detail.html:231
+#: registry/templates/registry/judge_detail.html:311
+#: registry/templates/registry/judge_detail.html:314
+#: registry/templates/registry/judge_list.html:46
+#: registry/templates/registry/judge_list.html:64
+#: registry/templates/registry/judge_list.html:112
+#: registry/templates/registry/judge_list.html:153 registry/views.py:3945
+#: registry/views.py:4261
+msgid "Spätné väzby"
+msgstr "Team feedback"
+
+#: registry/models.py:712 registry/models.py:1092
+msgid "Prijaté"
+msgstr "Received"
+
+#: registry/models.py:713 registry/models.py:1093
+msgid "Importované"
+msgstr "Imported"
+
+#: registry/models.py:714 registry/models.py:1094
+msgid "Duplicitné"
+msgstr "Duplicate"
+
+#: registry/models.py:715 registry/models.py:1095
+#: registry/templates/registry/import_log_list.html:44
+#: registry/templates/registry/import_log_list.html:52
+msgid "Chyba"
+msgstr "Error"
+
+#: registry/models.py:931
+msgid "Región musí patriť vybranej ligovej sezóne."
+msgstr "The region must belong to the selected league season."
+
+#: registry/models.py:977
+#: registry/templates/registry/judge_activity_detail.html:101
+#: registry/templates/registry/judge_activity_detail.html:125
+#: registry/templates/registry/judge_activity_detail.html:162
+#: registry/templates/registry/judge_activity_tournament_management.html:241
+#: registry/templates/registry/judge_activity_tournament_management.html:284
+#: registry/templates/registry/judge_detail.html:111
+#: registry/templates/registry/judge_detail.html:183
+#: registry/templates/registry/judge_panel_fragment.html:99
+#: registry/templates/registry/judge_panel_fragment.html:115
+#: registry/templates/registry/judge_panel_fragment.html:129
+#: registry/templates/registry/judge_panel_fragment.html:140
+#: registry/templates/registry/judge_panel_fragment.html:145
+#: registry/templates/registry/judge_panel_fragment.html:159
+#: registry/templates/registry/judge_panel_fragment.html:166
+#: registry/templates/registry/statistics_dashboard.html:72
+#: registry/templates/registry/statistics_dashboard.html:110
+#: registry/templates/registry/statistics_dashboard.html:122
+msgid "Shadow"
+msgstr "Shadow"
+
+#: registry/models.py:981
+msgid "Účasť bez rozhodovania"
+msgstr "Attendance without judging"
+
+#: registry/models.py:1131
+msgid "Otvorená"
+msgstr "Open"
+
+#: registry/models.py:1132
+msgid "Vyriešená"
+msgstr "Resolved"
+
+#: registry/models.py:1133
+msgid "Zamietnutá"
+msgstr "Rejected"
+
+#: registry/self_service.py:26
+msgid "Na tento email sme poslali odkaz na dokončenie registrácie."
+msgstr "We sent a link to complete your registration to this email."
+
+#: registry/self_service.py:30
+msgid ""
+"Email nie je v záznamoch pre registráciu. V záznamoch sú iba rozhodcovia a "
+"rozhodkyne, ktorí rozhodovali v sezóne 2026/2027 alebo neskôr. Ak ste "
+"nerozhodovali v týchto sezónach a máte záujem o prístup k dátam, kontaktujte"
+" administrátora databázy na tabbycat@sda.sk."
+msgstr ""
+"This email is not in the registration records. The records only include "
+"judges who judged in the 2026/2027 season or later. If you did not judge in "
+"these seasons and would like access to the data, contact the database "
+"administrator at tabbycat@sda.sk."
+
+#: registry/self_service.py:37
+msgid ""
+"Tento email už používa existujúci účet. Ak sa neviete prihlásiť, použite "
+"obnovu hesla alebo kontaktujte administrátora databázy na tabbycat@sda.sk."
+msgstr ""
+"This email is already used by an existing account. If you can't sign in, use"
+" password reset or contact the database administrator at tabbycat@sda.sk."
+
+#: registry/self_service.py:165
+msgid "Dokončenie registrácie do Databázy Rozhodcov"
+msgstr "Complete your registration to the Judge Database"
+
+#: registry/self_service.py:167
+#, python-format
+msgid ""
+"Registráciu dokončíš otvorením tohto odkazu:\n"
+"\n"
+"%(link)s\n"
+"\n"
+"Odkaz platí obmedzený čas. Ak registrácia nebola vyžiadaná, email ignoruj."
+msgstr ""
+"Complete your registration by opening this link:\n"
+"\n"
+"%(link)s\n"
+"\n"
+"The link is valid for a limited time. If you did not request registration, ignore this email."
+
+#: registry/self_service.py:190
+msgid "Potvrdenie nového emailu v Databáze Rozhodcov"
+msgstr "Confirm your new email in the Judge Database"
+
+#: registry/self_service.py:192
+#, python-format
+msgid ""
+"Nový email účtu potvrdíš otvorením tohto odkazu:\n"
+"\n"
+"%(link)s\n"
+"\n"
+"Ak zmena nebola vyžiadaná, email ignoruj."
+msgstr ""
+"Confirm your new account email by opening this link:\n"
+"\n"
+"%(link)s\n"
+"\n"
+"If you did not request this change, ignore this email."
+
+#: registry/services.py:605
+msgid "posledná aktivita"
+msgstr "last activity"
+
+#: registry/services.py:608
+msgid "manuálna aktivácia"
+msgstr "manual activation"
+
+#: registry/services.py:612
+msgid "vytvorenie profilu"
+msgstr "profile creation"
+
+#: registry/services.py:1658
+msgid "rovnaký email"
+msgstr "same email"
+
+#: registry/services.py:1661
+msgid "rovnaké externé ID"
+msgstr "same external ID"
+
+#: registry/services.py:1680
+msgid "existujúci merge alias"
+msgstr "existing merge alias"
+
+#: registry/services.py:1684
+msgid "rovnaké meno po odstránení diakritiky"
+msgstr "same name after removing diacritics"
+
+#: registry/services.py:1687
+msgid "rovnaké priezvisko"
+msgstr "same last name"
+
+#: registry/services.py:1842
+msgid "prijaté feedbacky/posudky"
+msgstr "received feedback/assessments"
+
+#: registry/services.py:1843
+msgid "udelené posudky"
+msgstr "given assessments"
+
+#: registry/services.py:1844
+msgid "akreditačné cykly"
+msgstr "accreditation cycles"
+
+#: registry/services.py:1845
+msgid "história akreditácie"
+msgstr "accreditation history"
+
+#: registry/services.py:1846
+#: registry/templates/registry/accreditation_review_detail.html:93
+msgid "sťažnosti"
+msgstr "complaints"
+
+#: registry/services.py:1847
+msgid "návrhy akreditácie"
+msgstr "accreditation proposals"
+
+#: registry/services.py:1848
+msgid "review cases"
+msgstr "reviews"
+
+#: registry/services.py:1849
+msgid "oprávnenia posudzovania"
+msgstr "assessor authorizations"
+
+#: registry/services.py:1850
+msgid "odrozhodované debaty"
+msgstr "judged debates"
+
+#: registry/services.py:1930
+msgid "Cannot merge a profile into itself."
+msgstr "Cannot merge a profile into itself."
+
+#: registry/services.py:2290
+msgid "Judge is already at maximum accreditation level."
+msgstr "Judge is already at maximum accreditation level."
+
+#: registry/services.py:2328
+msgid "Judge is already at the minimum accreditation level."
+msgstr "Judge is already at the minimum accreditation level."
+
+#: registry/services.py:2367
+msgid "Unsupported accreditation status."
+msgstr "Unsupported accreditation status."
+
+#: registry/services.py:2465 registry/services.py:2492
+#: registry/services.py:2531
+msgid "Kontrola už nie je v otvorenom stave."
+msgstr "The review is no longer open."
+
+#: registry/services.py:2490 registry/services.py:2517
+msgid "Tento kontrolný prípad nie je návrh na zvýšenie."
+msgstr "This review is not a level increase proposal."
+
+#: registry/services.py:2495
+msgid "Cieľ kontroly už nezodpovedá aktuálnemu stupňu profilu."
+msgstr "The review target no longer matches the profile's current level."
+
+#: registry/services.py:2515
+msgid "Zamietnutie musí mať komentár."
+msgstr "A rejection must include a comment."
+
+#: registry/services.py:2529
+msgid "Tento kontrolný prípad nie je návrh na pozastavenie."
+msgstr "This review is not a suspension proposal."
+
+#: registry/services.py:2549
+msgid "Zrušiť sa dá iba návrh na pozastavenie."
+msgstr "Only a suspension proposal can be cancelled."
+
+#: registry/services.py:2576
+msgid "Profil je už na najvyššom stupni akreditácie."
+msgstr "The profile is already at the highest accreditation level."
+
+#: registry/services.py:2597 registry/services.py:2635
+msgid "Návrh už nie je v stave čakania."
+msgstr "The proposal is no longer pending."
+
+#: registry/services.py:2600
+msgid "Cieľ návrhu už nezodpovedá aktuálnemu stupňu profilu."
+msgstr "The proposal target no longer matches the profile's current level."
+
+#: registry/templates/registration/account_profile.html:4
+#: registry/templates/registry/base.html:70
+msgid "Môj profil"
+msgstr "My profile"
+
+#: registry/templates/registration/account_profile.html:4
+#: registry/templates/registration/account_settings.html:4
+#: registry/templates/registration/login.html:4
+#: registry/templates/registration/password_reset_complete.html:4
+#: registry/templates/registration/password_reset_confirm.html:4
+#: registry/templates/registration/password_reset_done.html:4
+#: registry/templates/registration/password_reset_form.html:4
+#: registry/templates/registration/registration_complete.html:4
+#: registry/templates/registration/registration_request.html:4
+#: registry/templates/registration/two_factor_setup.html:4
+#: registry/templates/registration/two_factor_verify.html:4
+#: registry/templates/registry/accreditation_assessor_ranking.html:4
+#: registry/templates/registry/accreditation_candidate_list.html:4
+#: registry/templates/registry/accreditation_proposal_detail.html:4
+#: registry/templates/registry/accreditation_proposal_list.html:4
+#: registry/templates/registry/accreditation_review_detail.html:4
+#: registry/templates/registry/accreditation_review_list.html:4
+#: registry/templates/registry/assessor_authorization_list.html:4
+#: registry/templates/registry/base.html:9
+#: registry/templates/registry/bulk_accreditation.html:4
+#: registry/templates/registry/dashboard.html:4
+#: registry/templates/registry/debate_activity_list.html:4
+#: registry/templates/registry/feedback_form.html:4
+#: registry/templates/registry/feedback_list.html:4
+#: registry/templates/registry/import_log_list.html:4
+#: registry/templates/registry/judge_activity_deactivation.html:4
+#: registry/templates/registry/judge_activity_detail.html:4
+#: registry/templates/registry/judge_activity_management.html:4
+#: registry/templates/registry/judge_activity_tournament_management.html:4
+#: registry/templates/registry/judge_detail.html:4
+#: registry/templates/registry/judge_duplicate_profiles.html:4
+#: registry/templates/registry/judge_list.html:4
+#: registry/templates/registry/judge_merge.html:4
+#: registry/templates/registry/judge_profile_form.html:4
+#: registry/templates/registry/management_hub.html:4
+#: registry/templates/registry/statistics_dashboard.html:4
+msgid "SDA rozhodcovská databáza"
+msgstr "SDA Judge Database"
+
+#: registry/templates/registration/account_profile.html:9
+#: registry/templates/registration/account_profile.html:190
+msgid "Rozhodcovský profil"
+msgstr "Judge profile"
+
+#: registry/templates/registration/account_profile.html:11
+msgid "Tvoja akreditácia, posudky a odrozhodované debaty."
+msgstr "Your accreditation, assessments and judged debates."
+
+#: registry/templates/registration/account_profile.html:15
+#: registry/templates/registry/judge_detail.html:28 registry/views.py:4172
+msgid "Upraviť profil"
+msgstr "Edit profile"
+
+#: registry/templates/registration/account_profile.html:23
+#: registry/templates/registry/accreditation_review_detail.html:44
+#: registry/templates/registry/assessor_authorization_list.html:39
+#: registry/templates/registry/assessor_authorization_list.html:52
+#: registry/templates/registry/bulk_accreditation.html:89
+#: registry/templates/registry/bulk_accreditation.html:103
+#: registry/templates/registry/judge_activity_deactivation.html:43
+#: registry/templates/registry/judge_activity_deactivation.html:57
+#: registry/templates/registry/judge_activity_management.html:72
+#: registry/templates/registry/judge_activity_management.html:84
+#: registry/templates/registry/judge_detail.html:141
+#: registry/templates/registry/judge_detail.html:164
+#: registry/templates/registry/judge_list.html:46
+#: registry/templates/registry/judge_list.html:56
+#: registry/templates/registry/judge_list.html:102
+#: registry/templates/registry/judge_list.html:132
+msgid "Akreditácia"
+msgstr "Accreditation"
+
+#: registry/templates/registration/account_profile.html:26
+#: registry/templates/registry/bulk_accreditation.html:33
+#: registry/templates/registry/debate_activity_list.html:196
+#: registry/templates/registry/debate_activity_list.html:201
+#: registry/templates/registry/debate_activity_list.html:286
+#: registry/templates/registry/debate_activity_list.html:294
+#: registry/templates/registry/judge_panel_fragment.html:115
+#: registry/templates/registry/judge_panel_fragment.html:120
+#: registry/templates/registry/statistics_dashboard.html:87
+#: registry/templates/registry/statistics_dashboard.html:92
+#: registry/templates/registry/statistics_dashboard.html:141
+#: registry/templates/registry/statistics_dashboard.html:149
+msgid "Stupeň"
+msgstr "Level"
+
+#: registry/templates/registration/account_profile.html:27
+#: registry/templates/registry/accreditation_candidate_list.html:27
+#: registry/templates/registry/accreditation_candidate_list.html:56
+#: registry/templates/registry/accreditation_candidate_list.html:69
+#: registry/templates/registry/accreditation_review_detail.html:97
+#: registry/templates/registry/accreditation_review_detail.html:103
+#: registry/templates/registry/accreditation_review_list.html:36
+#: registry/templates/registry/bulk_accreditation.html:90
+#: registry/templates/registry/bulk_accreditation.html:104
+#: registry/templates/registry/dashboard.html:125
+#: registry/templates/registry/dashboard.html:130
+#: registry/templates/registry/dashboard.html:150
+#: registry/templates/registry/dashboard.html:166
+#: registry/templates/registry/feedback_table.html:10
+#: registry/templates/registry/feedback_table.html:30
+#: registry/templates/registry/import_log_list.html:25
+#: registry/templates/registry/import_log_list.html:44
+#: registry/templates/registry/import_log_list.html:49
+#: registry/templates/registry/judge_activity_management.html:27
+#: registry/templates/registry/judge_list.html:31
+#: registry/templates/registry/judge_list.html:46
+#: registry/templates/registry/judge_list.html:76
+#: registry/templates/registry/judge_list.html:122
+#: registry/templates/registry/judge_list.html:158
+#: registry/templates/registry/judge_panel_fragment.html:52
+#: registry/templates/registry/judge_panel_fragment.html:56
+#: registry/templates/registry/judge_panel_fragment.html:194
+#: registry/templates/registry/judge_panel_fragment.html:200
+msgid "Stav"
+msgstr "Status"
+
+#: registry/templates/registration/account_profile.html:33
+#: registry/templates/registry/judge_activity_detail.html:4
+#: registry/templates/registry/judge_activity_detail.html:9
+#: registry/templates/registry/judge_detail.html:96
+#: registry/templates/registry/judge_detail.html:98
+#: registry/templates/registry/judge_detail.html:177
+#: registry/templates/registry/judge_panel_fragment.html:78
+msgid "Odrozhodované debaty"
+msgstr "Judged debates"
+
+#: registry/templates/registration/account_profile.html:36
+#: registry/templates/registration/account_profile.html:60
+#: registry/templates/registration/account_profile.html:70
+#: registry/templates/registry/dashboard.html:89
+#: registry/templates/registry/dashboard.html:105
+#: registry/templates/registry/debate_activity_list.html:115
+#: registry/templates/registry/debate_activity_list.html:125
+#: registry/templates/registry/debate_activity_list.html:234
+#: registry/templates/registry/debate_activity_list.html:265
+#: registry/templates/registry/debate_activity_list.html:391
+#: registry/templates/registry/debate_activity_list.html:432
+#: registry/templates/registry/judge_activity_detail.html:93
+#: registry/templates/registry/judge_activity_detail.html:123
+#: registry/templates/registry/judge_activity_detail.html:160
+#: registry/templates/registry/judge_activity_tournament_management.html:239
+#: registry/templates/registry/judge_activity_tournament_management.html:282
+#: registry/templates/registry/judge_detail.html:103
+#: registry/templates/registry/judge_detail.html:181
+#: registry/templates/registry/judge_panel_fragment.html:91
+#: registry/templates/registry/statistics_dashboard.html:64
+#: registry/templates/registry/statistics_dashboard.html:110
+#: registry/templates/registry/statistics_dashboard.html:120
+#: registry/views.py:325
+msgid "S akreditáciou"
+msgstr "Accredited"
+
+#: registry/templates/registration/account_profile.html:39
+#: registry/templates/registration/account_profile.html:63
+#: registry/templates/registration/account_profile.html:73
+#: registry/templates/registry/dashboard.html:89
+#: registry/templates/registry/dashboard.html:108
+#: registry/templates/registry/debate_activity_list.html:115
+#: registry/templates/registry/debate_activity_list.html:121
+#: registry/templates/registry/debate_activity_list.html:251
+#: registry/templates/registry/debate_activity_list.html:268
+#: registry/templates/registry/debate_activity_list.html:363
+#: registry/templates/registry/debate_activity_list.html:408
+#: registry/templates/registry/debate_activity_list.html:425
+#: registry/templates/registry/debate_activity_list.html:435
+#: registry/templates/registry/judge_activity_detail.html:105
+#: registry/templates/registry/judge_activity_detail.html:126
+#: registry/templates/registry/judge_activity_detail.html:163
+#: registry/templates/registry/judge_activity_tournament_management.html:242
+#: registry/templates/registry/judge_activity_tournament_management.html:285
+#: registry/templates/registry/judge_detail.html:184
+#: registry/templates/registry/judge_panel_fragment.html:103
+#: registry/templates/registry/statistics_dashboard.html:76
+#: registry/templates/registry/statistics_dashboard.html:110
+#: registry/templates/registry/statistics_dashboard.html:123
+msgid "Súčet"
+msgstr "Total"
+
+#: registry/templates/registration/account_profile.html:45
+#: registry/templates/registry/judge_detail.html:151
+#: registry/templates/registry/judge_detail.html:153
+#: registry/templates/registry/judge_detail.html:192
+msgid "Získanie akreditácie"
+msgstr "Accreditation milestones"
+
+#: registry/templates/registration/account_profile.html:53
+#: registry/templates/registry/dashboard.html:84
+msgid "Debaty podľa sezóny"
+msgstr "Debates by season"
+
+#: registry/templates/registration/account_profile.html:59
+#: registry/templates/registration/account_profile.html:69
+#: registry/templates/registry/accreditation_assessor_ranking.html:29
+#: registry/templates/registry/dashboard.html:57
+#: registry/templates/registry/dashboard.html:62
+#: registry/templates/registry/dashboard.html:89
+#: registry/templates/registry/dashboard.html:94
+#: registry/templates/registry/debate_activity_list.html:49
+#: registry/templates/registry/debate_activity_list.html:164
+#: registry/templates/registry/debate_activity_list.html:169
+#: registry/templates/registry/debate_activity_list.html:286
+#: registry/templates/registry/debate_activity_list.html:296
+#: registry/templates/registry/feedback_filters.html:25
+#: registry/templates/registry/feedback_record_filters.html:14
+#: registry/templates/registry/judge_activity_detail.html:37
+#: registry/templates/registry/judge_activity_detail.html:120
+#: registry/templates/registry/judge_activity_detail.html:145
+#: registry/templates/registry/judge_activity_tournament_management.html:97
+#: registry/templates/registry/judge_activity_tournament_management.html:176
+#: registry/templates/registry/judge_panel_fragment.html:140
+#: registry/templates/registry/judge_panel_fragment.html:144
+#: registry/templates/registry/judge_panel_fragment.html:159
+#: registry/templates/registry/judge_panel_fragment.html:164
+#: registry/templates/registry/statistics_dashboard.html:27
+msgid "Sezóna"
+msgstr "Season"
+
+#: registry/templates/registration/account_profile.html:69
+#: registry/templates/registry/dashboard.html:62
+#: registry/templates/registry/dashboard.html:100
+#: registry/templates/registry/judge_activity_detail.html:142
+#: registry/templates/registry/judge_activity_detail.html:149
+#: registry/templates/registry/judge_activity_detail.html:152
+#: registry/templates/registry/judge_activity_tournament_management.html:257
+#: registry/views.py:3595
+msgid "Nezaradené"
+msgstr "Uncategorized"
+
+#: registry/templates/registration/account_profile.html:76
+#: registry/templates/registry/judge_detail.html:187
+msgid "Zatiaľ nemáme importované odrozhodované debaty."
+msgstr "No judged debates have been imported yet."
+
+#: registry/templates/registration/account_profile.html:84
+msgid "Sekcie posudkov"
+msgstr "Assessment sections"
+
+#: registry/templates/registration/account_profile.html:86
+#: registry/templates/registration/account_profile.html:128
+#: registry/templates/registry/accreditation_candidate_list.html:57
+#: registry/templates/registry/accreditation_candidate_list.html:76
+#: registry/templates/registry/accreditation_proposal_list.html:48
+#: registry/templates/registry/accreditation_proposal_list.html:59
+#: registry/templates/registry/judge_detail.html:223
+#: registry/templates/registry/judge_detail.html:289
+msgid "Aktuálne"
+msgstr "Current"
+
+#: registry/templates/registration/account_profile.html:90
+#: registry/templates/registration/account_profile.html:140
+#: registry/templates/registry/accreditation_candidate_list.html:37
+#: registry/templates/registry/accreditation_proposal_list.html:29
+#: registry/templates/registry/accreditation_review_list.html:29
+#: registry/templates/registry/bulk_accreditation.html:29
+#: registry/templates/registry/bulk_accreditation.html:35
+#: registry/templates/registry/bulk_accreditation.html:44
+#: registry/templates/registry/feedback_filters.html:18
+#: registry/templates/registry/feedback_filters.html:27
+#: registry/templates/registry/feedback_filters.html:37
+#: registry/templates/registry/feedback_filters.html:48
+#: registry/templates/registry/feedback_filters.html:60
+#: registry/templates/registry/feedback_filters.html:67
+#: registry/templates/registry/feedback_record_filters.html:39
+#: registry/templates/registry/feedback_record_filters.html:51
+#: registry/templates/registry/import_log_list.html:27
+#: registry/templates/registry/judge_activity_management.html:31
+#: registry/templates/registry/judge_detail.html:227
+#: registry/templates/registry/judge_detail.html:301
+#: registry/templates/registry/judge_duplicate_profiles.html:22
+#: registry/templates/registry/judge_duplicate_profiles.html:31
+#: registry/templates/registry/judge_list.html:35 registry/views.py:324
+msgid "Všetky"
+msgstr "All"
+
+#: registry/templates/registration/account_profile.html:94
+#: registry/templates/registration/account_profile.html:147
+#: registry/templates/registry/judge_detail.html:235
+msgid "Udelené"
+msgstr "Given"
+
+#: registry/templates/registration/account_profile.html:98
+#: registry/templates/registry/judge_detail.html:239
+msgid "Viac"
+msgstr "More"
+
+#: registry/templates/registration/account_profile.html:101
+#: registry/templates/registration/account_profile.html:132
+#: registry/templates/registry/judge_detail.html:242
+#: registry/templates/registry/judge_detail.html:293
+#: registry/templatetags/registry_extras.py:33
+#: registry/templatetags/registry_extras.py:47
+msgid "Expirované"
+msgstr "Expired"
+
+#: registry/templates/registration/account_profile.html:105
+#: registry/templates/registration/account_profile.html:136
+#: registry/templates/registry/judge_detail.html:246
+#: registry/templates/registry/judge_detail.html:297
+msgid "Archivované"
+msgstr "Archived"
+
+#: registry/templates/registration/account_profile.html:112
+msgid "Kategórie posudkov"
+msgstr "Assessment categories"
+
+#: registry/templates/registration/account_profile.html:115
+#: registry/templates/registry/judge_detail.html:276
+msgid "Vyber kategóriu"
+msgstr "Select a category"
+
+#: registry/templates/registration/account_profile.html:121
+msgid "Akreditačné posudky naviazané na tvoj profil."
+msgstr "Accreditation assessments linked to your profile."
+
+#: registry/templates/registration/account_profile.html:125
+#: registry/templates/registry/judge_detail.html:286
+msgid "Posudky o profile"
+msgstr "Assessments of the profile"
+
+#: registry/templates/registration/account_profile.html:150
+#: registry/templates/registry/assessor_authorization_list.html:40
+#: registry/templates/registry/assessor_authorization_list.html:53
+#: registry/templates/registry/judge_detail.html:321 registry/views.py:886
+#: registry/views.py:3946
+msgid "Udelené posudky"
+msgstr "Given assessments"
+
+#: registry/templates/registration/account_profile.html:164
+#: registry/templates/registry/accreditation_proposal_detail.html:48
+#: registry/templates/registry/accreditation_review_detail.html:51
+#: registry/templates/registry/judge_detail.html:79
+msgid "Pozitívne"
+msgstr "Positive"
+
+#: registry/templates/registration/account_profile.html:165
+#: registry/templates/registry/accreditation_proposal_detail.html:49
+#: registry/templates/registry/accreditation_review_detail.html:53
+#: registry/templates/registry/judge_detail.html:83
+msgid "Negatívne"
+msgstr "Negative"
+
+#: registry/templates/registration/account_profile.html:166
+#: registry/templates/registry/accreditation_candidate_list.html:61
+#: registry/templates/registry/accreditation_candidate_list.html:90
+#: registry/templates/registry/dashboard.html:57
+#: registry/templates/registry/dashboard.html:65
+#: registry/templates/registry/judge_detail.html:87
+msgid "Pomer"
+msgstr "Ratio"
+
+#: registry/templates/registration/account_profile.html:177
+#: registry/templates/registration/account_profile.html:182
+msgid "V tejto kategórii nie sú žiadne posudky."
+msgstr "There are no assessments in this category."
+
+#: registry/templates/registration/account_profile.html:192
+msgid "Tento účet zatiaľ nie je prepojený s rozhodcovským profilom."
+msgstr "This account is not linked to a judge profile yet."
+
+#: registry/templates/registration/account_profile.html:194
+msgid "Otvoriť nastavenia účtu"
+msgstr "Open account settings"
+
+#: registry/templates/registration/account_settings.html:4
+#: registry/templates/registration/account_settings.html:9
+msgid "Nastavenia účtu"
+msgstr "Account settings"
+
+#: registry/templates/registration/account_settings.html:10
+msgid "Prihlasovanie, email, heslo a dvojfaktorové overenie."
+msgstr "Sign-in, email, password and two-factor authentication."
+
+#: registry/templates/registration/account_settings.html:13
+msgid "Späť na môj profil"
+msgstr "Back to my profile"
+
+#: registry/templates/registration/account_settings.html:20
+msgid "Účet"
+msgstr "Account"
+
+#: registry/templates/registration/account_settings.html:50
+#: registry/views.py:4173
+msgid "Uložiť profil"
+msgstr "Save profile"
+
+#: registry/templates/registration/account_settings.html:81
+#: registry/templates/registration/password_reset_confirm.html:26
+msgid "Zmeniť heslo"
+msgstr "Change password"
+
+#: registry/templates/registration/account_settings.html:89
+msgid "Email účtu"
+msgstr "Account email"
+
+#: registry/templates/registration/account_settings.html:92
+msgid "Overený email"
+msgstr "Verified email"
+
+#: registry/templates/registration/account_settings.html:97
+msgid "bez overenia self-service emailu"
+msgstr "without self-service email verification"
+
+#: registry/templates/registration/account_settings.html:99
+msgid "Zatiaľ bez emailu."
+msgstr "No email yet."
+
+#: registry/templates/registration/account_settings.html:112
+msgid "Overiť nový email"
+msgstr "Verify new email"
+
+#: registry/templates/registration/account_settings.html:121
+msgid "Zapnuté"
+msgstr "Enabled"
+
+#: registry/templates/registration/account_settings.html:123
+msgid "Vypnuté"
+msgstr "Disabled"
+
+#: registry/templates/registration/account_settings.html:131
+msgid "Aktuálny 2FA kód"
+msgstr "Current 2FA code"
+
+#: registry/templates/registration/account_settings.html:136
+#: registry/templates/registration/two_factor_setup.html:27
+msgid "Vypnúť 2FA"
+msgstr "Disable 2FA"
+
+#: registry/templates/registration/account_settings.html:142
+#: registry/templates/registration/two_factor_setup.html:32
+msgid "QR kód pre 2FA"
+msgstr "2FA QR code"
+
+#: registry/templates/registration/account_settings.html:146
+#: registry/templates/registration/two_factor_setup.html:36
+msgid "Naskenuj QR kód"
+msgstr "Scan the QR code"
+
+#: registry/templates/registration/account_settings.html:149
+#: registry/templates/registration/two_factor_setup.html:40
+msgid "Manuálny kľúč"
+msgstr "Manual key"
+
+#: registry/templates/registration/account_settings.html:164
+#: registry/templates/registration/two_factor_setup.html:53
+msgid "Zapnúť 2FA"
+msgstr "Enable 2FA"
+
+#: registry/templates/registration/login.html:4
+#: registry/templates/registration/login.html:11
+msgid "Prihlásenie"
+msgstr "Sign in"
+
+#: registry/templates/registration/login.html:12
+msgid "Rozhodcovská databáza"
+msgstr "Judge Database"
+
+#: registry/templates/registration/login.html:16
+msgid "Nesprávne meno alebo heslo."
+msgstr "Incorrect username or password."
+
+#: registry/templates/registration/login.html:19
+msgid "Email alebo prihlasovacie meno"
+msgstr "Email or username"
+
+#: registry/templates/registration/login.html:26
+msgid "Prihlásiť"
+msgstr "Sign in"
+
+#: registry/templates/registration/login.html:29
+msgid "Zabudnuté heslo"
+msgstr "Forgot password"
+
+#: registry/templates/registration/password_reset_complete.html:4
+msgid "Heslo zmenené"
+msgstr "Password changed"
+
+#: registry/templates/registration/password_reset_complete.html:11
+msgid "Heslo bolo zmenené"
+msgstr "Your password has been changed"
+
+#: registry/templates/registration/password_reset_complete.html:13
+msgid "Prihlásiť sa"
+msgstr "Sign in"
+
+#: registry/templates/registration/password_reset_confirm.html:29
+msgid "Odkaz na obnovu hesla už neplatí."
+msgstr "The password reset link is no longer valid."
+
+#: registry/templates/registration/password_reset_done.html:4
+msgid "Odkaz odoslaný"
+msgstr "Link sent"
+
+#: registry/templates/registration/password_reset_done.html:11
+msgid "Skontroluj email"
+msgstr "Check your email"
+
+#: registry/templates/registration/password_reset_done.html:12
+msgid "Ak k emailu existuje overený účet, poslali sme odkaz na obnovu hesla."
+msgstr ""
+"If a verified account exists for this email, we have sent a password reset "
+"link."
+
+#: registry/templates/registration/password_reset_done.html:14
+#: registry/templates/registration/registration_request.html:15
+msgid "Späť na prihlásenie"
+msgstr "Back to sign-in"
+
+#: registry/templates/registration/password_reset_email.txt:1
+msgid "Odkaz na obnovu hesla:"
+msgstr "Password reset link:"
+
+#: registry/templates/registration/password_reset_email.txt:5
+msgid "Ak obnova hesla nebola vyžiadaná, email ignoruj."
+msgstr "If you did not request a password reset, ignore this email."
+
+#: registry/templates/registration/password_reset_form.html:4
+#: registry/templates/registration/password_reset_form.html:11
+msgid "Obnova hesla"
+msgstr "Password reset"
+
+#: registry/templates/registration/password_reset_form.html:12
+msgid "Pošleme odkaz na overený email účtu."
+msgstr "We will send a link to the account's verified email."
+
+#: registry/templates/registration/password_reset_form.html:20
+#: registry/templates/registration/registration_request.html:29
+msgid "Poslať odkaz"
+msgstr "Send link"
+
+#: registry/templates/registration/password_reset_subject.txt:1
+msgid "Obnova hesla do Databázy Rozhodcov"
+msgstr "Judge Database password reset"
+
+#: registry/templates/registration/registration_complete.html:4
+msgid "Dokončenie registrácie"
+msgstr "Complete registration"
+
+#: registry/templates/registration/registration_complete.html:11
+msgid "Nastavenie hesla"
+msgstr "Set password"
+
+#: registry/templates/registration/registration_complete.html:27
+msgid "Dokončiť registráciu"
+msgstr "Complete registration"
+
+#: registry/templates/registration/registration_request.html:17
+msgid "Skúsiť iný email"
+msgstr "Try another email"
+
+#: registry/templates/registration/registration_request.html:21
+msgid "Použi email, ktorý je priradený k tvojmu profilu."
+msgstr "Use the email linked to your profile."
+
+#: registry/templates/registration/registration_request.html:32
+msgid "Už mám účet"
+msgstr "I already have an account"
+
+#: registry/templates/registration/self_feedback_record_list.html:8
+#: registry/templates/registry/feedback_record_list.html:8
+msgid "Bez kola"
+msgstr "No round"
+
+#: registry/templates/registration/self_feedback_record_list.html:15
+#: registry/templates/registry/feedback_record_list.html:16
+msgid "Neznámy profil"
+msgstr "Unknown profile"
+
+#: registry/templates/registration/self_feedback_record_list.html:20
+#: registry/templates/registry/feedback_record_list.html:26
+msgid "Platí do"
+msgstr "Valid until"
+
+#: registry/templates/registration/self_feedback_record_list.html:20
+#: registry/templates/registry/feedback_record_list.html:26
+msgid "Bez dátumu expirácie"
+msgstr "No expiry date"
+
+#: registry/templates/registration/self_feedback_record_list.html:28
+#: registry/templates/registry/feedback_record_list.html:39
+#: registry/templatetags/registry_extras.py:45
+msgid "Ráta sa"
+msgstr "Counted"
+
+#: registry/templates/registration/self_feedback_record_list.html:30
+#: registry/templates/registry/feedback_record_list.html:41
+#: registry/templatetags/registry_extras.py:44
+msgid "Neráta sa"
+msgstr "Not counted"
+
+#: registry/templates/registration/self_feedback_record_list.html:41
+#: registry/templates/registry/feedback_record_list.html:53
+#: registry/templates/registry/feedback_table.html:34 registry/views.py:620
+msgid "Odôvodnenie"
+msgstr "Justification"
+
+#: registry/templates/registration/self_feedback_record_list.html:54
+#: registry/templates/registry/feedback_record_list.html:66
+msgid "Bez odôvodnenia."
+msgstr "No justification."
+
+#: registry/templates/registration/two_factor_setup.html:4
+msgid "2FA"
+msgstr "2FA"
+
+#: registry/templates/registration/two_factor_setup.html:9
+msgid "Dvojfaktorové overenie"
+msgstr "Two-factor authentication"
+
+#: registry/templates/registration/two_factor_setup.html:10
+msgid "Chráni účet jednorazovým kódom z autentifikačnej aplikácie."
+msgstr "Protects your account with a one-time code from an authenticator app."
+
+#: registry/templates/registration/two_factor_setup.html:17
+msgid "2FA je zapnuté."
+msgstr "2FA is enabled."
+
+#: registry/templates/registration/two_factor_setup.html:18
+msgid "Pri ďalšom prihlásení bude potrebný overovací kód."
+msgstr "A verification code will be required at your next sign-in."
+
+#: registry/templates/registration/two_factor_setup.html:23
+msgid "Aktuálny 2FA kód na vypnutie"
+msgstr "Current 2FA code to disable"
+
+#: registry/templates/registration/two_factor_setup.html:37
+msgid ""
+"Použi Google Authenticator, 1Password, iCloud Passwords alebo inú TOTP "
+"aplikáciu."
+msgstr ""
+"Use Google Authenticator, 1Password, iCloud Passwords or another TOTP app."
+
+#: registry/templates/registration/two_factor_verify.html:4
+msgid "Overenie 2FA"
+msgstr "2FA verification"
+
+#: registry/templates/registration/two_factor_verify.html:11
+msgid "Overenie"
+msgstr "Verification"
+
+#: registry/templates/registration/two_factor_verify.html:12
+msgid "Zadaj 6-miestny kód z autentifikačnej aplikácie."
+msgstr "Enter the 6-digit code from your authenticator app."
+
+#: registry/templates/registration/two_factor_verify.html:21
+msgid "Overiť"
+msgstr "Verify"
+
+#: registry/templates/registry/accreditation_assessor_ranking.html:4
+#: registry/templates/registry/includes/accreditation_tabs.html:13
+msgid "Poradie posudzovateľov"
+msgstr "Assessor ranking"
+
+#: registry/templates/registry/accreditation_assessor_ranking.html:9
+#: registry/templates/registry/accreditation_candidate_list.html:9
+#: registry/templates/registry/accreditation_proposal_list.html:4
+#: registry/templates/registry/accreditation_proposal_list.html:9
+#: registry/templates/registry/accreditation_review_list.html:9
+#: registry/templates/registry/base.html:59
+#: registry/templates/registry/debate_activity_list.html:196
+#: registry/templates/registry/debate_activity_list.html:202
+#: registry/templates/registry/management_hub.html:50
+msgid "Akreditácie"
+msgstr "Accreditations"
+
+#: registry/templates/registry/accreditation_assessor_ranking.html:10
+msgid "Poradie posudzovateľov podľa počtu odovzdaných posudkov v sezóne."
+msgstr ""
+"Assessors ranked by the number of assessments submitted in the season."
+
+#: registry/templates/registry/accreditation_assessor_ranking.html:18
+#: registry/templates/registry/accreditation_candidate_list.html:18
+#: registry/templates/registry/accreditation_proposal_list.html:18
+#: registry/templates/registry/accreditation_review_list.html:18
+#: registry/templates/registry/assessor_authorization_list.html:16
+#: registry/templates/registry/bulk_accreditation.html:16
+#: registry/templates/registry/debate_activity_list.html:28
+#: registry/templates/registry/feedback_filters.html:4
+#: registry/templates/registry/feedback_record_filters.html:4
+#: registry/templates/registry/import_log_list.html:16
+#: registry/templates/registry/judge_activity_detail.html:19
+#: registry/templates/registry/judge_activity_management.html:18
+#: registry/templates/registry/judge_list.html:22
+#: registry/templates/registry/statistics_dashboard.html:16
+msgid "Filtre"
+msgstr "Filters"
+
+#: registry/templates/registry/accreditation_assessor_ranking.html:25
+#: registry/templates/registry/accreditation_candidate_list.html:23
+#: registry/templates/registry/accreditation_proposal_list.html:23
+#: registry/templates/registry/accreditation_review_list.html:23
+#: registry/templates/registry/assessor_authorization_list.html:21
+#: registry/templates/registry/bulk_accreditation.html:21
+#: registry/templates/registry/debate_activity_list.html:36
+#: registry/templates/registry/feedback_filters.html:12
+#: registry/templates/registry/feedback_record_filters.html:10
+#: registry/templates/registry/import_log_list.html:21
+#: registry/templates/registry/judge_activity_detail.html:24
+#: registry/templates/registry/judge_activity_management.html:23
+#: registry/templates/registry/judge_activity_tournament_management.html:163
+#: registry/templates/registry/judge_duplicate_profiles.html:16
+#: registry/templates/registry/judge_list.html:27
+#: registry/templates/registry/statistics_dashboard.html:23
+msgid "Hľadať"
+msgstr "Search"
+
+#: registry/templates/registry/accreditation_assessor_ranking.html:26
+#: registry/templates/registry/accreditation_candidate_list.html:24
+#: registry/templates/registry/accreditation_proposal_list.html:24
+#: registry/templates/registry/accreditation_review_list.html:24
+#: registry/templates/registry/assessor_authorization_list.html:22
+#: registry/templates/registry/bulk_accreditation.html:22
+#: registry/templates/registry/judge_activity_management.html:24
+#: registry/templates/registry/judge_list.html:28
+msgid "Meno, email, externé ID"
+msgstr "Name, email, external ID"
+
+#: registry/templates/registry/accreditation_assessor_ranking.html:31
+#: registry/templates/registry/debate_activity_list.html:52
+#: registry/templates/registry/debate_activity_list.html:192
+#: registry/templates/registry/feedback_record_filters.html:16
+#: registry/templates/registry/statistics_dashboard.html:29
+#: registry/views.py:273 registry/views.py:429 registry/views.py:2100
+msgid "Všetky sezóny"
+msgstr "All seasons"
+
+#: registry/templates/registry/accreditation_assessor_ranking.html:37
+#: registry/templates/registry/debate_activity_list.html:98
+#: registry/templates/registry/feedback_record_filters.html:54
+#: registry/templates/registry/import_log_list.html:53
+#: registry/templates/registry/statistics_dashboard.html:50
+msgid "Zobraziť"
+msgstr "Show"
+
+#: registry/templates/registry/accreditation_assessor_ranking.html:41
+msgid "posudzovateľ"
+msgstr "assessor"
+
+#: registry/templates/registry/accreditation_assessor_ranking.html:41
+msgid "posudzovatelia"
+msgstr "assessors"
+
+#: registry/templates/registry/accreditation_assessor_ranking.html:41
+msgid "posudzovateľov"
+msgstr "assessors"
+
+#: registry/templates/registry/accreditation_assessor_ranking.html:41
+#: registry/templates/registry/includes/review_assessments_panel.html:5
+msgid "posudok"
+msgstr "assessment"
+
+#: registry/templates/registry/accreditation_assessor_ranking.html:41
+#: registry/templates/registry/includes/review_assessments_panel.html:5
+#: registry/templates/registry/judge_list.html:106
+msgid "posudky"
+msgstr "assessments"
+
+#: registry/templates/registry/accreditation_assessor_ranking.html:41
+#: registry/templates/registry/includes/review_assessments_panel.html:5
+msgid "posudkov"
+msgstr "assessments"
+
+#: registry/templates/registry/accreditation_assessor_ranking.html:47
+msgid ""
+"Počítajú sa aj expirované a archivované posudky. Ignorované posudky sa "
+"nezapočítavajú. Sezóna sa určuje podľa turnaja."
+msgstr ""
+"Expired and archived assessments are included. Ignored assessments are not "
+"counted. The season is determined by the tournament."
+
+#: registry/templates/registry/accreditation_assessor_ranking.html:52
+#: registry/templates/registry/debate_activity_list.html:223
+#: registry/templates/registry/debate_activity_list.html:357
+#: registry/templates/registry/debate_activity_list.html:385
+#: registry/templates/registry/judge_list.html:91
+msgid "meno"
+msgstr "name"
+
+#: registry/templates/registry/accreditation_assessor_ranking.html:53
+#: registry/templates/registry/accreditation_assessor_ranking.html:81
+msgid "Posudzovateľ/posudzovateľka"
+msgstr "Assessor"
+
+#: registry/templates/registry/accreditation_assessor_ranking.html:57
+msgid "posudky na 1. akreditáciu"
+msgstr "assessments for level 1"
+
+#: registry/templates/registry/accreditation_assessor_ranking.html:58
+#: registry/templates/registry/accreditation_assessor_ranking.html:86
+msgid "1. akreditácia"
+msgstr "Level 1"
+
+#: registry/templates/registry/accreditation_assessor_ranking.html:62
+msgid "posudky na 2. akreditáciu"
+msgstr "assessments for level 2"
+
+#: registry/templates/registry/accreditation_assessor_ranking.html:63
+#: registry/templates/registry/accreditation_assessor_ranking.html:87
+msgid "2. akreditácia"
+msgstr "Level 2"
+
+#: registry/templates/registry/accreditation_assessor_ranking.html:67
+msgid "posudky na 3. akreditáciu"
+msgstr "assessments for level 3"
+
+#: registry/templates/registry/accreditation_assessor_ranking.html:68
+#: registry/templates/registry/accreditation_assessor_ranking.html:88
+msgid "3. akreditácia"
+msgstr "Level 3"
+
+#: registry/templates/registry/accreditation_assessor_ranking.html:72
+msgid "počet posudkov"
+msgstr "number of assessments"
+
+#: registry/templates/registry/accreditation_assessor_ranking.html:73
+#: registry/templates/registry/accreditation_assessor_ranking.html:89
+msgid "Počet posudkov"
+msgstr "Number of assessments"
+
+#: registry/templates/registry/accreditation_assessor_ranking.html:91
+#, python-format
+msgid "Bez určeného stupňa: %(count_value)s"
+msgstr "No level specified: %(count_value)s"
+
+#: registry/templates/registry/accreditation_assessor_ranking.html:95
+msgid "Pre tieto filtre zatiaľ nie sú evidované žiadne posudky."
+msgstr "No assessments recorded for these filters yet."
+
+#: registry/templates/registry/accreditation_assessor_ranking.html:100
+#, python-format
+msgid ""
+"Posudky bez priradeného profilu posudzovateľa v tejto sezóne: "
+"%(unlinked_count)s. Nie sú zahrnuté v poradí."
+msgstr ""
+"Assessments without a linked assessor profile this season: "
+"%(unlinked_count)s. They are not included in the ranking."
+
+#: registry/templates/registry/accreditation_candidate_list.html:4
+msgid "Profily na akreditáciu"
+msgstr "Profiles for accreditation"
+
+#: registry/templates/registry/accreditation_candidate_list.html:10
+msgid "Profily, ktoré majú dosť nových posudkov na návrh vyššej akreditácie."
+msgstr "Profiles with enough new assessments to propose a higher level."
+
+#: registry/templates/registry/accreditation_candidate_list.html:19
+#: registry/templates/registry/accreditation_proposal_list.html:19
+#: registry/templates/registry/accreditation_review_list.html:19
+#: registry/templates/registry/assessor_authorization_list.html:17
+#: registry/templates/registry/bulk_accreditation.html:17
+#: registry/templates/registry/feedback_filters.html:5
+#: registry/templates/registry/feedback_record_filters.html:5
+#: registry/templates/registry/import_log_list.html:17
+#: registry/templates/registry/judge_activity_management.html:19
+#: registry/templates/registry/judge_list.html:23
+msgid "0 aktívne"
+msgstr "0 active"
+
+#: registry/templates/registry/accreditation_candidate_list.html:29
+msgid "Všetky odporúčania"
+msgstr "All recommendations"
+
+#: registry/templates/registry/accreditation_candidate_list.html:30
+msgid "Vyžadujú návrh"
+msgstr "Proposal required"
+
+#: registry/templates/registry/accreditation_candidate_list.html:31
+#: registry/templates/registry/accreditation_candidate_list.html:73
+msgid "Možno navrhnúť"
+msgstr "Can be proposed"
+
+#: registry/templates/registry/accreditation_candidate_list.html:35
+#: registry/templates/registry/accreditation_proposal_list.html:27
+msgid "Cieľový stupeň"
+msgstr "Target level"
+
+#: registry/templates/registry/accreditation_candidate_list.html:43
+#: registry/templates/registry/accreditation_proposal_list.html:35
+#: registry/templates/registry/accreditation_review_list.html:43
+#: registry/templates/registry/assessor_authorization_list.html:24
+#: registry/templates/registry/bulk_accreditation.html:50
+#: registry/templates/registry/feedback_filters.html:74
+#: registry/templates/registry/import_log_list.html:33
+#: registry/templates/registry/judge_activity_detail.html:85
+#: registry/templates/registry/judge_activity_management.html:34
+#: registry/templates/registry/judge_activity_tournament_management.html:205
+#: registry/templates/registry/judge_duplicate_profiles.html:44
+#: registry/templates/registry/judge_list.html:38
+msgid "Filtrovať"
+msgstr "Filter"
+
+#: registry/templates/registry/accreditation_candidate_list.html:49
+#: registry/templates/registry/includes/accreditation_tabs.html:7
+msgid "Odporúčania"
+msgstr "Recommendations"
+
+#: registry/templates/registry/accreditation_candidate_list.html:50
+#: registry/templates/registry/debate_activity_list.html:105
+#: registry/templates/registry/debate_activity_list.html:324
+#, python-format
+msgid "%(count_value)s profilov"
+msgstr "%(count_value)s profiles"
+
+#: registry/templates/registry/accreditation_candidate_list.html:55
+#: registry/templates/registry/accreditation_candidate_list.html:68
+#: registry/templates/registry/accreditation_proposal_list.html:47
+#: registry/templates/registry/accreditation_proposal_list.html:58
+#: registry/templates/registry/accreditation_review_list.html:55
+#: registry/templates/registry/accreditation_review_list.html:72
+#: registry/templates/registry/dashboard.html:150
+#: registry/templates/registry/dashboard.html:155
+#: registry/templates/registry/feedback_table.html:5
+#: registry/templates/registry/feedback_table.html:17
+#: registry/templates/registry/judge_activity_deactivation.html:42
+#: registry/templates/registry/judge_activity_deactivation.html:53
+#: registry/templates/registry/judge_detail.html:160
+#: registry/templates/registry/judge_duplicate_profiles.html:191
+#: registry/templates/registry/judge_duplicate_profiles.html:200
+msgid "Profil"
+msgstr "Profile"
+
+#: registry/templates/registry/accreditation_candidate_list.html:58
+#: registry/templates/registry/accreditation_candidate_list.html:77
+#: registry/templates/registry/accreditation_proposal_list.html:49
+#: registry/templates/registry/accreditation_proposal_list.html:60
+#: registry/templates/registry/accreditation_review_list.html:57
+#: registry/templates/registry/accreditation_review_list.html:74
+#: registry/templates/registry/judge_duplicate_profiles.html:192
+#: registry/templates/registry/judge_duplicate_profiles.html:204
+#: registry/templates/registry/judge_panel_fragment.html:52
+#: registry/templates/registry/judge_panel_fragment.html:57
+msgid "Cieľ"
+msgstr "Target"
+
+#: registry/templates/registry/accreditation_candidate_list.html:60
+#: registry/templates/registry/accreditation_candidate_list.html:89
+#: registry/templates/registry/includes/accreditation_criteria.html:17
+#: registry/templates/registry/judge_detail.html:91
+msgid "Zdroje posudkov"
+msgstr "Assessment sources"
+
+#: registry/templates/registry/accreditation_candidate_list.html:71
+msgid "Vyžaduje návrh"
+msgstr "Proposal required"
+
+#: registry/templates/registry/accreditation_candidate_list.html:86
+#, python-format
+msgid "%(count_value)s neutrálnych"
+msgstr "%(count_value)s neutral"
+
+#: registry/templates/registry/accreditation_candidate_list.html:94
+#, python-format
+msgid "povinné: 5+, 3 zdroje, 60 %%"
+msgstr "required: 5+, 3 sources, 60 %%"
+
+#: registry/templates/registry/accreditation_candidate_list.html:94
+#, python-format
+msgid "min.: 3+, 2 zdroje, 60 %%"
+msgstr "min.: 3+, 2 sources, 60 %%"
+
+#: registry/templates/registry/accreditation_candidate_list.html:100
+msgid "Návrh čaká"
+msgstr "Proposal pending"
+
+#: registry/templates/registry/accreditation_candidate_list.html:105
+msgid "Navrhnúť"
+msgstr "Propose"
+
+#: registry/templates/registry/accreditation_candidate_list.html:113
+msgid "Momentálne tu nie sú žiadne profily podľa vybraných filtrov."
+msgstr "No profiles match the selected filters."
+
+#: registry/templates/registry/accreditation_proposal_detail.html:4
+msgid "Návrh akreditácie"
+msgstr "Accreditation proposal"
+
+#: registry/templates/registry/accreditation_proposal_detail.html:11
+#, python-format
+msgid "Návrh na zvýšenie z %(from_level)s na %(to_level)s."
+msgstr "Proposal to increase from %(from_level)s to %(to_level)s."
+
+#: registry/templates/registry/accreditation_proposal_detail.html:18
+msgid "Späť na návrhy"
+msgstr "Back to proposals"
+
+#: registry/templates/registry/accreditation_proposal_detail.html:26
+msgid "Návrh na zvýšenie"
+msgstr "Level increase proposal"
+
+#: registry/templates/registry/accreditation_proposal_detail.html:38
+msgid "Stav návrhu"
+msgstr "Proposal status"
+
+#: registry/templates/registry/accreditation_proposal_detail.html:40
+#: registry/templates/registry/accreditation_proposal_list.html:50
+#: registry/templates/registry/accreditation_proposal_list.html:65
+msgid "Návrh od"
+msgstr "Proposed by"
+
+#: registry/templates/registry/accreditation_proposal_detail.html:41
+msgid "Dátum návrhu"
+msgstr "Proposal date"
+
+#: registry/templates/registry/accreditation_proposal_detail.html:46
+msgid "Posudky na cieľový stupeň"
+msgstr "Assessments for target level"
+
+#: registry/templates/registry/accreditation_proposal_detail.html:50
+#: registry/templates/registry/accreditation_review_detail.html:52
+msgid "Neutrálne"
+msgstr "Neutral"
+
+#: registry/templates/registry/accreditation_proposal_detail.html:51
+#: registry/templates/registry/judge_detail.html:202
+msgid "Rôzne zdroje posudkov"
+msgstr "Distinct assessment sources"
+
+#: registry/templates/registry/accreditation_proposal_detail.html:52
+#: registry/templates/registry/includes/accreditation_criteria.html:22
+#: registry/templates/registry/judge_detail.html:203
+msgid "Pomer pozitívnych"
+msgstr "Positive ratio"
+
+#: registry/templates/registry/accreditation_proposal_detail.html:63
+#: registry/templates/registry/accreditation_proposal_detail.html:67
+#: registry/templates/registry/accreditation_review_detail.html:153
+#: registry/templates/registry/accreditation_review_detail.html:163
+msgid "Potvrdiť zvýšenie"
+msgstr "Confirm increase"
+
+#: registry/templates/registry/accreditation_proposal_detail.html:71
+#: registry/templates/registry/accreditation_proposal_detail.html:75
+msgid "Odmietnuť návrh"
+msgstr "Reject proposal"
+
+#: registry/templates/registry/accreditation_proposal_detail.html:85
+msgid "Aktuálne posudky"
+msgstr "Current assessments"
+
+#: registry/templates/registry/accreditation_proposal_detail.html:86
+#: registry/templates/registry/accreditation_proposal_detail.html:94
+#, python-format
+msgid "%(count_value)s záznamov"
+msgstr "%(count_value)s records"
+
+#: registry/templates/registry/accreditation_proposal_detail.html:88
+msgid "Bez aktuálnych posudkov na cieľový stupeň."
+msgstr "No current assessments for the target level."
+
+#: registry/templates/registry/accreditation_proposal_detail.html:93
+msgid "Expirované posudky"
+msgstr "Expired assessments"
+
+#: registry/templates/registry/accreditation_proposal_detail.html:96
+msgid "Bez expirovaných posudkov na cieľový stupeň."
+msgstr "No expired assessments for the target level."
+
+#: registry/templates/registry/accreditation_proposal_detail.html:102
+msgid "Predchádzajúce odmietnutia"
+msgstr "Previous rejections"
+
+#: registry/templates/registry/accreditation_proposal_detail.html:105
+#: registry/templates/registry/accreditation_proposal_detail.html:109
+#: registry/templates/registry/accreditation_proposal_list.html:51
+#: registry/templates/registry/accreditation_proposal_list.html:66
+#: registry/templates/registry/accreditation_review_detail.html:97
+#: registry/templates/registry/accreditation_review_detail.html:101
+#: registry/templates/registry/accreditation_review_detail.html:126
+#: registry/templates/registry/debate_activity_list.html:286
+#: registry/templates/registry/debate_activity_list.html:295
+#: registry/templates/registry/judge_panel_fragment.html:52
+#: registry/templates/registry/judge_panel_fragment.html:65
+#: registry/templates/registry/judge_panel_fragment.html:115
+#: registry/templates/registry/judge_panel_fragment.html:121
+#: registry/templates/registry/judge_panel_fragment.html:159
+#: registry/templates/registry/judge_panel_fragment.html:165
+#: registry/templates/registry/judge_panel_fragment.html:194
+#: registry/templates/registry/judge_panel_fragment.html:198
+#: registry/templates/registry/statistics_dashboard.html:141
+#: registry/templates/registry/statistics_dashboard.html:150
+msgid "Dátum"
+msgstr "Date"
+
+#: registry/templates/registry/accreditation_proposal_detail.html:105
+#: registry/templates/registry/accreditation_proposal_detail.html:110
+#: registry/templates/registry/accreditation_review_detail.html:125
+msgid "Rozhodnutie od"
+msgstr "Decided by"
+
+#: registry/templates/registry/accreditation_proposal_detail.html:114
+msgid "Bez predchádzajúcich viditeľných odmietnutí."
+msgstr "No previous visible rejections."
+
+#: registry/templates/registry/accreditation_proposal_list.html:10
+msgid "Návrhy na zvýšenie akreditácie čakajúce na rozhodnutie."
+msgstr "Level increase proposals awaiting a decision."
+
+#: registry/templates/registry/accreditation_proposal_list.html:41
+msgid "Čakajúce návrhy"
+msgstr "Pending proposals"
+
+#: registry/templates/registry/accreditation_proposal_list.html:42
+#, python-format
+msgid "%(count_value)s návrhov"
+msgstr "%(count_value)s proposals"
+
+#: registry/templates/registry/accreditation_proposal_list.html:67
+#: registry/templates/registry/accreditation_review_list.html:89
+#: registry/templates/registry/dashboard.html:27
+msgid "Otvoriť"
+msgstr "Open"
+
+#: registry/templates/registry/accreditation_proposal_list.html:70
+msgid "Žiadne návrhy nečakajú na rozhodnutie."
+msgstr "No proposals are awaiting a decision."
+
+#: registry/templates/registry/accreditation_review_detail.html:4
+msgid "Kontrola akreditácie"
+msgstr "Accreditation review"
+
+#: registry/templates/registry/accreditation_review_detail.html:18
+msgid "Späť na kontroly"
+msgstr "Back to reviews"
+
+#: registry/templates/registry/accreditation_review_detail.html:32
+msgid "na"
+msgstr "to"
+
+#: registry/templates/registry/accreditation_review_detail.html:41
+msgid "Mini profil"
+msgstr "Mini profile"
+
+#: registry/templates/registry/accreditation_review_detail.html:45
+msgid "Cieľ kontroly"
+msgstr "Review target"
+
+#: registry/templates/registry/accreditation_review_detail.html:49
+msgid "Stav posudkov"
+msgstr "Assessment status"
+
+#: registry/templates/registry/accreditation_review_detail.html:54
+#: registry/templates/registry/accreditation_review_detail.html:72
+#: registry/templates/registry/includes/accreditation_criteria.html:6
+msgid "Chýba"
+msgstr "Missing"
+
+#: registry/templates/registry/accreditation_review_detail.html:60
+msgid "Dôvod otvorenia"
+msgstr "Reason for opening"
+
+#: registry/templates/registry/accreditation_review_detail.html:62
+#, python-format
+msgid "Otvoril %(opened_by)s"
+msgstr "Opened by %(opened_by)s"
+
+#: registry/templates/registry/accreditation_review_detail.html:68
+msgid "Dva nové posudky"
+msgstr "Two new assessments"
+
+#: registry/templates/registry/accreditation_review_detail.html:70
+#: registry/templates/registry/includes/accreditation_criteria.html:6
+msgid "Splnené"
+msgstr "Met"
+
+#: registry/templates/registry/accreditation_review_detail.html:78
+#: registry/templates/registry/includes/review_assessments_panel.html:4
+msgid "Nové posudky od otvorenia kontroly"
+msgstr "New assessments since the review was opened"
+
+#: registry/templates/registry/accreditation_review_detail.html:78
+msgid "Komisia môže rozhodnúť aj skôr, ale stav musí byť viditeľný."
+msgstr "The committee may decide earlier, but the status must be visible."
+
+#: registry/templates/registry/accreditation_review_detail.html:92
+msgid "Relevantné sťažnosti"
+msgstr "Relevant complaints"
+
+#: registry/templates/registry/accreditation_review_detail.html:93
+msgid "sťažnosť"
+msgstr "complaint"
+
+#: registry/templates/registry/accreditation_review_detail.html:93
+msgid "sťažností"
+msgstr "complaints"
+
+#: registry/templates/registry/accreditation_review_detail.html:95
+msgid ""
+"Sťažnosti podané v roku pred otvorením kontroly. Zamietnuté sa nezobrazujú."
+msgstr ""
+"Complaints filed in the year before the review was opened. Rejected ones are"
+" not shown."
+
+#: registry/templates/registry/accreditation_review_detail.html:97
+#: registry/templates/registry/accreditation_review_detail.html:102
+#: registry/templates/registry/judge_panel_fragment.html:194
+#: registry/templates/registry/judge_panel_fragment.html:199
+msgid "Klub"
+msgstr "Club"
+
+#: registry/templates/registry/accreditation_review_detail.html:97
+#: registry/templates/registry/accreditation_review_detail.html:104
+#: registry/templates/registry/judge_panel_fragment.html:194
+#: registry/templates/registry/judge_panel_fragment.html:201
+msgid "Popis"
+msgstr "Description"
+
+#: registry/templates/registry/accreditation_review_detail.html:107
+msgid "Bez relevantných sťažností."
+msgstr "No relevant complaints."
+
+#: registry/templates/registry/accreditation_review_detail.html:121
+msgid "Pôvodné zamietnutie"
+msgstr "Original rejection"
+
+#: registry/templates/registry/accreditation_review_detail.html:130
+msgid "Kontrola nemá priradený pôvodný návrh."
+msgstr "This review has no linked original proposal."
+
+#: registry/templates/registry/accreditation_review_detail.html:138
+#: registry/templates/registry/accreditation_review_detail.html:214
+#: registry/templates/registry/accreditation_review_list.html:62
+#: registry/templates/registry/accreditation_review_list.html:85
+msgid "Rozhodnutie"
+msgstr "Decision"
+
+#: registry/templates/registry/accreditation_review_detail.html:140
+#, python-format
+msgid "Posudky %(total)s / 2"
+msgstr "Assessments %(total)s / 2"
+
+#: registry/templates/registry/accreditation_review_detail.html:144
+#, python-format
+msgid "%(count_value)s neutrálne"
+msgstr "%(count_value)s neutral"
+
+#: registry/templates/registry/accreditation_review_detail.html:147
+msgid "otvorená sťažnosť"
+msgstr "open complaint"
+
+#: registry/templates/registry/accreditation_review_detail.html:147
+msgid "otvorené sťažnosti"
+msgstr "open complaints"
+
+#: registry/templates/registry/accreditation_review_detail.html:147
+msgid "otvorených sťažností"
+msgstr "open complaints"
+
+#: registry/templates/registry/accreditation_review_detail.html:154
+msgid ""
+"Uzavrie aktuálny akreditačný cyklus. Doterajšie posudky prejdú do archívu."
+msgstr ""
+"Closes the current accreditation cycle. Existing assessments will be "
+"archived."
+
+#: registry/templates/registry/accreditation_review_detail.html:155
+#, python-format
+msgid ""
+"Potvrdiť zvýšenie na %(level)s pre %(name)s? Aktuálny akreditačný cyklus sa "
+"uzavrie a doterajšie posudky prejdú do archívu."
+msgstr ""
+"Confirm the increase to %(level)s for %(name)s? The current accreditation "
+"cycle will be closed and existing assessments will be archived."
+
+#: registry/templates/registry/accreditation_review_detail.html:167
+#: registry/templates/registry/accreditation_review_detail.html:177
+msgid "Zamietnuť"
+msgstr "Reject"
+
+#: registry/templates/registry/accreditation_review_detail.html:168
+msgid "Uzavrie kontrolu bez zvýšenia stupňa."
+msgstr "Closes the review without a level increase."
+
+#: registry/templates/registry/accreditation_review_detail.html:169
+#, python-format
+msgid ""
+"Zamietnuť zvýšenie pre %(name)s? Kontrola sa uzavrie bez zvýšenia stupňa."
+msgstr ""
+"Reject the increase for %(name)s? The review will be closed without a level "
+"increase."
+
+#: registry/templates/registry/accreditation_review_detail.html:174
+msgid "povinný"
+msgstr "required"
+
+#: registry/templates/registry/accreditation_review_detail.html:183
+msgid "Stav profilu sa zmení na Pozastavená."
+msgstr "The profile status will change to Suspended."
+
+#: registry/templates/registry/accreditation_review_detail.html:184
+#, python-format
+msgid ""
+"Pozastaviť akreditáciu pre %(name)s? Stav profilu sa zmení na Pozastavená."
+msgstr ""
+"Suspend accreditation for %(name)s? The profile status will change to "
+"Suspended."
+
+#: registry/templates/registry/accreditation_review_detail.html:189
+msgid "Komentár k pozastaveniu"
+msgstr "Suspension comment"
+
+#: registry/templates/registry/accreditation_review_detail.html:196
+#: registry/templates/registry/accreditation_review_detail.html:206
+msgid "Ponechať akreditáciu"
+msgstr "Keep accreditation"
+
+#: registry/templates/registry/accreditation_review_detail.html:197
+msgid "Uzavrie kontrolu bez opatrenia, akreditácia ostáva bez zmeny."
+msgstr "Closes the review with no action; the accreditation stays unchanged."
+
+#: registry/templates/registry/accreditation_review_detail.html:198
+#, python-format
+msgid ""
+"Uzavrieť kontrolu pre %(name)s bez opatrenia? Akreditácia ostáva bez zmeny."
+msgstr ""
+"Close the review for %(name)s with no action? The accreditation stays "
+"unchanged."
+
+#: registry/templates/registry/accreditation_review_detail.html:203
+msgid "Voliteľný komentár"
+msgstr "Optional comment"
+
+#: registry/templates/registry/accreditation_review_detail.html:217
+msgid "Výsledok"
+msgstr "Outcome"
+
+#: registry/templates/registry/accreditation_review_detail.html:218
+#: registry/templates/registry/accreditation_review_list.html:63
+#: registry/templates/registry/accreditation_review_list.html:86
+msgid "Rozhodol"
+msgstr "Decided by"
+
+#: registry/templates/registry/accreditation_review_detail.html:219
+#: registry/templates/registry/accreditation_review_list.html:64
+#: registry/templates/registry/accreditation_review_list.html:87
+#: registry/views.py:2388
+msgid "Rozhodnuté"
+msgstr "Decided"
+
+#: registry/templates/registry/accreditation_review_list.html:4
+msgid "Kontroly akreditácií"
+msgstr "Accreditation reviews"
+
+#: registry/templates/registry/accreditation_review_list.html:27
+msgid "Typ kontroly"
+msgstr "Review type"
+
+#: registry/templates/registry/accreditation_review_list.html:50
+msgid "prípad"
+msgstr "case"
+
+#: registry/templates/registry/accreditation_review_list.html:50
+msgid "prípady"
+msgstr "cases"
+
+#: registry/templates/registry/accreditation_review_list.html:50
+msgid "prípadov"
+msgstr "cases"
+
+#: registry/templates/registry/accreditation_review_list.html:56
+#: registry/templates/registry/accreditation_review_list.html:73
+#: registry/templates/registry/dashboard.html:150
+#: registry/templates/registry/dashboard.html:157
+#: registry/templates/registry/feedback_filters.html:35
+msgid "Typ"
+msgstr "Type"
+
+#: registry/templates/registry/accreditation_review_list.html:78
+#, python-format
+msgid "%(total)s/2 splnené"
+msgstr "%(total)s/2 met"
+
+#: registry/templates/registry/accreditation_review_list.html:80
+#, python-format
+msgid "%(total)s/2 čaká"
+msgstr "%(total)s/2 pending"
+
+#: registry/templates/registry/accreditation_review_list.html:93
+msgid "Žiadne kontroly nezodpovedajú zadanému filtru."
+msgstr "No reviews match the filter."
+
+#: registry/templates/registry/accreditation_review_list.html:94
+msgid "Žiadne kontroly nie sú otvorené."
+msgstr "No reviews are open."
+
+#: registry/templates/registry/accreditation_review_list.html:95
+msgid "V tomto stave zatiaľ nie je žiadna rozhodnutá kontrola."
+msgstr "No decided reviews in this status yet."
+
+#: registry/templates/registry/assessor_authorization_list.html:4
+#: registry/templates/registry/assessor_authorization_list.html:9
+#: registry/templates/registry/management_hub.html:58
+msgid "Oprávnenia posudzovania"
+msgstr "Assessor authorizations"
+
+#: registry/templates/registry/assessor_authorization_list.html:10
+msgid ""
+"Tu sa nastavuje, kto môže udeľovať posudky na jednotlivé stupne akreditácie."
+msgstr "Set who can give assessments for each accreditation level."
+
+#: registry/templates/registry/assessor_authorization_list.html:32
+#: registry/templates/registry/assessor_authorization_list.html:41
+#: registry/templates/registry/assessor_authorization_list.html:57
+msgid "Oprávnenia"
+msgstr "Authorizations"
+
+#: registry/templates/registry/assessor_authorization_list.html:33
+msgid "Uložiť oprávnenia"
+msgstr "Save authorizations"
+
+#: registry/templates/registry/assessor_authorization_list.html:61
+#, python-format
+msgid "%(level)s. st."
+msgstr "Lvl %(level)s"
+
+#: registry/templates/registry/assessor_authorization_list.html:66
+#, python-format
+msgid "%(name)s: oprávnenie posudzovať na %(level_label)s"
+msgstr "%(name)s: authorization to assess for %(level_label)s"
+
+#: registry/templates/registry/assessor_authorization_list.html:75
+msgid "Nenašli sa žiadne aktívne profily."
+msgstr "No active profiles found."
+
+#: registry/templates/registry/base.html:17
+msgid "Preskočiť na obsah"
+msgstr "Skip to content"
+
+#: registry/templates/registry/base.html:23
+msgid "Jazyk"
+msgstr "Language"
+
+#: registry/templates/registry/base.html:32
+msgid "Zapnúť tmavý režim"
+msgstr "Turn on dark mode"
+
+#: registry/templates/registry/base.html:44
+msgid "Otvoriť menu"
+msgstr "Open menu"
+
+#: registry/templates/registry/base.html:50
+msgid "Hlavná navigácia"
+msgstr "Main navigation"
+
+#: registry/templates/registry/base.html:52
+#: registry/templates/registry/dashboard.html:4
+#: registry/templates/registry/dashboard.html:9
+msgid "Prehľad"
+msgstr "Overview"
+
+#: registry/templates/registry/base.html:56
+#: registry/templates/registry/debate_activity_list.html:4
+#: registry/templates/registry/debate_activity_list.html:9
+#: registry/templates/registry/debate_activity_list.html:304
+#: registry/templates/registry/judge_list.html:46
+#: registry/templates/registry/judge_list.html:68
+#: registry/templates/registry/judge_list.html:117
+#: registry/templates/registry/judge_list.html:154
+#: registry/templates/registry/statistics_dashboard.html:151
+msgid "Debaty"
+msgstr "Debates"
+
+#: registry/templates/registry/base.html:62
+#: registry/templates/registry/feedback_list.html:4
+#: registry/templates/registry/feedback_list.html:9
+msgid "Záznamy"
+msgstr "Records"
+
+#: registry/templates/registry/base.html:65
+#: registry/templates/registry/judge_detail.html:24
+#: registry/templates/registry/judge_detail.html:329
+#: registry/templates/registry/management_hub.html:4
+#: registry/templates/registry/management_hub.html:9
+msgid "Správa"
+msgstr "Administration"
+
+#: registry/templates/registry/base.html:72
+msgid "Odhlásiť"
+msgstr "Sign out"
+
+#: registry/templates/registry/bulk_accreditation.html:4
+#: registry/templates/registry/bulk_accreditation.html:9
+#: registry/templates/registry/management_hub.html:54
+msgid "Hromadné akreditačné akcie"
+msgstr "Bulk accreditation actions"
+
+#: registry/templates/registry/bulk_accreditation.html:10
+msgid "Hromadné zvýšenie, zníženie, pozastavenie alebo obnovenie akreditácií."
+msgstr "Bulk increase, decrease, suspension or restoration of accreditations."
+
+#: registry/templates/registry/bulk_accreditation.html:27
+#: registry/templates/registry/judge_activity_management.html:29
+#: registry/templates/registry/judge_activity_management.html:50
+#: registry/templates/registry/judge_activity_management.html:74
+#: registry/templates/registry/judge_activity_management.html:92
+#: registry/templates/registry/judge_activity_management.html:97
+#: registry/templates/registry/judge_detail.html:142
+#: registry/templates/registry/judge_detail.html:168
+#: registry/templates/registry/judge_list.html:33
+#: registry/templates/registry/judge_list.html:158
+msgid "Aktívne"
+msgstr "Active"
+
+#: registry/templates/registry/bulk_accreditation.html:28
+#: registry/templates/registry/judge_activity_management.html:30
+#: registry/templates/registry/judge_activity_management.html:94
+#: registry/templates/registry/judge_detail.html:142
+#: registry/templates/registry/judge_detail.html:168
+#: registry/templates/registry/judge_list.html:34
+#: registry/templates/registry/judge_list.html:158
+msgid "Neaktívne"
+msgstr "Inactive"
+
+#: registry/templates/registry/bulk_accreditation.html:74
+msgid "Vykonať hromadnú akciu"
+msgstr "Run bulk action"
+
+#: registry/templates/registry/bulk_accreditation.html:81
+#, python-format
+msgid "%(count_value)s profilov vo výbere"
+msgstr "%(count_value)s profiles selected"
+
+#: registry/templates/registry/bulk_accreditation.html:86
+msgid "Vybrať všetky profily"
+msgstr "Select all profiles"
+
+#: registry/templates/registry/bulk_accreditation.html:96
+#: registry/templates/registry/judge_duplicate_profiles.html:117
+#: registry/templates/registry/judge_duplicate_profiles.html:129
+msgid "Vybrať"
+msgstr "Select"
+
+#: registry/templates/registry/bulk_accreditation.html:98
+#, python-format
+msgid "Vybrať %(name)s"
+msgstr "Select %(name)s"
+
+#: registry/templates/registry/bulk_accreditation.html:108
+#: registry/templates/registry/judge_detail.html:19
+#: registry/templates/registry/judge_detail.html:65
+#: registry/templatetags/registry_extras.py:65 registry/views.py:167
+msgid "Akreditácia aktívna"
+msgstr "Accreditation active"
+
+#: registry/templates/registry/bulk_accreditation.html:113
+#: registry/templates/registry/judge_activity_management.html:109
+#: registry/templates/registry/judge_list.html:161
+msgid "Nenašli sa žiadne profily."
+msgstr "No profiles found."
+
+#: registry/templates/registry/dashboard.html:10
+msgid ""
+"Rýchly pohľad na rozhodnutia komisie, importy, sezóny a najnovšie záznamy z "
+"Tabbycatu."
+msgstr ""
+"A quick look at committee decisions, imports, seasons and the latest records"
+" from Tabbycat."
+
+#: registry/templates/registry/dashboard.html:17
+msgid "Vyžaduje pozornosť"
+msgstr "Needs attention"
+
+#: registry/templates/registry/dashboard.html:18
+msgid "Akreditačné fronty"
+msgstr "Accreditation queues"
+
+#: registry/templates/registry/dashboard.html:24
+msgid "Návrhy čakajú na rozhodnutie"
+msgstr "Proposals awaiting decision"
+
+#: registry/templates/registry/dashboard.html:25
+msgid "Schválenie alebo odmietnutie zvýšenia akreditácie."
+msgstr "Approve or reject level increases."
+
+#: registry/templates/registry/dashboard.html:32
+msgid "Odporúčania na zvýšenie"
+msgstr "Increase recommendations"
+
+#: registry/templates/registry/dashboard.html:33
+msgid "Profily, ktoré spĺňajú pravidlá na návrh vyššieho stupňa."
+msgstr "Profiles that meet the rules for proposing a higher level."
+
+#: registry/templates/registry/dashboard.html:35
+msgid "Prejsť"
+msgstr "Go"
+
+#: registry/templates/registry/dashboard.html:40 registry/views.py:2432
+msgid "Otvorené kontroly"
+msgstr "Open reviews"
+
+#: registry/templates/registry/dashboard.html:41
+msgid "Kontroly po odmietnutí zvýšenia alebo po návrhu na pozastavenie."
+msgstr "Reviews after a rejected level increase or a suspension proposal."
+
+#: registry/templates/registry/dashboard.html:43
+msgid "Skontrolovať"
+msgstr "Review"
+
+#: registry/templates/registry/dashboard.html:52
+#: registry/templates/registry/judge_activity_tournament_management.html:53
+#: registry/templates/registry/judge_panel_fragment.html:138
+msgid "Sezóny"
+msgstr "Seasons"
+
+#: registry/templates/registry/dashboard.html:53
+#: registry/templates/registry/dashboard.html:85
+#, python-format
+msgid "%(count_value)s období"
+msgstr "%(count_value)s seasons"
+
+#: registry/templates/registry/dashboard.html:76
+msgid "Zatiaľ nie sú importované žiadne spätné väzby."
+msgstr "No team feedback imported yet."
+
+#: registry/templates/registry/dashboard.html:89
+#: registry/templates/registry/dashboard.html:103
+#: registry/templates/registry/debate_activity_list.html:115
+#: registry/templates/registry/debate_activity_list.html:139
+#: registry/templates/registry/debate_activity_list.html:229
+#: registry/templates/registry/debate_activity_list.html:264
+#: registry/templates/registry/judge_activity_detail.html:112
+#: registry/templates/registry/judge_activity_tournament_management.html:19
+#: registry/templates/registry/judge_activity_tournament_management.html:226
+#: registry/templates/registry/judge_panel_fragment.html:157
+#: registry/templates/registry/statistics_dashboard.html:56
+#: registry/templates/registry/statistics_dashboard.html:110
+#: registry/templates/registry/statistics_dashboard.html:119
+msgid "Turnaje"
+msgstr "Tournaments"
+
+#: registry/templates/registry/dashboard.html:111
+msgid "Zatiaľ nie sú importované žiadne odrozhodované debaty."
+msgstr "No adjudicated debates imported yet."
+
+#: registry/templates/registry/dashboard.html:120
+msgid "Posledné importy"
+msgstr "Recent imports"
+
+#: registry/templates/registry/dashboard.html:121
+#: registry/templates/registry/dashboard.html:146
+msgid "Zobraziť všetko"
+msgstr "View all"
+
+#: registry/templates/registry/dashboard.html:125
+#: registry/templates/registry/dashboard.html:131
+#: registry/templates/registry/import_log_list.html:44
+#: registry/templates/registry/import_log_list.html:50
+msgid "Idempotentný kľúč"
+msgstr "Idempotency key"
+
+#: registry/templates/registry/dashboard.html:125
+#: registry/templates/registry/dashboard.html:132
+#: registry/templates/registry/import_log_list.html:44
+#: registry/templates/registry/import_log_list.html:54
+#: registry/templates/registry/judge_panel_fragment.html:215
+#: registry/templates/registry/judge_panel_fragment.html:225
+msgid "Čas"
+msgstr "Time"
+
+#: registry/templates/registry/dashboard.html:135
+#: registry/templates/registry/import_log_list.html:57
+msgid "Zatiaľ žiadne importy."
+msgstr "No imports yet."
+
+#: registry/templates/registry/dashboard.html:145
+msgid "Najnovšie záznamy"
+msgstr "Latest records"
+
+#: registry/templates/registry/dashboard.html:150
+#: registry/templates/registry/dashboard.html:158
+#: registry/templates/registry/feedback_table.html:8
+#: registry/templates/registry/feedback_table.html:20
+msgid "Zdroj"
+msgstr "Source"
+
+#: registry/templates/registry/dashboard.html:166
+#: registry/templates/registry/feedback_table.html:30
+msgid "Zaradené"
+msgstr "Included"
+
+#: registry/templates/registry/dashboard.html:169
+msgid "Zatiaľ žiadne záznamy."
+msgstr "No records yet."
+
+#: registry/templates/registry/debate_activity_list.html:10
+msgid "Odrozhodované debaty podľa profilov, turnajov a sezón."
+msgstr "Adjudicated debates by profile, tournament and season."
+
+#: registry/templates/registry/debate_activity_list.html:14
+msgid "Zobrazenie debát"
+msgstr "Debate view"
+
+#: registry/templates/registry/debate_activity_list.html:16
+#: registry/views.py:1679
+msgid "Rebríček"
+msgstr "Leaderboard"
+
+#: registry/templates/registry/debate_activity_list.html:19
+#: registry/views.py:1680
+msgid "Turnaje v sezóne"
+msgstr "Tournaments in season"
+
+#: registry/templates/registry/debate_activity_list.html:22
+#: registry/views.py:1681
+msgid "Akreditačný progres"
+msgstr "Accreditation progress"
+
+#: registry/templates/registry/debate_activity_list.html:30
+#: registry/templates/registry/debate_activity_list.html:107
+msgid "bez shadow"
+msgstr "without shadow"
+
+#: registry/templates/registry/debate_activity_list.html:37
+#: registry/templates/registry/statistics_dashboard.html:24
+msgid "Meno, email alebo kód turnaja"
+msgstr "Name, email or tournament code"
+
+#: registry/templates/registry/debate_activity_list.html:40
+#: registry/templates/registry/judge_activity_detail.html:28
+#: registry/templates/registry/judge_activity_detail.html:119
+#: registry/templates/registry/judge_activity_detail.html:138
+#: registry/templates/registry/judge_activity_tournament_management.html:167
+msgid "Liga"
+msgstr "League"
+
+#: registry/templates/registry/debate_activity_list.html:42
+#: registry/templates/registry/judge_activity_detail.html:30
+#: registry/templates/registry/judge_activity_tournament_management.html:169
+msgid "Všetky ligy"
+msgstr "All leagues"
+
+#: registry/templates/registry/debate_activity_list.html:57
+#: registry/templates/registry/judge_activity_detail.html:42
+#: registry/templates/registry/judge_activity_tournament_management.html:181
+msgid "Najprv vyber ligu"
+msgstr "Select a league first"
+
+#: registry/templates/registry/debate_activity_list.html:59
+#: registry/templates/registry/judge_activity_detail.html:40
+#: registry/templates/registry/judge_activity_tournament_management.html:179
+msgid "Všetky sezóny ligy"
+msgstr "All league seasons"
+
+#: registry/templates/registry/debate_activity_list.html:67
+#: registry/templates/registry/judge_activity_detail.html:50
+#: registry/templates/registry/judge_activity_detail.html:121
+#: registry/templates/registry/judge_activity_detail.html:152
+#: registry/templates/registry/judge_activity_tournament_management.html:117
+#: registry/templates/registry/judge_activity_tournament_management.html:189
+#: registry/templates/registry/judge_activity_tournament_management.html:234
+#: registry/templates/registry/judge_activity_tournament_management.html:263
+msgid "Región"
+msgstr "Region"
+
+#: registry/templates/registry/debate_activity_list.html:70
+#: registry/templates/registry/debate_activity_list.html:90
+#: registry/templates/registry/feedback_record_filters.html:26
+#: registry/templates/registry/judge_activity_detail.html:58
+#: registry/templates/registry/judge_activity_detail.html:73
+#: registry/templates/registry/judge_activity_tournament_management.html:194
+#: registry/templates/registry/statistics_dashboard.html:39
+msgid "Najprv vyber sezónu"
+msgstr "Select a season first"
+
+#: registry/templates/registry/debate_activity_list.html:72
+#: registry/templates/registry/judge_activity_detail.html:53
+#: registry/templates/registry/judge_activity_tournament_management.html:192
+msgid "Všetky regióny sezóny"
+msgstr "All season regions"
+
+#: registry/templates/registry/debate_activity_list.html:83
+#: registry/templates/registry/feedback_record_filters.html:28
+#: registry/templates/registry/judge_activity_detail.html:66
+#: registry/templates/registry/statistics_dashboard.html:41
+msgid "Všetky turnaje v sezóne"
+msgstr "All tournaments in the season"
+
+#: registry/templates/registry/debate_activity_list.html:96
+msgid "Vyradiť shadow"
+msgstr "Exclude shadow"
+
+#: registry/templates/registry/debate_activity_list.html:105
+#, python-format
+msgid "%(count_value)s turnajov"
+msgstr "%(count_value)s tournaments"
+
+#: registry/templates/registry/debate_activity_list.html:106
+#, python-format
+msgid "S akreditáciou %(count_value)s"
+msgstr "With accreditation %(count_value)s"
+
+#: registry/templates/registry/debate_activity_list.html:107
+#, python-format
+msgid "%(count_value)s rozhodovaní"
+msgstr "%(count_value)s adjudications"
+
+#: registry/templates/registry/debate_activity_list.html:113
+#: registry/templates/registry/judge_list.html:44
+msgid "Zoradenie"
+msgstr "Sorting"
+
+#: registry/templates/registry/debate_activity_list.html:152
+msgid "Akreditácie podľa sezón"
+msgstr "Accreditations by season"
+
+#: registry/templates/registry/debate_activity_list.html:153
+msgid "podľa dátumu získania"
+msgstr "by date obtained"
+
+#: registry/templates/registry/debate_activity_list.html:156
+msgid ""
+"Akreditácia patrí do sezóny, v ktorej bola získaná (sezóna trvá od 1. "
+"septembra do 31. augusta), naprieč ligami aj mimo nich. Filter ligy, regiónu"
+" a turnaja sa vzťahuje len na rebríček rozhodovania nižšie."
+msgstr ""
+"An accreditation belongs to the season in which it was obtained (a season "
+"runs from 1 September to 31 August), across leagues and outside them. The "
+"league, region and tournament filters apply only to the adjudication ranking"
+" below."
+
+#: registry/templates/registry/debate_activity_list.html:164
+#: registry/templates/registry/debate_activity_list.html:176
+#: registry/templates/registry/judge_panel_fragment.html:140
+#: registry/templates/registry/judge_panel_fragment.html:146
+msgid "1. stupeň"
+msgstr "Level 1"
+
+#: registry/templates/registry/debate_activity_list.html:164
+#: registry/templates/registry/debate_activity_list.html:177
+#: registry/templates/registry/judge_panel_fragment.html:140
+#: registry/templates/registry/judge_panel_fragment.html:147
+msgid "2. stupeň"
+msgstr "Level 2"
+
+#: registry/templates/registry/debate_activity_list.html:164
+#: registry/templates/registry/debate_activity_list.html:178
+#: registry/templates/registry/judge_panel_fragment.html:140
+#: registry/templates/registry/judge_panel_fragment.html:148
+msgid "3. stupeň"
+msgstr "Level 3"
+
+#: registry/templates/registry/debate_activity_list.html:164
+#: registry/templates/registry/debate_activity_list.html:179
+#: registry/templates/registry/judge_activity_tournament_management.html:216
+#: registry/templates/registry/judge_panel_fragment.html:140
+#: registry/templates/registry/judge_panel_fragment.html:149
+#: registry/templates/registry/judge_panel_fragment.html:159
+#: registry/templates/registry/judge_panel_fragment.html:170
+msgid "Spolu"
+msgstr "Total"
+
+#: registry/templates/registry/debate_activity_list.html:164
+#: registry/templates/registry/debate_activity_list.html:180
+#: registry/templates/registry/debate_activity_list.html:301
+msgid "Bez turnaja"
+msgstr "No tournament"
+
+#: registry/templates/registry/debate_activity_list.html:183
+msgid "Zatiaľ bez akreditačných míľnikov."
+msgstr "No accreditation milestones yet."
+
+#: registry/templates/registry/debate_activity_list.html:191
+#: registry/templates/registry/statistics_dashboard.html:83
+msgid "Progres akreditácií"
+msgstr "Accreditation progress"
+
+#: registry/templates/registry/debate_activity_list.html:196
+#: registry/templates/registry/debate_activity_list.html:206
+#: registry/templates/registry/statistics_dashboard.html:87
+#: registry/templates/registry/statistics_dashboard.html:94
+msgid "Medián debát"
+msgstr "Median debates"
+
+#: registry/templates/registry/debate_activity_list.html:196
+#: registry/templates/registry/debate_activity_list.html:207
+#: registry/templates/registry/statistics_dashboard.html:87
+#: registry/templates/registry/statistics_dashboard.html:95
+msgid "Priemer debát"
+msgstr "Average debates"
+
+#: registry/templates/registry/debate_activity_list.html:196
+#: registry/templates/registry/debate_activity_list.html:208
+#: registry/templates/registry/statistics_dashboard.html:87
+#: registry/templates/registry/statistics_dashboard.html:96
+msgid "Priemer celkom"
+msgstr "Overall average"
+
+#: registry/templates/registry/debate_activity_list.html:204
+#, python-format
+msgid "z toho %(count_value)s bez známeho progresu"
+msgstr "of which %(count_value)s without known progress"
+
+#: registry/templates/registry/debate_activity_list.html:217
+#: registry/templates/registry/statistics_dashboard.html:105
+msgid "Rebríček rozhodovania"
+msgstr "Adjudication ranking"
+
+#: registry/templates/registry/debate_activity_list.html:224
+#: registry/templates/registry/debate_activity_list.html:259
+#: registry/templates/registry/debate_activity_list.html:286
+#: registry/templates/registry/debate_activity_list.html:291
+#: registry/templates/registry/debate_activity_list.html:327
+#: registry/templates/registry/debate_activity_list.html:331
+#: registry/templates/registry/debate_activity_list.html:358
+#: registry/templates/registry/debate_activity_list.html:386
+#: registry/templates/registry/debate_activity_list.html:417
+#: registry/templates/registry/statistics_dashboard.html:110
+#: registry/templates/registry/statistics_dashboard.html:115
+#: registry/templates/registry/statistics_dashboard.html:141
+#: registry/templates/registry/statistics_dashboard.html:146
+#: registry/templates/registry/statistics_dashboard.html:173
+#: registry/templates/registry/statistics_dashboard.html:177
+msgid "Rozhodca/rozhodkyňa"
+msgstr "Judge"
+
+#: registry/templates/registry/debate_activity_list.html:228
+msgid "turnaje"
+msgstr "tournaments"
+
+#: registry/templates/registry/debate_activity_list.html:233
+#: registry/templates/registry/debate_activity_list.html:390
+msgid "debaty s akreditáciou"
+msgstr "debates with accreditation"
+
+#: registry/templates/registry/debate_activity_list.html:244
+#: registry/templates/registry/debate_activity_list.html:376
+#: registry/templates/registry/debate_activity_list.html:401
+msgid "shadow rozhodovanie"
+msgstr "shadow adjudication"
+
+#: registry/templates/registry/debate_activity_list.html:250
+#: registry/templates/registry/debate_activity_list.html:362
+#: registry/templates/registry/debate_activity_list.html:407
+msgid "súčet"
+msgstr "total"
+
+#: registry/templates/registry/debate_activity_list.html:271
+#: registry/templates/registry/statistics_dashboard.html:126
+msgid "Pre tieto filtre zatiaľ nie sú dáta."
+msgstr "No data for these filters yet."
+
+#: registry/templates/registry/debate_activity_list.html:281
+#: registry/templates/registry/judge_panel_fragment.html:112
+#: registry/templates/registry/statistics_dashboard.html:136
+msgid "Akreditačné míľniky"
+msgstr "Accreditation milestones"
+
+#: registry/templates/registry/debate_activity_list.html:282
+#, python-format
+msgid "%(count_value)s celkovo"
+msgstr "%(count_value)s in total"
+
+#: registry/templates/registry/debate_activity_list.html:286
+#: registry/templates/registry/statistics_dashboard.html:141
+msgid "Debaty od predošlého stupňa"
+msgstr "Debates since previous level"
+
+#: registry/templates/registry/debate_activity_list.html:306
+#: registry/templates/registry/debate_activity_list.html:323
+#: registry/templates/registry/judge_panel_fragment.html:124
+#: registry/templates/registry/profile_accreditation_milestones.html:22
+#: registry/templates/registry/statistics_dashboard.html:153
+#: registry/templates/registry/statistics_dashboard.html:169
+msgid "Neznáme dáta"
+msgstr "Unknown data"
+
+#: registry/templates/registry/debate_activity_list.html:313
+#: registry/templates/registry/statistics_dashboard.html:160
+msgid "Zatiaľ bez historických míľnikov."
+msgstr "No historical milestones yet."
+
+#: registry/templates/registry/debate_activity_list.html:327
+#: registry/templates/registry/debate_activity_list.html:334
+#: registry/templates/registry/judge_activity_management.html:73
+#: registry/templates/registry/judge_activity_management.html:90
+#: registry/templates/registry/statistics_dashboard.html:173
+#: registry/templates/registry/statistics_dashboard.html:180
+msgid "Aktuálny stav"
+msgstr "Current status"
+
+#: registry/templates/registry/debate_activity_list.html:327
+#: registry/templates/registry/debate_activity_list.html:335
+#: registry/templates/registry/statistics_dashboard.html:173
+#: registry/templates/registry/statistics_dashboard.html:181
+msgid "Chýbajúce stupne"
+msgstr "Missing levels"
+
+#: registry/templates/registry/debate_activity_list.html:349
+#, python-format
+msgid "Turnaje v sezóne %(season)s"
+msgstr "Tournaments in season %(season)s"
+
+#: registry/templates/registry/debate_activity_list.html:439
+msgid "Pre tieto filtre zatiaľ nie sú importované žiadne debaty."
+msgstr "No debates have been imported for these filters yet."
+
+#: registry/templates/registry/feedback_filters.html:13
+msgid "Profil, zdroj, ID spätnej väzby"
+msgstr "Profile, source, feedback ID"
+
+#: registry/templates/registry/feedback_filters.html:58
+#: registry/templates/registry/feedback_record_filters.html:49
+msgid "Neignorované"
+msgstr "Not ignored"
+
+#: registry/templates/registry/feedback_filters.html:59
+#: registry/templates/registry/feedback_record_filters.html:50
+msgid "Iba ignorované"
+msgstr "Ignored only"
+
+#: registry/templates/registry/feedback_filters.html:65
+msgid "Otázka"
+msgstr "Question"
+
+#: registry/templates/registry/feedback_form.html:12
+msgid "posudok medzi profilmi"
+msgstr "assessment between profiles"
+
+#: registry/templates/registry/feedback_form.html:12
+msgid "debatérska spätná väzba"
+msgstr "debater feedback"
+
+#: registry/templates/registry/feedback_form.html:35
+msgid "Vyplň iba údaje, ktoré sú potrebné pre akreditáciu."
+msgstr "Fill in only the details required for accreditation."
+
+#: registry/templates/registry/feedback_form.html:36
+msgid ""
+"Stačí vybrať turnaj, dátum, profil pre posudzovanie, výsledok posudku a "
+"krátke odôvodnenie."
+msgstr ""
+"Just select the tournament, date, profile being assessed, assessment result "
+"and a short justification."
+
+#: registry/templates/registry/feedback_form.html:138
+msgid "Pokročilé odpovede"
+msgstr "Advanced answers"
+
+#: registry/templates/registry/feedback_form.html:149
+#: registry/templates/registry/judge_activity_tournament_management.html:50
+#: registry/templates/registry/judge_activity_tournament_management.html:100
+#: registry/templates/registry/judge_activity_tournament_management.html:120
+msgid "Uložiť"
+msgstr "Save"
+
+#: registry/templates/registry/feedback_form.html:150
+#: registry/templates/registry/judge_profile_form.html:79
+msgid "Zrušiť"
+msgstr "Cancel"
+
+#: registry/templates/registry/feedback_form.html:159
+msgid "Naozaj vymazať tento posudok?"
+msgstr "Really delete this assessment?"
+
+#: registry/templates/registry/feedback_form.html:159
+msgid "Naozaj vymazať túto spätnú väzbu?"
+msgstr "Really delete this feedback?"
+
+#: registry/templates/registry/feedback_form.html:163
+msgid "Vymazať posudok"
+msgstr "Delete assessment"
+
+#: registry/templates/registry/feedback_form.html:163
+msgid "Vymazať spätnú väzbu"
+msgstr "Delete feedback"
+
+#: registry/templates/registry/feedback_list.html:10
+msgid "Spätné väzby od tímov a posudky od rozhodcov oddelene."
+msgstr "Team feedback and judge assessments, separately."
+
+#: registry/templates/registry/feedback_list.html:14
+msgid "Zobrazenie záznamov"
+msgstr "Record view"
+
+#: registry/templates/registry/feedback_list.html:28
+#, python-format
+msgid "%(count_value)s výsledkov"
+msgstr "%(count_value)s results"
+
+#: registry/templates/registry/feedback_list.html:30
+#: registry/templates/registry/feedback_table.html:49
+msgid "Nenašli sa žiadne záznamy."
+msgstr "No records found."
+
+#: registry/templates/registry/feedback_record_filters.html:11
+msgid "Profil, zdroj, ID"
+msgstr "Profile, source, ID"
+
+#: registry/templates/registry/feedback_record_filters.html:37
+#: registry/views.py:619
+msgid "Výsledok posudku"
+msgstr "Assessment result"
+
+#: registry/templates/registry/feedback_record_list.html:32
+msgid "Upraviť"
+msgstr "Edit"
+
+#: registry/templates/registry/feedback_record_list.html:74
+#: registry/templates/registry/feedback_table.html:11
+#: registry/templates/registry/feedback_table.html:31
+msgid "Odpovede"
+msgstr "Answers"
+
+#: registry/templates/registry/feedback_record_list.html:75
+msgid "Bez odpovedí."
+msgstr "No answers."
+
+#: registry/templates/registry/feedback_table.html:7
+#: registry/templates/registry/feedback_table.html:19
+msgid "Kolo"
+msgstr "Round"
+
+#: registry/templates/registry/import_log_list.html:4
+#: registry/templates/registry/import_log_list.html:9
+#: registry/templates/registry/management_hub.html:73
+msgid "Záznam importov"
+msgstr "Import log"
+
+#: registry/templates/registry/import_log_list.html:10
+msgid "Čo prišlo cez API, čo sa uložilo a kde import narazil na chybu."
+msgstr ""
+"What came in through the API, what was saved and where the import ran into "
+"an error."
+
+#: registry/templates/registry/import_log_list.html:22
+msgid "Idempotentný kľúč, ID spätnej väzby, chyba"
+msgstr "Idempotency key, feedback ID, error"
+
+#: registry/templates/registry/import_log_list.html:39
+msgid "Importy"
+msgstr "Imports"
+
+#: registry/templates/registry/import_log_list.html:40
+#, python-format
+msgid "%(n)s udalostí"
+msgstr "%(n)s events"
+
+#: registry/templates/registry/import_log_list.html:44
+#: registry/templates/registry/import_log_list.html:51
+msgid "Záznam"
+msgstr "Record"
+
+#: registry/templates/registry/import_log_list.html:44
+#: registry/templates/registry/import_log_list.html:53
+#: registry/templates/registry/judge_duplicate_profiles.html:122
+#: registry/templates/registry/judge_duplicate_profiles.html:157
+msgid "Dáta"
+msgstr "Data"
+
+#: registry/templates/registry/includes/accreditation_criteria.html:12
+#: registry/templates/registry/judge_detail.html:200
+msgid "Pozitívne posudky"
+msgstr "Positive assessments"
+
+#: registry/templates/registry/includes/accreditation_criteria.html:12
+msgid "Rátajú sa len aktuálne posudky v cykle."
+msgstr "Only current assessments in the cycle are counted."
+
+#: registry/templates/registry/includes/accreditation_criteria.html:17
+msgid "Počítajú sa rôzni posudzovatelia pri pozitívnych posudkoch."
+msgstr "Distinct assessors are counted for positive assessments."
+
+#: registry/templates/registry/includes/accreditation_criteria.html:22
+msgid "Zo všetkých pozitívnych a negatívnych posudkov."
+msgstr "Out of all positive and negative assessments."
+
+#: registry/templates/registry/includes/accreditation_tabs.html:2
+msgid "Zobrazenie akreditácií"
+msgstr "Accreditation view"
+
+#: registry/templates/registry/includes/accreditation_tabs.html:4
+msgid "Návrhy"
+msgstr "Proposals"
+
+#: registry/templates/registry/includes/accreditation_tabs.html:10
+msgid "Kontroly"
+msgstr "Reviews"
+
+#: registry/templates/registry/includes/judge_email_export.html:5
+#: registry/templates/registry/judge_list.html:13
+msgid "Exportovať emaily"
+msgstr "Export emails"
+
+#: registry/templates/registry/includes/judge_email_export.html:6
+msgid "Vyber príjemcov a skopíruj adresy priamo do mailu alebo ich stiahni."
+msgstr ""
+"Select recipients and copy the addresses straight into an email, or download"
+" them."
+
+#: registry/templates/registry/includes/judge_email_export.html:8
+msgid "Zavrieť export emailov"
+msgstr "Close email export"
+
+#: registry/templates/registry/includes/judge_email_export.html:15
+msgid "Príjemcovia"
+msgstr "Recipients"
+
+#: registry/templates/registry/includes/judge_email_export.html:17
+msgid "Aktívni rozhodcovia"
+msgstr "Active judges"
+
+#: registry/templates/registry/includes/judge_email_export.html:18
+msgid "Neaktívni rozhodcovia"
+msgstr "Inactive judges"
+
+#: registry/templates/registry/includes/judge_email_export.html:19
+msgid "Všetci rozhodcovia"
+msgstr "All judges"
+
+#: registry/templates/registry/includes/judge_email_export.html:23
+msgid "Formát príjemcov"
+msgstr "Recipient format"
+
+#: registry/templates/registry/includes/judge_email_export.html:25
+msgid "Čiarka · Gmail"
+msgstr "Comma · Gmail"
+
+#: registry/templates/registry/includes/judge_email_export.html:26
+msgid "Bodkočiarka · Outlook"
+msgstr "Semicolon · Outlook"
+
+#: registry/templates/registry/includes/judge_email_export.html:32
+msgid "Zahrnúť aj ďalšie emaily"
+msgstr "Include additional emails"
+
+#: registry/templates/registry/includes/judge_email_export.html:32
+msgid "Jeden rozhodca môže mať viac adries."
+msgstr "One judge can have multiple addresses."
+
+#: registry/templates/registry/includes/judge_email_export.html:37
+msgid "Použiť aktuálne vyhľadávanie"
+msgstr "Use current search"
+
+#: registry/templates/registry/includes/judge_email_export.html:42
+msgid "Náhľad exportu"
+msgstr "Export preview"
+
+#: registry/templates/registry/includes/judge_email_export.html:45
+msgid "Vybraných profilov"
+msgstr "Selected profiles"
+
+#: registry/templates/registry/includes/judge_email_export.html:46
+msgid "Unikátnych adries"
+msgstr "Unique addresses"
+
+#: registry/templates/registry/includes/judge_email_export.html:49
+msgid "Skúsiť znova"
+msgstr "Try again"
+
+#: registry/templates/registry/includes/judge_email_export.html:51
+msgid "Adresy na vloženie do mailu"
+msgstr "Addresses to paste into an email"
+
+#: registry/templates/registry/includes/judge_email_export.html:52
+msgid "Označiť všetko"
+msgstr "Select all"
+
+#: registry/templates/registry/includes/judge_email_export.html:54
+msgid "Tu sa zobrazia adresy vybraných príjemcov."
+msgstr "The addresses of the selected recipients will appear here."
+
+#: registry/templates/registry/includes/judge_email_export.html:55
+msgid "Pri hromadnom mailovaní môžeš adresy vložiť do skrytej kópie (BCC)."
+msgstr "For bulk emails, you can paste the addresses into blind copy (BCC)."
+
+#: registry/templates/registry/includes/judge_email_export.html:57
+msgid "Vynechané položky"
+msgstr "Skipped items"
+
+#: registry/templates/registry/includes/judge_email_export.html:58
+msgid ""
+"Kontrolujeme formát adresy, nie existenciu schránky. Duplicity porovnávame "
+"naprieč celým výberom."
+msgstr ""
+"We check the address format, not whether the mailbox exists. Duplicates are "
+"compared across the whole selection."
+
+#: registry/templates/registry/includes/judge_email_export.html:65
+msgid "Kopírovať adresy"
+msgstr "Copy addresses"
+
+#: registry/templates/registry/includes/judge_email_export.html:66
+msgid "Stiahnuť TXT"
+msgstr "Download TXT"
+
+#: registry/templates/registry/includes/judge_email_export.html:67
+msgid "Stiahnuť CSV"
+msgstr "Download CSV"
+
+#: registry/templates/registry/includes/review_assessments_panel.html:7
+msgid "Zatiaľ neboli pridané žiadne nové posudky pre túto kontrolu."
+msgstr "No new assessments have been added for this review yet."
+
+#: registry/templates/registry/judge_activity_deactivation.html:4
+msgid "Aktivita profilov – Automatická deaktivácia"
+msgstr "Profile activity – Automatic deactivation"
+
+#: registry/templates/registry/judge_activity_deactivation.html:9
+#: registry/templates/registry/judge_activity_management.html:4
+#: registry/templates/registry/judge_activity_management.html:9
+#: registry/templates/registry/judge_activity_management_nav.html:2
+#: registry/templates/registry/management_hub.html:35
+msgid "Aktivita profilov"
+msgstr "Profile activity"
+
+#: registry/templates/registry/judge_activity_deactivation.html:10
+msgid "Kontrola profilov bez aktivity podľa akreditačnej lehoty."
+msgstr ""
+"Review of profiles without activity based on the accreditation period."
+
+#: registry/templates/registry/judge_activity_deactivation.html:19
+msgid "Profily na deaktiváciu"
+msgstr "Profiles to deactivate"
+
+#: registry/templates/registry/judge_activity_deactivation.html:21
+msgid ""
+"Level 0 má lehotu 365 dní, level 1–3 majú lehotu 730 dní. Ignorované spätné "
+"väzby a posudky sa ako aktivita nerátajú."
+msgstr ""
+"Level 0 has a period of 365 days, levels 1–3 have a period of 730 days. "
+"Ignored feedback and assessments do not count as activity."
+
+#: registry/templates/registry/judge_activity_deactivation.html:26
+msgid "Skontrolovať profily"
+msgstr "Check profiles"
+
+#: registry/templates/registry/judge_activity_deactivation.html:29
+msgid "Deaktivovať profily"
+msgstr "Deactivate profiles"
+
+#: registry/templates/registry/judge_activity_deactivation.html:35
+msgid "Na deaktiváciu"
+msgstr "To deactivate"
+
+#: registry/templates/registry/judge_activity_deactivation.html:36
+msgid "Režim"
+msgstr "Mode"
+
+#: registry/templates/registry/judge_activity_deactivation.html:36
+msgid "Dry-run náhľad"
+msgstr "Dry-run preview"
+
+#: registry/templates/registry/judge_activity_deactivation.html:44
+#: registry/templates/registry/judge_activity_deactivation.html:58
+msgid "Posledná aktivita"
+msgstr "Last activity"
+
+#: registry/templates/registry/judge_activity_deactivation.html:45
+#: registry/templates/registry/judge_activity_deactivation.html:61
+msgid "Baseline"
+msgstr "Baseline"
+
+#: registry/templates/registry/judge_activity_deactivation.html:46
+#: registry/templates/registry/judge_activity_deactivation.html:65
+msgid "Termín deaktivácie"
+msgstr "Deactivation date"
+
+#: registry/templates/registry/judge_activity_deactivation.html:47
+#: registry/templates/registry/judge_activity_deactivation.html:66
+msgid "Lehota"
+msgstr "Period"
+
+#: registry/templates/registry/judge_activity_deactivation.html:66
+#, python-format
+msgid "%(n)s dní"
+msgstr "%(n)s days"
+
+#: registry/templates/registry/judge_activity_deactivation.html:69
+msgid "Momentálne nie sú žiadne profily na automatickú deaktiváciu."
+msgstr "There are currently no profiles for automatic deactivation."
+
+#: registry/templates/registry/judge_activity_detail.html:10
+msgid "turnaje a počty podľa rolí."
+msgstr "tournaments and counts by role."
+
+#: registry/templates/registry/judge_activity_detail.html:13
+msgid "Späť na profil"
+msgstr "Back to profile"
+
+#: registry/templates/registry/judge_activity_detail.html:20
+#: registry/templates/registry/judge_list.html:85
+#, python-format
+msgid "%(n)s záznamov"
+msgstr "%(n)s records"
+
+#: registry/templates/registry/judge_activity_detail.html:25
+msgid "Názov alebo skratka turnaja"
+msgstr "Tournament name or abbreviation"
+
+#: registry/templates/registry/judge_activity_detail.html:78
+msgid "Rola"
+msgstr "Role"
+
+#: registry/templates/registry/judge_activity_detail.html:91
+msgid "Súhrn odrozhodovaných debát"
+msgstr "Summary of adjudicated debates"
+
+#: registry/templates/registry/judge_activity_detail.html:113
+#, python-format
+msgid "Celý profil: %(n)s debát"
+msgstr "Whole profile: %(n)s debates"
+
+#: registry/templates/registry/judge_activity_detail.html:122
+#: registry/templates/registry/judge_activity_detail.html:153
+msgid "Dátum importu"
+msgstr "Import date"
+
+#: registry/templates/registry/judge_activity_detail.html:166
+msgid "Pre tieto filtre nie sú žiadne odrozhodované debaty."
+msgstr "No adjudicated debates for these filters."
+
+#: registry/templates/registry/judge_activity_management.html:10
+msgid "Ručné nastavenie toho, ktoré profily sú aktívne a ktoré už nie."
+msgstr "Manually set which profiles are active and which are not."
+
+#: registry/templates/registry/judge_activity_management.html:44
+msgid "Rýchly filter v zozname"
+msgstr "Quick filter in the list"
+
+#: registry/templates/registry/judge_activity_management.html:45
+msgid "Začni písať meno alebo email"
+msgstr "Start typing a name or email"
+
+#: registry/templates/registry/judge_activity_management.html:48
+msgid "Načítané"
+msgstr "Loaded"
+
+#: registry/templates/registry/judge_activity_management.html:49
+msgid "Viditeľné"
+msgstr "Visible"
+
+#: registry/templates/registry/judge_activity_management.html:51
+msgid "Zmenené"
+msgstr "Changed"
+
+#: registry/templates/registry/judge_activity_management.html:54
+msgid "Viditeľné označiť ako neaktívne"
+msgstr "Mark visible as inactive"
+
+#: registry/templates/registry/judge_activity_management.html:55
+msgid "Viditeľné označiť ako aktívne"
+msgstr "Mark visible as active"
+
+#: registry/templates/registry/judge_activity_management.html:56
+msgid "Invertovať viditeľné"
+msgstr "Invert visible"
+
+#: registry/templates/registry/judge_activity_management.html:57
+msgid "Uložiť zmeny"
+msgstr "Save changes"
+
+#: registry/templates/registry/judge_activity_management.html:64
+#: registry/templates/registry/judge_activity_management_nav.html:3
+msgid "Manuálne nastavenie"
+msgstr "Manual settings"
+
+#: registry/templates/registry/judge_activity_management.html:65
+msgid "Prepínač určuje stav profilu po uložení."
+msgstr "The toggle sets the profile status after saving."
+
+#: registry/templates/registry/judge_activity_management.html:101
+#, python-format
+msgid "%(name)s: aktívny profil"
+msgstr "%(name)s: active profile"
+
+#: registry/templates/registry/judge_activity_management_nav.html:4
+msgid "Automatická deaktivácia"
+msgstr "Automatic deactivation"
+
+#: registry/templates/registry/judge_activity_tournament_management.html:4
+#: registry/templates/registry/judge_activity_tournament_management.html:9
+#: registry/templates/registry/management_hub.html:39
+msgid "Ligy, sezóny a turnaje"
+msgstr "Leagues, seasons and tournaments"
+
+#: registry/templates/registry/judge_activity_tournament_management.html:10
+msgid ""
+"Spravuj ligové sezóny, regióny sezón a zaradenie importovaných turnajov."
+msgstr ""
+"Manage league seasons, season regions and the assignment of imported "
+"tournaments."
+
+#: registry/templates/registry/judge_activity_tournament_management.html:14
+msgid "Správa ligových dát"
+msgstr "League data management"
+
+#: registry/templates/registry/judge_activity_tournament_management.html:16
+msgid "Ligy a sezóny"
+msgstr "Leagues and seasons"
+
+#: registry/templates/registry/judge_activity_tournament_management.html:27
+msgid "Ligy"
+msgstr "Leagues"
+
+#: registry/templates/registry/judge_activity_tournament_management.html:28
+#, python-format
+msgid "%(n)s líg"
+msgstr "%(n)s leagues"
+
+#: registry/templates/registry/judge_activity_tournament_management.html:34
+msgid "Nová liga"
+msgstr "New league"
+
+#: registry/templates/registry/judge_activity_tournament_management.html:35
+msgid "napr. JDL 1. kat"
+msgstr "e.g. JDL 1. kat"
+
+#: registry/templates/registry/judge_activity_tournament_management.html:37
+#: registry/templates/registry/judge_activity_tournament_management.html:82
+msgid "Pridať"
+msgstr "Add"
+
+#: registry/templates/registry/judge_activity_tournament_management.html:47
+msgid "Názov"
+msgstr "Name"
+
+#: registry/templates/registry/judge_activity_tournament_management.html:58
+#: registry/templates/registry/judge_activity_tournament_management.html:106
+#: registry/templates/registry/judge_activity_tournament_management.html:126
+msgid "Odobrať"
+msgstr "Remove"
+
+#: registry/templates/registry/judge_activity_tournament_management.html:63
+msgid "Zatiaľ nie sú založené žiadne ligy."
+msgstr "No leagues have been created yet."
+
+#: registry/templates/registry/judge_activity_tournament_management.html:70
+msgid "Sezóny a regióny"
+msgstr "Seasons and regions"
+
+#: registry/templates/registry/judge_activity_tournament_management.html:79
+msgid "Nová sezóna"
+msgstr "New season"
+
+#: registry/templates/registry/judge_activity_tournament_management.html:80
+msgid "napr. 2026/2027"
+msgstr "e.g. 2026/2027"
+
+#: registry/templates/registry/judge_activity_tournament_management.html:89
+#, python-format
+msgid "%(n)s regiónov"
+msgstr "%(n)s regions"
+
+#: registry/templates/registry/judge_activity_tournament_management.html:130
+msgid "Sezóna ešte nemá regióny."
+msgstr "The season has no regions yet."
+
+#: registry/templates/registry/judge_activity_tournament_management.html:137
+msgid "Nový región"
+msgstr "New region"
+
+#: registry/templates/registry/judge_activity_tournament_management.html:138
+msgid "napr. Global"
+msgstr "e.g. Global"
+
+#: registry/templates/registry/judge_activity_tournament_management.html:140
+msgid "Pridať región"
+msgstr "Add region"
+
+#: registry/templates/registry/judge_activity_tournament_management.html:145
+msgid "Táto liga ešte nemá sezóny."
+msgstr "This league has no seasons yet."
+
+#: registry/templates/registry/judge_activity_tournament_management.html:149
+msgid "Najprv pridaj ligu."
+msgstr "Add a league first."
+
+#: registry/templates/registry/judge_activity_tournament_management.html:157
+msgid "Filtre turnajov"
+msgstr "Tournament filters"
+
+#: registry/templates/registry/judge_activity_tournament_management.html:158
+#, python-format
+msgid "%(n)s turnajov"
+msgstr "%(n)s tournaments"
+
+#: registry/templates/registry/judge_activity_tournament_management.html:164
+msgid "Názov, skratka alebo importovaná sezóna"
+msgstr "Name, abbreviation or imported season"
+
+#: registry/templates/registry/judge_activity_tournament_management.html:203
+msgid "Iba nezaradené"
+msgstr "Uncategorized only"
+
+#: registry/templates/registry/judge_activity_tournament_management.html:215
+msgid "Zobrazené"
+msgstr "Shown"
+
+#: registry/templates/registry/judge_activity_tournament_management.html:219
+msgid "Uložiť zaradenie"
+msgstr "Save assignment"
+
+#: registry/templates/registry/judge_activity_tournament_management.html:227
+msgid ""
+"Región musí patriť vybranej sezóne. Prázdna sezóna nechá turnaj nezaradený."
+msgstr ""
+"The region must belong to the selected season. An empty season leaves the "
+"tournament uncategorized."
+
+#: registry/templates/registry/judge_activity_tournament_management.html:233
+#: registry/templates/registry/judge_activity_tournament_management.html:255
+msgid "Liga a sezóna"
+msgstr "League and season"
+
+#: registry/templates/registry/judge_activity_tournament_management.html:236
+#: registry/templates/registry/judge_activity_tournament_management.html:279
+msgid "Importovaná sezóna"
+msgstr "Imported season"
+
+#: registry/templates/registry/judge_activity_tournament_management.html:237
+#: registry/templates/registry/judge_activity_tournament_management.html:280
+msgid "Raw štítok"
+msgstr "Raw label"
+
+#: registry/templates/registry/judge_activity_tournament_management.html:240
+#: registry/templates/registry/judge_activity_tournament_management.html:283
+msgid "FSDL debaty"
+msgstr "FSDL debates"
+
+#: registry/templates/registry/judge_activity_tournament_management.html:256
+#, python-format
+msgid "Liga a sezóna pre %(tournament)s"
+msgstr "League and season for %(tournament)s"
+
+#: registry/templates/registry/judge_activity_tournament_management.html:264
+#, python-format
+msgid "Región pre %(tournament)s"
+msgstr "Region for %(tournament)s"
+
+#: registry/templates/registry/judge_activity_tournament_management.html:265
+msgid "Bez regiónu"
+msgstr "No region"
+
+#: registry/templates/registry/judge_activity_tournament_management.html:288
+msgid "Nenašli sa žiadne turnaje."
+msgstr "No tournaments found."
+
+#: registry/templates/registry/judge_detail.html:11
+#: registry/templates/registry/judge_detail.html:58
+msgid "Bez primárneho emailu"
+msgstr "No primary email"
+
+#: registry/templates/registry/judge_detail.html:31
+#: registry/templates/registry/judge_detail.html:266
+#: registry/templates/registry/judge_merge.html:4
+#: registry/templates/registry/judge_merge.html:9
+msgid "Spojiť profil"
+msgstr "Merge profile"
+
+#: registry/templates/registry/judge_detail.html:33
+#: registry/templates/registry/judge_detail.html:262 registry/views.py:3950
+msgid "Akcie akreditácie"
+msgstr "Accreditation actions"
+
+#: registry/templates/registry/judge_detail.html:34
+#: registry/templates/registry/judge_detail.html:258
+#: registry/templates/registry/judge_detail.html:340
+#: registry/templates/registry/statistics_dashboard.html:4
+#: registry/templates/registry/statistics_dashboard.html:9
+#: registry/views.py:3947
+msgid "Štatistiky"
+msgstr "Statistics"
+
+#: registry/templates/registry/judge_detail.html:35
+#: registry/templates/registry/judge_detail.html:250
+#: registry/templates/registry/judge_detail.html:332 registry/views.py:3948
+msgid "Sťažnosti"
+msgstr "Complaints"
+
+#: registry/templates/registry/judge_detail.html:36 registry/views.py:3949
+msgid "História akreditácie"
+msgstr "Accreditation history"
+
+#: registry/templates/registry/judge_detail.html:41
+msgid "Deaktivovať profil"
+msgstr "Deactivate profile"
+
+#: registry/templates/registry/judge_detail.html:43
+msgid "Aktivovať profil"
+msgstr "Activate profile"
+
+#: registry/templates/registry/judge_detail.html:53
+msgid "Prehľad profilu"
+msgstr "Profile overview"
+
+#: registry/templates/registry/judge_detail.html:72
+msgid "Cyklus"
+msgstr "Cycle"
+
+#: registry/templates/registry/judge_detail.html:116
+#: registry/templates/registry/judge_detail.html:178
+msgid "Zobraziť turnaje"
+msgstr "Show tournaments"
+
+#: registry/templates/registry/judge_detail.html:118
+msgid "Zatiaľ bez importovaných debát."
+msgstr "No imported debates yet."
+
+#: registry/templates/registry/judge_detail.html:124
+#: registry/templates/registry/judge_detail.html:207
+msgid "Treba navrhnúť zvýšenie"
+msgstr "Level increase must be proposed"
+
+#: registry/templates/registry/judge_detail.html:126
+#: registry/templates/registry/judge_detail.html:209
+msgid "Možno navrhnúť zvýšenie"
+msgstr "Level increase can be proposed"
+
+#: registry/templates/registry/judge_detail.html:128
+#: registry/templates/registry/judge_detail.html:211
+msgid "Zatiaľ nespĺňa pravidlá"
+msgstr "Does not meet the rules yet"
+
+#: registry/templates/registry/judge_detail.html:131
+msgid "Povinné posúdenie"
+msgstr "Mandatory review"
+
+#: registry/templates/registry/judge_detail.html:133
+msgid "Možné posúdenie"
+msgstr "Optional review"
+
+#: registry/templates/registry/judge_detail.html:138
+msgid "Detaily profilu"
+msgstr "Profile details"
+
+#: registry/templates/registry/judge_detail.html:142
+#: registry/templates/registry/judge_detail.html:168
+msgid "Stav profilu"
+msgstr "Profile status"
+
+#: registry/templates/registry/judge_detail.html:144
+#: registry/templates/registry/judge_detail.html:170
+msgid "Interné ID"
+msgstr "Internal ID"
+
+#: registry/templates/registry/judge_detail.html:166
+msgid "Aktuálny cyklus"
+msgstr "Current cycle"
+
+#: registry/templates/registry/judge_detail.html:198
+msgid "Akreditačný stav"
+msgstr "Accreditation status"
+
+#: registry/templates/registry/judge_detail.html:201
+msgid "Negatívne posudky"
+msgstr "Negative assessments"
+
+#: registry/templates/registry/judge_detail.html:204
+msgid "Odporúčanie"
+msgstr "Recommendation"
+
+#: registry/templates/registry/judge_detail.html:221
+msgid "Sekcie profilu"
+msgstr "Profile sections"
+
+#: registry/templates/registry/judge_detail.html:254
+#: registry/templates/registry/judge_detail.html:336
+msgid "História"
+msgstr "History"
+
+#: registry/templates/registry/judge_detail.html:273
+msgid "Kategórie profilu"
+msgstr "Profile categories"
+
+#: registry/templates/registry/judge_detail.html:281
+msgid "Kategórie"
+msgstr "Categories"
+
+#: registry/templates/registry/judge_detail.html:282
+msgid "Vyber časť profilu, ktorú chceš otvoriť."
+msgstr "Select the part of the profile you want to open."
+
+#: registry/templates/registry/judge_detail.html:305
+#: registry/templates/registry/judge_panel_fragment.html:10
+#: registry/views.py:3788
+msgid "Pridať posudok"
+msgstr "Add assessment"
+
+#: registry/templates/registry/judge_detail.html:318
+#: registry/templates/registry/judge_panel_fragment.html:8
+#: registry/views.py:3790
+msgid "Pridať spätnú väzbu"
+msgstr "Add feedback"
+
+#: registry/templates/registry/judge_detail.html:351
+msgid "Vyber kategóriu profilu"
+msgstr "Select a profile category"
+
+#: registry/templates/registry/judge_detail.html:352
+msgid "Vyber kategóriu vľavo."
+msgstr "Select a category on the left."
+
+#: registry/templates/registry/judge_duplicate_profiles.html:4
+#: registry/templates/registry/judge_duplicate_profiles.html:9
+#: registry/templates/registry/management_hub.html:29
+msgid "Duplicitné profily"
+msgstr "Duplicate profiles"
+
+#: registry/templates/registry/judge_duplicate_profiles.html:10
+msgid "Možné duplicity rozhodcovských profilov pred spojením."
+msgstr "Possible duplicate judge profiles before merging."
+
+#: registry/templates/registry/judge_duplicate_profiles.html:17
+msgid "Meno, email alebo externé ID"
+msgstr "Name, email or external ID"
+
+#: registry/templates/registry/judge_duplicate_profiles.html:20
+msgid "Istota zhody"
+msgstr "Match confidence"
+
+#: registry/templates/registry/judge_duplicate_profiles.html:23
+#: registry/templates/registry/judge_duplicate_profiles.html:150
+msgid "Vysoká"
+msgstr "High"
+
+#: registry/templates/registry/judge_duplicate_profiles.html:24
+#: registry/templates/registry/judge_duplicate_profiles.html:150
+msgid "Stredná"
+msgstr "Medium"
+
+#: registry/templates/registry/judge_duplicate_profiles.html:25
+#: registry/templates/registry/judge_duplicate_profiles.html:150
+msgid "Nízka"
+msgstr "Low"
+
+#: registry/templates/registry/judge_duplicate_profiles.html:29
+msgid "Aktivita"
+msgstr "Activity"
+
+#: registry/templates/registry/judge_duplicate_profiles.html:32
+msgid "Oba aktívne"
+msgstr "Both active"
+
+#: registry/templates/registry/judge_duplicate_profiles.html:33
+msgid "Aspoň jeden neaktívny"
+msgstr "At least one inactive"
+
+#: registry/templates/registry/judge_duplicate_profiles.html:38
+msgid "Len s debatnými štatistikami"
+msgstr "Only with debate statistics"
+
+#: registry/templates/registry/judge_duplicate_profiles.html:42
+msgid "Zobraziť skryté návrhy"
+msgstr "Show hidden suggestions"
+
+#: registry/templates/registry/judge_duplicate_profiles.html:50
+msgid "Oprava po importe z Tabbycatu"
+msgstr "Repair after Tabbycat import"
+
+#: registry/templates/registry/judge_duplicate_profiles.html:52
+msgid ""
+"Spojí nové profily, ktoré import vytvoril pre ľudí s už existujúcim profilom"
+" (rovnaký email), a prepočíta posudky v otvorených cykloch, ktoré sú vedené "
+"ako „Profil nemá oprávnenie“."
+msgstr ""
+"Merges new profiles that the import created for people who already have a "
+"profile (same email), and recalculates assessments in open cycles that are "
+"listed as “Profile not authorized”."
+
+#: registry/templates/registry/judge_duplicate_profiles.html:58
+msgid "Opraviť a prepočítať"
+msgstr "Repair and recalculate"
+
+#: registry/templates/registry/judge_duplicate_profiles.html:62
+msgid "Duplikáty z importu:"
+msgstr "Import duplicates:"
+
+#: registry/templates/registry/judge_duplicate_profiles.html:62
+msgid "· Posudky „Profil nemá oprávnenie“ v otvorených cykloch:"
+msgstr "· “Profile not authorized” assessments in open cycles:"
+
+#: registry/templates/registry/judge_duplicate_profiles.html:69
+#: registry/templates/registry/judge_duplicate_profiles.html:77
+msgid "Nový profil z importu"
+msgstr "New profile from import"
+
+#: registry/templates/registry/judge_duplicate_profiles.html:70
+#: registry/templates/registry/judge_duplicate_profiles.html:81
+msgid "Spojí sa do"
+msgstr "Will be merged into"
+
+#: registry/templates/registry/judge_duplicate_profiles.html:79
+#, python-format
+msgid "vytvorený %(date)s"
+msgstr "created %(date)s"
+
+#: registry/templates/registry/judge_duplicate_profiles.html:93
+#, python-format
+msgid "Na ručnú kontrolu (%(n)s), novší profil má ručne nastavené údaje:"
+msgstr "For manual review (%(n)s), the newer profile has manually set data:"
+
+#: registry/templates/registry/judge_duplicate_profiles.html:108
+msgid "Návrhy na spojenie"
+msgstr "Merge suggestions"
+
+#: registry/templates/registry/judge_duplicate_profiles.html:109
+#, python-format
+msgid "%(n)s návrhov. Zhody s nízkou istotou nechávame nezaškrtnuté."
+msgstr "%(n)s suggestions. Low-confidence matches are left unchecked."
+
+#: registry/templates/registry/judge_duplicate_profiles.html:111
+msgid "Spojiť vybrané"
+msgstr "Merge selected"
+
+#: registry/templates/registry/judge_duplicate_profiles.html:118
+#: registry/templates/registry/judge_duplicate_profiles.html:138
+#: registry/templates/registry/judge_merge.html:19
+msgid "Cieľový profil"
+msgstr "Target profile"
+
+#: registry/templates/registry/judge_duplicate_profiles.html:119
+#: registry/templates/registry/judge_duplicate_profiles.html:143
+msgid "Zdrojový profil"
+msgstr "Source profile"
+
+#: registry/templates/registry/judge_duplicate_profiles.html:120
+#: registry/templates/registry/judge_duplicate_profiles.html:148
+msgid "Istota"
+msgstr "Confidence"
+
+#: registry/templates/registry/judge_duplicate_profiles.html:121
+#: registry/templates/registry/judge_duplicate_profiles.html:154
+msgid "Dôvod"
+msgstr "Reason"
+
+#: registry/templates/registry/judge_duplicate_profiles.html:123
+#: registry/templates/registry/judge_duplicate_profiles.html:161
+msgid "Akcie"
+msgstr "Actions"
+
+#: registry/templates/registry/judge_duplicate_profiles.html:141
+#: registry/templates/registry/judge_duplicate_profiles.html:146
+msgid "Zdrojové ID:"
+msgstr "Source ID:"
+
+#: registry/templates/registry/judge_duplicate_profiles.html:158
+#, python-format
+msgid "Zdroj: %(received)s feedbackov · %(given)s daných · %(debates)s debát"
+msgstr ""
+"Source: %(received)s feedback received · %(given)s given · %(debates)s "
+"debates"
+
+#: registry/templates/registry/judge_duplicate_profiles.html:159
+#, python-format
+msgid "Cieľ: %(received)s feedbackov · %(given)s daných · %(debates)s debát"
+msgstr ""
+"Target: %(received)s feedback received · %(given)s given · %(debates)s "
+"debates"
+
+#: registry/templates/registry/judge_duplicate_profiles.html:165
+msgid "Spojiť"
+msgstr "Merge"
+
+#: registry/templates/registry/judge_duplicate_profiles.html:170
+msgid "Skryť"
+msgstr "Hide"
+
+#: registry/templates/registry/judge_duplicate_profiles.html:175
+msgid "Pre tieto filtre nie sú žiadne návrhy."
+msgstr "No suggestions for these filters."
+
+#: registry/templates/registry/judge_duplicate_profiles.html:184
+msgid "Zvyšné profily po spojení"
+msgstr "Leftover profiles after merge"
+
+#: registry/templates/registry/judge_duplicate_profiles.html:185
+msgid "Neaktívne zdrojové profily, ktoré po spojení ešte ostali v databáze."
+msgstr "Inactive source profiles that remained in the database after merging."
+
+#: registry/templates/registry/judge_duplicate_profiles.html:193
+#: registry/templates/registry/judge_duplicate_profiles.html:205
+msgid "Blokuje zmazanie"
+msgstr "Blocks deletion"
+
+#: registry/templates/registry/judge_duplicate_profiles.html:209
+msgid "Nič, môže sa zmazať."
+msgstr "Nothing, can be deleted."
+
+#: registry/templates/registry/judge_duplicate_profiles.html:216
+msgid "Skúsiť zmazať"
+msgstr "Try to delete"
+
+#: registry/templates/registry/judge_duplicate_profiles.html:221
+msgid "Žiadne zvyšné profily po spojení."
+msgstr "No leftover profiles after merge."
+
+#: registry/templates/registry/judge_list.html:10
+msgid "Rozhodcovské profily, posudky, feedbacky a odrozhodované debaty."
+msgstr "Judge profiles, assessments, feedback and judged debates."
+
+#: registry/templates/registry/judge_list.html:15
+#: registry/templates/registry/management_hub.html:23 registry/views.py:4138
+msgid "Nový profil"
+msgstr "New profile"
+
+#: registry/templates/registry/judge_list.html:96
+msgid "email"
+msgstr "email"
+
+#: registry/templates/registry/judge_list.html:101
+msgid "akreditáciu"
+msgstr "accreditation"
+
+#: registry/templates/registry/judge_list.html:111
+msgid "spätné väzby"
+msgstr "team feedback"
+
+#: registry/templates/registry/judge_list.html:116
+msgid "debát"
+msgstr "debates"
+
+#: registry/templates/registry/judge_list.html:121
+msgid "stav"
+msgstr "status"
+
+#: registry/templates/registry/judge_list.html:156
+#, python-format
+msgid "S akreditáciou %(accredited)s · FSDL %(fsdl)s · Shadow %(trainee)s"
+msgstr "Accredited %(accredited)s · FSDL %(fsdl)s · Shadow %(trainee)s"
+
+#: registry/templates/registry/judge_merge.html:23
+msgid "Presunúť spätné väzby a deaktivovať zdrojový profil"
+msgstr "Move team feedback and deactivate source profile"
+
+#: registry/templates/registry/judge_panel_fragment.html:22
+#, python-format
+msgid "Navrhnúť zvýšenie na %(level)s"
+msgstr "Propose increase to %(level)s"
+
+#: registry/templates/registry/judge_panel_fragment.html:31
+#, python-format
+msgid "Znížiť na %(level)s"
+msgstr "Decrease to %(level)s"
+
+#: registry/templates/registry/judge_panel_fragment.html:50
+msgid "Návrhy a rozhodnutia"
+msgstr "Proposals and decisions"
+
+#: registry/templates/registry/judge_panel_fragment.html:68
+msgid "Zatiaľ bez návrhov na zvýšenie."
+msgstr "No increase proposals yet."
+
+#: registry/templates/registry/judge_panel_fragment.html:82
+msgid "Neznáme dáta pre:"
+msgstr "Unknown data for:"
+
+#: registry/templates/registry/judge_panel_fragment.html:107
+msgid "Míľniky"
+msgstr "Milestones"
+
+#: registry/templates/registry/judge_panel_fragment.html:115
+#: registry/templates/registry/judge_panel_fragment.html:122
+msgid "Trvalo debát"
+msgstr "Debates taken"
+
+#: registry/templates/registry/judge_panel_fragment.html:115
+msgid "Debaty celkom pred míľnikom"
+msgstr "Total debates before milestone"
+
+#: registry/templates/registry/judge_panel_fragment.html:130
+msgid "Debaty celkom"
+msgstr "Total debates"
+
+#: registry/templates/registry/judge_panel_fragment.html:133
+msgid "Zatiaľ bez odvodených historických míľnikov."
+msgstr "No derived historical milestones yet."
+
+#: registry/templates/registry/judge_panel_fragment.html:152
+msgid "Zatiaľ bez historických round-level dát."
+msgstr "No historical round-level data yet."
+
+#: registry/templates/registry/judge_panel_fragment.html:173
+msgid "Zatiaľ bez turnajových historických dát."
+msgstr "No historical tournament data yet."
+
+#: registry/templates/registry/judge_panel_fragment.html:190
+msgid "Pridať sťažnosť"
+msgstr "Add complaint"
+
+#: registry/templates/registry/judge_panel_fragment.html:204
+msgid "Zatiaľ bez sťažností."
+msgstr "No complaints yet."
+
+#: registry/templates/registry/judge_panel_fragment.html:215
+#: registry/templates/registry/judge_panel_fragment.html:220
+msgid "Zmena"
+msgstr "Change"
+
+#: registry/templates/registry/judge_panel_fragment.html:228
+msgid "Zatiaľ bez udalostí."
+msgstr "No events yet."
+
+#: registry/templates/registry/judge_panel_fragment.html:246
+#, python-format
+msgid "%(n)s posudkov"
+msgstr "%(n)s assessments"
+
+#: registry/templates/registry/judge_panel_fragment.html:248
+#: registry/templates/registry/judge_panel_fragment.html:253
+#: registry/templates/registry/judge_panel_fragment.html:256
+msgid "V tejto kategórii nie sú žiadne záznamy."
+msgstr "There are no records in this category."
+
+#: registry/templates/registry/judge_profile_form.html:11
+msgid "profil"
+msgstr "profile"
+
+#: registry/templates/registry/judge_profile_form.html:13
+msgid "Nový rozhodcovský profil v registri."
+msgstr "New judge profile in the registry."
+
+#: registry/templates/registry/management_hub.html:10
+msgid "Miesto na úpravy profilov, akreditácií a importov."
+msgstr "The place to edit profiles, accreditations and imports."
+
+#: registry/templates/registry/management_hub.html:24
+msgid "Vytvor rozhodcovský profil ručne, mimo importov."
+msgstr "Create a judge profile manually, outside of imports."
+
+#: registry/templates/registry/management_hub.html:30
+msgid "Prejdi možné duplicity a profily, ktoré ostali po spájaní."
+msgstr "Review possible duplicates and profiles left over after merging."
+
+#: registry/templates/registry/management_hub.html:36
+msgid "Uprav aktívnosť profilov a automatickú deaktiváciu."
+msgstr "Edit profile activity and automatic deactivation."
+
+#: registry/templates/registry/management_hub.html:40
+msgid "Spravuj ligové sezóny, regióny a zaradenie activity turnajov."
+msgstr ""
+"Manage league seasons, regions and tournament activity categorization."
+
+#: registry/templates/registry/management_hub.html:55
+msgid "Zmeň akreditáciu naraz pri viacerých profiloch."
+msgstr "Change accreditation for several profiles at once."
+
+#: registry/templates/registry/management_hub.html:59
+msgid "Vyber, kto môže posudzovať na jednotlivé stupne."
+msgstr "Choose who can assess for each level."
+
+#: registry/templates/registry/management_hub.html:68
+msgid "Prevádzka"
+msgstr "Operations"
+
+#: registry/templates/registry/management_hub.html:74
+msgid "Pozri prijaté importy a prípadné chyby."
+msgstr "View received imports and any errors."
+
+#: registry/templates/registry/management_hub.html:79
+msgid "Django administrácia"
+msgstr "Django administration"
+
+#: registry/templates/registry/management_hub.html:80
+msgid "Otvor klasickú Django administráciu."
+msgstr "Open the classic Django administration."
+
+#: registry/templates/registry/pagination.html:5
+#: registry/templates/registry/pagination_named.html:5
+msgid "Predchádzajúca"
+msgstr "Previous"
+
+#: registry/templates/registry/pagination.html:7
+#: registry/templates/registry/pagination_named.html:7
+#, python-format
+msgid "Strana %(number)s z %(num_pages)s"
+msgstr "Page %(number)s of %(num_pages)s"
+
+#: registry/templates/registry/pagination.html:9
+#: registry/templates/registry/pagination_named.html:9
+msgid "Ďalšia"
+msgstr "Next"
+
+#: registry/templates/registry/profile_accreditation_milestones.html:9
+#, python-format
+msgid "Sezóna %(season)s."
+msgstr "Season %(season)s."
+
+#: registry/templates/registry/profile_accreditation_milestones.html:11
+msgid "Trvalo: Neznáme dáta."
+msgstr "Took: unknown data."
+
+#: registry/templates/registry/profile_accreditation_milestones.html:13
+#, python-format
+msgid "Trvalo %(n)s debát."
+msgstr "Took %(n)s debates."
+
+#: registry/templates/registry/profile_accreditation_milestones.html:15
+#, python-format
+msgid "Celkovo pred míľnikom %(n)s."
+msgstr "Total before milestone: %(n)s."
+
+#: registry/templates/registry/profile_accreditation_milestones.html:26
+msgid "Zatiaľ bez historických dát."
+msgstr "No historical data yet."
+
+#: registry/templates/registry/statistics_dashboard.html:10
+msgid "Vývoj akreditácií a odrozhodované debaty z importovaných sezón."
+msgstr "Accreditation progress and judged debates from imported seasons."
+
+#: registry/templates/registry/statistics_dashboard.html:54
+msgid "Súhrn štatistík"
+msgstr "Statistics summary"
+
+#: registry/templates/registry/statistics_dashboard.html:106
+#: registry/templates/registry/statistics_dashboard.html:170
+#, python-format
+msgid "%(n)s profilov"
+msgstr "%(n)s profiles"
+
+#: registry/templates/registry/statistics_dashboard.html:137
+#, python-format
+msgid "%(n)s zobrazených"
+msgstr "%(n)s shown"
+
+#: registry/templatetags/registry_extras.py:21 registry/views.py:609
+msgid "Áno"
+msgstr "Yes"
+
+#: registry/templatetags/registry_extras.py:21 registry/views.py:609
+msgid "Nie"
+msgstr "No"
+
+#: registry/templatetags/registry_extras.py:32
+#: registry/templatetags/registry_extras.py:46
+msgid "Archivovaný cyklus"
+msgstr "Archived cycle"
+
+#: registry/templatetags/registry_extras.py:34
+msgid "Neutrálny posudok"
+msgstr "Neutral assessment"
+
+#: registry/templatetags/registry_extras.py:35
+msgid "Chýba výsledok posudku"
+msgstr "Assessment result missing"
+
+#: registry/templatetags/registry_extras.py:36
+msgid "Chýba dátum posudku"
+msgstr "Assessment date missing"
+
+#: registry/templatetags/registry_extras.py:37
+msgid "Chýba profil pre posudzovanie"
+msgstr "Assessor profile missing"
+
+#: registry/templatetags/registry_extras.py:38
+#: registry/templatetags/registry_extras.py:39
+msgid "Profil nemá oprávnenie"
+msgstr "Profile not authorized"
+
+#: registry/templatetags/registry_extras.py:40
+msgid "Nezrovnalosť v staršom importe"
+msgstr "Inconsistency in older import"
+
+#: registry/templatetags/registry_extras.py:41
+msgid "Uzatvorený starší cyklus"
+msgstr "Closed older cycle"
+
+#: registry/templatetags/registry_extras.py:42
+msgid "Neráta sa zo staršieho importu"
+msgstr "Not counted from older import"
+
+#: registry/templatetags/registry_extras.py:43
+#: registry/templatetags/registry_extras.py:140
+msgid "Najvyšší stupeň"
+msgstr "Highest level"
+
+#: registry/templatetags/registry_extras.py:57 registry/views.py:162
+msgid "Neznámy zdroj"
+msgstr "Unknown source"
+
+#: registry/templatetags/registry_extras.py:169
+msgid "Minimum na návrh"
+msgstr "Minimum for proposal"
+
+#: registry/templatetags/registry_extras.py:175
+msgid "Povinné odporúčanie"
+msgstr "Required recommendation"
+
+#: registry/templatetags/registry_extras.py:304
+#: registry/templatetags/registry_extras.py:360
+#, python-format
+msgid "Zoradiť %(label)s vzostupne"
+msgstr "Sort %(label)s ascending"
+
+#: registry/templatetags/registry_extras.py:305
+#: registry/templatetags/registry_extras.py:361
+#, python-format
+msgid "Zoradiť %(label)s zostupne"
+msgstr "Sort %(label)s descending"
+
+#: registry/views.py:623
+msgid "Odpoveď"
+msgstr "Answer"
+
+#: registry/views.py:659 registry/views.py:665
+#, python-format
+msgid "Na %(level)s. stupeň akreditácie"
+msgstr "To accreditation level %(level)s"
+
+#: registry/views.py:661
+msgid "Bez cieľového stupňa"
+msgstr "No target level"
+
+#: registry/views.py:882 registry/views.py:3941
+msgid "Aktuálne posudky o profile"
+msgstr "Current assessments of the profile"
+
+#: registry/views.py:883 registry/views.py:3942
+msgid "Expirované posudky o profile"
+msgstr "Expired assessments of the profile"
+
+#: registry/views.py:884 registry/views.py:3943
+msgid "Archivované posudky z minulých cyklov"
+msgstr "Archived assessments from past cycles"
+
+#: registry/views.py:885 registry/views.py:3944
+msgid "Všetky posudky o profile"
+msgstr "All assessments of the profile"
+
+#: registry/views.py:1007
+msgid "Profil účtu bol uložený."
+msgstr "Account profile was saved."
+
+#: registry/views.py:1014
+msgid "Heslo bolo zmenené."
+msgstr "Password was changed."
+
+#: registry/views.py:1028
+msgid "Na nový email sme poslali odkaz na potvrdenie zmeny."
+msgstr "We sent a link to confirm the change to the new email."
+
+#: registry/views.py:1041
+msgid "Kód nesedí. Skús nový kód z aplikácie."
+msgstr "The code doesn't match. Try a new code from the app."
+
+#: registry/views.py:1056
+msgid "Dvojfaktorové overenie bolo zapnuté."
+msgstr "Two-factor authentication was enabled."
+
+#: registry/views.py:1059
+msgid "Neznáma akcia profilu."
+msgstr "Unknown profile action."
+
+#: registry/views.py:1134
+msgid "Registrácia bola dokončená."
+msgstr "Registration was completed."
+
+#: registry/views.py:1150
+msgid "Nový email účtu bol overený."
+msgstr "The new account email was verified."
+
+#: registry/views.py:1168 registry/views.py:1189
+msgid "Overovanie je dočasne uzamknuté. Skús to neskôr."
+msgstr "Verification is temporarily locked. Try again later."
+
+#: registry/views.py:1170
+msgid "Kód nesedí alebo už bol použitý."
+msgstr "The code doesn't match or has already been used."
+
+#: registry/views.py:1206
+msgid "Dvojfaktorové overenie bolo vypnuté."
+msgstr "Two-factor authentication was disabled."
+
+#: registry/views.py:1208
+msgid "2FA sa nepodarilo vypnúť. Skontroluj aktuálny kód."
+msgstr "Could not disable 2FA. Check the current code."
+
+#: registry/views.py:1842
+msgid "Bez sezóny"
+msgstr "No season"
+
+#: registry/views.py:2026
+msgid "Neplatný výber príjemcov."
+msgstr "Invalid recipient selection."
+
+#: registry/views.py:2434
+msgid ""
+"Kontrolné prípady, pri ktorých sa čaká na ďalšie dva posudky alebo finálne "
+"rozhodnutie."
+msgstr "Review cases awaiting two more assessments or a final decision."
+
+#: registry/views.py:2438
+msgid "Rozhodnuté kontroly"
+msgstr "Decided reviews"
+
+#: registry/views.py:2439 registry/views.py:2442
+msgid "Uzavreté kontrolné prípady s rozhodnutím komisie."
+msgstr "Closed review cases with a committee decision."
+
+#: registry/views.py:2441
+#, python-format
+msgid "Kontroly so stavom: %(status)s"
+msgstr "Reviews with status: %(status)s"
+
+#: registry/views.py:2513
+msgid "Akreditácia bola zvýšená."
+msgstr "Accreditation was increased."
+
+#: registry/views.py:2530
+msgid "Návrh bol odmietnutý."
+msgstr "Proposal was rejected."
+
+#: registry/views.py:2555
+#, python-format
+msgid "Akreditácia pre %(name)s bola zvýšená na %(level)s."
+msgstr "Accreditation for %(name)s was increased to %(level)s."
+
+#: registry/views.py:2566 registry/views.py:2592 registry/views.py:2618
+#: registry/views.py:2644
+msgid "Formulár rozhodnutia je neplatný."
+msgstr "The decision form is invalid."
+
+#: registry/views.py:2582
+#, python-format
+msgid "Kontrola pre %(name)s bola uzavretá bez zvýšenia."
+msgstr "Review for %(name)s was closed without an increase."
+
+#: registry/views.py:2608
+#, python-format
+msgid "Akreditácia pre %(name)s bola pozastavená."
+msgstr "Accreditation for %(name)s was suspended."
+
+#: registry/views.py:2634
+#, python-format
+msgid "Návrh na pozastavenie pre %(name)s bol zrušený."
+msgstr "Suspension proposal for %(name)s was cancelled."
+
+#: registry/views.py:2704
+#, python-format
+msgid "%(name)s: akreditácia už pozastavená"
+msgstr "%(name)s: accreditation already suspended"
+
+#: registry/views.py:2717
+#, python-format
+msgid "%(name)s: akreditácia už aktívna"
+msgstr "%(name)s: accreditation already active"
+
+#: registry/views.py:2727
+#, python-format
+msgid "%(action)s: upravené profily (%(count)s)."
+msgstr "%(action)s: updated profiles (%(count)s)."
+
+#: registry/views.py:2736
+#, python-format
+msgid "Preskočené (%(count)s): %(items)s%(suffix)s"
+msgstr "Skipped (%(count)s): %(items)s%(suffix)s"
+
+#: registry/views.py:2860
+#, python-format
+msgid "Oprávnenia posudzovania boli uložené. Zmenené položky: %(count)s."
+msgstr "Assessor authorizations were saved. Changed items: %(count)s."
+
+#: registry/views.py:2922
+msgid "Aktivitu profilov sa nepodarilo spracovať."
+msgstr "Could not process profile activity."
+
+#: registry/views.py:2950
+#, python-format
+msgid "Aktivita profilov bola uložená. Zmenené profily: %(count)s."
+msgstr "Profile activity was saved. Changed profiles: %(count)s."
+
+#: registry/views.py:2969
+#, python-format
+msgid "Automatická deaktivácia dokončená. Deaktivované profily: %(count)s."
+msgstr "Automatic deactivation completed. Deactivated profiles: %(count)s."
+
+#: registry/views.py:3118
+msgid "Neznáma akcia správy ligových dát."
+msgstr "Unknown league data management action."
+
+#: registry/views.py:3137 registry/views.py:3154
+msgid "Liga potrebuje názov."
+msgstr "The league needs a name."
+
+#: registry/views.py:3145 registry/views.py:3160
+msgid "Liga s týmto názvom už existuje."
+msgstr "A league with this name already exists."
+
+#: registry/views.py:3147
+#, python-format
+msgid "Liga %(name)s bola pridaná."
+msgstr "League %(name)s was added."
+
+#: registry/views.py:3162
+msgid "Názov ligy bol uložený."
+msgstr "League name was saved."
+
+#: registry/views.py:3171
+msgid "Ligu najprv vyprázdni: stále má sezóny alebo turnaje."
+msgstr "Empty the league first: it still has seasons or tournaments."
+
+#: registry/views.py:3173
+#, python-format
+msgid "Liga %(name)s bola odstránená."
+msgstr "League %(name)s was removed."
+
+#: registry/views.py:3180 registry/views.py:3202
+msgid "Sezóna potrebuje názov."
+msgstr "The season needs a name."
+
+#: registry/views.py:3189
+msgid "Táto liga už má sezónu s rovnakým názvom."
+msgstr "This league already has a season with the same name."
+
+#: registry/views.py:3193
+#, python-format
+msgid "Sezóna %(season)s bola pridaná do ligy %(league)s."
+msgstr "Season %(season)s was added to league %(league)s."
+
+#: registry/views.py:3208
+msgid "Liga už má sezónu s rovnakým názvom."
+msgstr "The league already has a season with the same name."
+
+#: registry/views.py:3210
+msgid "Názov sezóny bol uložený."
+msgstr "Season name was saved."
+
+#: registry/views.py:3219
+msgid "Sezónu najprv vyprázdni: stále má regióny alebo turnaje."
+msgstr "Empty the season first: it still has regions or tournaments."
+
+#: registry/views.py:3221
+#, python-format
+msgid "Sezóna %(name)s bola odstránená."
+msgstr "Season %(name)s was removed."
+
+#: registry/views.py:3228 registry/views.py:3246
+msgid "Región potrebuje názov."
+msgstr "The region needs a name."
+
+#: registry/views.py:3237
+msgid "Táto sezóna už má región s rovnakým názvom."
+msgstr "This season already has a region with the same name."
+
+#: registry/views.py:3239
+#, python-format
+msgid "Región %(name)s bol pridaný."
+msgstr "Region %(name)s was added."
+
+#: registry/views.py:3252
+msgid "Sezóna už má región s rovnakým názvom."
+msgstr "The season already has a region with the same name."
+
+#: registry/views.py:3254
+msgid "Názov regiónu bol uložený."
+msgstr "Region name was saved."
+
+#: registry/views.py:3263
+msgid "Región najprv vyprázdni: stále má priradené turnaje."
+msgstr "Empty the region first: it still has assigned tournaments."
+
+#: registry/views.py:3265
+#, python-format
+msgid "Región %(name)s bol odstránený."
+msgstr "Region %(name)s was removed."
+
+#: registry/views.py:3321
+#, python-format
+msgid "Preskočené turnaje s regiónom mimo vybranej sezóny: %(count)s."
+msgstr ""
+"Skipped tournaments with a region outside the selected season: %(count)s."
+
+#: registry/views.py:3326
+#, python-format
+msgid "Zaradenie turnajov bolo uložené. Zmenené turnaje: %(count)s."
+msgstr "Tournament categorization was saved. Changed tournaments: %(count)s."
+
+#: registry/views.py:3421
+msgid "Vyber aspoň jeden návrh na spojenie."
+msgstr "Select at least one merge suggestion."
+
+#: registry/views.py:3437
+#, python-format
+msgid "Spojené návrhy: %(merged)s. Zmazané prázdne profily: %(deleted)s."
+msgstr "Merged suggestions: %(merged)s. Deleted empty profiles: %(deleted)s."
+
+#: registry/views.py:3440
+#, python-format
+msgid "Zvyšné profily po spojení na kontrolu: %(count)s."
+msgstr "Leftover profiles after merge to review: %(count)s."
+
+#: registry/views.py:3456
+#, python-format
+msgid ""
+"Spojené duplikáty z importu: %(merged)s. Prepočítané posudky: "
+"%(recalculated)s."
+msgstr ""
+"Merged import duplicates: %(merged)s. Recalculated assessments: "
+"%(recalculated)s."
+
+#: registry/views.py:3460
+#, python-format
+msgid "Na ručnú kontrolu: %(count)s (duplikát má ručne nastavené údaje)."
+msgstr "For manual review: %(count)s (the duplicate has manually set data)."
+
+#: registry/views.py:3487
+msgid "Návrh bol skrytý ako falošná zhoda."
+msgstr "Suggestion was hidden as a false match."
+
+#: registry/views.py:3501
+msgid "Zvyšný profil po spojení bol zmazaný."
+msgstr "Leftover profile after merge was deleted."
+
+#: registry/views.py:3503
+#, python-format
+msgid "Profil sa nedá zmazať: %(reason)s"
+msgstr "Profile cannot be deleted: %(reason)s"
+
+#: registry/views.py:3777
+msgid "Záznam bol uložený."
+msgstr "Record was saved."
+
+#: registry/views.py:3824
+msgid "Záznam bol upravený."
+msgstr "Record was updated."
+
+#: registry/views.py:3839
+msgid "Upraviť záznam"
+msgstr "Edit record"
+
+#: registry/views.py:3857
+msgid "Posudok bol vymazaný."
+msgstr "Assessment was deleted."
+
+#: registry/views.py:3859
+msgid "Spätná väzba bola vymazaná."
+msgstr "Team feedback was deleted."
+
+#: registry/views.py:4017
+msgid "Návrh na zvýšenie bol odoslaný."
+msgstr "Increase proposal was submitted."
+
+#: registry/views.py:4019
+msgid "Tento návrh už čaká na rozhodnutie."
+msgstr "This proposal is already awaiting a decision."
+
+#: registry/views.py:4038
+#, python-format
+msgid "Akreditácia znížená na %(level)s."
+msgstr "Accreditation decreased to %(level)s."
+
+#: registry/views.py:4060
+msgid "Kontrola pozastavenia bola otvorená."
+msgstr "Suspension review was opened."
+
+#: registry/views.py:4062
+msgid "Tento návrh na pozastavenie už je v kontrole."
+msgstr "This suspension proposal is already under review."
+
+#: registry/views.py:4080
+msgid "Akreditácia bola obnovená."
+msgstr "Accreditation was restored."
+
+#: registry/views.py:4097
+msgid "Profil bol deaktivovaný."
+msgstr "Profile was deactivated."
+
+#: registry/views.py:4109
+msgid "Profil bol aktivovaný."
+msgstr "Profile was activated."
+
+#: registry/views.py:4128
+msgid "Profil bol vytvorený."
+msgstr "Profile was created."
+
+#: registry/views.py:4139
+msgid "Vytvoriť profil"
+msgstr "Create profile"
+
+#: registry/views.py:4162
+msgid "Profil bol uložený."
+msgstr "Profile was saved."
+
+#: registry/views.py:4196
+msgid "Sťažnosť bola uložená a kontrola pozastavenia bola otvorená."
+msgstr "Complaint was saved and a suspension review was opened."
+
+#: registry/views.py:4199
+msgid "Sťažnosť bola uložená."
+msgstr "Complaint was saved."
+
+#: registry/views.py:4201
+msgid "Sťažnosť sa nepodarilo uložiť. Skontroluj formulár."
+msgstr "Could not save the complaint. Check the form."
+
+#: registry/views.py:4219
+#, python-format
+msgid ""
+"Do profilu %(name)s bolo presunutých %(received)s prijatých a %(given)s "
+"udelených záznamov."
+msgstr ""
+"Moved %(received)s received and %(given)s given records to profile %(name)s."

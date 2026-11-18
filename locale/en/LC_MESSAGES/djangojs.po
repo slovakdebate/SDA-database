@@ -1,0 +1,188 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the PACKAGE package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: PACKAGE VERSION\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-11-19 00:29+0100\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: registry/static/registry/js/app.js:79
+msgid "1 aktívny"
+msgstr "1 active"
+
+#: registry/static/registry/js/app.js:79
+msgid "%(count)s aktívne"
+msgstr "%(count)s active"
+
+#: registry/static/registry/js/app.js:136
+msgid "Bez regiónu"
+msgstr "No region"
+
+#: registry/static/registry/js/app.js:211
+msgid "Všetky sezóny"
+msgstr "All seasons"
+
+#: registry/static/registry/js/app.js:214
+#: registry/static/registry/js/app.js:234
+#: registry/static/registry/js/app.js:235
+msgid "Najprv vyber ligu"
+msgstr "Select a league first"
+
+#: registry/static/registry/js/app.js:219
+msgid "Všetky sezóny ligy"
+msgstr "All league seasons"
+
+#: registry/static/registry/js/app.js:219
+msgid "Žiadne sezóny"
+msgstr "No seasons"
+
+#: registry/static/registry/js/app.js:248
+#: registry/static/registry/js/app.js:249
+msgid "Najprv vyber sezónu"
+msgstr "Select a season first"
+
+#: registry/static/registry/js/app.js:257
+msgid "Všetky regióny sezóny"
+msgstr "All season regions"
+
+#: registry/static/registry/js/app.js:257
+msgid "Žiadne regióny"
+msgstr "No regions"
+
+#: registry/static/registry/js/app.js:264
+#: registry/static/registry/js/app.js:288
+msgid "Všetky turnaje v sezóne"
+msgstr "All tournaments in the season"
+
+#: registry/static/registry/js/app.js:264
+#: registry/static/registry/js/app.js:288
+msgid "Žiadne turnaje"
+msgstr "No tournaments"
+
+#: registry/static/registry/js/judge_email_export.js:50
+msgid "vrátane ďalších emailov"
+msgstr "including additional emails"
+
+#: registry/static/registry/js/judge_email_export.js:50
+msgid "iba primárne emaily"
+msgstr "primary emails only"
+
+#: registry/static/registry/js/judge_email_export.js:51
+msgid "vyhľadávanie „%(query)s“"
+msgstr "search “%(query)s”"
+
+#: registry/static/registry/js/judge_email_export.js:61
+msgid ""
+"Vynechané položky · bez použiteľnej adresy: %(missing)s · neplatné adresy: "
+"%(invalid)s · duplicity: %(duplicates)s"
+msgstr ""
+"Skipped items · no usable address: %(missing)s · invalid addresses: "
+"%(invalid)s · duplicates: %(duplicates)s"
+
+#: registry/static/registry/js/judge_email_export.js:73
+msgid "%(name)s – otvoriť profil v novej karte"
+msgstr "%(name)s – open profile in a new tab"
+
+#: registry/static/registry/js/judge_email_export.js:76
+msgid "bez použiteľnej adresy"
+msgstr "no usable address"
+
+#: registry/static/registry/js/judge_email_export.js:77
+msgid "neplatné adresy: %(emails)s"
+msgstr "invalid addresses: %(emails)s"
+
+#: registry/static/registry/js/judge_email_export.js:78
+msgid "odstránené duplicity: %(count)s"
+msgstr "removed duplicates: %(count)s"
+
+#: registry/static/registry/js/judge_email_export.js:97
+msgid "Načítavam príjemcov zo všetkých stránok…"
+msgstr "Loading recipients from all pages…"
+
+#: registry/static/registry/js/judge_email_export.js:117
+msgid "Zahrnuté sú všetky zodpovedajúce profily naprieč stránkami."
+msgstr "All matching profiles across pages are included."
+
+#: registry/static/registry/js/judge_email_export.js:120
+msgid ""
+"Vybrané profily nemajú použiteľnú adresu. Skontroluj vynechané položky."
+msgstr ""
+"The selected profiles have no usable address. Check the skipped items."
+
+#: registry/static/registry/js/judge_email_export.js:121
+msgid ""
+"Vybrané profily nemajú použiteľnú adresu. Skontroluj vynechané položky alebo"
+" zahrň aj ďalšie emaily."
+msgstr ""
+"The selected profiles have no usable address. Check the skipped items or "
+"include additional emails."
+
+#: registry/static/registry/js/judge_email_export.js:122
+msgid ""
+"Tomuto výberu nezodpovedá žiadny profil. Zmeň stav alebo vypni vyhľadávanie."
+msgstr ""
+"No profile matches this selection. Change the status or turn off search."
+
+#: registry/static/registry/js/judge_email_export.js:127
+msgid ""
+"Emaily sa nepodarilo načítať. Skús to znova; ak problém pretrváva, obnov "
+"stránku a over prihlásenie."
+msgstr ""
+"Could not load emails. Try again; if the problem persists, reload the page "
+"and check that you are signed in."
+
+#: registry/static/registry/js/judge_email_export.js:150
+msgid "Skopírovaná 1 adresa."
+msgstr "Copied 1 address."
+
+#: registry/static/registry/js/judge_email_export.js:151
+msgid "Skopírované %(count)s adresy."
+msgstr "Copied %(count)s addresses."
+
+#: registry/static/registry/js/judge_email_export.js:151
+msgid "Skopírovaných %(count)s adries."
+msgstr "Copied %(count)s addresses."
+
+#: registry/static/registry/js/judge_email_export.js:156
+msgid ""
+"Automatické kopírovanie nie je dostupné. Adresy sú označené; skopíruj ich "
+"pomocou Ctrl+C alebo ⌘C, na mobile podrž označený text."
+msgstr ""
+"Automatic copying is not available. The addresses are selected; copy them "
+"with Ctrl+C or ⌘C, or on mobile long-press the selected text."
+
+#: registry/static/registry/js/judge_profile.js:22
+msgid "Vyber kategóriu"
+msgstr "Select a category"
+
+#: registry/static/registry/js/judge_profile.js:32
+msgid "Zobrazené: %(label)s"
+msgstr "Shown: %(label)s"
+
+#: registry/static/registry/js/judge_profile.js:98
+msgid "Sekcia sa nepodarila načítať"
+msgstr "Could not load the section"
+
+#: registry/static/registry/js/judge_profile.js:98
+msgid "Skús kliknúť znova alebo obnov stránku."
+msgstr "Try clicking again or reload the page."
+
+#: registry/static/registry/js/theme.js:24
+msgid "Zapnúť svetlý režim"
+msgstr "Turn on light mode"
+
+#: registry/static/registry/js/theme.js:25
+msgid "Zapnúť tmavý režim"
+msgstr "Turn on dark mode"

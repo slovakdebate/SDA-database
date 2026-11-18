@@ -1,8 +1,9 @@
-{% load registry_extras %}
+{% load i18n registry_extras %}
 <div class="panel">
   <div class="panel-title">
-    <h2>Nové posudky od otvorenia kontroly</h2>
-    <span class="muted">{% slovak_count assessments|length "posudok" "posudky" "posudkov" %}</span>
+    <h2>{% translate "Nové posudky od otvorenia kontroly" %}</h2>
+    <span class="muted">{% translate "posudok" as one %}{% translate "posudky" as few %}{% translate "posudkov" as many %}{% slovak_count assessments|length one few many %}</span>
   </div>
-  {% include "registry/feedback_record_list.html" with feedback_rows=assessments empty_message="Zatiaľ neboli pridané žiadne nové posudky pre túto kontrolu." %}
+  {% translate "Zatiaľ neboli pridané žiadne nové posudky pre túto kontrolu." as empty_message %}
+  {% include "registry/feedback_record_list.html" with feedback_rows=assessments empty_message=empty_message %}
 </div>

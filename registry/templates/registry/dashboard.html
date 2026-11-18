@@ -1,46 +1,46 @@
 {% extends "registry/base.html" %}
-{% load registry_extras %}
+{% load i18n registry_extras %}
 
-{% block title %}Prehľad | SDA rozhodcovská databáza{% endblock %}
+{% block title %}{% translate "Prehľad" %} | {% translate "SDA rozhodcovská databáza" %}{% endblock %}
 
 {% block content %}
 <section class="page-header">
   <div>
-    <h1>Prehľad</h1>
-    <p>Rýchly pohľad na rozhodnutia komisie, importy, sezóny a najnovšie záznamy z Tabbycatu.</p>
+    <h1>{% translate "Prehľad" %}</h1>
+    <p>{% translate "Rýchly pohľad na rozhodnutia komisie, importy, sezóny a najnovšie záznamy z Tabbycatu." %}</p>
   </div>
 </section>
 
 {% if can_decide_accreditation %}
   <section class="panel attention">
     <div class="panel-title">
-      <h2>Vyžaduje pozornosť</h2>
-      <a href="{% url 'accreditation_proposal_list' %}">Akreditačné fronty</a>
+      <h2>{% translate "Vyžaduje pozornosť" %}</h2>
+      <a href="{% url 'accreditation_proposal_list' %}">{% translate "Akreditačné fronty" %}</a>
     </div>
     <div class="action-queue">
       <a class="action-item{% if pending_proposal_count %} urgent{% endif %}" href="{% url 'accreditation_proposal_list' %}">
         <span class="action-count">{{ pending_proposal_count }}</span>
         <span class="action-body">
-          <b>Návrhy čakajú na rozhodnutie</b>
-          <span>Schválenie alebo odmietnutie zvýšenia akreditácie.</span>
+          <b>{% translate "Návrhy čakajú na rozhodnutie" %}</b>
+          <span>{% translate "Schválenie alebo odmietnutie zvýšenia akreditácie." %}</span>
         </span>
-        <span class="action-go">Otvoriť</span>
+        <span class="action-go">{% translate "Otvoriť" %}</span>
       </a>
       <a class="action-item" href="{% url 'accreditation_candidate_list' %}">
         <span class="action-count">{{ candidate_count }}</span>
         <span class="action-body">
-          <b>Odporúčania na zvýšenie</b>
-          <span>Profily, ktoré spĺňajú pravidlá na návrh vyššieho stupňa.</span>
+          <b>{% translate "Odporúčania na zvýšenie" %}</b>
+          <span>{% translate "Profily, ktoré spĺňajú pravidlá na návrh vyššieho stupňa." %}</span>
         </span>
-        <span class="action-go">Prejsť</span>
+        <span class="action-go">{% translate "Prejsť" %}</span>
       </a>
       <a class="action-item{% if open_review_count %} urgent{% endif %}" href="{% url 'accreditation_review_list' %}">
         <span class="action-count">{{ open_review_count }}</span>
         <span class="action-body">
-          <b>Otvorené kontroly</b>
-          <span>Kontroly po odmietnutí zvýšenia alebo po návrhu na pozastavenie.</span>
+          <b>{% translate "Otvorené kontroly" %}</b>
+          <span>{% translate "Kontroly po odmietnutí zvýšenia alebo po návrhu na pozastavenie." %}</span>
         </span>
-        <span class="action-go">Skontrolovať</span>
+        <span class="action-go">{% translate "Skontrolovať" %}</span>
       </a>
     </div>
   </section>
@@ -49,20 +49,20 @@
 <section class="grid-two dashboard-grid">
   <div class="panel">
     <div class="panel-title">
-      <h2>Sezóny</h2>
-      <span class="muted">{{ by_season|length }} období</span>
+      <h2>{% translate "Sezóny" %}</h2>
+      <span class="muted">{% blocktranslate with count_value=by_season|length %}{{ count_value }} období{% endblocktranslate %}</span>
     </div>
     <table>
       <thead>
-        <tr><th>Sezóna</th><th>Posudky</th><th>Spätné väzby</th><th>Pomer</th></tr>
+        <tr><th>{% translate "Sezóna" %}</th><th>{% translate "Posudky" %}</th><th>{% translate "Spätné väzby" %}</th><th>{% translate "Pomer" %}</th></tr>
       </thead>
       <tbody>
         {% for row in by_season %}
           <tr>
-            <td data-label="Sezóna">{{ row.tournament__season|default:"Nezaradené" }}</td>
-            <td data-label="Posudky">{{ row.adjudicator_count }}</td>
-            <td data-label="Spätné väzby">{{ row.team_count }}</td>
-            <td data-label="Pomer">
+            <td data-label="{% translate 'Sezóna' %}">{{ row.tournament__season|default:_("Nezaradené") }}</td>
+            <td data-label="{% translate 'Posudky' %}">{{ row.adjudicator_count }}</td>
+            <td data-label="{% translate 'Spätné väzby' %}">{{ row.team_count }}</td>
+            <td data-label="{% translate 'Pomer' %}">
               <span class="ratio">
                 <span class="ratio-bar" aria-hidden="true">
                   <span class="pos" style="flex: {{ row.positive_count|default:0 }}"></span>
@@ -73,7 +73,7 @@
             </td>
           </tr>
         {% empty %}
-          <tr><td colspan="4" class="muted">Zatiaľ nie sú importované žiadne spätné väzby.</td></tr>
+          <tr><td colspan="4" class="muted">{% translate "Zatiaľ nie sú importované žiadne spätné väzby." %}</td></tr>
         {% endfor %}
       </tbody>
     </table>
@@ -81,34 +81,34 @@
 
   <div class="panel">
     <div class="panel-title">
-      <h2>Debaty podľa sezóny</h2>
-      <span class="muted">{{ activity_by_season|length }} období</span>
+      <h2>{% translate "Debaty podľa sezóny" %}</h2>
+      <span class="muted">{% blocktranslate with count_value=activity_by_season|length %}{{ count_value }} období{% endblocktranslate %}</span>
     </div>
     <table>
       <thead>
-        <tr><th>Sezóna</th><th>Turnaje</th><th>Profily</th><th>S akreditáciou</th><th>FSDL</th><th>Shadow</th><th>Súčet</th></tr>
+        <tr><th>{% translate "Sezóna" %}</th><th>{% translate "Turnaje" %}</th><th>{% translate "Profily" %}</th><th>{% translate "S akreditáciou" %}</th><th>FSDL</th><th>Shadow</th><th>{% translate "Súčet" %}</th></tr>
       </thead>
       <tbody>
         {% for row in activity_by_season %}
           <tr>
-            <td data-label="Sezóna">
+            <td data-label="{% translate 'Sezóna' %}">
               {% if row.activity_tournament__activity_season__slug %}
                 <a href="{% url 'debate_activity_list' %}?league={{ row.activity_tournament__activity_season__league__slug|urlencode }}&amp;season={{ row.activity_tournament__activity_season__slug|urlencode }}">{{ row.activity_tournament__activity_season__league__name }} · {{ row.activity_tournament__activity_season__name }}</a>
               {% elif row.activity_tournament__season %}
                 <a href="{% url 'debate_activity_list' %}?season={{ row.activity_tournament__season|urlencode }}">{{ row.activity_tournament__season }}</a>
               {% else %}
-                Nezaradené
+                {% translate "Nezaradené" %}
               {% endif %}
             </td>
-            <td data-label="Turnaje">{{ row.tournament_count }}</td>
-            <td data-label="Profily">{{ row.judge_count }}</td>
-            <td data-label="S akreditáciou">{{ row.accredited_count }}</td>
+            <td data-label="{% translate 'Turnaje' %}">{{ row.tournament_count }}</td>
+            <td data-label="{% translate 'Profily' %}">{{ row.judge_count }}</td>
+            <td data-label="{% translate 'S akreditáciou' %}">{{ row.accredited_count }}</td>
             <td data-label="FSDL">{{ row.fsdl_count }}</td>
             <td data-label="Shadow">{{ row.trainee_count }}</td>
-            <td data-label="Súčet">{{ row.total_count }}</td>
+            <td data-label="{% translate 'Súčet' %}">{{ row.total_count }}</td>
           </tr>
         {% empty %}
-          <tr><td colspan="7" class="muted">Zatiaľ nie sú importované žiadne odrozhodované debaty.</td></tr>
+          <tr><td colspan="7" class="muted">{% translate "Zatiaľ nie sú importované žiadne odrozhodované debaty." %}</td></tr>
         {% endfor %}
       </tbody>
     </table>
@@ -117,22 +117,22 @@
   {% if can_view_imports %}
     <div class="panel">
       <div class="panel-title">
-        <h2>Posledné importy</h2>
-        <a href="{% url 'import_log_list' %}">Zobraziť všetko</a>
+        <h2>{% translate "Posledné importy" %}</h2>
+        <a href="{% url 'import_log_list' %}">{% translate "Zobraziť všetko" %}</a>
       </div>
       <table>
         <thead>
-          <tr><th>Stav</th><th>Idempotentný kľúč</th><th>Čas</th></tr>
+          <tr><th>{% translate "Stav" %}</th><th>{% translate "Idempotentný kľúč" %}</th><th>{% translate "Čas" %}</th></tr>
         </thead>
         <tbody>
           {% for event in recent_imports %}
             <tr>
-              <td data-label="Stav"><span class="status status-{{ event.status }}">{{ event.get_status_display }}</span></td>
-              <td class="mono" data-label="Idempotentný kľúč">{{ event.idempotency_key }}</td>
-              <td data-label="Čas">{{ event.updated_at|date:"Y-m-d H:i" }}</td>
+              <td data-label="{% translate 'Stav' %}"><span class="status status-{{ event.status }}">{{ event.get_status_display }}</span></td>
+              <td class="mono" data-label="{% translate 'Idempotentný kľúč' %}">{{ event.idempotency_key }}</td>
+              <td data-label="{% translate 'Čas' %}">{{ event.updated_at|date:"Y-m-d H:i" }}</td>
             </tr>
           {% empty %}
-            <tr><td colspan="3" class="muted">Zatiaľ žiadne importy.</td></tr>
+            <tr><td colspan="3" class="muted">{% translate "Zatiaľ žiadne importy." %}</td></tr>
           {% endfor %}
         </tbody>
       </table>
@@ -142,31 +142,31 @@
 
 <section class="panel">
   <div class="panel-title">
-    <h2>Najnovšie záznamy</h2>
-    <a href="{% url 'feedback_list' %}">Zobraziť všetko</a>
+    <h2>{% translate "Najnovšie záznamy" %}</h2>
+    <a href="{% url 'feedback_list' %}">{% translate "Zobraziť všetko" %}</a>
   </div>
   <table>
     <thead>
-      <tr><th>Profil</th><th>Turnaj</th><th>Typ</th><th>Zdroj</th><th>Posudok</th><th>Stav</th></tr>
+      <tr><th>{% translate "Profil" %}</th><th>{% translate "Turnaj" %}</th><th>{% translate "Typ" %}</th><th>{% translate "Zdroj" %}</th><th>{% translate "Posudok" %}</th><th>{% translate "Stav" %}</th></tr>
     </thead>
     <tbody>
       {% for feedback in recent_feedback %}
         <tr>
-          <td data-label="Profil"><a href="{% url 'judge_detail' feedback.judge_profile.public_id %}">{{ feedback.judge_profile.name }}</a></td>
-          <td data-label="Turnaj">{{ feedback.tournament }}</td>
-          <td data-label="Typ">{{ feedback.source_type|source_type_label }}</td>
-          <td data-label="Zdroj">
+          <td data-label="{% translate 'Profil' %}"><a href="{% url 'judge_detail' feedback.judge_profile.public_id %}">{{ feedback.judge_profile.name }}</a></td>
+          <td data-label="{% translate 'Turnaj' %}">{{ feedback.tournament }}</td>
+          <td data-label="{% translate 'Typ' %}">{{ feedback.source_type|source_type_label }}</td>
+          <td data-label="{% translate 'Zdroj' %}">
             {% if feedback.source_judge_profile %}
               <a href="{% url 'judge_detail' feedback.source_judge_profile.public_id %}">{{ feedback.source_judge_profile.name }}</a>
             {% else %}
               {{ feedback.source_display_name|default:"–" }}
             {% endif %}
           </td>
-          <td data-label="Posudok">{% if feedback.adjudicator_assessment %}<span class="assessment assessment-{{ feedback.adjudicator_assessment }}">{{ feedback.get_adjudicator_assessment_display }}</span>{% else %}–{% endif %}</td>
-          <td data-label="Stav">{% if feedback.ignored %}<span class="status status-failed">Ignorované</span>{% else %}<span class="status status-imported">Zaradené</span>{% endif %}</td>
+          <td data-label="{% translate 'Posudok' %}">{% if feedback.adjudicator_assessment %}<span class="assessment assessment-{{ feedback.adjudicator_assessment }}">{{ feedback.get_adjudicator_assessment_display }}</span>{% else %}–{% endif %}</td>
+          <td data-label="{% translate 'Stav' %}">{% if feedback.ignored %}<span class="status status-failed">{% translate "Ignorované" %}</span>{% else %}<span class="status status-imported">{% translate "Zaradené" %}</span>{% endif %}</td>
         </tr>
       {% empty %}
-        <tr><td colspan="6" class="muted">Zatiaľ žiadne záznamy.</td></tr>
+        <tr><td colspan="6" class="muted">{% translate "Zatiaľ žiadne záznamy." %}</td></tr>
       {% endfor %}
     </tbody>
   </table>

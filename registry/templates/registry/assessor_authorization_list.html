@@ -1,27 +1,27 @@
 {% extends "registry/base.html" %}
-{% load registry_extras %}
+{% load i18n registry_extras %}
 
-{% block title %}Oprávnenia posudzovania | SDA rozhodcovská databáza{% endblock %}
+{% block title %}{% translate "Oprávnenia posudzovania" %} | {% translate "SDA rozhodcovská databáza" %}{% endblock %}
 
 {% block content %}
 <section class="page-header assessor-page-header">
   <div>
-    <h1>Oprávnenia posudzovania</h1>
-    <p>Tu sa nastavuje, kto môže udeľovať posudky na jednotlivé stupne akreditácie.</p>
+    <h1>{% translate "Oprávnenia posudzovania" %}</h1>
+    <p>{% translate "Tu sa nastavuje, kto môže udeľovať posudky na jednotlivé stupne akreditácie." %}</p>
   </div>
 </section>
 
 <details class="mobile-disclosure filters-disclosure" data-mobile-disclosure open>
   <summary>
-    <span>Filtre</span>
-    <span class="mobile-disclosure-meta" data-filter-count>0 aktívne</span>
+    <span>{% translate "Filtre" %}</span>
+    <span class="mobile-disclosure-meta" data-filter-count>{% translate "0 aktívne" %}</span>
   </summary>
   <form method="get" class="filters">
     <label>
-      Hľadať
-      <input type="search" name="q" value="{{ query }}" placeholder="Meno, email, externé ID">
+      {% translate "Hľadať" %}
+      <input type="search" name="q" value="{{ query }}" placeholder="{% translate 'Meno, email, externé ID' %}">
     </label>
-    <button type="submit">Filtrovať</button>
+    <button type="submit">{% translate "Filtrovať" %}</button>
   </form>
 </details>
 
@@ -29,41 +29,41 @@
   {% csrf_token %}
   <section class="panel assessor-panel">
     <div class="panel-title">
-      <h2>Oprávnenia</h2>
-      <button type="submit">Uložiť oprávnenia</button>
+      <h2>{% translate "Oprávnenia" %}</h2>
+      <button type="submit">{% translate "Uložiť oprávnenia" %}</button>
     </div>
     <table class="assessor-authorization-table">
       <thead>
         <tr>
-          <th>Meno</th>
-          <th>Akreditácia</th>
-          <th>Udelené posudky</th>
-          <th>Oprávnenia</th>
+          <th>{% translate "Meno" %}</th>
+          <th>{% translate "Akreditácia" %}</th>
+          <th>{% translate "Udelené posudky" %}</th>
+          <th>{% translate "Oprávnenia" %}</th>
         </tr>
       </thead>
       <tbody>
         {% for row in rows %}
           <tr>
-            <td class="assessor-person" data-label="Meno">
+            <td class="assessor-person" data-label="{% translate 'Meno' %}">
               <input type="hidden" name="judge_ids" value="{{ row.judge.pk }}">
               <a class="assessor-name" href="{% url 'judge_detail' row.judge.public_id %}">{{ row.judge.name }}</a>
               {% if row.judge.primary_email %}<span class="muted assessor-email">{{ row.judge.primary_email }}</span>{% endif %}
             </td>
-            <td class="assessor-accreditation" data-label="Akreditácia">{% accreditation_level_badge row.judge.accreditation_level row.judge.accreditation_status %}</td>
-            <td class="assessor-assessments" data-label="Udelené posudky">
+            <td class="assessor-accreditation" data-label="{% translate 'Akreditácia' %}">{% accreditation_level_badge row.judge.accreditation_level row.judge.accreditation_status %}</td>
+            <td class="assessor-assessments" data-label="{% translate 'Udelené posudky' %}">
               <span class="assessment assessment-positive">+{{ row.judge.given_positive_assessment_count }}</span>
               <span class="assessment assessment-negative">-{{ row.judge.given_negative_assessment_count }}</span>
             </td>
-            <td class="assessor-targets" data-label="Oprávnenia">
+            <td class="assessor-targets" data-label="{% translate 'Oprávnenia' %}">
               {% for target_level, label in target_levels %}
                 <label class="assessor-checkbox">
                   <span class="assessor-target-label">{{ label }}</span>
-                  <span class="assessor-target-short">{{ target_level }}. st.</span>
+                  <span class="assessor-target-short">{% blocktranslate with level=target_level %}{{ level }}. st.{% endblocktranslate %}</span>
                   <input
                     type="checkbox"
                     name="targets_{{ row.judge.pk }}"
                     value="{{ target_level }}"
-                    aria-label="{{ row.judge.name }}: oprávnenie posudzovať na {{ label }}"
+                    aria-label="{% blocktranslate with name=row.judge.name level_label=label %}{{ name }}: oprávnenie posudzovať na {{ level_label }}{% endblocktranslate %}"
                     {% if target_level in row.active_targets %}checked{% endif %}
                   >
                 </label>
@@ -72,7 +72,7 @@
           </tr>
         {% empty %}
           <tr>
-            <td colspan="4" class="muted">Nenašli sa žiadne aktívne profily.</td>
+            <td colspan="4" class="muted">{% translate "Nenašli sa žiadne aktívne profily." %}</td>
           </tr>
         {% endfor %}
       </tbody>

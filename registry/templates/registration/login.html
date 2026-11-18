@@ -1,34 +1,34 @@
 {% extends "registry/base.html" %}
-{% load static %}
+{% load static i18n %}
 
-{% block title %}Prihlásenie | SDA rozhodcovská databáza{% endblock %}
+{% block title %}{% translate "Prihlásenie" %} | {% translate "SDA rozhodcovská databáza" %}{% endblock %}
 
 {% block content %}
 <section class="auth-panel">
   <div class="auth-brand">
     {% include "registry/includes/brand_logo.html" with logo_class="auth-logo" %}
   </div>
-  <h1>Prihlásenie</h1>
-  <p class="muted auth-subtitle">Rozhodcovská databáza</p>
+  <h1>{% translate "Prihlásenie" %}</h1>
+  <p class="muted auth-subtitle">{% translate "Rozhodcovská databáza" %}</p>
   <form method="post" class="form-stack">
     {% csrf_token %}
     {% if form.errors %}
-      <p class="form-error">Nesprávne meno alebo heslo.</p>
+      <p class="form-error">{% translate "Nesprávne meno alebo heslo." %}</p>
     {% endif %}
     <label>
-      Email alebo prihlasovacie meno
+      {% translate "Email alebo prihlasovacie meno" %}
       {{ form.username }}
     </label>
     <label>
-      Heslo
+      {% translate "Heslo" %}
       {{ form.password }}
     </label>
-    <button type="submit" class="primary-button">Prihlásiť</button>
+    <button type="submit" class="primary-button">{% translate "Prihlásiť" %}</button>
   </form>
   <div class="auth-actions">
-    <a href="{% url 'password_reset' %}">Zabudnuté heslo</a>
+    <a href="{% url 'password_reset' %}">{% translate "Zabudnuté heslo" %}</a>
     {% if registration_enabled %}
-      <a href="{% url 'registration_request' %}">Registrácia</a>
+      <a href="{% url 'registration_request' %}">{% translate "Registrácia" %}</a>
     {% endif %}
   </div>
 </section>

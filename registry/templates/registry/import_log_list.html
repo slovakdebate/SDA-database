@@ -1,60 +1,60 @@
 {% extends "registry/base.html" %}
-{% load registry_extras %}
+{% load i18n registry_extras %}
 
-{% block title %}Záznam importov | SDA rozhodcovská databáza{% endblock %}
+{% block title %}{% translate "Záznam importov" %} | {% translate "SDA rozhodcovská databáza" %}{% endblock %}
 
 {% block content %}
 <section class="page-header">
   <div>
-    <h1>Záznam importov</h1>
-    <p>Čo prišlo cez API, čo sa uložilo a kde import narazil na chybu.</p>
+    <h1>{% translate "Záznam importov" %}</h1>
+    <p>{% translate "Čo prišlo cez API, čo sa uložilo a kde import narazil na chybu." %}</p>
   </div>
 </section>
 
 <details class="mobile-disclosure filters-disclosure" data-mobile-disclosure open>
   <summary>
-    <span>Filtre</span>
-    <span class="mobile-disclosure-meta" data-filter-count>0 aktívne</span>
+    <span>{% translate "Filtre" %}</span>
+    <span class="mobile-disclosure-meta" data-filter-count>{% translate "0 aktívne" %}</span>
   </summary>
   <form method="get" class="filters">
     <label>
-      Hľadať
-      <input type="search" name="q" value="{{ request.GET.q }}" placeholder="Idempotentný kľúč, ID spätnej väzby, chyba">
+      {% translate "Hľadať" %}
+      <input type="search" name="q" value="{{ request.GET.q }}" placeholder="{% translate 'Idempotentný kľúč, ID spätnej väzby, chyba' %}">
     </label>
     <label>
-      Stav
+      {% translate "Stav" %}
       <select name="status">
-        <option value="">Všetky</option>
+        <option value="">{% translate "Všetky" %}</option>
         {% for value, label in statuses %}
           <option value="{{ value }}" {% if request.GET.status == value %}selected{% endif %}>{{ label }}</option>
         {% endfor %}
       </select>
     </label>
-    <button type="submit">Filtrovať</button>
+    <button type="submit">{% translate "Filtrovať" %}</button>
   </form>
 </details>
 
 <section class="panel">
   <div class="panel-title">
-    <h2>Importy</h2>
-    <span class="muted">{{ page_obj.paginator.count }} udalostí</span>
+    <h2>{% translate "Importy" %}</h2>
+    <span class="muted">{% blocktranslate with n=page_obj.paginator.count %}{{ n }} udalostí{% endblocktranslate %}</span>
   </div>
   <table>
     <thead>
-      <tr><th>Stav</th><th>Idempotentný kľúč</th><th>Záznam</th><th>Chyba</th><th>Dáta</th><th>Čas</th></tr>
+      <tr><th>{% translate "Stav" %}</th><th>{% translate "Idempotentný kľúč" %}</th><th>{% translate "Záznam" %}</th><th>{% translate "Chyba" %}</th><th>{% translate "Dáta" %}</th><th>{% translate "Čas" %}</th></tr>
     </thead>
     <tbody>
       {% for event in page_obj %}
         <tr>
-          <td data-label="Stav"><span class="status status-{{ event.status }}">{{ event.get_status_display }}</span></td>
-          <td class="mono" data-label="Idempotentný kľúč">{{ event.idempotency_key }}</td>
-          <td data-label="Záznam">{{ event.source_system }} / {{ event.source_feedback_id|default:"–" }}</td>
-          <td data-label="Chyba">{{ event.error_message|default:"–" }}</td>
-          <td data-label="Dáta"><details><summary>Zobraziť</summary><pre>{{ event.received_payload|compact_json }}</pre></details></td>
-          <td data-label="Čas">{{ event.updated_at|date:"Y-m-d H:i:s" }}</td>
+          <td data-label="{% translate 'Stav' %}"><span class="status status-{{ event.status }}">{{ event.get_status_display }}</span></td>
+          <td class="mono" data-label="{% translate 'Idempotentný kľúč' %}">{{ event.idempotency_key }}</td>
+          <td data-label="{% translate 'Záznam' %}">{{ event.source_system }} / {{ event.source_feedback_id|default:"–" }}</td>
+          <td data-label="{% translate 'Chyba' %}">{{ event.error_message|default:"–" }}</td>
+          <td data-label="{% translate 'Dáta' %}"><details><summary>{% translate "Zobraziť" %}</summary><pre>{{ event.received_payload|compact_json }}</pre></details></td>
+          <td data-label="{% translate 'Čas' %}">{{ event.updated_at|date:"Y-m-d H:i:s" }}</td>
         </tr>
       {% empty %}
-        <tr><td colspan="6" class="muted">Zatiaľ žiadne importy.</td></tr>
+        <tr><td colspan="6" class="muted">{% translate "Zatiaľ žiadne importy." %}</td></tr>
       {% endfor %}
     </tbody>
   </table>

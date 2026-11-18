@@ -1,15 +1,16 @@
 {% extends "registry/base.html" %}
+{% load i18n %}
 
-{% block title %}{{ title }} | SDA rozhodcovská databáza{% endblock %}
+{% block title %}{{ title }} | {% translate "SDA rozhodcovská databáza" %}{% endblock %}
 
 {% block content %}
 <section class="page-header">
   <div>
     <h1>{{ title }}</h1>
     {% if judge %}
-      <p><a href="{% url 'judge_detail' judge.public_id %}">{{ judge.name }}</a> · profil</p>
+      <p><a href="{% url 'judge_detail' judge.public_id %}">{{ judge.name }}</a> · {% translate "profil" %}</p>
     {% else %}
-      <p>Nový rozhodcovský profil v registri.</p>
+      <p>{% translate "Nový rozhodcovský profil v registri." %}</p>
     {% endif %}
   </div>
 </section>
@@ -75,7 +76,7 @@
 
     <div class="form-actions">
       <button type="submit" class="primary-button">{{ submit_label }}</button>
-      <a class="secondary-button" href="{{ cancel_url }}">Zrušiť</a>
+      <a class="secondary-button" href="{{ cancel_url }}">{% translate "Zrušiť" %}</a>
     </div>
   </form>
 </section>

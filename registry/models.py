@@ -5,6 +5,7 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Q
 from django.utils import timezone
+from django.utils.translation import gettext, gettext_lazy as _
 
 from .seasons import (
     normalize_season_name,
@@ -16,8 +17,8 @@ from .seasons import (
 
 def accreditation_level_label(value):
     if value is None:
-        return "maximum"
-    return f"{value}. Stupeň"
+        return gettext("maximum")
+    return gettext("%(level)s. Stupeň") % {"level": value}
 
 
 class TimeStampedModel(models.Model):
@@ -32,14 +33,14 @@ class JudgeProfile(TimeStampedModel):
     ACCREDITATION_ACTIVE = "active"
     ACCREDITATION_SUSPENDED = "suspended"
     ACCREDITATION_STATUS_CHOICES = [
-        (ACCREDITATION_ACTIVE, "Aktívna"),
-        (ACCREDITATION_SUSPENDED, "Pozastavená"),
+        (ACCREDITATION_ACTIVE, _("Aktívna")),
+        (ACCREDITATION_SUSPENDED, _("Pozastavená")),
     ]
     ACCREDITATION_LEVEL_CHOICES = [
-        (0, "0. Stupeň"),
-        (1, "1. Stupeň"),
-        (2, "2. Stupeň"),
-        (3, "3. Stupeň"),
+        (0, _("0. Stupeň")),
+        (1, _("1. Stupeň")),
+        (2, _("2. Stupeň")),
+        (3, _("3. Stupeň")),
     ]
 
     public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
@@ -135,9 +136,9 @@ class AccreditationCycle(TimeStampedModel):
     END_MANUAL = "manual"
     END_MERGED = "merged"
     END_CHOICES = [
-        (END_PROMOTED, "Zvýšenie akreditácie"),
-        (END_MANUAL, "Manuálne ukončenie"),
-        (END_MERGED, "Spojenie profilov"),
+        (END_PROMOTED, _("Zvýšenie akreditácie")),
+        (END_MANUAL, _("Manuálne ukončenie")),
+        (END_MERGED, _("Spojenie profilov")),
     ]
 
     judge_profile = models.ForeignKey(
@@ -183,11 +184,11 @@ class AccreditationEvent(TimeStampedModel):
     ACTION_RESTORED = "restored"
     ACTION_NOTE = "note"
     ACTION_CHOICES = [
-        (ACTION_LEVEL_INCREASED, "Zvýšenie akreditácie"),
-        (ACTION_LEVEL_DECREASED, "Zníženie akreditácie"),
-        (ACTION_SUSPENDED, "Pozastavenie"),
-        (ACTION_RESTORED, "Obnovenie"),
-        (ACTION_NOTE, "Poznámka"),
+        (ACTION_LEVEL_INCREASED, _("Zvýšenie akreditácie")),
+        (ACTION_LEVEL_DECREASED, _("Zníženie akreditácie")),
+        (ACTION_SUSPENDED, _("Pozastavenie")),
+        (ACTION_RESTORED, _("Obnovenie")),
+        (ACTION_NOTE, _("Poznámka")),
     ]
 
     judge_profile = models.ForeignKey(
@@ -226,9 +227,9 @@ class AccreditationProposal(TimeStampedModel):
     STATUS_APPROVED = "approved"
     STATUS_REJECTED = "rejected"
     STATUS_CHOICES = [
-        (STATUS_PENDING, "Čaká na rozhodnutie"),
-        (STATUS_APPROVED, "Schválené"),
-        (STATUS_REJECTED, "Odmietnuté"),
+        (STATUS_PENDING, _("Čaká na rozhodnutie")),
+        (STATUS_APPROVED, _("Schválené")),
+        (STATUS_REJECTED, _("Odmietnuté")),
     ]
 
     judge_profile = models.ForeignKey(
@@ -237,7 +238,7 @@ class AccreditationProposal(TimeStampedModel):
         related_name="accreditation_proposals",
     )
     target_level = models.PositiveSmallIntegerField(
-        choices=[(1, "1. Stupeň"), (2, "2. Stupeň"), (3, "3. Stupeň")]
+        choices=[(1, _("1. Stupeň")), (2, _("2. Stupeň")), (3, _("3. Stupeň"))]
     )
     status = models.CharField(
         max_length=20, choices=STATUS_CHOICES, default=STATUS_PENDING
@@ -288,15 +289,15 @@ class AccreditationProposal(TimeStampedModel):
     def clean(self):
         super().clean()
         if self.status == self.STATUS_REJECTED and not self.decision_note.strip():
-            raise ValidationError("Odmietnutie musí mať komentár.")
+            raise ValidationError(_("Odmietnutie musí mať komentár."))
 
 
 class AccreditationReviewCase(TimeStampedModel):
     KIND_REJECTED_INCREASE = "rejected_increase"
     KIND_SUSPENSION_REVIEW = "suspension_review"
     KIND_CHOICES = [
-        (KIND_REJECTED_INCREASE, "Zamietnuté zvýšenie"),
-        (KIND_SUSPENSION_REVIEW, "Posúdenie pozastavenia"),
+        (KIND_REJECTED_INCREASE, _("Zamietnuté zvýšenie")),
+        (KIND_SUSPENSION_REVIEW, _("Posúdenie pozastavenia")),
     ]
 
     STATUS_OPEN = "open"
@@ -305,11 +306,11 @@ class AccreditationReviewCase(TimeStampedModel):
     STATUS_SUSPENDED = "suspended"
     STATUS_CANCELLED = "cancelled"
     STATUS_CHOICES = [
-        (STATUS_OPEN, "Otvorené"),
-        (STATUS_INCREASE_APPROVED, "Zvýšenie potvrdené"),
-        (STATUS_INCREASE_REJECTED, "Zvýšenie zamietnuté"),
-        (STATUS_SUSPENDED, "Akreditácia pozastavená"),
-        (STATUS_CANCELLED, "Návrh zrušený"),
+        (STATUS_OPEN, _("Otvorené")),
+        (STATUS_INCREASE_APPROVED, _("Zvýšenie potvrdené")),
+        (STATUS_INCREASE_REJECTED, _("Zvýšenie zamietnuté")),
+        (STATUS_SUSPENDED, _("Akreditácia pozastavená")),
+        (STATUS_CANCELLED, _("Návrh zrušený")),
     ]
 
     judge_profile = models.ForeignKey(
@@ -369,9 +370,9 @@ class AccreditationReviewCase(TimeStampedModel):
 
 class AssessorAuthorization(TimeStampedModel):
     TARGET_LEVEL_CHOICES = [
-        (1, "1. Stupeň"),
-        (2, "2. Stupeň"),
-        (3, "3. Stupeň"),
+        (1, _("1. Stupeň")),
+        (2, _("2. Stupeň")),
+        (3, _("3. Stupeň")),
     ]
 
     judge_profile = models.ForeignKey(
@@ -416,8 +417,8 @@ class UserTwoFactorConfig(TimeStampedModel):
     locked_until = models.DateTimeField(null=True, blank=True)
 
     class Meta:
-        verbose_name = "2FA nastavenie"
-        verbose_name_plural = "2FA nastavenia"
+        verbose_name = _("2FA nastavenie")
+        verbose_name_plural = _("2FA nastavenia")
 
     def __str__(self):
         return f"2FA: {self.user}"
@@ -428,12 +429,12 @@ class RegistrySiteSettings(TimeStampedModel):
         primary_key=True, default=1, editable=False
     )
     registration_enabled = models.BooleanField(
-        "Registrácia povolená", default=False
+        _("Registrácia povolená"), default=False
     )
 
     class Meta:
-        verbose_name = "Nastavenia databázy"
-        verbose_name_plural = "Nastavenia databázy"
+        verbose_name = _("Nastavenia databázy")
+        verbose_name_plural = _("Nastavenia databázy")
 
     def save(self, *args, **kwargs):
         self.pk = 1
@@ -445,7 +446,7 @@ class RegistrySiteSettings(TimeStampedModel):
         return settings_object
 
     def __str__(self):
-        return "Nastavenia databázy"
+        return gettext("Nastavenia databázy")
 
 
 class VerifiedEmailIdentity(TimeStampedModel):
@@ -460,8 +461,8 @@ class VerifiedEmailIdentity(TimeStampedModel):
 
     class Meta:
         ordering = ["normalized_email"]
-        verbose_name = "Overený prihlasovací email"
-        verbose_name_plural = "Overené prihlasovacie emaily"
+        verbose_name = _("Overený prihlasovací email")
+        verbose_name_plural = _("Overené prihlasovacie emaily")
 
     def __str__(self):
         return self.email
@@ -491,8 +492,8 @@ class UserJudgeProfileClaim(TimeStampedModel):
 
     class Meta:
         ordering = ["judge_profile__name", "claimed_at"]
-        verbose_name = "Prepojenie účtu s profilom"
-        verbose_name_plural = "Prepojenia účtov s profilmi"
+        verbose_name = _("Prepojenie účtu s profilom")
+        verbose_name_plural = _("Prepojenia účtov s profilmi")
 
     def __str__(self):
         return f"{self.user} -> {self.judge_profile}"
@@ -502,8 +503,8 @@ class AccountVerificationChallenge(TimeStampedModel):
     PURPOSE_REGISTRATION = "registration"
     PURPOSE_EMAIL_CHANGE = "email_change"
     PURPOSE_CHOICES = [
-        (PURPOSE_REGISTRATION, "Registrácia"),
-        (PURPOSE_EMAIL_CHANGE, "Zmena emailu"),
+        (PURPOSE_REGISTRATION, _("Registrácia")),
+        (PURPOSE_EMAIL_CHANGE, _("Zmena emailu")),
     ]
 
     purpose = models.CharField(max_length=32, choices=PURPOSE_CHOICES)
@@ -532,8 +533,8 @@ class AccountVerificationChallenge(TimeStampedModel):
         indexes = [
             models.Index(fields=["purpose", "normalized_email", "expires_at"]),
         ]
-        verbose_name = "Overovací odkaz účtu"
-        verbose_name_plural = "Overovacie odkazy účtov"
+        verbose_name = _("Overovací odkaz účtu")
+        verbose_name_plural = _("Overovacie odkazy účtov")
 
     def __str__(self):
         return f"{self.get_purpose_display()}: {self.email}"
@@ -570,17 +571,17 @@ class Feedback(TimeStampedModel):
     SOURCE_ADJUDICATOR = "adjudicator"
     SOURCE_UNKNOWN = "unknown"
     SOURCE_CHOICES = [
-        (SOURCE_TEAM, "Tím"),
-        (SOURCE_ADJUDICATOR, "Rozhodca"),
-        (SOURCE_UNKNOWN, "Neznámy"),
+        (SOURCE_TEAM, _("Tím")),
+        (SOURCE_ADJUDICATOR, _("Rozhodca")),
+        (SOURCE_UNKNOWN, _("Neznámy")),
     ]
     ASSESSMENT_POSITIVE = "positive"
     ASSESSMENT_NEUTRAL = "neutral"
     ASSESSMENT_NEGATIVE = "negative"
     ASSESSMENT_CHOICES = [
-        (ASSESSMENT_POSITIVE, "Pozitívny"),
-        (ASSESSMENT_NEUTRAL, "Neutrálny"),
-        (ASSESSMENT_NEGATIVE, "Negatívny"),
+        (ASSESSMENT_POSITIVE, _("Pozitívny")),
+        (ASSESSMENT_NEUTRAL, _("Neutrálny")),
+        (ASSESSMENT_NEGATIVE, _("Negatívny")),
     ]
 
     source_system = models.CharField(max_length=80)
@@ -666,16 +667,16 @@ class AdjudicatorAssessment(Feedback):
     class Meta:
         proxy = True
         default_permissions = ()
-        verbose_name = "Posudok"
-        verbose_name_plural = "Posudky"
+        verbose_name = _("Posudok")
+        verbose_name_plural = _("Posudky")
 
 
 class TeamFeedback(Feedback):
     class Meta:
         proxy = True
         default_permissions = ()
-        verbose_name = "Spätná väzba"
-        verbose_name_plural = "Spätné väzby"
+        verbose_name = _("Spätná väzba")
+        verbose_name_plural = _("Spätné väzby")
 
 
 class FeedbackAnswer(TimeStampedModel):
@@ -708,10 +709,10 @@ class ImportEvent(TimeStampedModel):
     STATUS_REPLAYED = "replayed"
     STATUS_FAILED = "failed"
     STATUS_CHOICES = [
-        (STATUS_RECEIVED, "Prijaté"),
-        (STATUS_IMPORTED, "Importované"),
-        (STATUS_REPLAYED, "Duplicitné"),
-        (STATUS_FAILED, "Chyba"),
+        (STATUS_RECEIVED, _("Prijaté")),
+        (STATUS_IMPORTED, _("Importované")),
+        (STATUS_REPLAYED, _("Duplicitné")),
+        (STATUS_FAILED, _("Chyba")),
     ]
 
     idempotency_key = models.CharField(max_length=255, unique=True)
@@ -927,7 +928,7 @@ class JudgeActivityTournament(TimeStampedModel):
             and self.activity_region.season_id != self.activity_season_id
         ):
             raise ValidationError(
-                {"activity_region": "Región musí patriť vybranej ligovej sezóne."}
+                {"activity_region": _("Región musí patriť vybranej ligovej sezóne.")}
             )
 
 
@@ -973,11 +974,11 @@ class JudgeActivityRoundRecord(TimeStampedModel):
     VALUE_LEVEL_THREE = "3"
     VALUE_ATTENDANCE = "x"
     VALUE_CHOICES = [
-        (VALUE_SHADOW, "Shadow"),
-        (VALUE_LEVEL_ONE, "1. Stupeň"),
-        (VALUE_LEVEL_TWO, "2. Stupeň"),
-        (VALUE_LEVEL_THREE, "3. Stupeň"),
-        (VALUE_ATTENDANCE, "Účasť bez rozhodovania"),
+        (VALUE_SHADOW, _("Shadow")),
+        (VALUE_LEVEL_ONE, _("1. Stupeň")),
+        (VALUE_LEVEL_TWO, _("2. Stupeň")),
+        (VALUE_LEVEL_THREE, _("3. Stupeň")),
+        (VALUE_ATTENDANCE, _("Účasť bez rozhodovania")),
     ]
 
     activity_tournament = models.ForeignKey(
@@ -1023,7 +1024,7 @@ class JudgeAccreditationMilestone(TimeStampedModel):
         related_name="historical_accreditation_milestones",
     )
     level = models.PositiveSmallIntegerField(
-        choices=[(1, "1. Stupeň"), (2, "2. Stupeň"), (3, "3. Stupeň")]
+        choices=[(1, _("1. Stupeň")), (2, _("2. Stupeň")), (3, _("3. Stupeň"))]
     )
     achieved_on = models.DateField()
     season = models.ForeignKey(
@@ -1088,10 +1089,10 @@ class JudgeActivityImportEvent(TimeStampedModel):
     STATUS_REPLAYED = "replayed"
     STATUS_FAILED = "failed"
     STATUS_CHOICES = [
-        (STATUS_RECEIVED, "Prijaté"),
-        (STATUS_IMPORTED, "Importované"),
-        (STATUS_REPLAYED, "Duplicitné"),
-        (STATUS_FAILED, "Chyba"),
+        (STATUS_RECEIVED, _("Prijaté")),
+        (STATUS_IMPORTED, _("Importované")),
+        (STATUS_REPLAYED, _("Duplicitné")),
+        (STATUS_FAILED, _("Chyba")),
     ]
 
     idempotency_key = models.CharField(max_length=255, unique=True)
@@ -1127,9 +1128,9 @@ class Complaint(TimeStampedModel):
     STATUS_RESOLVED = "resolved"
     STATUS_DISMISSED = "dismissed"
     STATUS_CHOICES = [
-        (STATUS_OPEN, "Otvorená"),
-        (STATUS_RESOLVED, "Vyriešená"),
-        (STATUS_DISMISSED, "Zamietnutá"),
+        (STATUS_OPEN, _("Otvorená")),
+        (STATUS_RESOLVED, _("Vyriešená")),
+        (STATUS_DISMISSED, _("Zamietnutá")),
     ]
 
     judge_profile = models.ForeignKey(

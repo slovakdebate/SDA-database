@@ -1,23 +1,23 @@
-{% load registry_extras %}
+{% load i18n registry_extras %}
 <table>
   <thead>
     <tr>
-      <th>Profil</th>
-      <th>Turnaj</th>
-      <th>Kolo</th>
-      <th>Zdroj</th>
-      {% if view_mode == "assessments" %}<th>Posudok</th>{% endif %}
-      <th>Stav</th>
-      <th>Odpovede</th>
+      <th>{% translate "Profil" %}</th>
+      <th>{% translate "Turnaj" %}</th>
+      <th>{% translate "Kolo" %}</th>
+      <th>{% translate "Zdroj" %}</th>
+      {% if view_mode == "assessments" %}<th>{% translate "Posudok" %}</th>{% endif %}
+      <th>{% translate "Stav" %}</th>
+      <th>{% translate "Odpovede" %}</th>
     </tr>
   </thead>
   <tbody>
     {% for feedback in page_obj %}
       <tr>
-        <td data-label="Profil"><a href="{% url 'judge_detail' feedback.judge_profile.public_id %}">{{ feedback.judge_profile.name }}</a></td>
-        <td data-label="Turnaj">{{ feedback.tournament }}</td>
-        <td data-label="Kolo">{{ feedback.round_abbreviation|default:feedback.round_name|default:"–" }}</td>
-        <td data-label="Zdroj">
+        <td data-label="{% translate 'Profil' %}"><a href="{% url 'judge_detail' feedback.judge_profile.public_id %}">{{ feedback.judge_profile.name }}</a></td>
+        <td data-label="{% translate 'Turnaj' %}">{{ feedback.tournament }}</td>
+        <td data-label="{% translate 'Kolo' %}">{{ feedback.round_abbreviation|default:feedback.round_name|default:"–" }}</td>
+        <td data-label="{% translate 'Zdroj' %}">
           {% if feedback.source_judge_profile %}
             <a href="{% url 'judge_detail' feedback.source_judge_profile.public_id %}">{{ feedback.source_judge_profile.name }}</a>
           {% else %}
@@ -25,13 +25,13 @@
           {% endif %}
         </td>
         {% if view_mode == "assessments" %}
-          <td data-label="Posudok">{% if feedback.adjudicator_assessment %}<span class="assessment assessment-{{ feedback.adjudicator_assessment }}">{{ feedback.get_adjudicator_assessment_display }}</span>{% else %}–{% endif %}</td>
+          <td data-label="{% translate 'Posudok' %}">{% if feedback.adjudicator_assessment %}<span class="assessment assessment-{{ feedback.adjudicator_assessment }}">{{ feedback.get_adjudicator_assessment_display }}</span>{% else %}–{% endif %}</td>
         {% endif %}
-        <td data-label="Stav">{% if feedback.ignored %}<span class="status status-failed">Ignorované</span>{% else %}<span class="status status-imported">Zaradené</span>{% endif %}</td>
-        <td data-label="Odpovede">
+        <td data-label="{% translate 'Stav' %}">{% if feedback.ignored %}<span class="status status-failed">{% translate "Ignorované" %}</span>{% else %}<span class="status status-imported">{% translate "Zaradené" %}</span>{% endif %}</td>
+        <td data-label="{% translate 'Odpovede' %}">
           {% if view_mode == "assessments" and feedback.assessment_comment_display %}
             <div class="answer-line">
-              <span>Odôvodnenie</span>
+              <span>{% translate "Odôvodnenie" %}</span>
               <span>{{ feedback.assessment_comment_display }}</span>
             </div>
           {% endif %}
@@ -46,7 +46,7 @@
         </td>
       </tr>
     {% empty %}
-      <tr><td colspan="{% if view_mode == "assessments" %}7{% else %}6{% endif %}" class="muted">Nenašli sa žiadne záznamy.</td></tr>
+      <tr><td colspan="{% if view_mode == "assessments" %}7{% else %}6{% endif %}" class="muted">{% translate "Nenašli sa žiadne záznamy." %}</td></tr>
     {% endfor %}
   </tbody>
 </table>

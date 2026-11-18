@@ -1,14 +1,14 @@
 {% extends "registry/base.html" %}
-{% load static %}
+{% load static i18n %}
 
-{% block title %}Dokončenie registrácie | SDA rozhodcovská databáza{% endblock %}
+{% block title %}{% translate "Dokončenie registrácie" %} | {% translate "SDA rozhodcovská databáza" %}{% endblock %}
 
 {% block content %}
 <section class="auth-panel">
   <div class="auth-brand">
     {% include "registry/includes/brand_logo.html" with logo_class="auth-logo" %}
   </div>
-  <h1>Nastavenie hesla</h1>
+  <h1>{% translate "Nastavenie hesla" %}</h1>
   <form method="post" class="form-stack">
     {% csrf_token %}
     {% if form.non_field_errors %}
@@ -24,7 +24,7 @@
       {{ form.password2 }}
       {{ form.password2.errors }}
     </label>
-    <button type="submit" class="primary-button">Dokončiť registráciu</button>
+    <button type="submit" class="primary-button">{% translate "Dokončiť registráciu" %}</button>
   </form>
 </section>
 {% endblock %}

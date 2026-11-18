@@ -2,6 +2,7 @@
   const storageKey = "dr-theme";
   const systemTheme = window.matchMedia("(prefers-color-scheme: dark)");
   let preference = "system";
+  const gettext = typeof window.gettext === "function" ? window.gettext : (text) => text;
 
   function validPreference(value) {
     return ["light", "dark"].includes(value) ? value : "system";
@@ -20,8 +21,8 @@
     const toggle = document.getElementById("theme-toggle");
     if (toggle) {
       const label = document.documentElement.dataset.theme === "dark"
-        ? "Zapnúť svetlý režim"
-        : "Zapnúť tmavý režim";
+        ? gettext("Zapnúť svetlý režim")
+        : gettext("Zapnúť tmavý režim");
       toggle.setAttribute("aria-label", label);
       toggle.title = label;
     }

@@ -1,13 +1,13 @@
 {% extends "registry/base.html" %}
-{% load registry_extras %}
+{% load i18n registry_extras %}
 
-{% block title %}Aktivita profilov | SDA rozhodcovská databáza{% endblock %}
+{% block title %}{% translate "Aktivita profilov" %} | {% translate "SDA rozhodcovská databáza" %}{% endblock %}
 
 {% block content %}
 <section class="page-header">
   <div>
-    <h1>Aktivita profilov</h1>
-    <p>Ručné nastavenie toho, ktoré profily sú aktívne a ktoré už nie.</p>
+    <h1>{% translate "Aktivita profilov" %}</h1>
+    <p>{% translate "Ručné nastavenie toho, ktoré profily sú aktívne a ktoré už nie." %}</p>
   </div>
 </section>
 
@@ -15,23 +15,23 @@
 
 <details class="mobile-disclosure filters-disclosure" data-mobile-disclosure open>
   <summary>
-    <span>Filtre</span>
-    <span class="mobile-disclosure-meta" data-filter-count>0 aktívne</span>
+    <span>{% translate "Filtre" %}</span>
+    <span class="mobile-disclosure-meta" data-filter-count>{% translate "0 aktívne" %}</span>
   </summary>
   <form method="get" class="filters">
     <label>
-      Hľadať
-      <input type="search" name="q" value="{{ query }}" placeholder="Meno, email, externé ID">
+      {% translate "Hľadať" %}
+      <input type="search" name="q" value="{{ query }}" placeholder="{% translate 'Meno, email, externé ID' %}">
     </label>
     <label>
-      Stav
+      {% translate "Stav" %}
       <select name="active">
-        <option value="active" {% if active == "active" %}selected{% endif %}>Aktívne</option>
-        <option value="inactive" {% if active == "inactive" %}selected{% endif %}>Neaktívne</option>
-        <option value="all" {% if active == "all" %}selected{% endif %}>Všetky</option>
+        <option value="active" {% if active == "active" %}selected{% endif %}>{% translate "Aktívne" %}</option>
+        <option value="inactive" {% if active == "inactive" %}selected{% endif %}>{% translate "Neaktívne" %}</option>
+        <option value="all" {% if active == "all" %}selected{% endif %}>{% translate "Všetky" %}</option>
       </select>
     </label>
-    <button type="submit">Filtrovať</button>
+    <button type="submit">{% translate "Filtrovať" %}</button>
   </form>
 </details>
 
@@ -41,64 +41,64 @@
   <section class="panel bulk-action-panel activity-action-panel">
     <div class="activity-toolbar">
       <label class="activity-live-filter">
-        Rýchly filter v zozname
-        <input type="search" data-activity-live-filter placeholder="Začni písať meno alebo email">
+        {% translate "Rýchly filter v zozname" %}
+        <input type="search" data-activity-live-filter placeholder="{% translate 'Začni písať meno alebo email' %}">
       </label>
       <div class="activity-stats" aria-live="polite">
-        <span>Načítané <strong data-total-count>{{ judges|length }}</strong></span>
-        <span>Viditeľné <strong data-visible-count>{{ judges|length }}</strong></span>
-        <span>Aktívne <strong data-active-count>0</strong></span>
-        <span>Zmenené <strong data-changed-count>0</strong></span>
+        <span>{% translate "Načítané" %} <strong data-total-count>{{ judges|length }}</strong></span>
+        <span>{% translate "Viditeľné" %} <strong data-visible-count>{{ judges|length }}</strong></span>
+        <span>{% translate "Aktívne" %} <strong data-active-count>0</strong></span>
+        <span>{% translate "Zmenené" %} <strong data-changed-count>0</strong></span>
       </div>
       <div class="activity-actions">
-        <button type="button" class="secondary-button" data-set-visible-active="false">Viditeľné označiť ako neaktívne</button>
-        <button type="button" class="secondary-button" data-set-visible-active="true">Viditeľné označiť ako aktívne</button>
-        <button type="button" class="secondary-button" data-invert-visible>Invertovať viditeľné</button>
-        <button type="submit">Uložiť zmeny</button>
+        <button type="button" class="secondary-button" data-set-visible-active="false">{% translate "Viditeľné označiť ako neaktívne" %}</button>
+        <button type="button" class="secondary-button" data-set-visible-active="true">{% translate "Viditeľné označiť ako aktívne" %}</button>
+        <button type="button" class="secondary-button" data-invert-visible>{% translate "Invertovať viditeľné" %}</button>
+        <button type="submit">{% translate "Uložiť zmeny" %}</button>
       </div>
     </div>
   </section>
 
   <section class="panel activity-panel">
     <div class="panel-title">
-      <h2>Manuálne nastavenie</h2>
-      <span class="muted">Prepínač určuje stav profilu po uložení.</span>
+      <h2>{% translate "Manuálne nastavenie" %}</h2>
+      <span class="muted">{% translate "Prepínač určuje stav profilu po uložení." %}</span>
     </div>
     <table class="activity-table">
       <thead>
         <tr>
-          <th>Meno</th>
+          <th>{% translate "Meno" %}</th>
           <th>Email</th>
-          <th>Akreditácia</th>
-          <th>Aktuálny stav</th>
-          <th>Aktívne</th>
+          <th>{% translate "Akreditácia" %}</th>
+          <th>{% translate "Aktuálny stav" %}</th>
+          <th>{% translate "Aktívne" %}</th>
         </tr>
       </thead>
       <tbody>
         {% for judge in judges %}
           <tr data-activity-row data-judge-id="{{ judge.pk }}" data-filter-text="{{ judge.name }} {{ judge.primary_email }} {{ judge.external_id|default:'' }}">
-            <td data-label="Meno">
+            <td data-label="{% translate 'Meno' %}">
               <a href="{% url 'judge_detail' judge.public_id %}">{{ judge.name }}</a>
             </td>
             <td data-label="Email">{{ judge.primary_email|default:"–" }}</td>
-            <td data-label="Akreditácia">
+            <td data-label="{% translate 'Akreditácia' %}">
               {% accreditation_level_badge judge.accreditation_level judge.accreditation_status %}
               {% if judge.accreditation_status == "suspended" %}
-                <span class="status status-failed">Akreditácia pozastavená</span>
+                <span class="status status-failed">{% translate "Akreditácia pozastavená" %}</span>
               {% endif %}
             </td>
-            <td data-label="Aktuálny stav">
+            <td data-label="{% translate 'Aktuálny stav' %}">
               {% if judge.active %}
-                <span class="status status-imported">Aktívne</span>
+                <span class="status status-imported">{% translate "Aktívne" %}</span>
               {% else %}
-                <span class="status status-replayed">Neaktívne</span>
+                <span class="status status-replayed">{% translate "Neaktívne" %}</span>
               {% endif %}
             </td>
-            <td class="checkbox-cell" data-label="Aktívne">
+            <td class="checkbox-cell" data-label="{% translate 'Aktívne' %}">
               <input
                 type="checkbox"
                 value="{{ judge.pk }}"
-                aria-label="{{ judge.name }}: aktívny profil"
+                aria-label="{% blocktranslate with name=judge.name %}{{ name }}: aktívny profil{% endblocktranslate %}"
                 data-activity-checkbox
                 data-initial-active="{% if judge.active %}true{% else %}false{% endif %}"
                 {% if judge.active %}checked{% endif %}
@@ -106,7 +106,7 @@
             </td>
           </tr>
         {% empty %}
-          <tr><td colspan="5" class="muted">Nenašli sa žiadne profily.</td></tr>
+          <tr><td colspan="5" class="muted">{% translate "Nenašli sa žiadne profily." %}</td></tr>
         {% endfor %}
       </tbody>
     </table>

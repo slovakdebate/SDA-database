@@ -1,4 +1,6 @@
 (function () {
+  const gettext = window.gettext || ((s) => s);
+  const interpolate = window.interpolate || ((fmt, obj, named) => fmt.replace(/%\(\w+\)s/g, (m) => obj[m.slice(2, -2)]));
   const panel = document.querySelector("[data-dynamic-panel]");
   const sectionLinks = document.querySelectorAll("[data-section-url]");
   if (!panel || sectionLinks.length === 0) {
@@ -17,7 +19,7 @@
   }
 
   function setActive(section) {
-    let activeLabel = "Vyber kategóriu";
+    let activeLabel = gettext("Vyber kategóriu");
     sectionLinks.forEach((link) => {
       const isActive = link.dataset.section === section;
       link.classList.toggle("active", isActive);
@@ -27,7 +29,7 @@
     });
     const summary = document.querySelector("[data-mobile-section-summary]");
     if (summary) {
-      summary.textContent = `Zobrazené: ${activeLabel}`;
+      summary.textContent = interpolate(gettext("Zobrazené: %(label)s"), {label: activeLabel}, true);
     }
   }
 
@@ -93,7 +95,7 @@
       }
     } catch (error) {
       panel.innerHTML =
-        '<div class="panel empty-panel"><h2>Sekcia sa nepodarila načítať</h2><p class="muted">Skús kliknúť znova alebo obnov stránku.</p></div>';
+        `<div class="panel empty-panel"><h2>${gettext("Sekcia sa nepodarila načítať")}</h2><p class="muted">${gettext("Skús kliknúť znova alebo obnov stránku.")}</p></div>`;
     } finally {
       panel.classList.remove("is-loading");
     }
