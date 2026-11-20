@@ -1,7 +1,7 @@
 {% extends "registry/base.html" %}
 {% load static i18n %}
 
-{% block title %}{% translate "Prihlásenie" %} | {% translate "SDA rozhodcovská databáza" %}{% endblock %}
+{% block title %}{% translate "Prihlásenie" %} | {% translate "Databáza SDA" %}{% endblock %}
 
 {% block content %}
 <section class="auth-panel">
@@ -9,7 +9,7 @@
     {% include "registry/includes/brand_logo.html" with logo_class="auth-logo" %}
   </div>
   <h1>{% translate "Prihlásenie" %}</h1>
-  <p class="muted auth-subtitle">{% translate "Rozhodcovská databáza" %}</p>
+  <p class="muted auth-subtitle">{% translate "Databáza SDA" %}</p>
   <form method="post" class="form-stack">
     {% csrf_token %}
     {% if form.errors %}

@@ -162,7 +162,7 @@ def send_registration_challenge(request, email):
         reverse("registration_complete", args=[token])
     )
     send_mail(
-        gettext("Dokončenie registrácie do Databázy Rozhodcov"),
+        gettext("Dokončenie registrácie do Databázy SDA"),
         gettext(
             "Registráciu dokončíš otvorením tohto odkazu:\n\n"
             "%(link)s\n\n"
@@ -187,7 +187,7 @@ def send_email_change_challenge(request, user, email):
         reverse("account_email_change_confirm", args=[token])
     )
     send_mail(
-        gettext("Potvrdenie nového emailu v Databáze Rozhodcov"),
+        gettext("Potvrdenie nového emailu v Databáze SDA"),
         gettext(
             "Nový email účtu potvrdíš otvorením tohto odkazu:\n\n"
             "%(link)s\n\n"

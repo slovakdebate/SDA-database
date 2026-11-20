@@ -56,7 +56,7 @@ REGISTRY_ADMIN_GROUPS = [
 
 
 class SDAAdminSite(AdminSite):
-    site_header = "SDA rozhodcovská databáza"
+    site_header = "Databáza SDA"
     site_title = "SDA administrácia"
     index_title = "Administrácia"
 

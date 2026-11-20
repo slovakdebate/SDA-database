@@ -1,5 +1,5 @@
 ---
-name: SDA rozhodcovská databáza
+name: Databáza SDA
 description: The Slovak Debate Association's accreditation registry — a federation ledger drawn in keylines, where green marks state and never decorates.
 colors:
   federation-green: "#21D46E"
@@ -145,7 +145,7 @@ components:
     padding: "12px 16px"
 ---
 
-# Design System: SDA rozhodcovská databáza
+# Design System: Databáza SDA
 
 ## Overview
 

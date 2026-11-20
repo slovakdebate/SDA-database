@@ -1,5 +1,6 @@
 from pathlib import Path
 import os
+import sys
 
 import dj_database_url
 from dotenv import load_dotenv
@@ -23,6 +24,11 @@ def env_int(name, default=0):
     if value in (None, ""):
         return default
     return int(value)
+
+
+def env_list(name, default=""):
+    value = os.environ.get(name, default)
+    return [item.strip() for item in value.split(",") if item.strip()]
 
 
 DEBUG = env_bool("DJANGO_DEBUG", False)
@@ -120,7 +126,18 @@ USE_TZ = True
 
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
-STATICFILES_STORAGE = "whitenoise.storage.CompressedManifestStaticFilesStorage"
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {
+        "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"
+    },
+}
+TESTING = len(sys.argv) > 1 and sys.argv[1] == "test"
+if TESTING:
+    # Tests run without collectstatic, so there is no manifest to look up.
+    STORAGES["staticfiles"] = {
+        "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"
+    }
 WHITENOISE_IGNORE_MISSING_ROOT = True
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
@@ -129,7 +146,23 @@ LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "dashboard"
 LOGOUT_REDIRECT_URL = "login"
 
-TABBYCAT_FEEDBACK_API_TOKEN = os.environ.get("TABBYCAT_FEEDBACK_API_TOKEN", "")
+# Machine clients of the HTTP API (registry/api/). Each client authenticates
+# with a bearer token from its own environment variable. A variable may hold
+# several comma-separated tokens so a key can be rotated without downtime:
+# add the new token, switch the client, then remove the old one.
+API_CLIENTS = {
+    "tabbycat": {
+        "tokens": env_list("API_TOKENS_TABBYCAT"),
+        "scopes": {"feedback:write", "activity:write"},
+        "source_system": os.environ.get("API_TABBYCAT_SOURCE_SYSTEM", "tabbycat-sda"),
+    },
+}
+API_MIN_TOKEN_LENGTH = 32
+
+# Feedback answers whose question_reference is one of these carry the
+# adjudicator assessment (posudok) result. The SDA Tabbycat fork normalizes
+# the assessment question to "assessment".
+ASSESSMENT_QUESTION_REFERENCES = ("assessment", "posudok")
 ACCOUNT_VERIFICATION_TOKEN_TTL_SECONDS = env_int(
     "DJANGO_ACCOUNT_VERIFICATION_TTL_SECONDS", 3600
 )
@@ -147,7 +180,7 @@ EMAIL_HOST_PASSWORD = os.environ.get("DJANGO_EMAIL_HOST_PASSWORD", "")
 EMAIL_USE_TLS = env_bool("DJANGO_EMAIL_USE_TLS", False)
 EMAIL_USE_SSL = env_bool("DJANGO_EMAIL_USE_SSL", False)
 DEFAULT_FROM_EMAIL = os.environ.get(
-    "DJANGO_DEFAULT_FROM_EMAIL", "Databáza Rozhodcov <no-reply@localhost>"
+    "DJANGO_DEFAULT_FROM_EMAIL", "Databáza SDA <no-reply@localhost>"
 )
 
 csrf_origins = os.environ.get("DJANGO_CSRF_TRUSTED_ORIGINS", "")
@@ -172,3 +205,45 @@ SECURE_REFERRER_POLICY = "same-origin"
 X_FRAME_OPTIONS = "DENY"
 
 DATA_UPLOAD_MAX_MEMORY_SIZE = 2_500_000
+
+# Comma-separated "Name <email>" or plain addresses that receive 500 reports.
+ADMINS = [
+    ("", address) if "<" not in address else (
+        address.split("<", 1)[0].strip(),
+        address.split("<", 1)[1].rstrip(">").strip(),
+    )
+    for address in env_list("DJANGO_ADMINS")
+]
+SERVER_EMAIL = os.environ.get("DJANGO_SERVER_EMAIL", DEFAULT_FROM_EMAIL)
+
+LOG_LEVEL = os.environ.get("DJANGO_LOG_LEVEL", "INFO").upper()
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "plain": {
+            "format": "%(asctime)s %(levelname)s %(name)s %(message)s",
+        },
+    },
+    "filters": {
+        "require_debug_false": {"()": "django.utils.log.RequireDebugFalse"},
+    },
+    "handlers": {
+        "console": {"class": "logging.StreamHandler", "formatter": "plain"},
+        "mail_admins": {
+            "class": "django.utils.log.AdminEmailHandler",
+            "level": "ERROR",
+            "filters": ["require_debug_false"],
+        },
+    },
+    "root": {"handlers": ["console"], "level": LOG_LEVEL},
+    "loggers": {
+        "django": {"handlers": ["console"], "level": LOG_LEVEL, "propagate": False},
+        "django.request": {
+            "handlers": ["console", "mail_admins"],
+            "level": "WARNING",
+            "propagate": False,
+        },
+        "registry": {"handlers": ["console"], "level": LOG_LEVEL, "propagate": False},
+    },
+}

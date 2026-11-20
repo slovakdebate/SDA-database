@@ -1,7 +1,7 @@
 {% extends "registry/base.html" %}
 {% load i18n registry_extras %}
 
-{% block title %}{% translate "Prehľad" %} | {% translate "SDA rozhodcovská databáza" %}{% endblock %}
+{% block title %}{% translate "Prehľad" %} | {% translate "Databáza SDA" %}{% endblock %}
 
 {% block content %}
 <section class="page-header">
@@ -11,13 +11,24 @@
   </div>
 </section>
 
-{% if can_decide_accreditation %}
+{% if can_decide_accreditation or failed_import_count %}
   <section class="panel attention">
     <div class="panel-title">
       <h2>{% translate "Vyžaduje pozornosť" %}</h2>
       <a href="{% url 'accreditation_proposal_list' %}">{% translate "Akreditačné fronty" %}</a>
     </div>
     <div class="action-queue">
+      {% if failed_import_count %}
+      <a class="action-item urgent" href="{% url 'import_log_list' %}?status=failed">
+        <span class="action-count">{{ failed_import_count }}</span>
+        <span class="action-body">
+          <b>{% translate "Neúspešné importy" %}</b>
+          <span>{% translate "Dáta z Tabbycatu, ktoré sa nepodarilo uložiť." %}</span>
+        </span>
+        <span class="action-go">{% translate "Skontrolovať" %}</span>
+      </a>
+      {% endif %}
+      {% if can_decide_accreditation %}
       <a class="action-item{% if pending_proposal_count %} urgent{% endif %}" href="{% url 'accreditation_proposal_list' %}">
         <span class="action-count">{{ pending_proposal_count }}</span>
         <span class="action-body">
@@ -42,6 +53,7 @@
         </span>
         <span class="action-go">{% translate "Skontrolovať" %}</span>
       </a>
+      {% endif %}
     </div>
   </section>
 {% endif %}
@@ -122,13 +134,13 @@
       </div>
       <table>
         <thead>
-          <tr><th>{% translate "Stav" %}</th><th>{% translate "Idempotentný kľúč" %}</th><th>{% translate "Čas" %}</th></tr>
+          <tr><th scope="col">{% translate "Stav" %}</th><th scope="col">{% translate "Záznam" %}</th><th scope="col">{% translate "Čas" %}</th></tr>
         </thead>
         <tbody>
           {% for event in recent_imports %}
             <tr>
-              <td data-label="{% translate 'Stav' %}"><span class="status status-{{ event.status }}">{{ event.get_status_display }}</span></td>
-              <td class="mono" data-label="{% translate 'Idempotentný kľúč' %}">{{ event.idempotency_key }}</td>
+              <td data-label="{% translate 'Stav' %}"><span class="status status-{{ event.status }}">{{ event.status|import_status_label }}</span></td>
+              <td data-label="{% translate 'Záznam' %}">{% if event.judge_public_id %}<a href="{% url 'judge_detail' event.judge_public_id %}">{{ event.judge_name }}</a>{% else %}{{ event.tournament_name|default:event.record_id|default:"–" }}{% endif %}</td>
               <td data-label="{% translate 'Čas' %}">{{ event.updated_at|date:"Y-m-d H:i" }}</td>
             </tr>
           {% empty %}

@@ -13,13 +13,15 @@ from django.contrib.auth.decorators import login_not_required, permission_requir
 from django.contrib.auth.views import LoginView
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
-from django.db import DataError, IntegrityError, transaction
+from django.db import IntegrityError, transaction
 from django.db.models import (
+    CharField,
     Count,
     F,
-    Max,
     Q,
     Sum,
+    UUIDField,
+    Value,
 )
 from django.db.models.functions import Coalesce
 from django.db.models.deletion import ProtectedError
@@ -28,12 +30,10 @@ from django.urls.exceptions import Resolver404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import resolve, reverse
 from django.utils import timezone, translation
-from django.utils.crypto import constant_time_compare
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.text import slugify
 from django.utils.translation import gettext as _, gettext_lazy
 from django.views.decorators.cache import never_cache
-from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 
 from .activity_counts import (
@@ -96,8 +96,6 @@ from .models import (
 )
 from .seasons import normalize_season_name
 from .services import (
-    PayloadConflictError,
-    PayloadValidationError,
     accreditation_summary,
     automatic_deactivation_candidates,
     approve_increase_review_case,
@@ -110,9 +108,8 @@ from .services import (
     feedback_counting_status,
     get_or_create_current_cycle,
     increase_accreditation,
-    import_feedback_payload,
-    import_adjudicator_stats_payload,
     maybe_open_suspension_review_case,
+    MergeBlockedError,
     merge_judge_profiles,
     open_accreditation_review_case,
     payload_hash,
@@ -124,8 +121,6 @@ from .services import (
     unauthorized_open_assessments,
     propose_accreditation_increase,
     record_feedback_activity,
-    record_failed_activity_import,
-    record_failed_import,
     reject_increase_review_case,
     reject_accreditation_proposal,
     replace_answers,
@@ -1215,122 +1210,6 @@ def healthcheck(request):
     return JsonResponse({"status": "ok"})
 
 
-@login_not_required
-@csrf_exempt
-@require_POST
-def tabbycat_feedback_api(request):
-    expected_token = settings.TABBYCAT_FEEDBACK_API_TOKEN
-    if not expected_token:
-        return JsonResponse({"detail": "API token nie je nastavený."}, status=503)
-
-    auth_header = request.headers.get("Authorization", "")
-    if not auth_header.startswith("Bearer "):
-        return JsonResponse(
-            {"detail": "Chýba bearer token."},
-            status=401,
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-    token = auth_header.removeprefix("Bearer ").strip()
-    if not constant_time_compare(token, expected_token):
-        return JsonResponse(
-            {"detail": "Neplatný bearer token."},
-            status=401,
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-
-    header_idempotency_key = request.headers.get("Idempotency-Key", "").strip()
-    if len(header_idempotency_key) > 255:
-        return JsonResponse({"detail": "Idempotency-Key je príliš dlhý."}, status=400)
-    try:
-        payload = json.loads(request.body.decode("utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError):
-        record_failed_import({}, header_idempotency_key, "Neplatné JSON telo")
-        return JsonResponse({"detail": "Neplatné JSON telo."}, status=400)
-
-    if not isinstance(payload, dict):
-        record_failed_import({}, header_idempotency_key, "Dáta musia byť JSON objekt.")
-        return JsonResponse({"detail": "Dáta musia byť JSON objekt."}, status=400)
-
-    try:
-        result = import_feedback_payload(payload, header_idempotency_key)
-    except PayloadConflictError as exc:
-        return JsonResponse({"detail": str(exc)}, status=exc.status_code)
-    except PayloadValidationError as exc:
-        record_failed_import(payload, header_idempotency_key, str(exc))
-        return JsonResponse({"detail": str(exc)}, status=exc.status_code)
-    except (DataError, IntegrityError, TypeError, ValueError):
-        record_failed_import(payload, header_idempotency_key, "Neplatné dáta")
-        return JsonResponse({"detail": "Neplatné dáta."}, status=400)
-
-    response_status = 200 if result.status == ImportEvent.STATUS_REPLAYED else 201
-    return JsonResponse(
-        {
-            "status": result.status,
-            "feedback_id": result.feedback.id,
-            "idempotency_key": result.import_event.idempotency_key,
-        },
-        status=response_status,
-    )
-
-
-@login_not_required
-@csrf_exempt
-@require_POST
-def tabbycat_adjudicator_stats_api(request):
-    expected_token = settings.TABBYCAT_FEEDBACK_API_TOKEN
-    if not expected_token:
-        return JsonResponse({"detail": "API token nie je nastavený."}, status=503)
-
-    auth_header = request.headers.get("Authorization", "")
-    if not auth_header.startswith("Bearer "):
-        return JsonResponse(
-            {"detail": "Chýba bearer token."},
-            status=401,
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-    token = auth_header.removeprefix("Bearer ").strip()
-    if not constant_time_compare(token, expected_token):
-        return JsonResponse(
-            {"detail": "Neplatný bearer token."},
-            status=401,
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-
-    header_idempotency_key = request.headers.get("Idempotency-Key", "").strip()
-    if len(header_idempotency_key) > 255:
-        return JsonResponse({"detail": "Idempotency-Key je príliš dlhý."}, status=400)
-    try:
-        payload = json.loads(request.body.decode("utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError):
-        record_failed_activity_import({}, header_idempotency_key, "Neplatné JSON telo")
-        return JsonResponse({"detail": "Neplatné JSON telo."}, status=400)
-
-    if not isinstance(payload, dict):
-        record_failed_activity_import({}, header_idempotency_key, "Dáta musia byť JSON objekt.")
-        return JsonResponse({"detail": "Dáta musia byť JSON objekt."}, status=400)
-
-    try:
-        result = import_adjudicator_stats_payload(payload, header_idempotency_key)
-    except PayloadConflictError as exc:
-        return JsonResponse({"detail": str(exc)}, status=exc.status_code)
-    except PayloadValidationError as exc:
-        record_failed_activity_import(payload, header_idempotency_key, str(exc))
-        return JsonResponse({"detail": str(exc)}, status=exc.status_code)
-    except (DataError, IntegrityError, TypeError, ValueError):
-        record_failed_activity_import(payload, header_idempotency_key, "Neplatné dáta")
-        return JsonResponse({"detail": "Neplatné dáta."}, status=400)
-
-    response_status = 200 if result.status == JudgeActivityImportEvent.STATUS_REPLAYED else 201
-    return JsonResponse(
-        {
-            "status": result.status,
-            "activity_tournament_id": result.activity_tournament.id,
-            "idempotency_key": result.import_event.idempotency_key,
-        },
-        status=response_status,
-    )
-
-
 @permission_required("registry.view_dashboard", raise_exception=True)
 def dashboard(request):
     now = timezone.now()
@@ -1390,11 +1269,19 @@ def dashboard(request):
             "judge_profile", "source_judge_profile", "tournament"
         )[:8],
         "recent_imports": (
-            ImportEvent.objects.select_related("feedback")[:8]
+            list(import_log_queryset("")[:8])
             if request.user.has_perm("registry.view_importevent")
             else []
         ),
         "can_view_imports": request.user.has_perm("registry.view_importevent"),
+        "failed_import_count": (
+            ImportEvent.objects.filter(status=ImportEvent.STATUS_FAILED).count()
+            + JudgeActivityImportEvent.objects.filter(
+                status=JudgeActivityImportEvent.STATUS_FAILED
+            ).count()
+            if request.user.has_perm("registry.view_importevent")
+            else 0
+        ),
         "by_season": (
             active_feedback.values("tournament__season")
             .annotate(
@@ -3426,7 +3313,11 @@ def judge_duplicate_profiles_merge(request):
     leftover_count = 0
     for pair_value in pair_values:
         source, target = parse_duplicate_pair(pair_value)
-        result = merge_judge_profiles(source, target, request.user)
+        try:
+            result = merge_judge_profiles(source, target, request.user)
+        except MergeBlockedError as exc:
+            messages.error(request, str(exc))
+            continue
         merged_count += 1
         if result.source_deleted:
             deleted_count += 1
@@ -4212,7 +4103,11 @@ def judge_merge(request, public_id):
             target = JudgeProfile.objects.select_for_update().get(
                 pk=form.cleaned_data["target"].pk
             )
-            result = merge_judge_profiles(source, target, request.user)
+            try:
+                result = merge_judge_profiles(source, target, request.user)
+            except MergeBlockedError as exc:
+                messages.error(request, str(exc))
+                return redirect("judge_merge", public_id=source.public_id)
             messages.success(
                 request,
                 _(
@@ -4266,22 +4161,77 @@ def feedback_list(request):
     return render(request, "registry/feedback_list.html", context)
 
 
+IMPORT_LOG_KINDS = (
+    ("feedback", gettext_lazy("Spätné väzby a posudky")),
+    ("activity", gettext_lazy("Aktivita rozhodcov")),
+)
+
+
+def import_log_queryset(kind, status="", query=""):
+    """Feedback and activity import events as one list of dict rows."""
+    common = (
+        "id",
+        "kind",
+        "idempotency_key",
+        "source_system",
+        "record_id",
+        "status",
+        "error_message",
+        "received_payload",
+        "updated_at",
+        "judge_public_id",
+        "judge_name",
+        "tournament_name",
+    )
+    feedback_events = ImportEvent.objects.annotate(
+        kind=Value("feedback", output_field=CharField()),
+        record_id=F("source_feedback_id"),
+        judge_public_id=F("feedback__judge_profile__public_id"),
+        judge_name=F("feedback__judge_profile__name"),
+        tournament_name=F("feedback__tournament__name"),
+    )
+    activity_events = JudgeActivityImportEvent.objects.annotate(
+        kind=Value("activity", output_field=CharField()),
+        record_id=F("source_activity_id"),
+        judge_public_id=Value(None, output_field=UUIDField()),
+        judge_name=Value(None, output_field=CharField()),
+        tournament_name=F("activity_tournament__tournament_name"),
+    )
+    querysets = []
+    for event_kind, queryset in (("feedback", feedback_events), ("activity", activity_events)):
+        if kind and kind != event_kind:
+            continue
+        if status:
+            queryset = queryset.filter(status=status)
+        if query:
+            queryset = queryset.filter(
+                Q(idempotency_key__icontains=query)
+                | Q(record_id__icontains=query)
+                | Q(error_message__icontains=query)
+            )
+        querysets.append(queryset.order_by().values(*common))
+    combined = querysets[0]
+    if len(querysets) > 1:
+        combined = combined.union(*querysets[1:], all=True)
+    return combined.order_by("-updated_at")
+
+
 @permission_required("registry.view_importevent", raise_exception=True)
 def import_log_list(request):
-    queryset = ImportEvent.objects.select_related("feedback", "feedback__judge_profile")
     status = request.GET.get("status", "")
     query = request.GET.get("q", "").strip()
-    if status:
-        queryset = queryset.filter(status=status)
-    if query:
-        queryset = queryset.filter(
-            Q(idempotency_key__icontains=query)
-            | Q(source_feedback_id__icontains=query)
-            | Q(error_message__icontains=query)
-        )
+    kind = request.GET.get("kind", "")
+    if kind not in dict(IMPORT_LOG_KINDS):
+        kind = ""
+    status_labels = dict(ImportEvent.STATUS_CHOICES)
+    page_obj = paginate(request, import_log_queryset(kind, status, query), 30)
+    for row in page_obj:
+        row["status_label"] = status_labels.get(row["status"], row["status"])
+        row["kind_label"] = dict(IMPORT_LOG_KINDS)[row["kind"]]
     context = {
-        "page_obj": paginate(request, queryset, 30),
+        "page_obj": page_obj,
         "query": query,
         "statuses": ImportEvent.STATUS_CHOICES,
+        "kinds": IMPORT_LOG_KINDS,
     }
     return render(request, "registry/import_log_list.html", context)

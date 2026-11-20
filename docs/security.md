@@ -5,8 +5,9 @@ Security model, roles, two-factor authentication and user accounts.
 ## Security model
 
 - All data pages are protected by Django auth and permission checks.
-- Only the login page, `/healthz/`, static assets and the bearer-token API endpoint are public.
-- The API token is read only from `TABBYCAT_FEEDBACK_API_TOKEN`.
+- Only the login page, `/healthz/`, static assets and the bearer-token API endpoints under `/api/v1/` are public.
+- API tokens are read only from environment variables (`API_TOKENS_TABBYCAT`). Each client token is limited to its scopes and to its own `source_system`; see [Machine API](tabbycat-api.md).
+- Tabbycat is a trusted source: the emails it sends are added to judge profiles, and self-service registration (after mailbox verification) may claim a profile by any of its emails. Anyone with admin access to the SDA Tabbycat can therefore influence which mailbox can claim a profile; keep that access limited.
 - Regular web forms use CSRF protection.
 - Judge detail pages use a UUID `public_id`, not a sequential database ID.
 - The import log stores a sanitized payload; IP addresses, URL fields and the internal admin user are removed.
