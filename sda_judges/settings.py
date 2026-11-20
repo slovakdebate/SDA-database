@@ -142,6 +142,20 @@ WHITENOISE_IGNORE_MISSING_ROOT = True
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
+# Rate-limit counters (registry/ratelimit.py) must be shared by all gunicorn
+# workers, so production uses the database cache. Create its table once per
+# deploy with `python manage.py createcachetable` (in the release command).
+CACHES = {
+    "default": (
+        {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}
+        if DEBUG
+        else {
+            "BACKEND": "django.core.cache.backends.db.DatabaseCache",
+            "LOCATION": "django_cache",
+        }
+    )
+}
+
 LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "dashboard"
 LOGOUT_REDIRECT_URL = "login"
@@ -158,6 +172,13 @@ API_CLIENTS = {
     },
 }
 API_MIN_TOKEN_LENGTH = 32
+
+# Accounts that can change accreditation data (committee, deciders, Django
+# staff and superusers) must turn on two-factor authentication. On by default
+# in production; tests and local development opt in explicitly.
+REQUIRE_2FA_FOR_STAFF = env_bool(
+    "DJANGO_REQUIRE_2FA_FOR_STAFF", not DEBUG and not TESTING
+)
 
 # Feedback answers whose question_reference is one of these carry the
 # adjudicator assessment (posudok) result. The SDA Tabbycat fork normalizes

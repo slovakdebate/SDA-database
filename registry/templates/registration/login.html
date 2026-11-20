@@ -12,8 +12,10 @@
   <p class="muted auth-subtitle">{% translate "Databáza SDA" %}</p>
   <form method="post" class="form-stack">
     {% csrf_token %}
-    {% if form.errors %}
-      <p class="form-error">{% translate "Nesprávne meno alebo heslo." %}</p>
+    {% if rate_limited %}
+      <p class="form-error" role="alert">{% translate "Príliš veľa pokusov o prihlásenie. Skús to znova o 15 minút." %}</p>
+    {% elif form.errors %}
+      <p class="form-error" role="alert">{% translate "Nesprávne meno alebo heslo." %}</p>
     {% endif %}
     <label>
       {% translate "Email alebo prihlasovacie meno" %}

@@ -8,7 +8,7 @@ services:
     name: sda-judges
     runtime: python
     buildCommand: pip install -r requirements.lock && python manage.py collectstatic --noinput
-    preDeployCommand: python manage.py migrate
+    preDeployCommand: python manage.py migrate && python manage.py createcachetable
     startCommand: gunicorn sda_judges.wsgi --log-file -
     healthCheckPath: /healthz/
     envVars:

@@ -35,6 +35,15 @@ DJANGO_TRUST_X_FORWARDED_PROTO=True
 console; set `DJANGO_LOG_LEVEL` (default `INFO`) to change their verbosity. The
 `registry.api` logger records every API request without its token.
 
+Rate limits use the database cache. Its table is created by
+`python manage.py createcachetable`, which the `Procfile` release phase and the
+Render pre-deploy command run after `migrate`; on a VPS run it once after
+migrating.
+
+2FA is mandatory for committee, decider, staff and superuser accounts
+(`DJANGO_REQUIRE_2FA_FOR_STAFF`, on by default in production). Those users are
+asked to set it up on their next page load.
+
 Run `python manage.py check --deploy` after changing the configuration: it
 reports a missing or too short API token.
 
@@ -73,7 +82,7 @@ heroku run python manage.py createsuperuser
 ## VPS
 
 On a VPS, use the same environment variables, PostgreSQL, `python manage.py collectstatic --noinput`,
-`python manage.py migrate` and a process manager running:
+`python manage.py migrate`, `python manage.py createcachetable` and a process manager running:
 
 ```bash
 gunicorn sda_judges.wsgi --bind 0.0.0.0:8000

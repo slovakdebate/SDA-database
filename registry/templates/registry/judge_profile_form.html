@@ -49,11 +49,13 @@
         {% if form.external_id.help_text %}<span class="muted">{{ form.external_id.help_text }}</span>{% endif %}
         {{ form.external_id.errors }}
       </label>
-      <label>
-        {{ form.accreditation_status.label }}
-        {{ form.accreditation_status }}
-        {{ form.accreditation_status.errors }}
-      </label>
+      {% if form.accreditation_status %}
+        <label>
+          {{ form.accreditation_status.label }}
+          {{ form.accreditation_status }}
+          {{ form.accreditation_status.errors }}
+        </label>
+      {% endif %}
       {% if form.accreditation_level %}
         <label>
           {{ form.accreditation_level.label }}

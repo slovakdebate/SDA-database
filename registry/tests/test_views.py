@@ -1465,7 +1465,7 @@ class DataViewAccessTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Na tento email sme poslali odkaz")
+        self.assertContains(response, "Ak je tento email v záznamoch databázy")
         self.assertEqual(len(mail.outbox), 1)
         token = self.email_token("accounts/register")
 
@@ -1657,7 +1657,7 @@ class DataViewAccessTests(TestCase):
                     {"email": email},
                 )
                 self.assertEqual(response.status_code, 200)
-                self.assertContains(response, "Email nie je v záznamoch")
+                self.assertContains(response, "Ak je tento email v záznamoch databázy")
                 self.assertContains(response, "sezóne 2026/2027 alebo neskôr")
                 self.assertContains(response, "tabbycat@sda.sk")
 
@@ -1685,7 +1685,7 @@ class DataViewAccessTests(TestCase):
 
         response = self.client.post(
             reverse("account_settings"),
-            {"action": "email_change", "email": "new-change@example.com"},
+            {"action": "email_change", "email": "new-change@example.com", "current_password": "secret"},
         )
 
         self.assertEqual(response.status_code, 302)
@@ -2059,7 +2059,7 @@ class DataViewAccessTests(TestCase):
         target.refresh_from_db()
         self.assertEqual(target.primary_email, "same@example.com")
 
-    def test_bulk_accreditation_increases_multiple_judges(self):
+    def test_bulk_accreditation_increase_creates_proposals(self):
         user = get_user_model().objects.create_user("bulk-admin", password="secret")
         permission = Permission.objects.get(
             content_type__app_label="registry",
@@ -2082,20 +2082,21 @@ class DataViewAccessTests(TestCase):
         self.assertEqual(response.status_code, 302)
         anna.refresh_from_db()
         beata.refresh_from_db()
-        self.assertEqual(anna.accreditation_level, 1)
-        self.assertEqual(beata.accreditation_level, 2)
-        self.assertEqual(
-            JudgeAccreditationMilestone.objects.filter(
-                source_system=JudgeAccreditationMilestone.SOURCE_LIVE,
-            ).count(),
-            2,
+        # Levels only change when the committee approves the proposals.
+        self.assertEqual(anna.accreditation_level, 0)
+        self.assertEqual(beata.accreditation_level, 1)
+        pending = AccreditationProposal.objects.filter(
+            status=AccreditationProposal.STATUS_PENDING,
+            proposal_note="Hromadné rozhodnutie",
         )
         self.assertEqual(
+            sorted(pending.values_list("judge_profile__name", "target_level")),
+            [("Anna", 1), ("Beata", 2)],
+        )
+        self.assertFalse(
             AccreditationEvent.objects.filter(
                 action=AccreditationEvent.ACTION_LEVEL_INCREASED,
-                note="Hromadné rozhodnutie",
-            ).count(),
-            2,
+            ).exists()
         )
 
     def test_bulk_accreditation_decreases_multiple_judges(self):
@@ -3229,7 +3230,9 @@ class DataViewAccessTests(TestCase):
         )
         self.assertTrue(judge.active)
         self.assertIsNotNone(judge.activity_baseline_at)
-        self.assertEqual(judge.accreditation_status, JudgeProfile.ACCREDITATION_SUSPENDED)
+        # Without the decide permission the status field is not offered and
+        # a posted value is ignored (suspension goes through a review case).
+        self.assertEqual(judge.accreditation_status, JudgeProfile.ACCREDITATION_ACTIVE)
         self.assertEqual(judge.notes, "Interná poznámka.")
         self.assertTrue(
             AccreditationEvent.objects.filter(
@@ -3262,7 +3265,9 @@ class DataViewAccessTests(TestCase):
         response = self.client.get(reverse("judge_profile_create"))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Nový profil")
-        self.assertContains(response, "Stupeň akreditácie")
+        # The starting level is a committee decision; creators without the
+        # decide permission do not get the field and a posted value is ignored.
+        self.assertNotContains(response, "Stupeň akreditácie")
 
         response = self.client.post(
             reverse("judge_profile_create"),
@@ -3285,7 +3290,7 @@ class DataViewAccessTests(TestCase):
         )
         self.assertEqual(judge.name, "Jozef Nový")
         self.assertEqual(judge.additional_emails, ["jozef.alt@example.com"])
-        self.assertEqual(judge.accreditation_level, 2)
+        self.assertEqual(judge.accreditation_level, 0)
         self.assertIsNone(judge.external_id)
         self.assertTrue(judge.active)
         self.assertIsNotNone(judge.activity_baseline_at)
@@ -3300,8 +3305,8 @@ class DataViewAccessTests(TestCase):
         cycle = AccreditationCycle.objects.get(
             judge_profile=judge, ended_at__isnull=True
         )
-        self.assertEqual(cycle.start_level, 2)
-        self.assertEqual(cycle.target_level, 3)
+        self.assertEqual(cycle.start_level, 0)
+        self.assertEqual(cycle.target_level, 1)
 
     def test_profile_create_rejects_duplicate_primary_email(self):
         self.login_profile_creator()

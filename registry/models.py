@@ -74,7 +74,9 @@ class JudgeProfile(TimeStampedModel):
 
     @property
     def next_accreditation_level(self):
-        if self.accreditation_level >= 3:
+        from .domain.accreditation_policy import MAX_ACCREDITATION_LEVEL
+
+        if self.accreditation_level >= MAX_ACCREDITATION_LEVEL:
             return None
         return self.accreditation_level + 1
 
@@ -1150,3 +1152,53 @@ class Complaint(TimeStampedModel):
 
     def __str__(self):
         return f"{self.judge_profile} / {self.club} / {self.complaint_date}"
+
+
+class AuditLog(models.Model):
+    """Append-only record of who changed what.
+
+    Rows are written by registry/audit.py and can be neither edited nor
+    deleted through the ORM or the admin; the record of committee decisions
+    must stay trustworthy.
+    """
+
+    created_at = models.DateTimeField(default=timezone.now, db_index=True)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="audit_entries",
+    )
+    # Kept even if the user account is later deleted.
+    actor_label = models.CharField(max_length=255, blank=True)
+    action = models.CharField(max_length=80, db_index=True)
+    judge_profile = models.ForeignKey(
+        JudgeProfile,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="audit_entries",
+    )
+    judge_label = models.CharField(max_length=255, blank=True)
+    object_type = models.CharField(max_length=80, blank=True)
+    object_id = models.CharField(max_length=64, blank=True)
+    summary = models.TextField(blank=True)
+    data = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        verbose_name = _("Záznam auditu")
+        verbose_name_plural = _("Audit")
+        indexes = [models.Index(fields=["judge_profile", "created_at"])]
+
+    def __str__(self):
+        return f"{self.created_at:%Y-%m-%d %H:%M} {self.actor_label}: {self.action}"
+
+    def save(self, *args, **kwargs):
+        if self.pk is not None:
+            raise ValidationError("Audit entries cannot be changed.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError("Audit entries cannot be deleted.")

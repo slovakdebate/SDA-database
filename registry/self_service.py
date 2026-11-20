@@ -22,20 +22,12 @@ from .models import (
 from .services import judge_email_keys, normalize_email
 
 
-REGISTRATION_SUCCESS_MESSAGE = gettext_lazy(
-    "Na tento email sme poslali odkaz na dokončenie registrácie."
-)
-
-REGISTRATION_EMAIL_NOT_FOUND_MESSAGE = gettext_lazy(
-    "Email nie je v záznamoch pre registráciu. V záznamoch sú iba rozhodcovia "
-    "a rozhodkyne, ktorí rozhodovali v sezóne 2026/2027 alebo neskôr. "
-    "Ak ste nerozhodovali v týchto sezónach a máte záujem o prístup k dátam, "
-    "kontaktujte administrátora databázy na tabbycat@sda.sk."
-)
-
-REGISTRATION_EMAIL_IN_USE_MESSAGE = gettext_lazy(
-    "Tento email už používa existujúci účet. Ak sa neviete prihlásiť, použite "
-    "obnovu hesla alebo kontaktujte administrátora databázy na tabbycat@sda.sk."
+REGISTRATION_REQUEST_RECEIVED_MESSAGE = gettext_lazy(
+    "Ak je tento email v záznamoch databázy a ešte k nemu neexistuje účet, "
+    "poslali sme naň odkaz na dokončenie registrácie. V záznamoch sú rozhodcovia "
+    "a rozhodkyne, ktorí rozhodovali v sezóne 2026/2027 alebo neskôr. Ak už účet "
+    "máte, použite obnovu hesla. Ak do niekoľkých minút nič nepríde, kontaktujte "
+    "administrátora databázy na tabbycat@sda.sk."
 )
 
 USERNAME_MAX_LENGTH = 150

@@ -5,7 +5,7 @@ from django.urls import include, path, reverse_lazy
 from django.views.i18n import JavaScriptCatalog, set_language
 
 from registry.forms import VerifiedEmailPasswordResetForm
-from registry.views import RegistryLoginView
+from registry.views import RateLimitedPasswordResetView, RegistryLoginView
 
 urlpatterns = [
     path("admin/", admin.site.urls),
@@ -20,7 +20,7 @@ urlpatterns = [
     path(
         "accounts/password-reset/",
         login_not_required(
-            auth_views.PasswordResetView.as_view(
+            RateLimitedPasswordResetView.as_view(
                 template_name="registration/password_reset_form.html",
                 email_template_name="registration/password_reset_email.txt",
                 subject_template_name="registration/password_reset_subject.txt",
