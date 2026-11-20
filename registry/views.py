@@ -87,6 +87,7 @@ from .models import (
     ImportEvent,
     JudgeAccreditationMilestone,
     JudgeActivityImportEvent,
+    ResultsImportEvent,
     JudgeActivityRoundRecord,
     JudgeActivityStat,
     JudgeActivityTournament,
@@ -1328,6 +1329,9 @@ def dashboard(request):
             ImportEvent.objects.filter(status=ImportEvent.STATUS_FAILED).count()
             + JudgeActivityImportEvent.objects.filter(
                 status=JudgeActivityImportEvent.STATUS_FAILED
+            ).count()
+            + ResultsImportEvent.objects.filter(
+                status=ResultsImportEvent.STATUS_FAILED
             ).count()
             if request.user.has_perm("registry.view_importevent")
             else 0
@@ -4281,6 +4285,7 @@ def feedback_list(request):
 IMPORT_LOG_KINDS = (
     ("feedback", gettext_lazy("Spätné väzby a posudky")),
     ("activity", gettext_lazy("Aktivita rozhodcov")),
+    ("results", gettext_lazy("Výsledky turnajov")),
 )
 
 
@@ -4314,8 +4319,19 @@ def import_log_queryset(kind, status="", query=""):
         judge_name=Value(None, output_field=CharField()),
         tournament_name=F("activity_tournament__tournament_name"),
     )
+    results_events = ResultsImportEvent.objects.annotate(
+        kind=Value("results", output_field=CharField()),
+        record_id=F("source_tournament_id"),
+        judge_public_id=Value(None, output_field=UUIDField()),
+        judge_name=Value(None, output_field=CharField()),
+        tournament_name=F("tournament__name"),
+    )
     querysets = []
-    for event_kind, queryset in (("feedback", feedback_events), ("activity", activity_events)):
+    for event_kind, queryset in (
+        ("feedback", feedback_events),
+        ("activity", activity_events),
+        ("results", results_events),
+    ):
         if kind and kind != event_kind:
             continue
         if status:

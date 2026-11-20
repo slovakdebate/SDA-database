@@ -13,17 +13,18 @@ with a traceback and answered with 500 so the client retries.
 from dataclasses import dataclass
 import json
 import logging
-from typing import Callable
+from typing import Callable, Optional
+import zlib
 
+from django.conf import settings
 from django.contrib.auth.decorators import login_not_required
-from django.core.exceptions import RequestDataTooBig
 from django.db import DataError, IntegrityError, OperationalError
 from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 
 from .auth import authenticate
 from .errors import ApiError, PayloadValidationError
-from .ingest import activity, feedback
+from .ingest import activity, feedback, results
 
 
 logger = logging.getLogger("registry.api")
@@ -38,6 +39,9 @@ class Endpoint:
     ingest: Callable
     record_failure: Callable
     serialize: Callable
+    # Request body limit in bytes; None means DATA_UPLOAD_MAX_MEMORY_SIZE.
+    max_body_bytes: Optional[int] = None
+    allow_gzip: bool = False
 
 
 FEEDBACK = Endpoint(
@@ -54,9 +58,53 @@ ACTIVITY = Endpoint(
     record_failure=activity.record_failure,
     serialize=activity.serialize,
 )
+RESULTS = Endpoint(
+    name="results",
+    scope="results:write",
+    ingest=results.ingest,
+    record_failure=results.record_failure,
+    serialize=results.serialize,
+    max_body_bytes=10 * 1024 * 1024,
+    allow_gzip=True,
+)
+# A gzip body may expand to at most this much JSON.
+MAX_DECOMPRESSED_BYTES = 50 * 1024 * 1024
 
 
-def _parse_json_object(request):
+def _too_large():
+    return ApiError("Request body is too large.", code="payload_too_large", status=413)
+
+
+def _read_body(request, endpoint):
+    limit = endpoint.max_body_bytes or settings.DATA_UPLOAD_MAX_MEMORY_SIZE
+    try:
+        declared = int(request.META.get("CONTENT_LENGTH") or 0)
+    except ValueError:
+        declared = 0
+    if declared > limit:
+        raise _too_large()
+    body = request.read(limit + 1)
+    if len(body) > limit:
+        raise _too_large()
+
+    encoding = request.headers.get("Content-Encoding", "").strip().lower()
+    if encoding in ("", "identity"):
+        return body
+    if encoding != "gzip" or not endpoint.allow_gzip:
+        raise ApiError(
+            "Unsupported Content-Encoding.", code="unsupported_media_type", status=415
+        )
+    decompressor = zlib.decompressobj(16 + zlib.MAX_WBITS)
+    try:
+        data = decompressor.decompress(body, MAX_DECOMPRESSED_BYTES + 1)
+    except zlib.error as exc:
+        raise ApiError("Body is not valid gzip.", code="invalid_json") from exc
+    if len(data) > MAX_DECOMPRESSED_BYTES or decompressor.unconsumed_tail:
+        raise _too_large()
+    return data
+
+
+def _parse_json_object(request, endpoint):
     content_type = request.content_type or ""
     if content_type and content_type != "application/json":
         raise ApiError(
@@ -64,12 +112,7 @@ def _parse_json_object(request):
             code="unsupported_media_type",
             status=415,
         )
-    try:
-        body = request.body
-    except RequestDataTooBig as exc:
-        raise ApiError(
-            "Request body is too large.", code="payload_too_large", status=413
-        ) from exc
+    body = _read_body(request, endpoint)
     try:
         payload = json.loads(body.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
@@ -146,7 +189,7 @@ def ingest_view(endpoint):
                     status=403,
                 )
             key = request.headers.get("Idempotency-Key", "").strip()
-            payload = _parse_json_object(request)
+            payload = _parse_json_object(request, endpoint)
             key = _idempotency_key(request, payload)
             _check_source_system(client, payload)
             result = endpoint.ingest(payload, key)
@@ -203,3 +246,4 @@ def ingest_view(endpoint):
 
 feedback_api = ingest_view(FEEDBACK)
 activity_api = ingest_view(ACTIVITY)
+results_api = ingest_view(RESULTS)
