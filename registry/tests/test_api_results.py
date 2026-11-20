@@ -202,3 +202,49 @@ class ResultsApiTests(TestCase):
         response = self.post(example_payload())
         self.assertEqual(response.status_code, 403)
         self.assertEqual(response.json()["error"]["code"], "forbidden_scope")
+
+
+@override_settings(API_CLIENTS=TEST_API_CLIENTS)
+class TournamentSeasonTests(TestCase):
+    """A results import never invents a season from the export date."""
+
+    post = ResultsApiTests.post
+
+    def payload_without_dates(self):
+        payload = example_payload()
+        payload["tournament"].update(
+            {"season": None, "starts_on": None, "ends_on": None, "league": None, "league_slug": None}
+        )
+        payload["generated_at"] = "2026-11-20T18:00:00Z"
+        for round_ in payload["rounds"]:
+            round_["starts_at"] = None
+        return payload
+
+    def test_season_known_from_feedback_is_kept(self):
+        payload = self.payload_without_dates()
+        Tournament.objects.create(
+            source_system="tabbycat-sda",
+            tabbycat_id=payload["tournament"]["id"],
+            slug="zc263",
+            name="Old",
+            season="2025/2026",
+            league_format="JDL",
+        )
+
+        self.assertEqual(self.post(payload).status_code, 201)
+
+        tournament = Tournament.objects.get(tabbycat_id=payload["tournament"]["id"])
+        self.assertEqual(tournament.season, "2025/2026")
+        self.assertEqual(tournament.league_format, "JDL")
+
+    def test_season_comes_from_round_dates_not_export_date(self):
+        payload = self.payload_without_dates()
+        payload["rounds"][0]["starts_at"] = "2026-05-23T08:00:00Z"
+
+        self.assertEqual(self.post(payload).status_code, 201)
+
+        self.assertEqual(Tournament.objects.get().season, "2025/2026")
+
+    def test_no_dates_at_all_leaves_season_empty(self):
+        self.assertEqual(self.post(self.payload_without_dates()).status_code, 201)
+        self.assertEqual(Tournament.objects.get().season, "")
