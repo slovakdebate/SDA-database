@@ -1,0 +1,16 @@
+# Exact versions used by CI and deploys. Regenerate after changing requirements.txt:
+#   python3.13 -m venv /tmp/lock && /tmp/lock/bin/pip install -r requirements.txt && /tmp/lock/bin/pip freeze
+asgiref==3.13.0
+dj-database-url==2.3.0
+Django==6.0.10
+et_xmlfile==2.0.0
+gunicorn==23.0.0
+openpyxl==3.1.5
+packaging==26.3
+psycopg==3.3.9
+psycopg-binary==3.3.9
+python-dotenv==1.2.4
+qrcode==8.2
+sqlparse==0.6.1
+typing_extensions==4.16.0
+whitenoise==6.12.0

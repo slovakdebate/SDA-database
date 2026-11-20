@@ -48,6 +48,7 @@ from registry.services import (
 from registry.tests.test_api import sample_payload
 from registry.two_factor import counter_for_time, generate_totp_secret, totp_code
 from registry.views import activity_filter_catalog_payload
+from registry.tests.api_helpers import TEST_API_CLIENTS
 
 
 def create_activity_tournament(
@@ -108,11 +109,11 @@ def attach_activity_catalog(
     return season, region
 
 
-@override_settings(TABBYCAT_FEEDBACK_API_TOKEN="secret-token")
+@override_settings(API_CLIENTS=TEST_API_CLIENTS)
 class DataViewAccessTests(TestCase):
     def setUp(self):
         self.client.post(
-            reverse("tabbycat_feedback_api"),
+            reverse("api_v1_feedback"),
             data=json.dumps(sample_payload()),
             content_type="application/json",
             HTTP_AUTHORIZATION="Bearer secret-token",
@@ -187,7 +188,7 @@ class DataViewAccessTests(TestCase):
 
     def test_api_is_not_public_without_bearer_auth(self):
         response = self.client.post(
-            reverse("tabbycat_feedback_api"),
+            reverse("api_v1_feedback"),
             data=json.dumps(sample_payload()),
             content_type="application/json",
             HTTP_IDEMPOTENCY_KEY="another-key",

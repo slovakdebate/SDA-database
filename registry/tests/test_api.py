@@ -20,6 +20,7 @@ from registry.models import (
     Tournament,
 )
 from registry.services import accreditation_summary
+from registry.tests.api_helpers import TEST_API_CLIENTS
 
 
 def sample_payload():
@@ -78,8 +79,8 @@ def sample_payload():
 def sample_activity_payload():
     return {
         "source_system": "tabbycat-sda",
-        "idempotency_key": "tabbycat-sda:adjudicator-stats:1:12:abc123:v1",
-        "version": 1,
+        "idempotency_key": "tabbycat-sda:adjudicator-activity:262:abc123:v2",
+        "version": 2,
         "season": {
             "id": 1,
             "slug": "sdl-2026-2027",
@@ -129,19 +130,16 @@ def sample_activity_payload():
 
 
 def sample_activity_payload_v2():
-    payload = sample_activity_payload()
-    payload["idempotency_key"] = "tabbycat-sda:adjudicator-activity:262:abc123:v2"
-    payload["version"] = 2
-    return payload
+    return sample_activity_payload()
 
 
-@override_settings(TABBYCAT_FEEDBACK_API_TOKEN="secret-token")
+@override_settings(API_CLIENTS=TEST_API_CLIENTS)
 class TabbycatFeedbackApiTests(TestCase):
     def post_payload(self, payload=None, token="secret-token", idempotency_key=None):
         payload = payload or sample_payload()
         idempotency_key = idempotency_key or payload["idempotency_key"]
         return self.client.post(
-            reverse("tabbycat_feedback_api"),
+            reverse("api_v1_feedback"),
             data=json.dumps(payload),
             content_type="application/json",
             HTTP_AUTHORIZATION=f"Bearer {token}",
@@ -608,13 +606,13 @@ class TabbycatFeedbackApiTests(TestCase):
         self.assertEqual(JudgeProfile.objects.count(), 1)
 
 
-@override_settings(TABBYCAT_FEEDBACK_API_TOKEN="secret-token")
+@override_settings(API_CLIENTS=TEST_API_CLIENTS)
 class TabbycatAdjudicatorStatsApiTests(TestCase):
     def post_payload(self, payload=None, token="secret-token", idempotency_key=None):
         payload = payload or sample_activity_payload()
         idempotency_key = idempotency_key or payload["idempotency_key"]
         return self.client.post(
-            reverse("tabbycat_adjudicator_stats_api"),
+            reverse("api_v1_activity"),
             data=json.dumps(payload),
             content_type="application/json",
             HTTP_AUTHORIZATION=f"Bearer {token}",
@@ -700,7 +698,20 @@ class TabbycatAdjudicatorStatsApiTests(TestCase):
         self.assertEqual(JudgeActivityStat.objects.get().chair_count, 1)
 
     def test_v2_import_reuses_existing_v1_tournament_for_same_source_tournament(self):
-        old_payload = sample_activity_payload()
+        # Rows created by the retired version-1 payload were keyed by the
+        # season and break-tournament IDs.
+        legacy = JudgeActivityTournament.objects.create(
+            source_system="tabbycat-sda",
+            source_season_id="1",
+            source_break_tournament_id="12",
+            source_tournament_id=262,
+            tournament_name="Slovenská debatná liga",
+        )
+        JudgeActivityStat.objects.create(
+            activity_tournament=legacy,
+            judge_profile=JudgeProfile.objects.create(name="Old Row"),
+            chair_count=9,
+        )
         new_payload = sample_activity_payload_v2()
         new_payload["adjudicators"] = [
             {
@@ -715,10 +726,10 @@ class TabbycatAdjudicatorStatsApiTests(TestCase):
             }
         ]
 
-        self.assertEqual(self.post_payload(old_payload).status_code, 201)
         self.assertEqual(self.post_payload(new_payload).status_code, 201)
 
         activity_tournament = JudgeActivityTournament.objects.get()
+        self.assertEqual(activity_tournament.pk, legacy.pk)
         self.assertEqual(activity_tournament.source_season_id, "tournament")
         self.assertEqual(activity_tournament.source_break_tournament_id, "tournament:262")
         self.assertEqual(JudgeActivityStat.objects.count(), 1)

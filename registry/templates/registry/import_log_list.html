@@ -1,7 +1,7 @@
 {% extends "registry/base.html" %}
 {% load i18n registry_extras %}
 
-{% block title %}{% translate "Záznam importov" %} | {% translate "SDA rozhodcovská databáza" %}{% endblock %}
+{% block title %}{% translate "Záznam importov" %} | {% translate "Databáza SDA" %}{% endblock %}
 
 {% block content %}
 <section class="page-header">
@@ -19,7 +19,16 @@
   <form method="get" class="filters">
     <label>
       {% translate "Hľadať" %}
-      <input type="search" name="q" value="{{ request.GET.q }}" placeholder="{% translate 'Idempotentný kľúč, ID spätnej väzby, chyba' %}">
+      <input type="search" name="q" value="{{ request.GET.q }}" placeholder="{% translate 'Idempotentný kľúč, ID záznamu, chyba' %}">
+    </label>
+    <label>
+      {% translate "Typ" %}
+      <select name="kind">
+        <option value="">{% translate "Všetky" %}</option>
+        {% for value, label in kinds %}
+          <option value="{{ value }}" {% if request.GET.kind == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
     </label>
     <label>
       {% translate "Stav" %}
@@ -41,20 +50,25 @@
   </div>
   <table>
     <thead>
-      <tr><th>{% translate "Stav" %}</th><th>{% translate "Idempotentný kľúč" %}</th><th>{% translate "Záznam" %}</th><th>{% translate "Chyba" %}</th><th>{% translate "Dáta" %}</th><th>{% translate "Čas" %}</th></tr>
+      <tr><th scope="col">{% translate "Stav" %}</th><th scope="col">{% translate "Typ" %}</th><th scope="col">{% translate "Záznam" %}</th><th scope="col">{% translate "Chyba" %}</th><th scope="col">{% translate "Idempotentný kľúč" %}</th><th scope="col">{% translate "Dáta" %}</th><th scope="col">{% translate "Čas" %}</th></tr>
     </thead>
     <tbody>
       {% for event in page_obj %}
         <tr>
-          <td data-label="{% translate 'Stav' %}"><span class="status status-{{ event.status }}">{{ event.get_status_display }}</span></td>
-          <td class="mono" data-label="{% translate 'Idempotentný kľúč' %}">{{ event.idempotency_key }}</td>
-          <td data-label="{% translate 'Záznam' %}">{{ event.source_system }} / {{ event.source_feedback_id|default:"–" }}</td>
+          <td data-label="{% translate 'Stav' %}"><span class="status status-{{ event.status }}">{{ event.status_label }}</span></td>
+          <td data-label="{% translate 'Typ' %}">{{ event.kind_label }}</td>
+          <td data-label="{% translate 'Záznam' %}">
+            {% if event.judge_public_id %}<a href="{% url 'judge_detail' event.judge_public_id %}">{{ event.judge_name }}</a>{% endif %}
+            {% if event.tournament_name %}<span class="muted">{{ event.tournament_name }}</span>{% endif %}
+            {% if not event.judge_public_id and not event.tournament_name %}{{ event.source_system }} / {{ event.record_id|default:"–" }}{% endif %}
+          </td>
           <td data-label="{% translate 'Chyba' %}">{{ event.error_message|default:"–" }}</td>
+          <td class="mono" data-label="{% translate 'Idempotentný kľúč' %}">{{ event.idempotency_key }}</td>
           <td data-label="{% translate 'Dáta' %}"><details><summary>{% translate "Zobraziť" %}</summary><pre>{{ event.received_payload|compact_json }}</pre></details></td>
           <td data-label="{% translate 'Čas' %}">{{ event.updated_at|date:"Y-m-d H:i:s" }}</td>
         </tr>
       {% empty %}
-        <tr><td colspan="6" class="muted">{% translate "Zatiaľ žiadne importy." %}</td></tr>
+        <tr><td colspan="7" class="muted">{% translate "Zatiaľ žiadne importy." %}</td></tr>
       {% endfor %}
     </tbody>
   </table>

@@ -6,4 +6,4 @@ class RegistryConfig(AppConfig):
     name = "registry"
 
     def ready(self):
-        from . import signals  # noqa: F401
+        from . import checks, signals  # noqa: F401

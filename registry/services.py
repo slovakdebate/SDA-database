@@ -1,8 +1,5 @@
 from dataclasses import dataclass
-from datetime import timezone as datetime_timezone
 from datetime import timedelta
-import hashlib
-import json
 import re
 import unicodedata
 
@@ -11,7 +8,6 @@ from django.db.models import Count, Max, Q
 from django.db.models.deletion import ProtectedError
 from django.db.models.functions import Coalesce
 from django.utils import timezone
-from django.utils.dateparse import parse_datetime
 from django.utils.translation import gettext, gettext_noop
 
 from .activity_counts import activity_totals_for_judge_period
@@ -27,42 +23,24 @@ from .models import (
     Complaint,
     Feedback,
     FeedbackAnswer,
-    ImportEvent,
     JudgeAccreditationMilestone,
-    JudgeActivityImportEvent,
     JudgeActivityRoundRecord,
     JudgeActivityStat,
-    JudgeActivityTournament,
     JudgeProfile,
     JudgeProfileMergeAlias,
     JudgeProfileMergeIgnore,
     Season,
-    Tournament,
     UserJudgeProfileClaim,
 )
 from .seasons import season_name_for_date
-
-
-class PayloadValidationError(Exception):
-    status_code = 400
-
-
-class PayloadConflictError(PayloadValidationError):
-    status_code = 409
-
-
-@dataclass
-class ImportResult:
-    status: str
-    feedback: Feedback
-    import_event: ImportEvent
-
-
-@dataclass
-class ActivityImportResult:
-    status: str
-    activity_tournament: JudgeActivityTournament
-    import_event: JudgeActivityImportEvent
+from .api.errors import PayloadConflictError, PayloadValidationError  # noqa: F401
+from .api.payload import (  # noqa: F401  (re-exported for importers)
+    clean_int,
+    clean_string,
+    parse_payload_datetime,
+    payload_hash,
+    sanitize_value,
+)
 
 
 @dataclass
@@ -106,97 +84,6 @@ class LeftoverProfile:
 MERGED_INTO_RE = re.compile(r"Merged into ([0-9a-fA-F-]{36})")
 
 
-SENSITIVE_KEY_PARTS = ("url", "ip_address", "remote_addr", "admin_user")
-SENSITIVE_EXACT_KEYS = {"ip", "request_ip", "private_url", "private_urls"}
-SENSITIVE_SECRET_PARTS = (
-    "authorization",
-    "cookie",
-    "csrf",
-    "password",
-    "secret",
-    "session",
-    "token",
-)
-ROOT_PAYLOAD_FIELDS = {
-    "source_system",
-    "feedback_id",
-    "idempotency_key",
-    "version",
-    "created_at",
-    "updated_at",
-    "confirmed_at",
-    "confirmed",
-    "ignored",
-    "score",
-    "tournament",
-    "round",
-    "debate",
-    "target",
-    "source",
-    "answers",
-}
-ACTIVITY_ROOT_PAYLOAD_FIELDS = {
-    "source_system",
-    "idempotency_key",
-    "version",
-    "season",
-    "tournament",
-    "break_tournament",
-    "adjudicators",
-}
-SECTION_PAYLOAD_FIELDS = {
-    "tournament": {
-        "id",
-        "slug",
-        "name",
-        "short_name",
-        "season",
-        "league",
-        "league_slug",
-        "format",
-        "league_format",
-    },
-    "round": {"seq", "name", "abbreviation"},
-    "debate": {"id"},
-    "target": {
-        "judge_profile_id",
-        "local_adjudicator_id",
-        "name",
-        "email",
-        "role",
-    },
-    "source": {
-        "type",
-        "judge_profile_id",
-        "external_id",
-        "email",
-        "local_id",
-        "display_name",
-        "name",
-    },
-    "answer": {
-        "question_reference",
-        "question_text",
-        "answer_type",
-        "raw_value",
-        "value",
-    },
-    "season": {"id", "slug", "name", "league", "league_slug"},
-    "break_tournament": {"id", "counts_for_break", "frozen_at", "region", "region_name", "region_slug"},
-    "adjudicator_stat": {
-        "judge_profile_id",
-        "local_adjudicator_id",
-        "name",
-        "email",
-        "chair_count",
-        "panellist_count",
-        "unknown_count",
-        "fsdl_count",
-        "trainee_count",
-        "attendance_count",
-        "total_count",
-    },
-}
 ACTIVITY_LEAGUE_ALIASES = {
     "sdl": "SDL",
     "slovak debate league": "SDL",
@@ -216,141 +103,6 @@ ASSESSMENT_VALUE_MAP = {
     "negativny": Feedback.ASSESSMENT_NEGATIVE,
     "negative": Feedback.ASSESSMENT_NEGATIVE,
 }
-
-
-def sanitize_value(value):
-    if isinstance(value, dict):
-        cleaned = {}
-        for key, item in value.items():
-            key_text = str(key)
-            lowered = key_text.lower()
-            if lowered in SENSITIVE_EXACT_KEYS or any(
-                part in lowered
-                for part in (*SENSITIVE_KEY_PARTS, *SENSITIVE_SECRET_PARTS)
-            ):
-                continue
-            cleaned[key_text] = sanitize_value(item)
-        return cleaned
-    if isinstance(value, list):
-        return [sanitize_value(item) for item in value]
-    if isinstance(value, str) and (
-        value.startswith("http://") or value.startswith("https://")
-    ):
-        return "[redacted-url]"
-    return value
-
-
-def sanitize_section(data, allowed_fields):
-    if not isinstance(data, dict):
-        return {}
-    return {
-        field: sanitize_value(data[field])
-        for field in allowed_fields
-        if field in data
-    }
-
-
-def sanitize_payload(value):
-    if not isinstance(value, dict):
-        return {}
-    sanitized = {
-        field: sanitize_value(value[field])
-        for field in ROOT_PAYLOAD_FIELDS
-        if field in value
-    }
-    for section in ("tournament", "round", "debate", "target", "source"):
-        if section in sanitized:
-            sanitized[section] = sanitize_section(
-                value.get(section), SECTION_PAYLOAD_FIELDS[section]
-            )
-    if "answers" in value and isinstance(value["answers"], list):
-        sanitized["answers"] = [
-            sanitize_section(answer, SECTION_PAYLOAD_FIELDS["answer"])
-            for answer in value["answers"]
-            if isinstance(answer, dict)
-        ]
-    return sanitized
-
-
-def sanitize_activity_stats_payload(value):
-    if not isinstance(value, dict):
-        return {}
-    sanitized = {
-        field: sanitize_value(value[field])
-        for field in ACTIVITY_ROOT_PAYLOAD_FIELDS
-        if field in value
-    }
-    for section in ("season", "tournament", "break_tournament"):
-        if section in sanitized:
-            sanitized[section] = sanitize_section(
-                value.get(section), SECTION_PAYLOAD_FIELDS[section]
-            )
-    if "adjudicators" in value and isinstance(value["adjudicators"], list):
-        sanitized["adjudicators"] = [
-            sanitize_section(row, SECTION_PAYLOAD_FIELDS["adjudicator_stat"])
-            for row in value["adjudicators"]
-            if isinstance(row, dict)
-        ]
-    return sanitized
-
-
-def clean_string(value, field, max_length, required=False):
-    if value in ("", None):
-        if required:
-            raise PayloadValidationError(f"Chýba povinné pole: {field}")
-        return ""
-    text = str(value).strip()
-    if not text and required:
-        raise PayloadValidationError(f"Chýba povinné pole: {field}")
-    if len(text) > max_length:
-        raise PayloadValidationError(f"Pole je príliš dlhé: {field}")
-    return text
-
-
-def clean_int(value, field, required=False, positive=False):
-    if value in ("", None):
-        if required:
-            raise PayloadValidationError(f"Chýba povinné pole: {field}")
-        return None
-    try:
-        parsed = int(value)
-    except (TypeError, ValueError) as exc:
-        raise PayloadValidationError(f"Neplatné celé číslo: {field}") from exc
-    if positive and parsed < 0:
-        raise PayloadValidationError(f"Neplatné celé číslo: {field}")
-    return parsed
-
-
-def payload_hash(payload):
-    encoded = json.dumps(
-        payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True
-    ).encode("utf-8")
-    return hashlib.sha256(encoded).hexdigest()
-
-
-def parse_payload_datetime(value):
-    if not value:
-        return None
-    parsed = parse_datetime(str(value))
-    if parsed is None:
-        raise PayloadValidationError(f"Neplatný dátum a čas: {value}")
-    if timezone.is_naive(parsed):
-        return timezone.make_aware(parsed, datetime_timezone.utc)
-    return parsed
-
-
-def require_mapping(payload, key):
-    value = payload.get(key)
-    if not isinstance(value, dict):
-        raise PayloadValidationError(f"Chýba objekt alebo objekt nie je platný: {key}")
-    return value
-
-
-def require_value(payload, key):
-    value = payload.get(key)
-    if value in ("", None):
-        raise PayloadValidationError(f"Chýba povinné pole: {key}")
-    return value
 
 
 def derive_season(created_at):
@@ -452,60 +204,6 @@ def choose_merge_target(first, second):
     if profile_merge_rank(first) >= profile_merge_rank(second):
         return first, second
     return second, first
-
-
-def find_judge_by_email(email):
-    key = normalize_email(email)
-    if not key:
-        return None
-    judge = JudgeProfile.objects.filter(primary_email__iexact=key).first()
-    if judge:
-        return judge
-    for candidate in JudgeProfile.objects.exclude(additional_emails=[]).only(
-        "id", "public_id", "active", "notes", "additional_emails"
-    ):
-        if key in {normalize_email(value) for value in candidate.additional_emails or []}:
-            return candidate
-    return None
-
-
-def find_unique_judge_by_normalized_name(name):
-    normalized = normalize_person_name(name)
-    if not normalized:
-        return None
-    matches = [
-        judge
-        for judge in JudgeProfile.objects.filter(active=True).only(
-            "id", "public_id", "name", "active", "notes"
-        )
-        if normalize_person_name(judge.name) == normalized
-    ]
-    if len(matches) == 1:
-        return matches[0]
-    return None
-
-
-def find_merge_alias_target(external_id=None, email=None, public_id=None):
-    aliases = JudgeProfileMergeAlias.objects.select_related("target_profile")
-    public_id_value = str(public_id or "").strip()
-    external_id_value = str(external_id or "").strip()
-    email_key = normalize_email(email)
-    if public_id_value:
-        alias = aliases.filter(source_public_id=public_id_value).first()
-        if alias:
-            return resolve_merged_judge_profile(alias.target_profile)
-    if external_id_value:
-        alias = aliases.filter(source_external_id__iexact=external_id_value).first()
-        if alias:
-            return resolve_merged_judge_profile(alias.target_profile)
-    if email_key:
-        alias = aliases.filter(source_primary_email__iexact=email_key).first()
-        if alias:
-            return resolve_merged_judge_profile(alias.target_profile)
-        for alias in aliases.exclude(source_email_keys=[]):
-            if email_key in {normalize_email(value) for value in alias.source_email_keys or []}:
-                return resolve_merged_judge_profile(alias.target_profile)
-    return None
 
 
 def resolve_merged_judge_profile(judge, cache=None):
@@ -686,107 +384,6 @@ def deactivate_inactive_judges(commit=False, user=None, at=None):
     return deactivated
 
 
-def find_or_update_judge(target, source_system=""):
-    external_id = clean_string(
-        target.get("judge_profile_id"), "target.judge_profile_id", 128
-    ) or None
-    email = clean_string(target.get("email"), "target.email", 254)
-    if not external_id and not email and target.get("local_adjudicator_id") not in ("", None):
-        external_id = clean_string(
-            f"{source_system}:adjudicator:{target.get('local_adjudicator_id')}",
-            "target.local_adjudicator_id",
-            128,
-        )
-    name = (
-        clean_string(target.get("name"), "target.name", 255)
-        or email
-        or external_id
-        or "Unknown judge"
-    )
-
-    alias_target = find_merge_alias_target(external_id=external_id, email=email)
-    if alias_target:
-        judge = alias_target
-    elif external_id:
-        # An unknown source ID must not shadow an existing profile with the
-        # same email: that profile carries the accreditation and assessor
-        # authorizations, and a fresh duplicate would have neither.
-        judge = JudgeProfile.objects.filter(external_id=external_id).first()
-        if judge is None and email:
-            judge = find_judge_by_email(email)
-        if judge is None:
-            judge = JudgeProfile.objects.create(
-                name=name, primary_email=email, external_id=external_id
-            )
-    elif email:
-        judge = find_judge_by_email(email)
-        if judge is None:
-            judge = find_unique_judge_by_normalized_name(name)
-        if judge is None:
-            judge = JudgeProfile.objects.create(name=name, primary_email=email)
-    else:
-        judge = find_unique_judge_by_normalized_name(name)
-        if judge is None:
-            judge = JudgeProfile.objects.create(name=name)
-
-    judge = resolve_merged_judge_profile(judge)
-    changed_fields = []
-    if name and judge.name != name:
-        judge.name = name
-        changed_fields.append("name")
-    if email and not judge.primary_email:
-        judge.primary_email = email
-        changed_fields.append("primary_email")
-    elif email and judge.primary_email and judge.primary_email.lower() != email.lower():
-        additional = list(judge.additional_emails or [])
-        if normalize_email(email) not in {normalize_email(value) for value in additional}:
-            additional.append(email)
-            judge.additional_emails = additional
-            changed_fields.append("additional_emails")
-    if external_id and not judge.external_id:
-        judge.external_id = external_id
-        changed_fields.append("external_id")
-    if changed_fields:
-        changed_fields.append("updated_at")
-        judge.save(update_fields=changed_fields)
-    return judge
-
-
-def find_or_update_source_judge(source, source_system):
-    if str(source.get("type") or "") != Feedback.SOURCE_ADJUDICATOR:
-        return None
-
-    email = clean_string(source.get("email"), "source.email", 254)
-    name = (
-        clean_string(source.get("display_name"), "source.display_name", 255)
-        or clean_string(source.get("name"), "source.name", 255)
-        or email
-    )
-    external_id = (
-        clean_string(source.get("judge_profile_id"), "source.judge_profile_id", 128)
-        or clean_string(source.get("external_id"), "source.external_id", 128)
-    )
-    # Tabbycat's local adjudicator ID is per-instance; use it only when there
-    # is no email to identify the person (same rule as the target side).
-    if not external_id and not email and source.get("local_id") not in ("", None):
-        external_id = clean_string(
-            f"{source_system}:adjudicator:{source.get('local_id')}",
-            "source.local_id",
-            128,
-        )
-
-    if not any([external_id, email, name]):
-        return None
-
-    return find_or_update_judge(
-        {
-            "judge_profile_id": external_id,
-            "email": email,
-            "name": name or external_id or "Unknown adjudicator",
-        }
-    )
-
-
 def normalize_assessment_value(value):
     if value in ("", None):
         return ""
@@ -794,20 +391,6 @@ def normalize_assessment_value(value):
         return ""
     key = value.strip().casefold()
     return ASSESSMENT_VALUE_MAP.get(key, "")
-
-
-def extract_adjudicator_assessment(payload):
-    answers = payload.get("answers")
-    if not isinstance(answers, list):
-        return ""
-    for answer in answers:
-        if not isinstance(answer, dict):
-            continue
-        for key in ("value", "raw_value"):
-            normalized = normalize_assessment_value(answer.get(key))
-            if normalized:
-                return normalized
-    return ""
 
 
 def assessment_expiry_from(source_created_at):
@@ -903,105 +486,6 @@ def build_assessment_metadata(judge, source_judge, source_type, assessment, sour
     }
 
 
-def upsert_tournament(payload, source_system, source_created_at):
-    tournament_data = require_mapping(payload, "tournament")
-    tabbycat_id = clean_int(tournament_data.get("id"), "tournament.id", required=True)
-    season = clean_string(
-        tournament_data.get("season") or derive_season(source_created_at),
-        "tournament.season",
-        20,
-    )
-    defaults = {
-        "slug": clean_string(
-            tournament_data.get("slug") or tabbycat_id,
-            "tournament.slug",
-            120,
-        ),
-        "name": clean_string(
-            tournament_data.get("name") or "Turnaj bez názvu",
-            "tournament.name",
-            255,
-        ),
-        "short_name": clean_string(
-            tournament_data.get("short_name"), "tournament.short_name", 80
-        ),
-        "season": season,
-        "league_format": clean_string(
-            tournament_data.get("league")
-            or tournament_data.get("format")
-            or tournament_data.get("league_format")
-            or "",
-            "tournament.league_format",
-            120,
-        ),
-    }
-    tournament, _ = Tournament.objects.update_or_create(
-        source_system=source_system,
-        tabbycat_id=tabbycat_id,
-        defaults=defaults,
-    )
-    return tournament
-
-
-def build_feedback_values(
-    payload,
-    header_idempotency_key,
-    payload_digest,
-    judge,
-    source_judge,
-    tournament,
-    source_created_at,
-):
-    round_data = payload.get("round") or {}
-    debate_data = payload.get("debate") or {}
-    source_data = payload.get("source") or {}
-    target_data = require_mapping(payload, "target")
-    source_type = clean_string(
-        source_data.get("type") or Feedback.SOURCE_UNKNOWN,
-        "source.type",
-        40,
-    )
-    ignored = bool(payload.get("ignored", False))
-    assessment = (
-        extract_adjudicator_assessment(payload)
-        if source_type == Feedback.SOURCE_ADJUDICATOR
-        else ""
-    )
-    assessment_metadata = build_assessment_metadata(
-        judge, source_judge, source_type, assessment, source_created_at, ignored
-    )
-
-    return {
-        "idempotency_key": header_idempotency_key,
-        "payload_version": clean_int(payload.get("version") or 1, "version", positive=True),
-        "judge_profile": judge,
-        "source_judge_profile": source_judge,
-        "tournament": tournament,
-        "round_seq": clean_int(round_data.get("seq"), "round.seq", positive=True),
-        "round_name": clean_string(round_data.get("name"), "round.name", 120),
-        "round_abbreviation": clean_string(
-            round_data.get("abbreviation"), "round.abbreviation", 40
-        ),
-        "debate_id": clean_int(debate_data.get("id"), "debate.id"),
-        "source_type": source_type,
-        "source_local_id": clean_string(
-            source_data.get("local_id"), "source.local_id", 128
-        ),
-        "source_display_name": clean_string(
-            source_data.get("display_name"), "source.display_name", 255
-        ),
-        "target_judge_role": clean_string(target_data.get("role"), "target.role", 80),
-        "adjudicator_assessment": assessment,
-        **assessment_metadata,
-        "confirmed": bool(payload.get("confirmed", False)),
-        "ignored": ignored,
-        "confirmed_at": parse_payload_datetime(payload.get("confirmed_at")),
-        "source_created_at": source_created_at,
-        "source_updated_at": parse_payload_datetime(payload.get("updated_at")),
-        "raw_payload_hash": payload_digest,
-    }
-
-
 def replace_answers(feedback, answers):
     if not isinstance(answers, list):
         raise PayloadValidationError("Chýba zoznam odpovedí alebo zoznam nie je platný.")
@@ -1034,266 +518,6 @@ def replace_answers(feedback, answers):
             )
         )
     FeedbackAnswer.objects.bulk_create(answer_objects)
-
-
-def validate_idempotency_key(payload, header_idempotency_key):
-    if not header_idempotency_key:
-        raise PayloadValidationError("Chýba hlavička Idempotency-Key.")
-    if len(header_idempotency_key) > 255:
-        raise PayloadValidationError("Idempotency-Key je príliš dlhý.")
-    payload_key = str(payload.get("idempotency_key") or "").strip()
-    if len(payload_key) > 255:
-        raise PayloadValidationError("idempotency_key v dátach je príliš dlhý.")
-    if payload_key and payload_key != header_idempotency_key:
-        raise PayloadValidationError("idempotency_key v dátach sa nezhoduje s hlavičkou.")
-
-
-@transaction.atomic
-def import_feedback_payload(payload, header_idempotency_key):
-    validate_idempotency_key(payload, header_idempotency_key)
-
-    sanitized = sanitize_payload(payload)
-    digest = payload_hash(sanitized)
-    source_system = clean_string(
-        require_value(payload, "source_system"), "source_system", 80, required=True
-    )
-    source_feedback_id = clean_string(
-        require_value(payload, "feedback_id"), "feedback_id", 128, required=True
-    )
-    source_created_at = parse_payload_datetime(payload.get("created_at"))
-
-    existing_event = (
-        ImportEvent.objects.select_for_update()
-        .filter(idempotency_key=header_idempotency_key)
-        .first()
-    )
-    if existing_event and existing_event.payload_hash and existing_event.payload_hash != digest:
-        raise PayloadConflictError("Idempotency-Key bol znovu použitý s inými dátami.")
-    if existing_event and existing_event.feedback_id:
-        existing_event.status = ImportEvent.STATUS_REPLAYED
-        existing_event.error_message = ""
-        existing_event.save(update_fields=["status", "error_message", "updated_at"])
-        return ImportResult(ImportEvent.STATUS_REPLAYED, existing_event.feedback, existing_event)
-
-    import_event, _ = ImportEvent.objects.update_or_create(
-        idempotency_key=header_idempotency_key,
-        defaults={
-            "source_system": source_system,
-            "source_feedback_id": source_feedback_id,
-            "status": ImportEvent.STATUS_RECEIVED,
-            "received_payload": sanitized,
-            "payload_hash": digest,
-            "error_message": "",
-        },
-    )
-
-    source_data = payload.get("source") or {}
-    judge = find_or_update_judge(require_mapping(payload, "target"), source_system=source_system)
-    source_judge = find_or_update_source_judge(source_data, source_system)
-    tournament = upsert_tournament(payload, source_system, source_created_at)
-
-    feedback_values = build_feedback_values(
-        payload,
-        header_idempotency_key,
-        digest,
-        judge,
-        source_judge,
-        tournament,
-        source_created_at,
-    )
-    feedback = (
-        Feedback.objects.select_for_update()
-        .filter(
-            Q(idempotency_key=header_idempotency_key)
-            | Q(source_system=source_system, source_feedback_id=source_feedback_id)
-        )
-        .first()
-    )
-    if feedback is None:
-        feedback = Feedback.objects.create(
-            source_system=source_system,
-            source_feedback_id=source_feedback_id,
-            **feedback_values,
-        )
-    else:
-        for field, value in feedback_values.items():
-            setattr(feedback, field, value)
-        feedback.source_system = source_system
-        feedback.source_feedback_id = source_feedback_id
-        feedback.save()
-
-    replace_answers(feedback, payload.get("answers"))
-    record_feedback_activity(feedback)
-
-    import_event.status = ImportEvent.STATUS_IMPORTED
-    import_event.feedback = feedback
-    import_event.error_message = ""
-    import_event.save(update_fields=["status", "feedback", "error_message", "updated_at"])
-    return ImportResult(ImportEvent.STATUS_IMPORTED, feedback, import_event)
-
-
-def source_activity_id(payload):
-    version = clean_int(payload.get("version") or 1, "version", positive=True) or 1
-    tournament_data = require_mapping(payload, "tournament")
-    if version >= 2:
-        tournament_id = clean_string(
-            require_value(tournament_data, "id"),
-            "tournament.id",
-            128,
-            required=True,
-        )
-        return f"tournament:{tournament_id}"
-
-    season_data = require_mapping(payload, "season")
-    break_tournament_data = require_mapping(payload, "break_tournament")
-    season_id = clean_string(require_value(season_data, "id"), "season.id", 128, required=True)
-    break_tournament_id = clean_string(
-        require_value(break_tournament_data, "id"),
-        "break_tournament.id",
-        128,
-        required=True,
-    )
-    return f"{season_id}:{break_tournament_id}"
-
-
-def find_or_update_activity_judge(row, source_system):
-    external_id = clean_string(row.get("judge_profile_id"), "adjudicators.judge_profile_id", 128) or None
-    email = clean_string(row.get("email"), "adjudicators.email", 254)
-    name = (
-        clean_string(row.get("name"), "adjudicators.name", 255)
-        or email
-        or external_id
-        or "Unknown judge"
-    )
-    if not external_id and not email and row.get("local_adjudicator_id") not in ("", None):
-        external_id = clean_string(
-            f"{source_system}:adjudicator:{row.get('local_adjudicator_id')}",
-            "adjudicators.local_adjudicator_id",
-            128,
-        )
-
-    if external_id or email:
-        return find_or_update_judge(
-            {
-                "judge_profile_id": external_id,
-                "email": email,
-                "name": name,
-            }
-        )
-
-    judge = JudgeProfile.objects.filter(name__iexact=name).first()
-    if judge is None:
-        judge = JudgeProfile.objects.create(name=name)
-    return resolve_merged_judge_profile(judge)
-
-
-def upsert_activity_tournament(payload, source_system):
-    version = clean_int(payload.get("version") or 1, "version", positive=True) or 1
-    season_data = payload.get("season")
-    if version < 2:
-        season_data = require_mapping(payload, "season")
-    elif not isinstance(season_data, dict):
-        season_data = {}
-    tournament_data = require_mapping(payload, "tournament")
-    break_tournament_data = payload.get("break_tournament")
-    if version < 2:
-        break_tournament_data = require_mapping(payload, "break_tournament")
-    elif not isinstance(break_tournament_data, dict):
-        break_tournament_data = {}
-    source_tournament_id = clean_int(tournament_data.get("id"), "tournament.id", required=True)
-    if version >= 2:
-        source_season_id = "tournament"
-        source_break_tournament_id = clean_string(
-            f"tournament:{source_tournament_id}",
-            "tournament.id",
-            128,
-            required=True,
-        )
-    else:
-        source_season_id = clean_string(require_value(season_data, "id"), "season.id", 128, required=True)
-        source_break_tournament_id = clean_string(
-            require_value(break_tournament_data, "id"),
-            "break_tournament.id",
-            128,
-            required=True,
-        )
-    league_slug = clean_string(
-        season_data.get("league_slug") or tournament_data.get("league_slug"),
-        "season.league_slug",
-        80,
-    )
-    league_name = clean_string(
-        season_data.get("league") or tournament_data.get("league"),
-        "season.league",
-        40,
-    )
-    region_data = break_tournament_data.get("region")
-    if isinstance(region_data, dict):
-        region_name = clean_string(region_data.get("name"), "break_tournament.region.name", 80)
-        region_slug = clean_string(region_data.get("slug"), "break_tournament.region.slug", 80)
-    else:
-        region_name = clean_string(break_tournament_data.get("region_name"), "break_tournament.region_name", 80)
-        region_slug = clean_string(break_tournament_data.get("region_slug"), "break_tournament.region_slug", 80)
-    season_slug_value = season_data.get("slug") or (source_season_id if version < 2 else "")
-    season_name_value = season_data.get("name") or tournament_data.get("season") or (source_season_id if version < 2 else "")
-    defaults = {
-        "source_tournament_id": source_tournament_id,
-        "season_slug": clean_string(season_slug_value, "season.slug", 120),
-        "season_name": clean_string(season_name_value, "season.name", 120),
-        "league": league_name,
-        "tournament_slug": clean_string(tournament_data.get("slug") or source_tournament_id, "tournament.slug", 120),
-        "tournament_name": clean_string(tournament_data.get("name") or "Turnaj bez názvu", "tournament.name", 255),
-        "tournament_short_name": clean_string(tournament_data.get("short_name"), "tournament.short_name", 80),
-        "tournament_season": clean_string(tournament_data.get("season"), "tournament.season", 40),
-        "counts_for_break": bool(break_tournament_data.get("counts_for_break", True)),
-        "frozen_at": parse_payload_datetime(break_tournament_data.get("frozen_at")),
-    }
-    default_season = (defaults["tournament_season"] or defaults["season_name"])[:40]
-    if version >= 2:
-        activity_tournament = (
-            JudgeActivityTournament.objects.select_for_update()
-            .filter(source_system=source_system, source_tournament_id=source_tournament_id)
-            .order_by("-updated_at", "-id")
-            .first()
-        )
-        if activity_tournament is None:
-            activity_tournament, created = JudgeActivityTournament.objects.update_or_create(
-                source_system=source_system,
-                source_season_id=source_season_id,
-                source_break_tournament_id=source_break_tournament_id,
-                defaults=defaults,
-            )
-        else:
-            created = False
-            for field, value in defaults.items():
-                setattr(activity_tournament, field, value)
-            activity_tournament.source_season_id = source_season_id
-            activity_tournament.source_break_tournament_id = source_break_tournament_id
-            activity_tournament.save(update_fields=[
-                "source_season_id",
-                "source_break_tournament_id",
-                *defaults.keys(),
-                "updated_at",
-            ])
-    else:
-        activity_tournament, created = JudgeActivityTournament.objects.update_or_create(
-            source_system=source_system,
-            source_season_id=source_season_id,
-            source_break_tournament_id=source_break_tournament_id,
-            defaults=defaults,
-        )
-    if created and default_season:
-        activity_tournament.season = default_season
-        activity_tournament.save(update_fields=["season", "updated_at"])
-    assign_activity_catalog_if_known(
-        activity_tournament,
-        league_name=defaults["league"],
-        league_slug=league_slug,
-        season_name=activity_tournament.season or default_season,
-        region_name=region_name,
-        region_slug=region_slug,
-    )
-    return activity_tournament
 
 
 def activity_league_from_payload(league_name="", league_slug=""):
@@ -1347,148 +571,6 @@ def assign_activity_catalog_if_known(
     tournament.activity_region = region
     tournament.save(update_fields=["activity_season", "activity_region", "updated_at"])
     return True
-
-
-def activity_stat_values(row):
-    chair_count = clean_int(row.get("chair_count") or 0, "adjudicators.chair_count", positive=True) or 0
-    panellist_count = clean_int(row.get("panellist_count") or 0, "adjudicators.panellist_count", positive=True) or 0
-    unknown_count = clean_int(row.get("unknown_count") or 0, "adjudicators.unknown_count", positive=True) or 0
-    fsdl_count = clean_int(row.get("fsdl_count") or 0, "adjudicators.fsdl_count", positive=True) or 0
-    trainee_count = clean_int(row.get("trainee_count") or 0, "adjudicators.trainee_count", positive=True) or 0
-    attendance_count = clean_int(row.get("attendance_count") or 0, "adjudicators.attendance_count", positive=True) or 0
-    return {
-        "source_judge_profile_id": clean_string(row.get("judge_profile_id"), "adjudicators.judge_profile_id", 128),
-        "local_adjudicator_id": clean_string(row.get("local_adjudicator_id"), "adjudicators.local_adjudicator_id", 128),
-        "source_name": clean_string(row.get("name"), "adjudicators.name", 255),
-        "source_email": clean_string(row.get("email"), "adjudicators.email", 254),
-        "chair_count": chair_count,
-        "panellist_count": panellist_count,
-        "unknown_count": unknown_count,
-        "fsdl_count": fsdl_count,
-        "trainee_count": trainee_count,
-        "attendance_count": attendance_count,
-        "total_count": chair_count + panellist_count + unknown_count,
-    }
-
-
-def replace_activity_stats(activity_tournament, rows, source_system):
-    if not isinstance(rows, list):
-        raise PayloadValidationError("Chýba zoznam rozhodcovských profilov alebo zoznam nie je platný.")
-    JudgeActivityStat.objects.filter(activity_tournament=activity_tournament).delete()
-    stats = []
-    activity_at = activity_tournament.frozen_at or timezone.now()
-    for row in rows:
-        if not isinstance(row, dict):
-            raise PayloadValidationError("Neplatná položka rozhodcovskej štatistiky.")
-        judge = find_or_update_activity_judge(row, source_system)
-        values = activity_stat_values(row)
-        stats.append(
-            JudgeActivityStat(
-                activity_tournament=activity_tournament,
-                judge_profile=judge,
-                **values,
-            )
-        )
-        if values["total_count"] > 0 or values["fsdl_count"] > 0 or values["trainee_count"] > 0:
-            update_judge_activity(judge, activity_at)
-    JudgeActivityStat.objects.bulk_create(stats)
-
-
-@transaction.atomic
-def import_adjudicator_stats_payload(payload, header_idempotency_key):
-    validate_idempotency_key(payload, header_idempotency_key)
-
-    sanitized = sanitize_activity_stats_payload(payload)
-    digest = payload_hash(sanitized)
-    source_system = clean_string(
-        require_value(payload, "source_system"), "source_system", 80, required=True
-    )
-    activity_id = source_activity_id(payload)
-
-    existing_event = (
-        JudgeActivityImportEvent.objects.select_for_update()
-        .filter(idempotency_key=header_idempotency_key)
-        .first()
-    )
-    if existing_event and existing_event.payload_hash and existing_event.payload_hash != digest:
-        raise PayloadConflictError("Idempotency-Key bol znovu použitý s inými dátami.")
-    if existing_event and existing_event.activity_tournament_id:
-        existing_event.status = JudgeActivityImportEvent.STATUS_REPLAYED
-        existing_event.error_message = ""
-        existing_event.save(update_fields=["status", "error_message", "updated_at"])
-        return ActivityImportResult(
-            JudgeActivityImportEvent.STATUS_REPLAYED,
-            existing_event.activity_tournament,
-            existing_event,
-        )
-
-    import_event, _ = JudgeActivityImportEvent.objects.update_or_create(
-        idempotency_key=header_idempotency_key,
-        defaults={
-            "source_system": source_system,
-            "source_activity_id": activity_id,
-            "status": JudgeActivityImportEvent.STATUS_RECEIVED,
-            "received_payload": sanitized,
-            "payload_hash": digest,
-            "error_message": "",
-        },
-    )
-
-    activity_tournament = upsert_activity_tournament(payload, source_system)
-    replace_activity_stats(activity_tournament, payload.get("adjudicators"), source_system)
-
-    import_event.status = JudgeActivityImportEvent.STATUS_IMPORTED
-    import_event.activity_tournament = activity_tournament
-    import_event.error_message = ""
-    import_event.save(update_fields=["status", "activity_tournament", "error_message", "updated_at"])
-    return ActivityImportResult(JudgeActivityImportEvent.STATUS_IMPORTED, activity_tournament, import_event)
-
-
-@transaction.atomic
-def record_failed_import(payload, header_idempotency_key, message):
-    if not header_idempotency_key or len(header_idempotency_key) > 255:
-        return None
-    sanitized = sanitize_payload(payload if isinstance(payload, dict) else {})
-    source_system = str(sanitized.get("source_system") or "")[:80]
-    source_feedback_id = str(sanitized.get("feedback_id") or "")[:128]
-    event, _ = ImportEvent.objects.update_or_create(
-        idempotency_key=header_idempotency_key,
-        defaults={
-            "source_system": source_system,
-            "source_feedback_id": source_feedback_id,
-            "status": ImportEvent.STATUS_FAILED,
-            "received_payload": sanitized,
-            "payload_hash": payload_hash(sanitized),
-            "error_message": message,
-        },
-    )
-    return event
-
-
-@transaction.atomic
-def record_failed_activity_import(payload, header_idempotency_key, message):
-    if not header_idempotency_key or len(header_idempotency_key) > 255:
-        return None
-    sanitized = sanitize_activity_stats_payload(payload if isinstance(payload, dict) else {})
-    source_system = str(sanitized.get("source_system") or "")[:80]
-    activity_id = ""
-    try:
-        if isinstance(payload, dict):
-            activity_id = source_activity_id(payload)
-    except PayloadValidationError:
-        activity_id = ""
-    event, _ = JudgeActivityImportEvent.objects.update_or_create(
-        idempotency_key=header_idempotency_key,
-        defaults={
-            "source_system": source_system,
-            "source_activity_id": activity_id[:255],
-            "status": JudgeActivityImportEvent.STATUS_FAILED,
-            "received_payload": sanitized,
-            "payload_hash": payload_hash(sanitized),
-            "error_message": message,
-        },
-    )
-    return event
 
 
 def active_assessment_queryset(judge, at=None):
@@ -1854,6 +936,8 @@ def judge_delete_blockers(judge):
         count = manager.count()
         if count:
             blockers.append(f"{label}: {count}")
+    if UserJudgeProfileClaim.objects.filter(judge_profile=judge).exists():
+        blockers.append(gettext("prepojený používateľský účet"))
     return blockers
 
 
@@ -1922,6 +1006,38 @@ class JudgeMergeResult:
     recalculated_assessments: int = 0
     source_deleted: bool = False
     leftover_reason: str = ""
+    moved_claim: bool = False
+
+
+class MergeBlockedError(ValueError):
+    """A merge that would lose data; nothing was changed."""
+
+
+def move_user_claim(source, target):
+    """Carry the source profile's account link over to the merge target.
+
+    The claim is a one-to-one link that cascades on delete, so leaving it on
+    the source would silently unlink the judge's account when the emptied
+    source profile is deleted after the merge.
+    """
+    source_claim = (
+        UserJudgeProfileClaim.objects.select_for_update()
+        .filter(judge_profile=source)
+        .first()
+    )
+    if source_claim is None:
+        return False
+    if UserJudgeProfileClaim.objects.filter(judge_profile=target).exists():
+        raise MergeBlockedError(
+            gettext(
+                "Oba profily (%(source)s, %(target)s) sú prepojené s používateľským "
+                "účtom. Pred spojením odpoj jeden z účtov."
+            )
+            % {"source": source.name, "target": target.name}
+        )
+    source_claim.judge_profile = target
+    source_claim.save(update_fields=["judge_profile", "updated_at"])
+    return True
 
 
 @transaction.atomic
@@ -1932,6 +1048,7 @@ def merge_judge_profiles(source, target, user=None):
     target = JudgeProfile.objects.select_for_update().get(pk=target.pk)
     now = timezone.now()
     result = JudgeMergeResult()
+    result.moved_claim = move_user_claim(source, target)
 
     target_cycle = get_or_create_current_cycle(target, started_at=now)
     source_open_cycles = list(source.accreditation_cycles.filter(ended_at__isnull=True))

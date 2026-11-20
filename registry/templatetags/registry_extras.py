@@ -359,3 +359,11 @@ def debate_sort_aria_label(context, key, label):
     if next_direction == "asc":
         return _("Zoradiť %(label)s vzostupne") % {"label": label}
     return _("Zoradiť %(label)s zostupne") % {"label": label}
+
+
+@register.filter
+def import_status_label(value):
+    """Display label for an import event status (works on .values() rows)."""
+    from registry.models import ImportEvent
+
+    return dict(ImportEvent.STATUS_CHOICES).get(value, value)

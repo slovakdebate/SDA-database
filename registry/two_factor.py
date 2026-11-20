@@ -93,7 +93,7 @@ def verify_two_factor_attempt(config, code, now=None):
         return counter, False
 
 
-def otpauth_uri(user, secret, issuer="SDA Rozhodcovská databáza"):
+def otpauth_uri(user, secret, issuer="Databáza SDA"):
     label = f"{issuer}:{user.get_username()}"
     return (
         "otpauth://totp/"

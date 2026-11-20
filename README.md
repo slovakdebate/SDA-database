@@ -1,11 +1,11 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.png">
-    <img src="registry/static/registry/img/sda-logo.png" alt="SDA Judge Database" width="320">
+    <img src="registry/static/registry/img/sda-logo.png" alt="SDA Database" width="320">
   </picture>
 </p>
 
-<h1 align="center">SDA Judge Database</h1>
+<h1 align="center">SDA Database</h1>
 
 <p align="center">
   Judge accreditation system of the Slovak Debate Association.<br>
@@ -27,7 +27,7 @@
 
 ## What it is
 
-The Judge Database is the record of every SDA judge: which level they hold,
+The SDA Database is the record of every SDA judge: which level they hold,
 who assessed them, whether they can move up, on what evidence, and who decided.
 
 Assessments and feedback arrive automatically from **Tabbycat** during

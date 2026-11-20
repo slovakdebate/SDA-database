@@ -1,20 +1,11 @@
-from django.urls import path
+from django.urls import include, path
 
 from . import views
 
 urlpatterns = [
     path("", views.dashboard, name="dashboard"),
     path("healthz/", views.healthcheck, name="healthcheck"),
-    path(
-        "api/tabbycat/feedback/",
-        views.tabbycat_feedback_api,
-        name="tabbycat_feedback_api",
-    ),
-    path(
-        "api/tabbycat/adjudicator-stats/",
-        views.tabbycat_adjudicator_stats_api,
-        name="tabbycat_adjudicator_stats_api",
-    ),
+    path("api/", include("registry.api.urls")),
     path("debates/", views.debate_activity_list, name="debate_activity_list"),
     path("statistics/", views.statistics_dashboard, name="statistics_dashboard"),
     path("accounts/register/", views.registration_request, name="registration_request"),

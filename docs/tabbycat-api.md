@@ -1,14 +1,190 @@
-# Tabbycat API
+# Machine API (v1)
 
-Tabbycat sends feedback to the database through an authenticated API.
+The SDA Tabbycat fork sends data to Databáza SDA through a small authenticated
+JSON API. The client lives in the Tabbycat fork under
+`tabbycat/feedbackexport/` (**Site tools → API Exports**).
 
-## Endpoint
+| Endpoint | Scope | What it carries |
+| --- | --- | --- |
+| `POST /api/v1/feedback/` | `feedback:write` | one feedback record: team feedback or an adjudicator assessment (posudok) |
+| `POST /api/v1/activity/` | `activity:write` | the complete adjudicator activity snapshot of one tournament |
+
+The pre-v1 URLs `/api/tabbycat/feedback/` and `/api/tabbycat/adjudicator-stats/`
+were removed.
+
+## Authentication and clients
+
+Every request carries a bearer token:
 
 ```http
-POST /api/tabbycat/feedback/
-Authorization: Bearer <TABBYCAT_FEEDBACK_API_TOKEN>
+POST /api/v1/feedback/
+Authorization: Bearer <token>
 Idempotency-Key: tabbycat-sda:feedback:12345:v1
 Content-Type: application/json
 ```
 
-Imports are idempotent by `Idempotency-Key` and by the pair `source_system + feedback_id`. A repeated request is returned as a replay without creating duplicate feedback. A new idempotency key for the same `source_system + feedback_id` updates the existing feedback.
+Clients are defined in `API_CLIENTS` in `sda_judges/settings.py`. Each client
+has its own tokens, its scopes, and the one `source_system` it may write:
+
+| Client | Token variable | Scopes | `source_system` |
+| --- | --- | --- | --- |
+| `tabbycat` | `API_TOKENS_TABBYCAT` | `feedback:write`, `activity:write` | `tabbycat-sda` (override with `API_TABBYCAT_SOURCE_SYSTEM`) |
+
+Tokens must be at least 32 characters; `manage.py check` reports a shorter
+token as an error in production. Generate one with:
+
+```bash
+python -c 'import secrets; print(secrets.token_urlsafe(48))'
+```
+
+On the Tabbycat side set both `SDA_JUDGES_FEEDBACK_API_TOKEN` and
+`SDA_JUDGES_ACTIVITY_API_TOKEN` to the same token, and point
+`SDA_JUDGES_FEEDBACK_API_URL` / `SDA_JUDGES_ACTIVITY_API_URL` at the two v1 URLs.
+
+### Rotating a token without downtime
+
+1. Generate a new token and append it: `API_TOKENS_TABBYCAT=<old>,<new>`. Deploy.
+2. Set the new token in Tabbycat (both token variables) and restart its web and
+   `exports` services.
+3. Run one export and check that it shows up in **Správa → Záznam importov**.
+4. Remove the old token: `API_TOKENS_TABBYCAT=<new>`. Deploy.
+
+## Responses
+
+Success:
+
+| HTTP | `status` | Meaning |
+| --- | --- | --- |
+| 201 | `imported` | a new record was stored |
+| 201 | `updated` | an existing record (same Tabbycat feedback / tournament) was replaced by this payload |
+| 200 | `replayed` | this exact request was already processed; nothing changed |
+
+```json
+{"status": "imported", "idempotency_key": "tabbycat-sda:feedback:12345:v1",
+ "id": 812, "source_id": "12345", "judge_public_id": "7f0c…"}
+```
+
+`id` is the internal record ID. `source_id` is the Tabbycat-side identifier
+(`feedback_id`, or `tournament:<id>` for activity).
+
+Errors always use one envelope:
+
+```json
+{"error": {"code": "validation_error", "message": "Invalid integer: tournament.id", "field": "tournament.id"}}
+```
+
+| HTTP | `code` | What to do |
+| --- | --- | --- |
+| 400 | `invalid_json`, `validation_error` | fix the data; `field` names the offending field |
+| 401 | `unauthorized` | token missing or wrong |
+| 403 | `forbidden_scope` | the token may not use this endpoint |
+| 403 | `forbidden_source` | `source_system` does not belong to this token |
+| 405 | `method_not_allowed` | use POST |
+| 409 | `idempotency_conflict` | the key was already used for different data |
+| 413 | `payload_too_large` | body over 2.5 MB |
+| 415 | `unsupported_media_type` | send `Content-Type: application/json` |
+| 500 | `internal_error` | server bug, logged; safe to retry |
+| 503 | `not_configured` | no token is configured on the server |
+| 503 | `retry` | lost a race with a concurrent write; retry after `Retry-After` seconds |
+
+The Tabbycat client already retries 429/5xx with backoff, stops a stream on
+401/403, and flags 400/409 for attention.
+
+## Idempotency
+
+`Idempotency-Key` is required (max 255 characters). If the body also contains
+`idempotency_key`, it must equal the header.
+
+- Same key, same payload, after success → `200 replayed`.
+- Same key, different payload, after success → `409 idempotency_conflict`.
+  The original import is untouched.
+- A key whose earlier attempt **failed** is simply retried: send the corrected
+  payload under the same key.
+- A new key for an already-known record (same `source_system` + `feedback_id`,
+  or the same tournament) replaces that record → `201 updated`.
+
+The payload hash is computed after sanitizing (see below), so only fields the
+database keeps take part in the comparison.
+
+## Feedback payload
+
+| Field | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `source_system` | string ≤ 80 | yes | must match the token's client |
+| `feedback_id` | string/int ≤ 128 | yes | Tabbycat feedback ID |
+| `idempotency_key` | string ≤ 255 | no | must equal the header if present |
+| `version` | int ≥ 0 | no | Tabbycat feedback version, stored |
+| `created_at`, `updated_at`, `confirmed_at` | ISO 8601 | no | naive values are UTC; `created_at` starts the 365-day validity of an assessment |
+| `confirmed`, `ignored` | bool | no | |
+| `tournament.id` | int | yes | Tabbycat tournament ID |
+| `tournament.slug`, `.name`, `.short_name` | string | no | |
+| `tournament.season` | string ≤ 20 | no | derived from `created_at` when missing |
+| `tournament.league` (or `.format`, `.league_format`) | string ≤ 120 | no | |
+| `round.seq`, `.name`, `.abbreviation` | int / string | no | |
+| `debate.id` | int | no | |
+| `target` | object | yes | the judge the feedback is about |
+| `target.judge_profile_id`, `.email`, `.name`, `.local_adjudicator_id`, `.role` | | no | see *Matching people* |
+| `source.type` | `team` / `adjudicator` / `unknown` | no | `adjudicator` makes it a posudok |
+| `source.judge_profile_id` (or `.external_id`), `.email`, `.display_name` (or `.name`), `.local_id` | | no | the assessor for `adjudicator` |
+| `answers[]` | list | yes (may be empty) | `question_reference` unique within the list |
+| `answers[].question_reference`, `.question_text`, `.answer_type`, `.raw_value`, `.value` | | | |
+| `score` | number | no | kept only in the import log, never used |
+
+The assessment result (Pozitívny / Neutrálny / Negatívny, or the English
+equivalents) is read only from the answer whose `question_reference` is in
+`ASSESSMENT_QUESTION_REFERENCES` (`assessment`, `posudok`). The Tabbycat fork
+normalizes the assessment question to `assessment`.
+
+## Activity payload
+
+One request = the full snapshot of one Tabbycat tournament; it replaces the
+previous snapshot of that tournament.
+
+| Field | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `source_system` | string ≤ 80 | yes | |
+| `version` | int | no | must be 2 (default); version 1 is rejected |
+| `tournament.id` | int | yes | the snapshot key (`tournament:<id>`) |
+| `tournament.slug`, `.name`, `.short_name`, `.season`, `.league`, `.league_slug` | | no | |
+| `season.slug`, `.name`, `.league`, `.league_slug` | | no | used to attach the managed league/season |
+| `break_tournament.counts_for_break` | bool | no | default true |
+| `break_tournament.frozen_at` | ISO 8601 | no | becomes the judges' last-activity time |
+| `break_tournament.region` `{name, slug}` (or `region_name`, `region_slug`) | | no | |
+| `adjudicators[]` | list | yes | one row per adjudicator |
+| `adjudicators[].judge_profile_id`, `.email`, `.name`, `.local_adjudicator_id` | | no | see *Matching people* |
+| `adjudicators[].chair_count`, `.panellist_count`, `.unknown_count`, `.fsdl_count`, `.trainee_count`, `.attendance_count` | int ≥ 0 | no | `total_count` is ignored and recomputed |
+
+Rows that resolve to the same judge (for example through a merge alias) are
+summed into one row.
+
+## Matching people
+
+Both endpoints use one policy (`registry/api/identity.py`):
+
+1. A merge alias of a profile that was merged away.
+2. `judge_profile_id` (external ID). An unknown ID falls back to the email.
+3. Email, primary or additional.
+4. Only for rows with neither ID nor email: a unique accent-insensitive name.
+5. Otherwise a new profile is created.
+
+Without an ID or email, `local_adjudicator_id` becomes the external ID
+`<source_system>:adjudicator:<id>`.
+
+An import fills a missing email or external ID and adds new emails as
+additional emails. It never replaces a name the committee curated; the name is
+only filled when the profile has none or still shows a placeholder (an email or
+"Unknown judge"). Judging again reactivates a profile that was deactivated for
+inactivity.
+
+## Import log and privacy
+
+Every request with an `Idempotency-Key` is visible in **Správa → Záznam
+importov**, for both endpoints, with its status, linked judge or tournament and
+error. Failed imports are counted on the dashboard.
+
+Payloads are stored sanitized: only known fields are kept, keys that look like
+IP addresses, URLs, cookies, sessions, passwords, secrets or tokens are
+dropped, and any `http(s)://` value becomes `[redacted-url]`.
+
+Server logs (`registry.api` logger) record client, endpoint, key and status for
+every request, never the token.

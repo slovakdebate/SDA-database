@@ -17,7 +17,6 @@ class TwoFactorRequiredMiddleware:
         "login",
         "logout",
         "set_language",
-        "tabbycat_feedback_api",
         "two_factor_verify",
     }
 

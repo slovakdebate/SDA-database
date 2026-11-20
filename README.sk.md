@@ -1,11 +1,11 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.png">
-    <img src="registry/static/registry/img/sda-logo.png" alt="Databáza rozhodcovstva SDA" width="320">
+    <img src="registry/static/registry/img/sda-logo.png" alt="Databáza SDA" width="320">
   </picture>
 </p>
 
-<h1 align="center">SDA rozhodcovská databáza</h1>
+<h1 align="center">Databáza SDA</h1>
 
 <p align="center">
   Systém akreditácie rozhodcov Slovenskej debatnej asociácie.<br>
@@ -27,7 +27,7 @@
 
 ## Čo to je
 
-Rozhodcovská databáza je záznam o každom rozhodcovi SDA: na akom je stupni,
+Databáza SDA je záznam o každom rozhodcovi SDA: na akom je stupni,
 kto ho posúdil, či môže postúpiť vyššie, na základe čoho a kto o tom rozhodol.
 
 Posudky a spätné väzby prichádzajú automaticky z **Tabbycatu** priamo počas

@@ -27,9 +27,10 @@ from registry.services import (
     merge_judge_profiles,
 )
 from registry.tests.test_api import sample_payload
+from registry.tests.api_helpers import TEST_API_CLIENTS
 
 
-@override_settings(TABBYCAT_FEEDBACK_API_TOKEN="secret-token")
+@override_settings(API_CLIENTS=TEST_API_CLIENTS)
 class AccreditationWorkflowTests(TestCase):
     def activity_tournament(self, identifier, days_ago=10, is_fsdl=False):
         return JudgeActivityTournament.objects.create(
@@ -49,7 +50,7 @@ class AccreditationWorkflowTests(TestCase):
 
     def post_payload(self, payload):
         return self.client.post(
-            reverse("tabbycat_feedback_api"),
+            reverse("api_v1_feedback"),
             data=json.dumps(payload),
             content_type="application/json",
             HTTP_AUTHORIZATION="Bearer secret-token",

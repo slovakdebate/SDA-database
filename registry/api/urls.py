@@ -1,0 +1,9 @@
+from django.urls import path
+
+from . import views
+
+
+urlpatterns = [
+    path("v1/feedback/", views.feedback_api, name="api_v1_feedback"),
+    path("v1/activity/", views.activity_api, name="api_v1_activity"),
+]
