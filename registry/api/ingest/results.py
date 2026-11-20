@@ -189,15 +189,40 @@ def event_extra(payload):
 # ---------------------------------------------------------------- import
 
 
+def _earliest_round_date(payload):
+    dates = []
+    for index, row in _items(payload, "rounds"):
+        starts_at = parse_payload_datetime(row.get("starts_at"), f"rounds[{index}].starts_at")
+        if starts_at:
+            dates.append(starts_at.date())
+    return min(dates) if dates else None
+
+
 def upsert_tournament(payload, source_system, generated_at):
+    """Create or update the tournament without losing what is already known.
+
+    A value the payload leaves empty never erases a value stored earlier
+    (e.g. the season the feedback import derived from real feedback dates),
+    and a missing season is derived from when the tournament took place,
+    never from when it was exported.
+    """
     data = require_mapping(payload, "tournament")
     tabbycat_id = source_tournament_id(payload)
-    starts_on = _date(data.get("starts_on"), "tournament.starts_on")
-    ends_on = _date(data.get("ends_on"), "tournament.ends_on")
-    season = clean_string(data.get("season"), "tournament.season", 20)
+    existing = Tournament.objects.filter(
+        source_system=source_system, tabbycat_id=tabbycat_id
+    ).first()
+
+    def keep(field, value):
+        if value in (None, "") and existing is not None:
+            return getattr(existing, field)
+        return value
+
+    starts_on = keep("starts_on", _date(data.get("starts_on"), "tournament.starts_on"))
+    ends_on = keep("ends_on", _date(data.get("ends_on"), "tournament.ends_on"))
+    season = keep("season", clean_string(data.get("season"), "tournament.season", 20))
     if not season:
-        reference = starts_on or (generated_at.date() if generated_at else None)
-        season = season_name_for_date(reference) if reference else ""
+        held_on = starts_on or _earliest_round_date(payload) or ends_on
+        season = season_name_for_date(held_on) if held_on else ""
     fmt = data.get("format") if isinstance(data.get("format"), dict) else {}
     break_tournament = (
         data.get("break_tournament") if isinstance(data.get("break_tournament"), dict) else {}
@@ -205,10 +230,10 @@ def upsert_tournament(payload, source_system, generated_at):
     defaults = {
         "slug": clean_string(data.get("slug") or tabbycat_id, "tournament.slug", 120),
         "name": clean_string(require_value(data, "name", prefix="tournament."), "tournament.name", 255, required=True),
-        "short_name": clean_string(data.get("short_name"), "tournament.short_name", 80),
+        "short_name": keep("short_name", clean_string(data.get("short_name"), "tournament.short_name", 80)),
         "season": season,
-        "league_format": clean_string(data.get("league"), "tournament.league", 120),
-        "league_slug": clean_string(data.get("league_slug"), "tournament.league_slug", 80),
+        "league_format": keep("league_format", clean_string(data.get("league"), "tournament.league", 120)),
+        "league_slug": keep("league_slug", clean_string(data.get("league_slug"), "tournament.league_slug", 80)),
         "starts_on": starts_on,
         "ends_on": ends_on,
         "format": {
@@ -217,7 +242,7 @@ def upsert_tournament(payload, source_system, generated_at):
             "reply_speeches": bool(fmt.get("reply_speeches")),
             "uses_cross_examination": bool(fmt.get("uses_cross_examination")),
         },
-        "break_tournament": break_tournament,
+        "break_tournament": break_tournament or (existing.break_tournament if existing else {}),
     }
     tournament, _created = Tournament.objects.update_or_create(
         source_system=source_system, tabbycat_id=tabbycat_id, defaults=defaults
