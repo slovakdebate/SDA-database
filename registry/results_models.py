@@ -347,3 +347,87 @@ class ResultsImportEvent(models.Model):
 
     def __str__(self):
         return f"{self.status}: {self.idempotency_key}"
+
+
+class SeasonBreakSnapshot(models.Model):
+    """A league season's published break standings, exactly as Tabbycat shows them.
+
+    Tabbycat's seasonbreaks app computes the regional rankings (best N−1
+    tournaments, quotas, manual advances) and publishes a frozen public
+    snapshot. Databáza SDA stores that snapshot as sent and never recomputes
+    it; /api/v1/season-breaks/ replaces it when Tabbycat publishes again.
+    """
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    imported_at = models.DateTimeField(auto_now=True)
+    source_system = models.CharField(max_length=80)
+    source_season_id = models.BigIntegerField()
+    name = models.CharField(max_length=150)
+    slug = models.CharField(max_length=100, blank=True)
+    league_name = models.CharField(max_length=80)
+    league_slug = models.CharField(max_length=80)
+    season = models.CharField(max_length=20, db_index=True)
+    published_at = models.DateTimeField(null=True, blank=True)
+    snapshot = models.JSONField(default=dict, blank=True)
+    idempotency_key = models.CharField(max_length=255, blank=True)
+
+    class Meta:
+        ordering = ["-season", "league_name"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["source_system", "source_season_id"],
+                name="unique_season_break_snapshot_source",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.league_name} {self.season}"
+
+    @property
+    def regions(self):
+        return self.snapshot.get("regions") or []
+
+    def region(self, region_id):
+        return next((region for region in self.regions if region.get("id") == region_id), None)
+
+    @property
+    def show_global_ranking(self):
+        return bool(self.snapshot.get("show_global_ranking"))
+
+    @property
+    def global_ranking(self):
+        return self.snapshot.get("global_ranking") or []
+
+
+class SeasonBreaksImportEvent(models.Model):
+    """Import log for /api/v1/season-breaks/ (same shape as the other event logs)."""
+
+    STATUS_RECEIVED = "received"
+    STATUS_IMPORTED = "imported"
+    STATUS_REPLAYED = "replayed"
+    STATUS_FAILED = "failed"
+    STATUS_CHOICES = ResultsImportEvent.STATUS_CHOICES
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    idempotency_key = models.CharField(max_length=255, unique=True)
+    source_system = models.CharField(max_length=80, blank=True)
+    source_season_id = models.CharField(max_length=128, blank=True)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default=STATUS_RECEIVED)
+    received_payload = models.JSONField(default=dict, blank=True)
+    payload_hash = models.CharField(max_length=64, blank=True)
+    error_message = models.TextField(blank=True)
+    snapshot = models.ForeignKey(
+        SeasonBreakSnapshot,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="imports",
+    )
+
+    class Meta:
+        ordering = ["-updated_at"]
+        indexes = [models.Index(fields=["status", "updated_at"])]
+
+    def __str__(self):
+        return f"{self.status}: {self.idempotency_key}"

@@ -220,7 +220,8 @@ class DataViewAccessTests(TestCase):
         response = self.client.get(reverse("account_profile"))
         self.assertEqual(response.status_code, 200)
         self.assertEqual(self.client.get(reverse("account_settings")).status_code, 200)
-        self.assertNotContains(response, ">Prehľad</a>")
+        self.assertNotContains(response, 'class="area-switch"')
+        self.assertNotContains(response, reverse("dashboard"))
         self.assertNotContains(response, reverse("judge_list"))
         self.assertNotContains(response, reverse("debate_activity_list"))
         self.assertNotContains(response, reverse("feedback_list"))
@@ -269,6 +270,9 @@ class DataViewAccessTests(TestCase):
         )
         self.assertEqual(self.client.get(reverse("feedback_list")).status_code, 200)
         response = self.client.get(reverse("account_profile"))
+        self.assertContains(response, 'class="area-switch"')
+        self.assertContains(response, f'href="{reverse("dashboard")}"')
+        response = self.client.get(reverse("dashboard"))
         self.assertContains(response, ">Prehľad</a>")
         self.assertContains(response, reverse("judge_list"))
         self.assertContains(response, reverse("debate_activity_list"))
@@ -530,7 +534,7 @@ class DataViewAccessTests(TestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertContains(
                     response,
-                    f'<a href="{reverse("management_hub")}" aria-current="page">Správa</a>',
+                    f'<a href="{reverse("management_hub")}" aria-current="page">Nástroje</a>',
                     html=True,
                 )
                 for label in visible:
@@ -2184,7 +2188,7 @@ class DataViewAccessTests(TestCase):
         self.assertNotContains(response, reverse("judge_activity_tournament_management"))
         self.assertContains(
             response,
-            f'<a href="{reverse("management_hub")}" aria-current="page">Správa</a>',
+            f'<a href="{reverse("management_hub")}" aria-current="page">Nástroje</a>',
             html=True,
         )
         self.assertContains(response, "Activity Visible")

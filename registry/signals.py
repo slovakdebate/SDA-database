@@ -96,6 +96,7 @@ def ensure_default_roles(sender, **kwargs):
             "add_complaint",
             "change_complaint",
             "delete_complaint",
+            "manage_publication",
         ],
         "accreditation_decider": [
             "view_dashboard",

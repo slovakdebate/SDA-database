@@ -1,0 +1,135 @@
+{% extends "registry/base.html" %}
+{% load i18n %}
+
+{% block title %}{% translate "Zverejňovanie" %} | {% translate "Databáza SDA" %}{% endblock %}
+
+{% block content %}
+<section class="page-header">
+  <div>
+    <h1>{% translate "Zverejňovanie" %}</h1>
+    <p>{% translate "Rozhodni, čo z Databázy SDA uvidí verejnosť. Posudky, spätná väzba, sťažnosti a akreditačné rozhodnutia nie sú verejné nikdy." %}</p>
+  </div>
+  <div class="header-actions">
+    <a class="secondary-button" href="{% url 'management_hub' %}">{% translate "Späť do Správy" %}</a>
+  </div>
+</section>
+
+<form method="post" class="publication-form" data-confirm="{% translate 'Uložiť zmeny zverejnenia? Na verejnom webe sa prejavia okamžite.' %}">
+  {% csrf_token %}
+
+  <section class="panel publication-site">
+    <div class="panel-title">
+      <h2>{% translate "Stav webu" %}</h2>
+      {% if settings_row.site_public %}
+        <span class="status status-imported">{% translate "Verejný" %}</span>
+      {% else %}
+        <span class="status status-info">{% translate "Iba po prihlásení" %}</span>
+      {% endif %}
+    </div>
+    <ul class="publication-list">
+      <li>
+        <label class="publication-row">
+          <input type="checkbox" name="site_public" value="1" {% if settings_row.site_public %}checked{% endif %}>
+          <span class="publication-text">
+            <strong>{% translate "Web je verejný" %}</strong>
+            <span>{% translate "Vypnuté: kto nie je prihlásený, uvidí iba prihlasovaciu stránku. Zapnuté: verejnosť uvidí kategórie, ktoré sú nižšie zapnuté." %}</span>
+          </span>
+        </label>
+      </li>
+      <li class="publication-row publication-field">
+        <label for="retention_seasons">
+          <strong>{% translate "Počet verejných sezón" %}</strong>
+          <span>{% translate "Turnaje starších sezón sa verejne nezobrazia. 0 znamená bez obmedzenia." %}</span>
+        </label>
+        <input id="retention_seasons" type="number" name="retention_seasons" min="0" max="20" inputmode="numeric" value="{{ settings_row.retention_seasons }}">
+      </li>
+    </ul>
+    <p class="publication-summary">
+      {% blocktranslate count counter=public_count trimmed %}
+        Verejne sa zobrazuje {{ counter }} kategória.
+      {% plural %}
+        Verejne sa zobrazuje {{ counter }} kategórií.
+      {% endblocktranslate %}
+      {% if not settings_row.site_public %}{% translate "Kým web nie je verejný, vidia ich iba prihlásení." %}{% endif %}
+    </p>
+  </section>
+
+  {% for group in groups %}
+    <section class="panel">
+      <div class="panel-title">
+        <h2>{{ group.label }}</h2>
+      </div>
+      <ul class="publication-list">
+        {% for row in group.rows %}
+          <li>
+            <label class="publication-row">
+              <input type="checkbox" name="category_{{ row.category.key }}" value="1" {% if row.checked %}checked{% endif %}>
+              <span class="publication-text">
+                <strong>{{ row.category.label }}</strong>
+                <span>{{ row.category.help }}</span>
+                {% if row.blocked_by %}
+                  <span class="publication-blocked">{% blocktranslate with names=row.blocked_by|join:", " %}Nezobrazí sa, kým nie je zapnuté: {{ names }}{% endblocktranslate %}</span>
+                {% elif row.requires %}
+                  <span class="publication-requires">{% blocktranslate with names=row.requires|join:", " %}Vyžaduje: {{ names }}{% endblocktranslate %}</span>
+                {% endif %}
+              </span>
+            </label>
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endfor %}
+
+  <section class="panel">
+    <div class="panel-title">
+      <h2>{% translate "Výnimky pre turnaje" %}</h2>
+      <a class="record-action" href="{% url 'publication_tournaments' %}">{% blocktranslate count counter=tournament_total trimmed %}Všetky turnaje ({{ counter }}){% plural %}Všetky turnaje ({{ counter }}){% endblocktranslate %}</a>
+    </div>
+    <p class="muted">{% translate "Turnaje sa riadia kategóriami vyššie. Výnimkou je turnaj „Vždy zverejnený“ (zobrazí sa, aj keď sú turnaje vypnuté; jeho taby či tézy sa aj tak riadia kategóriami) alebo „Vždy skrytý“ (nezobrazí sa nikdy). Výnimku nastavíš v zozname všetkých turnajov." %}</p>
+    {% if tournaments %}
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">{% translate "Turnaj" %}</th>
+            <th scope="col">{% translate "Sezóna" %}</th>
+            <th scope="col">{% translate "Zverejnenie" %}</th>
+            <th scope="col">{% translate "Verejne teraz" %}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for tournament in tournaments %}
+            {% include "registry/includes/publication_tournament_row.html" with show_results=False %}
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="publication-empty">{% translate "Žiadny turnaj nemá výnimku." %}</p>
+    {% endif %}
+  </section>
+
+  <section class="panel">
+    <div class="panel-title">
+      <h2>{% translate "Skryté osoby" %}</h2>
+    </div>
+    {% if hidden_people %}
+      <p class="muted">{% translate "Na verejných stránkach sa namiesto mena zobrazí „Anonymný rečník“. Zaškrtni, koho chceš znova zobrazovať." %}</p>
+      <ul class="publication-list">
+        {% for person in hidden_people %}
+          <li>
+            <label class="publication-row">
+              <input type="checkbox" name="unhide_person" value="{{ person.pk }}">
+              <span class="publication-text"><strong>{{ person.name }}</strong><span>{% translate "Odkryť" %}</span></span>
+            </label>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="muted">{% translate "Nikto nie je skrytý. Meno osoby skryješ na jej stránke (pripravujeme) alebo v Django administrácii v časti Osoby." %}</p>
+    {% endif %}
+  </section>
+
+  <div class="form-actions publication-actions">
+    <button type="submit" class="primary-button">{% translate "Uložiť zverejnenie" %}</button>
+  </div>
+</form>
+{% endblock %}

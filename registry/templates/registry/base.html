@@ -15,8 +15,8 @@
 </head>
 <body>
   <a class="skip-link" href="#obsah">{% translate "Preskočiť na obsah" %}</a>
-  <header class="topbar">
-    <a class="brand" href="{% if request.user.is_authenticated and not perms.registry.view_dashboard %}{% url 'account_profile' %}{% else %}{% url 'dashboard' %}{% endif %}">
+  <header class="topbar{% if nav.in_admin %} topbar--admin{% endif %}">
+    <a class="brand" href="{% if nav.in_admin %}{% url 'dashboard' %}{% else %}{% url 'public_home' %}{% endif %}">
       {% include "registry/includes/brand_logo.html" with logo_class="brand-logo" %}
     </a>
     <div class="topbar-tools">
@@ -40,39 +40,36 @@
       </button>
     </div>
     </div>
-    {% if request.user.is_authenticated %}
-      <button class="mobile-nav-toggle" type="button" aria-label="{% translate 'Otvoriť menu' %}" aria-expanded="false" aria-controls="topbar-panel">
-        <span aria-hidden="true"></span>
-        <span aria-hidden="true"></span>
-        <span aria-hidden="true"></span>
-      </button>
-      <div class="topbar-panel" id="topbar-panel">
-        <nav class="nav" aria-label="{% translate 'Hlavná navigácia' %}">
-          {% if perms.registry.view_dashboard %}
-            <a href="{% url 'dashboard' %}" {% if request.resolver_match.url_name == "dashboard" %}aria-current="page"{% endif %}>{% translate "Prehľad" %}</a>
-          {% endif %}
-          {% if perms.registry.view_judgeprofile %}
-            <a href="{% url 'judge_list' %}" {% if request.resolver_match.url_name == "judge_list" or request.resolver_match.url_name == "judge_detail" %}aria-current="page"{% endif %}>{% translate "Profily" %}</a>
-            <a href="{% url 'debate_activity_list' %}" {% if request.resolver_match.url_name == "debate_activity_list" or request.resolver_match.url_name == "statistics_dashboard" %}aria-current="page"{% endif %}>{% translate "Debaty" %}</a>
-          {% endif %}
-          {% if perms.registry.decide_accreditationproposal %}
-            <a href="{% url 'accreditation_proposal_list' %}" {% if request.resolver_match.url_name == "accreditation_proposal_list" or request.resolver_match.url_name == "accreditation_proposal_detail" or request.resolver_match.url_name == "accreditation_candidate_list" or request.resolver_match.url_name == "accreditation_review_list" or request.resolver_match.url_name == "accreditation_review_detail" or request.resolver_match.url_name == "accreditation_assessor_ranking" %}aria-current="page"{% endif %}>{% translate "Akreditácie" %}</a>
-          {% endif %}
-          {% if perms.registry.view_feedback %}
-            <a href="{% url 'feedback_list' %}" {% if request.resolver_match.url_name == "feedback_list" or request.resolver_match.url_name == "feedback_edit" %}aria-current="page"{% endif %}>{% translate "Záznamy" %}</a>
-          {% endif %}
-          {% if perms.registry.view_importevent or perms.registry.manage_accreditation or perms.registry.merge_judgeprofile or request.user.is_staff %}
-            <a href="{% url 'management_hub' %}" {% if request.resolver_match.url_name == "management_hub" or request.resolver_match.url_name == "import_log_list" or request.resolver_match.url_name == "bulk_accreditation_actions" or request.resolver_match.url_name == "assessor_authorization_list" or request.resolver_match.url_name == "judge_activity_management" or request.resolver_match.url_name == "judge_activity_deactivation" or request.resolver_match.url_name == "judge_activity_tournament_management" or request.resolver_match.url_name == "judge_duplicate_profiles" %}aria-current="page"{% endif %}>{% translate "Správa" %}</a>
-          {% endif %}
-        </nav>
+    <button class="mobile-nav-toggle" type="button" aria-label="{% translate 'Otvoriť menu' %}" aria-expanded="false" aria-controls="topbar-panel">
+      <span aria-hidden="true"></span>
+      <span aria-hidden="true"></span>
+      <span aria-hidden="true"></span>
+    </button>
+    <div class="topbar-panel" id="topbar-panel">
+      <nav class="nav" aria-label="{% translate 'Hlavná navigácia' %}">
+        {% if nav.can_switch %}
+          <span class="area-switch" role="group" aria-label="{% translate 'Časť webu' %}">
+            <a href="{% url 'public_home' %}" {% if not nav.in_admin %}aria-current="true"{% endif %}>{% translate "Výsledky" %}</a>
+            <a href="{{ nav.admin_menu.0.url }}" {% if nav.in_admin %}aria-current="true"{% endif %}>{% translate "Správa" %}</a>
+          </span>
+        {% endif %}
+        {% for item in nav.menu %}
+          <a href="{{ item.url }}" {% if item.current %}aria-current="page"{% endif %}>{{ item.label }}</a>
+        {% endfor %}
+      </nav>
+      {% if request.user.is_authenticated %}
         <form class="logout" method="post" action="{% url 'logout' %}">
           {% csrf_token %}
           <a href="{% url 'account_profile' %}">{% translate "Môj profil" %}</a>
-          <span>{{ request.user.email|default:request.user.get_username }}</span>
+          <span class="logout-identity">{{ request.user.email|default:request.user.get_username }}</span>
           <button type="submit">{% translate "Odhlásiť" %}</button>
         </form>
-      </div>
-    {% endif %}
+      {% elif request.resolver_match.url_name != "login" %}
+        <div class="logout">
+          <a href="{% url 'login' %}?next={{ request.get_full_path|urlencode }}">{% translate "Prihlásiť sa" %}</a>
+        </div>
+      {% endif %}
+    </div>
   </header>
 
   <main class="page" id="obsah" tabindex="-1">

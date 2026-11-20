@@ -557,6 +557,42 @@ class UserTwoFactorConfig(TimeStampedModel):
         return f"2FA: {self.user}"
 
 
+class PublicationSettings(TimeStampedModel):
+    """What the public part of the site may show (single row).
+
+    Category switches live in ``categories`` keyed by the names in
+    registry/domain/publication.py, so a new category needs no migration.
+    Everything is off until someone with manage_publication turns it on.
+    """
+
+    singleton_id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    site_public = models.BooleanField(
+        _("Web je verejný"),
+        default=False,
+        help_text=_("Vypnuté: celý web je dostupný iba po prihlásení."),
+    )
+    categories = models.JSONField(default=dict, blank=True)
+    retention_seasons = models.PositiveSmallIntegerField(
+        _("Počet verejných sezón"),
+        default=0,
+        help_text=_("Koľko posledných sezón ostáva verejných; 0 znamená bez obmedzenia."),
+    )
+
+    class Meta:
+        verbose_name = _("Nastavenia zverejnenia")
+        verbose_name_plural = _("Nastavenia zverejnenia")
+        permissions = [("manage_publication", "Can change what the public site shows")]
+
+    def save(self, *args, **kwargs):
+        self.pk = 1
+        super().save(*args, **kwargs)
+
+    @classmethod
+    def load(cls):
+        settings_object, _created = cls.objects.get_or_create(pk=1)
+        return settings_object
+
+
 class RegistrySiteSettings(TimeStampedModel):
     singleton_id = models.PositiveSmallIntegerField(
         primary_key=True, default=1, editable=False
@@ -694,6 +730,21 @@ class Tournament(TimeStampedModel):
     results_idempotency_key = models.CharField(max_length=255, blank=True, editable=False)
     results_generated_at = models.DateTimeField(null=True, blank=True, editable=False)
     results_imported_at = models.DateTimeField(null=True, blank=True, editable=False)
+
+    PUBLICATION_INHERIT = "inherit"
+    PUBLICATION_HIDDEN = "hidden"
+    PUBLICATION_VISIBLE = "visible"
+    PUBLICATION_CHOICES = [
+        (PUBLICATION_INHERIT, _("Podľa nastavení")),
+        (PUBLICATION_HIDDEN, _("Vždy skrytý")),
+        (PUBLICATION_VISIBLE, _("Vždy zverejnený")),
+    ]
+    publication = models.CharField(
+        _("Zverejnenie"),
+        max_length=10,
+        choices=PUBLICATION_CHOICES,
+        default=PUBLICATION_INHERIT,
+    )
 
     class Meta:
         ordering = ["-season", "name"]
@@ -1360,6 +1411,8 @@ from .results_models import (  # noqa: E402,F401
     Motion,
     ResultsImportEvent,
     Round,
+    SeasonBreakSnapshot,
+    SeasonBreaksImportEvent,
     SpeakerCategory,
     SpeakerStanding,
     Speech,

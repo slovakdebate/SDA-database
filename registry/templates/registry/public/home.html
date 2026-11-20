@@ -1,0 +1,36 @@
+{% extends "registry/base.html" %}
+{% load i18n %}
+
+{% block title %}{% translate "Databáza SDA" %}{% endblock %}
+
+{% block content %}
+<section class="page-header">
+  <div>
+    <h1>{% translate "Databáza SDA" %}</h1>
+    <p>{% translate "Výsledky, postupy a ľudia z turnajov Slovenskej debatnej asociácie." %}</p>
+  </div>
+</section>
+{% if is_staff_viewer and not site_public %}
+  <p class="hidden-marker">{% translate "Skryté verejne: web je dostupný iba po prihlásení." %}</p>
+{% endif %}
+
+{% if sections %}
+  <nav class="section-list" aria-label="{% translate 'Sekcie' %}">
+    {% for section in sections %}
+      <a class="section-link" href="{{ section.url }}">
+        <span class="section-link-title">{{ section.title }} <span aria-hidden="true">→</span></span>
+        <span class="section-link-text">{{ section.text }}</span>
+        {% if section.hidden %}<span class="hidden-chip">{% translate "skryté verejne" %}</span>{% endif %}
+      </a>
+    {% endfor %}
+  </nav>
+{% else %}
+  <section class="panel public-empty">
+    <h2>{% translate "Výsledky zatiaľ nie sú zverejnené" %}</h2>
+    <p>{% translate "Keď Slovenská debatná asociácia zverejní výsledky turnajov, nájdeš ich tu." %}</p>
+    {% if is_staff_viewer %}
+      <p class="muted">{% translate "Čo sa zobrazuje verejnosti, nastavíš v Správe → Nástroje → Zverejňovanie." %}</p>
+    {% endif %}
+  </section>
+{% endif %}
+{% endblock %}

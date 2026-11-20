@@ -85,3 +85,31 @@ email is assigned to exactly one judge profile can register; the registration
 link verifies the mailbox before the account is created. Their own profile then
 shows only personal assessment counts, accreditation and debate statistics, not
 feedback or comments.
+
+## Publication (Zverejňovanie)
+
+What the public part of the site may show is set in **Správa → Verejný web →
+Zverejňovanie**. Only users with `manage_publication` (the `superadmin`
+group) can open it.
+
+- **Site switch.** The site is login-only until *Web je verejný* is turned on.
+- **Categories.** Each kind of data is switched on separately, and all are
+  **off** by default: tournaments, round results, tabs, speaker scores,
+  motions, break, adjudicators, league standings, season rankings, motion
+  statistics, club statistics, person pages, debater careers and the judge
+  list. A category that depends on another (e.g. *Tab tímov* on *Turnaje*)
+  stays hidden until both are on.
+- **Per tournament.** A tournament can be *Vždy skrytý* or *Vždy zverejnený*.
+  A published tournament still shows only the sections whose categories are on.
+- **Per person.** *Skryť meno verejne* on a Person shows "Anonymný rečník"
+  publicly, as does Tabbycat's anonymous flag.
+- **Retention.** Optionally, only the last *N* seasons stay public.
+- Staff (anyone with `view_dashboard`) always see everything. Every change is
+  written to the audit log (`publication.changed`).
+- Assessments (posudky), team feedback, complaints and accreditation decisions
+  are never public, whatever the settings.
+
+Public views use `registry.domain.publication`: the `public_view(category)`
+decorator, `require_public(request, category, obj)` for a tournament or
+person, `public_person_name()`, and `pub` in templates (`{% if pub.team_tab %}`,
+`pub.hidden.team_tab` for staff markers).

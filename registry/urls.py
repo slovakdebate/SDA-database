@@ -1,9 +1,17 @@
 from django.urls import include, path
 
-from . import views
+from . import public_views, views
 
 urlpatterns = [
-    path("", views.dashboard, name="dashboard"),
+    path("", public_views.public_home, name="public_home"),
+    path("sezona/", public_views.season_overview, name="season_overview"),
+    path(
+        "sezona/<int:snapshot_id>/region/<int:region_id>/",
+        public_views.season_region,
+        name="season_region",
+    ),
+    path("sezona/<int:snapshot_id>/celkove/", public_views.season_region, name="season_global"),
+    path("sprava/", views.dashboard, name="dashboard"),
     path("healthz/", views.healthcheck, name="healthcheck"),
     path("api/", include("registry.api.urls")),
     path("debates/", views.debate_activity_list, name="debate_activity_list"),
@@ -88,6 +96,16 @@ urlpatterns = [
     path("judges/emails/export/", views.judge_email_export, name="judge_email_export"),
     path("judges/new/", views.judge_profile_create, name="judge_profile_create"),
     path("administration/", views.management_hub, name="management_hub"),
+    path(
+        "administration/publication/",
+        views.publication_settings,
+        name="publication_settings",
+    ),
+    path(
+        "administration/publication/tournaments/",
+        views.publication_tournaments,
+        name="publication_tournaments",
+    ),
     path(
         "administration/accreditation/bulk/",
         views.bulk_accreditation_actions,

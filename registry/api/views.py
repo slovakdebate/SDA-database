@@ -24,7 +24,7 @@ from django.views.decorators.csrf import csrf_exempt
 
 from .auth import authenticate
 from .errors import ApiError, PayloadValidationError
-from .ingest import activity, feedback, results
+from .ingest import activity, feedback, results, season_breaks
 
 
 logger = logging.getLogger("registry.api")
@@ -65,6 +65,15 @@ RESULTS = Endpoint(
     record_failure=results.record_failure,
     serialize=results.serialize,
     max_body_bytes=10 * 1024 * 1024,
+    allow_gzip=True,
+)
+SEASON_BREAKS = Endpoint(
+    name="season-breaks",
+    scope="results:write",
+    ingest=season_breaks.ingest,
+    record_failure=season_breaks.record_failure,
+    serialize=season_breaks.serialize,
+    max_body_bytes=5 * 1024 * 1024,
     allow_gzip=True,
 )
 # A gzip body may expand to at most this much JSON.
@@ -247,3 +256,4 @@ def ingest_view(endpoint):
 feedback_api = ingest_view(FEEDBACK)
 activity_api = ingest_view(ACTIVITY)
 results_api = ingest_view(RESULTS)
+season_breaks_api = ingest_view(SEASON_BREAKS)

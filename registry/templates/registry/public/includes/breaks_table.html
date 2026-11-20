@@ -1,0 +1,49 @@
+{% load i18n %}
+{% comment %}
+  One break ranking exactly as Tabbycat published it. rows: dicts from the
+  snapshot plus "cut" (draw the advancement line after this row).
+  show_region_column: true for the global ranking.
+{% endcomment %}
+<div class="table-scroll">
+  <table class="breaks-table">
+    <thead>
+      <tr>
+        <th scope="col" class="num">#</th>
+        <th scope="col">{% translate "Tím" %}</th>
+        {% if show_region_column %}<th scope="col" class="col-secondary">{% translate "Región" %}</th>{% endif %}
+        <th scope="col" class="num">{% translate "Výhry" %}</th>
+        <th scope="col" class="num col-secondary">{% translate "Ballots" %}</th>
+        <th scope="col" class="num col-secondary">{% translate "Rečnícke body" %}</th>
+        <th scope="col" class="num col-secondary">{% translate "Účasti" %}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+        <tr>
+          <td class="num breaks-rank">{{ row.rank }}</td>
+          <td>
+            <span class="breaks-team">{{ row.team }}</span>
+            {% if row.advancing %}<span class="advancing-badge">{% translate "postupuje" %}</span>{% endif %}
+            <span class="breaks-sub">
+              {% if show_region_column %}{{ row.region }} · {% endif %}{% blocktranslate trimmed with ballots=row.ballots|floatformat:"-1" points=row.speaker_score|floatformat:"-1g" participations=row.participations %}
+                ballots {{ ballots }} · body {{ points }} · účasti {{ participations }}
+              {% endblocktranslate %}
+            </span>
+          </td>
+          {% if show_region_column %}<td class="col-secondary">{{ row.region }}</td>{% endif %}
+          <td class="num breaks-wins">{{ row.wins|floatformat:"-1" }}</td>
+          <td class="num col-secondary">{{ row.ballots|floatformat:"-1" }}</td>
+          <td class="num col-secondary">{{ row.speaker_score|floatformat:"-1g" }}</td>
+          <td class="num col-secondary">{{ row.participations }}</td>
+        </tr>
+        {% if row.cut %}
+          <tr class="breaks-cut">
+            <td colspan="{% if show_region_column %}7{% else %}6{% endif %}">{% translate "Postupová hranica" %}</td>
+          </tr>
+        {% endif %}
+      {% empty %}
+        <tr><td colspan="{% if show_region_column %}7{% else %}6{% endif %}" class="muted">{% translate "Tabbycat v tomto snapshote nezverejnil žiadne tímy." %}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
