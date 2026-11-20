@@ -29,6 +29,115 @@ class TimeStampedModel(models.Model):
         abstract = True
 
 
+class Person(TimeStampedModel):
+    """One human being, whatever roles they have (judge, debater, both).
+
+    A judge's identity is still edited on its JudgeProfile and mirrored here
+    on every save (see registry/people.py); people who only debate exist
+    only as a Person. The public_id equals the judge profile's public_id when
+    the person is a judge, so existing links keep working.
+    """
+
+    public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    name = models.CharField(max_length=255)
+    normalized_name = models.CharField(max_length=255, blank=True, db_index=True, editable=False)
+    primary_email = models.EmailField(blank=True)
+    hide_name_publicly = models.BooleanField(
+        _("Skryť meno verejne"),
+        default=False,
+        help_text=_("Na verejných stránkach sa zobrazí ako anonymný rečník."),
+    )
+    merged_into = models.ForeignKey(
+        "self",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="merged_from",
+        editable=False,
+    )
+    notes = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["name"]
+        verbose_name = _("Osoba")
+        verbose_name_plural = _("Osoby")
+
+    def __str__(self):
+        return self.name
+
+    def save(self, *args, **kwargs):
+        from .normalize import normalize_person_name
+
+        self.normalized_name = normalize_person_name(self.name)
+        update_fields = kwargs.get("update_fields")
+        if update_fields is not None and "name" in update_fields:
+            kwargs["update_fields"] = {*update_fields, "normalized_name"}
+        super().save(*args, **kwargs)
+
+
+class PersonEmail(TimeStampedModel):
+    """An email known for a person. Not unique across people: siblings and
+    their parents often share one address."""
+
+    ORIGIN_JUDGE_PROFILE = "judge_profile"
+    ORIGIN_API = "api"
+    ORIGIN_MANUAL = "manual"
+    ORIGIN_REGISTRATION = "registration"
+    ORIGIN_CHOICES = [
+        (ORIGIN_JUDGE_PROFILE, _("Profil rozhodcu")),
+        (ORIGIN_API, _("Import z Tabbycatu")),
+        (ORIGIN_MANUAL, _("Ručne")),
+        (ORIGIN_REGISTRATION, _("Registrácia")),
+    ]
+
+    person = models.ForeignKey(Person, on_delete=models.CASCADE, related_name="emails")
+    email = models.EmailField()
+    normalized_email = models.CharField(max_length=254, db_index=True, editable=False)
+    origin = models.CharField(max_length=20, choices=ORIGIN_CHOICES, default=ORIGIN_MANUAL)
+    verified = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["person", "normalized_email"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["person", "normalized_email"], name="unique_person_email"
+            )
+        ]
+
+    def __str__(self):
+        return self.email
+
+    def save(self, *args, **kwargs):
+        from .normalize import normalize_email
+
+        self.normalized_email = normalize_email(self.email)
+        super().save(*args, **kwargs)
+
+
+class PersonIdentifier(TimeStampedModel):
+    """An ID a source system uses for this person, e.g. a Tabbycat speaker."""
+
+    KIND_JUDGE_EXTERNAL_ID = "judge_external_id"
+    KIND_SPEAKER = "speaker"
+    KIND_ADJUDICATOR = "adjudicator"
+
+    person = models.ForeignKey(Person, on_delete=models.CASCADE, related_name="identifiers")
+    source_system = models.CharField(max_length=80, blank=True)
+    kind = models.CharField(max_length=40)
+    value = models.CharField(max_length=128)
+
+    class Meta:
+        ordering = ["source_system", "kind", "value"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["source_system", "kind", "value"], name="unique_person_identifier"
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.source_system}:{self.kind}:{self.value}"
+
+
 class JudgeProfile(TimeStampedModel):
     ACCREDITATION_ACTIVE = "active"
     ACCREDITATION_SUSPENDED = "suspended"
@@ -60,6 +169,14 @@ class JudgeProfile(TimeStampedModel):
         default=ACCREDITATION_ACTIVE,
     )
     notes = models.TextField(blank=True)
+    person = models.OneToOneField(
+        Person,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="judge_profile",
+        editable=False,
+    )
 
     class Meta:
         ordering = ["name", "primary_email"]
@@ -71,6 +188,20 @@ class JudgeProfile(TimeStampedModel):
 
     def __str__(self):
         return self.name
+
+    IDENTITY_FIELDS = frozenset({"name", "primary_email", "additional_emails", "external_id"})
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        update_fields = kwargs.get("update_fields")
+        if (
+            self.person_id is None
+            or update_fields is None
+            or self.IDENTITY_FIELDS.intersection(update_fields)
+        ):
+            from .people import sync_person_from_judge
+
+            sync_person_from_judge(self)
 
     @property
     def next_accreditation_level(self):
@@ -554,6 +685,15 @@ class Tournament(TimeStampedModel):
     short_name = models.CharField(max_length=80, blank=True)
     season = models.CharField(max_length=20, blank=True)
     league_format = models.CharField(max_length=120, blank=True)
+    # Filled by the results import (docs/results-api.md).
+    league_slug = models.CharField(max_length=80, blank=True)
+    starts_on = models.DateField(null=True, blank=True)
+    ends_on = models.DateField(null=True, blank=True)
+    format = models.JSONField(default=dict, blank=True)
+    break_tournament = models.JSONField(default=dict, blank=True)
+    results_idempotency_key = models.CharField(max_length=255, blank=True, editable=False)
+    results_generated_at = models.DateTimeField(null=True, blank=True, editable=False)
+    results_imported_at = models.DateTimeField(null=True, blank=True, editable=False)
 
     class Meta:
         ordering = ["-season", "name"]
@@ -563,6 +703,10 @@ class Tournament(TimeStampedModel):
                 name="unique_tournament_per_source",
             )
         ]
+
+    @property
+    def has_results(self):
+        return self.results_imported_at is not None
 
     def __str__(self):
         return self.short_name or self.name
@@ -1202,3 +1346,25 @@ class AuditLog(models.Model):
 
     def delete(self, *args, **kwargs):
         raise ValidationError("Audit entries cannot be deleted.")
+
+
+# Tournament results live in their own module; importing them here registers
+# them with Django.
+from .results_models import (  # noqa: E402,F401
+    BreakCategory,
+    BreakResult,
+    Debate,
+    DebateAdjudication,
+    DebateTeam,
+    Institution,
+    Motion,
+    ResultsImportEvent,
+    Round,
+    SpeakerCategory,
+    SpeakerStanding,
+    Speech,
+    Team,
+    TeamMember,
+    TeamStanding,
+    TournamentAdjudicator,
+)

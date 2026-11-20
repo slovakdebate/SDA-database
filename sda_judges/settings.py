@@ -167,7 +167,7 @@ LOGOUT_REDIRECT_URL = "login"
 API_CLIENTS = {
     "tabbycat": {
         "tokens": env_list("API_TOKENS_TABBYCAT"),
-        "scopes": {"feedback:write", "activity:write"},
+        "scopes": {"feedback:write", "activity:write", "results:write"},
         "source_system": os.environ.get("API_TABBYCAT_SOURCE_SYSTEM", "tabbycat-sda"),
     },
 }

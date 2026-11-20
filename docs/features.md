@@ -21,3 +21,29 @@ before signing in. Without a saved choice, the appearance follows the device
 setting. A manual choice is saved in the browser and synced across open tabs.
 Interface colors are defined in `app.css`; `theme.js` sets the theme before the
 stylesheets load, so the page never flashes the opposite theme.
+
+## People
+
+Every human in the database is a **Person** (`registry.Person`), whatever
+roles they have. A judge is a Person with a judge profile; a debater imported
+from tournament results is a Person without one; someone who does both is one
+Person with both records.
+
+- A judge profile and its Person share the same `public_id`, so existing
+  links keep working.
+- For now, judge identity is still edited on the judge profile. Every save
+  copies the name, emails and external ID to the Person
+  (`registry/people.py`).
+- Emails are stored per person (`PersonEmail`) with where they came from
+  (judge profile, Tabbycat import, registration, manual). The same email may
+  belong to several people, because siblings often share a parent's address.
+  A shared email is never used to match anyone.
+- IDs from source systems (`PersonIdentifier`), for example a Tabbycat
+  speaker ID, make re-imports and manual corrections stable.
+- Merging two judge profiles also merges their People. The merged Person
+  stays, pointing to the one it was merged into.
+- **Hide name publicly** on a Person makes public pages show "anonymous
+  speaker" instead of the name.
+
+The results import that creates debaters is described in
+[results-api.md](results-api.md).

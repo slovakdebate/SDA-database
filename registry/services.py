@@ -1,7 +1,6 @@
 from dataclasses import dataclass
 from datetime import timedelta
 import re
-import unicodedata
 
 from django.db import transaction
 from django.db.models import Count, Max, Q
@@ -33,6 +32,11 @@ from .models import (
     UserJudgeProfileClaim,
 )
 from .seasons import season_name_for_date
+from .normalize import (  # noqa: F401  (re-exported)
+    normalize_email,
+    normalize_lookup_text,
+    normalize_person_name,
+)
 from .domain import accreditation_policy as policy
 from . import audit
 from .api.errors import PayloadConflictError, PayloadValidationError  # noqa: F401
@@ -114,12 +118,8 @@ def derive_season(created_at):
     return season_name_for_date(created_at)
 
 
-def normalize_email(value):
-    return str(value or "").strip().casefold()
 
 
-def normalize_lookup_text(value):
-    return " ".join(str(value or "").strip().casefold().split())
 
 
 def judge_email_values(judge):
@@ -158,11 +158,6 @@ def find_profiles_by_emails(emails, exclude_pk=None):
     return matches
 
 
-def normalize_person_name(value):
-    text = unicodedata.normalize("NFKD", str(value or ""))
-    text = "".join(character for character in text if not unicodedata.combining(character))
-    text = re.sub(r"[^0-9A-Za-z]+", " ", text.casefold())
-    return " ".join(text.split())
 
 
 def name_tokens(value):
@@ -1202,6 +1197,9 @@ def merge_judge_profiles(source, target, user=None):
     # Feedback rows moved over still carry eligibility computed for the source
     # profile (e.g. "not authorized" for a duplicate without authorizations).
     result.recalculated_assessments = len(recalculate_open_assessments([target.pk]))
+    from .people import merge_persons
+
+    merge_persons(source.person, target.person)
     result.source_deleted, result.leftover_reason = try_delete_merged_source(source)
     audit.record(
         user, "profile.merged", judge=target,

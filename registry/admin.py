@@ -2,6 +2,12 @@ from django import forms
 from django.contrib import admin
 
 from .models import (
+    ResultsImportEvent,
+    Team,
+    TeamMember,
+    Person,
+    PersonEmail,
+    PersonIdentifier,
     AuditLog,
     ActivityLeague,
     ActivityLeagueSeason,
@@ -621,3 +627,57 @@ class AuditLogAdmin(ReadOnlyAdminMixin, admin.ModelAdmin):
     list_filter = ["action"]
     search_fields = ["actor_label", "action", "judge_label", "summary", "object_id"]
     date_hierarchy = "created_at"
+
+
+class PersonEmailInline(admin.TabularInline):
+    model = PersonEmail
+    extra = 0
+    fields = ["email", "origin", "verified"]
+
+
+class PersonIdentifierInline(admin.TabularInline):
+    model = PersonIdentifier
+    extra = 0
+    fields = ["source_system", "kind", "value"]
+
+
+@admin.register(Person)
+class PersonAdmin(admin.ModelAdmin):
+    list_display = ["name", "primary_email", "is_judge", "hide_name_publicly", "merged_into", "updated_at"]
+    list_filter = ["hide_name_publicly"]
+    search_fields = ["name", "normalized_name", "primary_email", "emails__normalized_email"]
+    readonly_fields = ["public_id", "normalized_name", "merged_into", "created_at", "updated_at"]
+    inlines = [PersonEmailInline, PersonIdentifierInline]
+
+    @admin.display(boolean=True, description="Rozhodca")
+    def is_judge(self, obj):
+        return hasattr(obj, "judge_profile")
+
+
+@admin.register(ResultsImportEvent)
+class ResultsImportEventAdmin(ReadOnlyAdminMixin, admin.ModelAdmin):
+    list_display = ["updated_at", "status", "source_tournament_id", "tournament", "idempotency_key"]
+    list_filter = ["status"]
+    search_fields = ["idempotency_key", "source_tournament_id", "error_message"]
+
+
+class TeamMemberInline(admin.TabularInline):
+    model = TeamMember
+    extra = 0
+    fields = ["name", "person", "anonymous"]
+    readonly_fields = ["name", "person", "anonymous"]
+    can_delete = False
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(Team)
+class TeamAdmin(admin.ModelAdmin):
+    """Imported teams; corrections are made in Tabbycat and re-exported."""
+
+    list_display = ["name", "tournament", "institution", "season_team_name"]
+    list_filter = ["tournament"]
+    search_fields = ["name", "members__name"]
+    readonly_fields = ["tournament", "source_id", "institution", "season_team_source_id"]
+    inlines = [TeamMemberInline]

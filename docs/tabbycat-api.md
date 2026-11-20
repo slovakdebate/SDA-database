@@ -8,6 +8,7 @@ JSON API. The client lives in the Tabbycat fork under
 | --- | --- | --- |
 | `POST /api/v1/feedback/` | `feedback:write` | one feedback record: team feedback or an adjudicator assessment (posudok) |
 | `POST /api/v1/activity/` | `activity:write` | the complete adjudicator activity snapshot of one tournament |
+| `POST /api/v1/results/` | `results:write` | the complete results of one tournament (teams, speakers, debates, scores, tabs, break); see [results-api.md](results-api.md) |
 
 The pre-v1 URLs `/api/tabbycat/feedback/` and `/api/tabbycat/adjudicator-stats/`
 were removed.
@@ -28,7 +29,7 @@ has its own tokens, its scopes, and the one `source_system` it may write:
 
 | Client | Token variable | Scopes | `source_system` |
 | --- | --- | --- | --- |
-| `tabbycat` | `API_TOKENS_TABBYCAT` | `feedback:write`, `activity:write` | `tabbycat-sda` (override with `API_TABBYCAT_SOURCE_SYSTEM`) |
+| `tabbycat` | `API_TOKENS_TABBYCAT` | `feedback:write`, `activity:write`, `results:write` | `tabbycat-sda` (override with `API_TABBYCAT_SOURCE_SYSTEM`) |
 
 Tokens must be at least 32 characters; `manage.py check` reports a shorter
 token as an error in production. Generate one with:
@@ -81,8 +82,8 @@ Errors always use one envelope:
 | 403 | `forbidden_source` | `source_system` does not belong to this token |
 | 405 | `method_not_allowed` | use POST |
 | 409 | `idempotency_conflict` | the key was already used for different data |
-| 413 | `payload_too_large` | body over 2.5 MB |
-| 415 | `unsupported_media_type` | send `Content-Type: application/json` |
+| 413 | `payload_too_large` | body over 2.5 MB (10 MB for results, 50 MB after gzip) |
+| 415 | `unsupported_media_type` | send `Content-Type: application/json`; `Content-Encoding: gzip` only for results |
 | 500 | `internal_error` | server bug, logged; safe to retry |
 | 503 | `not_configured` | no token is configured on the server |
 | 503 | `retry` | lost a race with a concurrent write; retry after `Retry-After` seconds |
