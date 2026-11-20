@@ -69,9 +69,11 @@ from .judge_email_export import (
     filter_judge_profiles,
 )
 from .domain import accreditation_policy as policy
+from .domain import publication
 from . import audit, ratelimit
 from .middleware import TWO_FACTOR_SESSION_KEY, user_requires_two_factor
 from .models import (
+    Person,
     accreditation_level_label,
     ActivityLeague,
     ActivityLeagueSeason,
@@ -87,7 +89,9 @@ from .models import (
     ImportEvent,
     JudgeAccreditationMilestone,
     JudgeActivityImportEvent,
+    PublicationSettings,
     ResultsImportEvent,
+    SeasonBreaksImportEvent,
     JudgeActivityRoundRecord,
     JudgeActivityStat,
     JudgeActivityTournament,
@@ -740,6 +744,10 @@ def default_authenticated_landing(user):
     return reverse("account_profile")
 
 
+# Public Výsledky pages a signed-in user may always return to after login.
+PUBLIC_URL_NAMES = frozenset({"public_home", "season_overview", "season_region", "season_global"})
+
+
 def user_can_follow_next_url(user, next_url):
     path = urlparse(next_url).path or "/"
     try:
@@ -755,7 +763,7 @@ def user_can_follow_next_url(user, next_url):
         "two_factor_disable",
         "logout",
     }
-    if url_name in account_url_names:
+    if url_name in account_url_names or url_name in PUBLIC_URL_NAMES:
         return True
     if url_name == "dashboard":
         return user.has_perm("registry.view_dashboard")
@@ -807,6 +815,7 @@ def safe_next_url(request):
 def user_can_access_management_hub(user):
     return (
         user.is_staff
+        or user.has_perm(publication.MANAGE_PERMISSION)
         or user.has_perm("registry.view_importevent")
         or user.has_perm("registry.manage_accreditation")
         or user.has_perm("registry.merge_judgeprofile")
@@ -1332,6 +1341,9 @@ def dashboard(request):
             ).count()
             + ResultsImportEvent.objects.filter(
                 status=ResultsImportEvent.STATUS_FAILED
+            ).count()
+            + SeasonBreaksImportEvent.objects.filter(
+                status=SeasonBreaksImportEvent.STATUS_FAILED
             ).count()
             if request.user.has_perm("registry.view_importevent")
             else 0
@@ -2698,6 +2710,201 @@ def bulk_accreditation_actions(request):
         ],
     }
     return render(request, "registry/bulk_accreditation.html", context)
+
+
+def _publication_tournaments():
+    """Tournaments worth deciding about: with imported results or feedback."""
+    return (
+        Tournament.objects.annotate(feedback_count=Count("feedbacks"))
+        .filter(Q(results_imported_at__isnull=False) | Q(feedback_count__gt=0))
+        .order_by("-season", "name")
+    )
+
+
+def _apply_tournament_publication(request, tournaments):
+    """Save the per-tournament selects posted for ``tournaments``."""
+    changed = []
+    valid = {value for value, _label in Tournament.PUBLICATION_CHOICES}
+    for tournament in tournaments:
+        value = request.POST.get(f"tournament_{tournament.pk}")
+        if value in valid and value != tournament.publication:
+            changed.append(f"{tournament}: {tournament.publication} → {value}")
+            tournament.publication = value
+            tournament.save(update_fields=["publication", "updated_at"])
+    return changed
+
+
+def _mark_public(tournaments, settings_row):
+    for tournament in tournaments:
+        tournament.is_public = settings_row.site_public and publication.tournament_public(
+            tournament, settings_row
+        )
+    return tournaments
+
+
+@permission_required(publication.MANAGE_PERMISSION, raise_exception=True)
+def publication_tournaments(request):
+    """All tournaments, searchable and paged, to set per-tournament publication."""
+    settings_row = PublicationSettings.load()
+    queryset = _publication_tournaments()
+    query = request.GET.get("q", "").strip()
+    season = request.GET.get("season", "").strip()
+    mode = request.GET.get("publication", "").strip()
+    if query:
+        queryset = queryset.filter(
+            Q(name__icontains=query) | Q(short_name__icontains=query) | Q(slug__icontains=query)
+        )
+    if season:
+        queryset = queryset.filter(season=season)
+    if mode in {value for value, _label in Tournament.PUBLICATION_CHOICES}:
+        queryset = queryset.filter(publication=mode)
+    page_obj = paginate(request, queryset, 30)
+
+    if request.method == "POST":
+        with transaction.atomic():
+            changed = _apply_tournament_publication(request, list(page_obj.object_list))
+            if changed:
+                audit.record(
+                    request.user,
+                    "publication.changed",
+                    summary="turnaje: " + "; ".join(changed),
+                )
+        if changed:
+            messages.success(
+                request,
+                _("Zverejnenie turnajov bolo uložené (%(count)s).") % {"count": len(changed)},
+            )
+        else:
+            messages.info(request, _("Žiadna zmena."))
+        return redirect(request.get_full_path())
+
+    seasons = (
+        _publication_tournaments().exclude(season="").values_list("season", flat=True).distinct()
+    )
+    return render(
+        request,
+        "registry/publication_tournaments.html",
+        {
+            "page_obj": page_obj,
+            "tournaments": _mark_public(list(page_obj.object_list), settings_row),
+            "query": query,
+            "season": season,
+            "mode": mode,
+            "seasons": sorted(set(seasons), reverse=True),
+            "publication_choices": Tournament.PUBLICATION_CHOICES,
+        },
+    )
+
+
+@permission_required(publication.MANAGE_PERMISSION, raise_exception=True)
+def publication_settings(request):
+    """Zverejňovanie: what the public part of the site may show."""
+    settings_row = PublicationSettings.load()
+    # Only the exceptions are listed here; the full, searchable list of
+    # tournaments is on its own page (publication_tournaments).
+    tournaments = list(
+        Tournament.objects.exclude(publication=Tournament.PUBLICATION_INHERIT).order_by(
+            "-season", "name"
+        )
+    )
+    hidden_people = Person.objects.filter(hide_name_publicly=True, merged_into__isnull=True)
+
+    if request.method == "POST":
+        before = {
+            "site_public": settings_row.site_public,
+            "categories": dict(settings_row.categories),
+            "retention_seasons": settings_row.retention_seasons,
+        }
+        try:
+            retention = max(0, min(20, int(request.POST.get("retention_seasons") or 0)))
+        except ValueError:
+            retention = settings_row.retention_seasons
+        with transaction.atomic():
+            settings_row.site_public = request.POST.get("site_public") == "1"
+            settings_row.categories = {
+                category.key: request.POST.get(f"category_{category.key}") == "1"
+                for category in publication.CATEGORIES
+            }
+            settings_row.retention_seasons = retention
+            settings_row.save()
+
+            changed_tournaments = _apply_tournament_publication(request, tournaments)
+
+            unhide_ids = request.POST.getlist("unhide_person")
+            unhidden = list(
+                hidden_people.filter(pk__in=unhide_ids).values_list("name", flat=True)
+            )
+            hidden_people.filter(pk__in=unhide_ids).update(hide_name_publicly=False)
+
+            after = {
+                "site_public": settings_row.site_public,
+                "categories": settings_row.categories,
+                "retention_seasons": settings_row.retention_seasons,
+            }
+            switched = sorted(
+                key for key in after["categories"]
+                if bool(before["categories"].get(key)) != after["categories"][key]
+            )
+            if before != after or changed_tournaments or unhidden:
+                audit.record(
+                    request.user,
+                    "publication.changed",
+                    summary="; ".join(
+                        part for part in [
+                            f"web verejný: {before['site_public']} → {after['site_public']}"
+                            if before["site_public"] != after["site_public"] else "",
+                            ("kategórie: " + ", ".join(
+                                f"{key}={'on' if after['categories'][key] else 'off'}" for key in switched
+                            )) if switched else "",
+                            f"sezóny: {before['retention_seasons']} → {after['retention_seasons']}"
+                            if before["retention_seasons"] != after["retention_seasons"] else "",
+                            ("turnaje: " + "; ".join(changed_tournaments)) if changed_tournaments else "",
+                            ("odkryté osoby: " + ", ".join(unhidden)) if unhidden else "",
+                        ] if part
+                    ),
+                    data={"before": before, "after": after},
+                )
+        messages.success(request, _("Nastavenia zverejnenia boli uložené."))
+        return redirect("publication_settings")
+
+    enabled = settings_row.categories
+    groups = []
+    for group_key, group_label in publication.GROUPS:
+        rows = []
+        for category in publication.CATEGORIES:
+            if category.group != group_key:
+                continue
+            missing = [
+                publication.CATEGORY_BY_KEY[required].label
+                for required in category.requires
+                if not enabled.get(required)
+            ]
+            rows.append(
+                {
+                    "category": category,
+                    "checked": bool(enabled.get(category.key)),
+                    "requires": [publication.CATEGORY_BY_KEY[r].label for r in category.requires],
+                    "blocked_by": missing,
+                    "effective": publication.category_enabled(category.key, settings_row),
+                }
+            )
+        groups.append({"key": group_key, "label": group_label, "rows": rows})
+
+    _mark_public(tournaments, settings_row)
+
+    return render(
+        request,
+        "registry/publication_settings.html",
+        {
+            "settings_row": settings_row,
+            "groups": groups,
+            "public_count": sum(1 for group in groups for row in group["rows"] if row["effective"]),
+            "tournaments": tournaments,
+            "tournament_total": _publication_tournaments().count(),
+            "publication_choices": Tournament.PUBLICATION_CHOICES,
+            "hidden_people": hidden_people,
+        },
+    )
 
 
 def management_hub(request):
@@ -4286,11 +4493,12 @@ IMPORT_LOG_KINDS = (
     ("feedback", gettext_lazy("Spätné väzby a posudky")),
     ("activity", gettext_lazy("Aktivita rozhodcov")),
     ("results", gettext_lazy("Výsledky turnajov")),
+    ("season_breaks", gettext_lazy("Postupy sezóny")),
 )
 
 
 def import_log_queryset(kind, status="", query=""):
-    """Feedback and activity import events as one list of dict rows."""
+    """All API import events (feedback, activity, results, season breaks) as dict rows."""
     common = (
         "id",
         "kind",
@@ -4326,11 +4534,19 @@ def import_log_queryset(kind, status="", query=""):
         judge_name=Value(None, output_field=CharField()),
         tournament_name=F("tournament__name"),
     )
+    season_break_events = SeasonBreaksImportEvent.objects.annotate(
+        kind=Value("season_breaks", output_field=CharField()),
+        record_id=F("source_season_id"),
+        judge_public_id=Value(None, output_field=UUIDField()),
+        judge_name=Value(None, output_field=CharField()),
+        tournament_name=F("snapshot__name"),
+    )
     querysets = []
     for event_kind, queryset in (
         ("feedback", feedback_events),
         ("activity", activity_events),
         ("results", results_events),
+        ("season_breaks", season_break_events),
     ):
         if kind and kind != event_kind:
             continue

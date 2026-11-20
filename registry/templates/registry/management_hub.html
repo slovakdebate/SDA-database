@@ -62,6 +62,20 @@
     </section>
   {% endif %}
 
+  {% if perms.registry.manage_publication %}
+    <section class="panel management-group">
+      <div class="panel-title">
+        <h2>{% translate "Verejný web" %}</h2>
+      </div>
+      <div class="management-tools">
+        <a class="management-tool" href="{% url 'publication_settings' %}">
+          <strong>{% translate "Zverejňovanie" %}</strong>
+          <span>{% translate "Rozhodni, čo z databázy uvidí verejnosť: turnaje, taby, tézy, ligy, štatistiky a ľudia." %}</span>
+        </a>
+      </div>
+    </section>
+  {% endif %}
+
   {% if perms.registry.view_importevent or request.user.is_staff %}
     <section class="panel management-group">
       <div class="panel-title">

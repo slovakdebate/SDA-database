@@ -9,6 +9,7 @@ JSON API. The client lives in the Tabbycat fork under
 | `POST /api/v1/feedback/` | `feedback:write` | one feedback record: team feedback or an adjudicator assessment (posudok) |
 | `POST /api/v1/activity/` | `activity:write` | the complete adjudicator activity snapshot of one tournament |
 | `POST /api/v1/results/` | `results:write` | the complete results of one tournament (teams, speakers, debates, scores, tabs, break); see [results-api.md](results-api.md) |
+| `POST /api/v1/season-breaks/` | `results:write` | the published break standings of one league season (`seasonbreaks`), stored as sent; see *Season breaks payload* |
 
 The pre-v1 URLs `/api/tabbycat/feedback/` and `/api/tabbycat/adjudicator-stats/`
 were removed.
@@ -157,6 +158,31 @@ previous snapshot of that tournament.
 
 Rows that resolve to the same judge (for example through a merge alias) are
 summed into one row.
+
+## Season breaks payload
+
+One request = one league season's public snapshot from Tabbycat's
+`seasonbreaks` app (`BreakSeason.public_snapshot`, built by
+`build_public_breaks_snapshot`). Send it whenever Tabbycat publishes the
+snapshot; it replaces the previous one for that season. Databáza SDA stores
+the snapshot as sent (after checking types and dropping unknown fields) and
+never recomputes rankings, quotas or advancement.
+
+| Field | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `version` | int | yes | must be 1 |
+| `source_system` | string ≤ 80 | yes | |
+| `generated_at` | ISO 8601 | yes | |
+| `season` | `"2026/2027"` | no | the SDA season; derived from `snapshot.published_at` when missing |
+| `snapshot.version` | int | yes | must be 1 |
+| `snapshot.published_at` | ISO 8601 | no | shown as "zverejnené" |
+| `snapshot.show_global_ranking` | bool | no | the overall ranking is public only when true |
+| `snapshot.season` `{id, name, slug, league, league_slug, regional_slots, invited_teams}` | | `id`, `name`, `league`, `league_slug` | `id` is the snapshot key (`season:<id>`) |
+| `snapshot.regions[]` `{id, name, seq, slots, participations, ranking[]}` | list ≤ 50 | `id`, `name` | |
+| `…ranking[]` / `snapshot.global_ranking[]` `{rank, team, team_id, region, region_id, wins, ballots, speaker_score, participations, advancing}` | list | `rank`, `team` | `advancing` marks teams above the line |
+
+Publicly the standings appear under **Prehľad sezóny** only when the
+*Postupy sezóny* category is switched on in Zverejňovanie.
 
 ## Matching people
 

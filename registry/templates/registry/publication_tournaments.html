@@ -1,0 +1,86 @@
+{% extends "registry/base.html" %}
+{% load i18n %}
+
+{% block title %}{% translate "Zverejnenie turnajov" %} | {% translate "Databáza SDA" %}{% endblock %}
+
+{% block content %}
+<section class="page-header">
+  <div>
+    <h1>{% translate "Zverejnenie turnajov" %}</h1>
+    <p>{% translate "Bežne sa turnaje riadia kategóriami v Zverejňovaní. Tu nastavíš výnimku jednotlivému turnaju." %}</p>
+  </div>
+  <div class="header-actions">
+    <a class="secondary-button" href="{% url 'publication_settings' %}">{% translate "Späť na Zverejňovanie" %}</a>
+  </div>
+</section>
+
+<details class="mobile-disclosure filters-disclosure" data-mobile-disclosure open>
+  <summary>
+    <span>{% translate "Filtre" %}</span>
+    <span class="mobile-disclosure-meta" data-filter-count>{% translate "0 aktívne" %}</span>
+  </summary>
+  <form method="get" class="filters">
+    <label>
+      {% translate "Hľadať" %}
+      <input type="search" name="q" value="{{ query }}" placeholder="{% translate 'Názov alebo skratka turnaja' %}">
+    </label>
+    <label>
+      {% translate "Sezóna" %}
+      <select name="season">
+        <option value="">{% translate "Všetky" %}</option>
+        {% for value in seasons %}
+          <option value="{{ value }}" {% if season == value %}selected{% endif %}>{{ value }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>
+      {% translate "Zverejnenie" %}
+      <select name="publication">
+        <option value="">{% translate "Všetky" %}</option>
+        {% for value, label in publication_choices %}
+          <option value="{{ value }}" {% if mode == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button type="submit" class="secondary-button">{% translate "Filtrovať" %}</button>
+  </form>
+</details>
+
+<form method="post" data-confirm="{% translate 'Uložiť zverejnenie turnajov na tejto strane? Na verejnom webe sa prejaví okamžite.' %}">
+  {% csrf_token %}
+  <section class="panel">
+    <div class="panel-title">
+      <h2>{% translate "Turnaje" %}</h2>
+      <span class="muted">{% blocktranslate count counter=page_obj.paginator.count trimmed %}{{ counter }} turnaj{% plural %}{{ counter }} turnajov{% endblocktranslate %}</span>
+    </div>
+    {% if tournaments %}
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">{% translate "Turnaj" %}</th>
+            <th scope="col">{% translate "Sezóna" %}</th>
+            <th scope="col">{% translate "Výsledky" %}</th>
+            <th scope="col">{% translate "Zverejnenie" %}</th>
+            <th scope="col">{% translate "Verejne teraz" %}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for tournament in tournaments %}
+            {% include "registry/includes/publication_tournament_row.html" with show_results=True %}
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="publication-empty">{% translate "Žiadny turnaj nezodpovedá filtru." %}</p>
+    {% endif %}
+  </section>
+
+  {% include "registry/pagination.html" %}
+
+  {% if tournaments %}
+    <div class="form-actions publication-actions">
+      <button type="submit" class="primary-button">{% translate "Uložiť túto stranu" %}</button>
+    </div>
+  {% endif %}
+</form>
+{% endblock %}

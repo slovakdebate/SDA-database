@@ -15,11 +15,21 @@ Other confirmed audiences:
 - **`superadmin`** — full rights including deleting records and deciding proposals (`decide_accreditationproposal`); `is_superuser` retains everything.
 - **`viewer`** — read-only across dashboard, profiles, cycles, events, proposals, assessor authorizations, tournaments, feedback, and complaints.
 - **Individual judges (rozhodcovia)** — self-service accounts linked to exactly one judge profile. Their own profile shows only personal posudky counts, accreditation state, and debate statistics; never the feedback bodies or comments themselves. Registration is disabled by default and toggled in Django admin (`Nastavenia databázy`).
-- **Tabbycat (machine client)** — authenticates with a bearer token against the API endpoints; not a UI user.
+- **Debaters and coaches (public)** check results, team and speaker tabs, standings and motions after a tournament, mostly on phones. Many debaters are **minors**.
+- **Organizers and the committee (public side)** look up results, league standings and history while running tournaments and leagues.
+- **Debaters (self-service, later)** see their own career on Môj profil. DebREIF will later read debater records through an API, once the account-linking method is decided.
+- **Tabbycat (machine client)** authenticates with a bearer token against `/api/v1/feedback/`, `/api/v1/activity/` and `/api/v1/results/`. It is not a UI user.
 
 ## Product Purpose
 
-The registry is the Slovak Debate Association's system of record for judge accreditation. It ingests adjudicator feedback from Tabbycat and turns it into a defensible accreditation process: who is at which stupeň, who is eligible to move up, on what evidence, decided by whom, and when.
+**Databáza SDA** is becoming SDA's people-and-results hub. One **Person** per human (judge, debater, or both) carries a judge's accreditation record and a debater's career. Tournament results come in from Tabbycat (`docs/results-api.md`). The site has two parts ("Dve dvere"):
+
+- the **public Výsledky**: Domov, Turnaje, Ligy a sezóny, Štatistiky, Ľudia;
+- the internal **Správa**: Akreditácie, Ľudia, Záznamy, Importy, Zverejňovanie, Audit.
+
+What is public is decided per category, per tournament and per person in the in-app **Zverejňovanie** settings, and **everything is off at launch** until SDA publishes an updated privacy policy.
+
+The judges' part remains SDA's system of record for judge accreditation. It ingests adjudicator feedback from Tabbycat and turns it into a defensible accreditation process: who is at which stupeň, who is eligible to move up, on what evidence, decided by whom, and when.
 
 Two things must be excellent, confirmed as the joint center of gravity:
 
@@ -62,14 +72,16 @@ A neighboring product could copy a feedback archive. What it could not truthfull
 
 - Django server-rendered templates with a single hand-written stylesheet (`registry/static/registry/css/app.css`) and vanilla JS (`app.js`, `judge_profile.js`). No JS framework, no build step, no CSS pipeline — design work ships as templates and CSS.
 - Judge detail is addressed by UUID `public_id`, never a sequential database ID.
-- Only the login page, `/healthz/`, static assets, and the token-authenticated API are public; every data page is behind Django auth and permission checks. Web forms use CSRF.
+- Today only the login page, `/healthz/`, static assets and the token-authenticated API are public. The planned public Výsledky pages are visible only where the **Zverejňovanie** settings allow it, and the whole site can be switched to login-only. Assessments (posudky), team feedback, complaints and accreditation decisions are **never** public. Web forms use CSRF.
+- Debater career pages are private to the person and to staff by default (minors, GDPR). Public per-tournament tabs mirror what Tabbycat already publishes.
 - Import logs store a sanitized payload — IP addresses, URL fields, and the internal admin user are stripped.
 
 ## Brand Commitments
 
 - **Name:** Databáza SDA (Slovak Debate Association).
 - **Locked identity** — not open for redesign: the SDA logo (`registry/static/registry/img/sda-logo.png`), the SDA palette led by green `#21D46E` with black, white, red `#E81525`, pink `#FFAFD3`, yellow `#FFD900`, blue `#00E0FF`, dark blue `#1480C2`, dark green `#0F4B42`, gold `#F2A922`, sky `#00C1F2`, pea `#8CC53F`, magenta `#FF1FA9`; and **Epilogue** as the typeface (self-hosted variable + bold).
-- **Slovak-only interface.** All UI copy stays Slovak; no internationalization is planned and English strings must not creep into the interface.
+- **Visual identity manual:** the SDA brand manual (Milk Studio, 2021) is binding for the brand register: colour fields, Epilogue Bold set 1:1, the five building-brick shapes, outline icons, and league sub-brand colours. See DESIGN.md, *Brand Register*.
+- **Slovak first, English available.** Slovak is the default and source language. An English translation exists (SK/EN switcher, `locale/en`), and every new string must be translated. English must never appear untranslated in the Slovak interface.
 
 ## Evidence on Hand
 
@@ -84,8 +96,12 @@ A neighboring product could copy a feedback archive. What it could not truthfull
 2. **The committee's workflow sets the priorities** — but the judge's own profile must not read as a leftover.
 3. **Show the whole state of a judge, not a score.** Level, status, cycle, expiry, activity, and complaints together are the record; a single number is not, and `score` is deliberately absent.
 4. **Expired is not deleted.** Archived and expired evidence stays visible and clearly marked as not counting, rather than disappearing.
-5. **Phones are a real usage scene.** Judges and organizers open this at tournaments; phone layouts are a first-class requirement, not a fallback.
+5. **Phones are a real usage scene.** Judges, debaters and organizers open this at tournaments; phone layouts are a first-class requirement, not a fallback.
+6. **Publish deliberately.** Nothing becomes public by accident: every public section passes the publication settings, hidden content disappears cleanly for visitors, and staff see what is hidden from the public.
 
 ## Open Decisions
+
+- **New public domain:** e.g. `databaza.sda.sk` or `vysledky.sda.sk`, with `rozhodcovia.sda.sk` redirecting. The exact name will be decided when DNS is set up.
+- **JDL league colour:** the manual's Základoškolská debatná liga colour (Zlatožltá) is assumed for JDL until SDA confirms it.
 
 - **Accessibility standard:** no product-specific requirement has been established. The interface already carries some ARIA and keyboard affordances, but no target (e.g. WCAG AA) is committed. Record it here if one is later set.

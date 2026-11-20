@@ -1,0 +1,100 @@
+{% extends "registry/base.html" %}
+{% load i18n %}
+
+{% block title %}{% translate "Prehľad sezóny" %} | {% translate "Databáza SDA" %}{% endblock %}
+
+{% block content %}
+{% if not snapshot %}
+  <section class="page-header">
+    <div><h1>{% translate "Prehľad sezóny" %}</h1></div>
+  </section>
+  <section class="panel public-empty">
+    <h2>{% translate "Postupy sezóny zatiaľ nie sú zverejnené" %}</h2>
+    <p>{% translate "Keď Tabbycat zverejní sezónne postupy, nájdeš ich tu." %}</p>
+  </section>
+{% else %}
+{% include "registry/includes/sda_shapes.html" %}
+
+<section class="brand-band" aria-labelledby="season-heading">
+  <h1 id="season-heading" class="brand-band-title">
+    {% translate "Sezóna" %}
+    <svg class="sda-shape sda-shape--star" viewBox="0 0 625.3 625.3" aria-hidden="true" focusable="false"><use href="#sda-shape-star"/></svg>
+    <br>{{ season }}
+    <svg class="sda-shape sda-shape--pill" viewBox="0 0 1136.21 489.19" aria-hidden="true" focusable="false"><use href="#sda-shape-pill"/></svg>
+  </h1>
+  <p class="brand-band-lead">{% translate "Postupy na celoslovenské finále podľa regiónov" %}</p>
+  {% if hidden_from_public %}
+    <p class="hidden-marker">{% translate "Skryté verejne: postupy sezóny nie sú zverejnené." %}</p>
+  {% endif %}
+</section>
+
+<div class="season-toolbar">
+  {% if snapshots|length > 1 %}
+    <nav class="segmented" aria-label="{% translate 'Liga' %}">
+      {% for item in snapshots %}
+        <a href="?sezona={{ season_param }}&amp;liga={{ item.league_slug|urlencode }}"{% if item.pk == snapshot.pk %} aria-current="page"{% endif %}>{{ item.league_name }}</a>
+      {% endfor %}
+    </nav>
+  {% else %}
+    <p class="season-toolbar-league">{{ snapshot.league_name }}</p>
+  {% endif %}
+  <div class="season-toolbar-end">
+    {% if snapshot.show_global_ranking %}
+      <a href="{% url 'season_global' snapshot.pk %}">{% translate "Celkové poradie všetkých regiónov" %} →</a>
+    {% endif %}
+    {% if seasons|length > 1 %}
+      <form class="season-picker" method="get">
+        <input type="hidden" name="liga" value="{{ snapshot.league_slug }}">
+        <label for="season-picker">{% translate "Iná sezóna" %}</label>
+        <select id="season-picker" name="sezona">
+          {% for item in season_choices %}
+            <option value="{{ item.value }}"{% if item.label == season %} selected{% endif %}>{{ item.label }}</option>
+          {% endfor %}
+        </select>
+        <button type="submit" class="secondary-button">{% translate "Zobraziť" %}</button>
+      </form>
+    {% endif %}
+  </div>
+</div>
+
+<div class="breaks-layout">
+  <div class="breaks-main">
+    {% for region in regions %}
+      <section class="panel breaks-region" aria-labelledby="region-{{ region.id }}">
+        <div class="breaks-region-head">
+          <h2 id="region-{{ region.id }}"><a href="{% url 'season_region' snapshot.pk region.id %}">{{ region.name }}</a></h2>
+          <p>{% blocktranslate trimmed with slots=region.slots participations=region.participations %}{{ slots }} postupových miest · {{ participations }} účastí{% endblocktranslate %}</p>
+        </div>
+        {% include "registry/public/includes/breaks_table.html" with rows=region.rows show_region_column=False %}
+        <a class="breaks-more" href="{% url 'season_region' snapshot.pk region.id %}">
+          <span>{% blocktranslate with name=region.name %}Celé poradie: {{ name }}{% endblocktranslate %}</span>
+          <span class="muted">{% blocktranslate count total=region.total %}{{ total }} tím{% plural %}všetkých {{ total }} tímov{% endblocktranslate %} →</span>
+        </a>
+      </section>
+    {% empty %}
+      <section class="panel public-empty"><p>{% translate "Tabbycat zverejnil túto sezónu bez regiónov." %}</p></section>
+    {% endfor %}
+    <p class="breaks-note">
+      {% translate "Poradie: výhry, potom ballots, potom rečnícke body. Pravidlá postupu určuje liga v Tabbycate; tu sa nič neprepočítava." %}
+      {% if snapshot.published_at %}{% blocktranslate with date=snapshot.published_at|date:"j. n. Y" %}Zverejnené {{ date }}.{% endblocktranslate %}{% endif %}
+    </p>
+  </div>
+
+  {% if tournaments %}
+    <aside class="breaks-aside">
+      <section class="panel" aria-labelledby="season-tournaments">
+        <h2 id="season-tournaments">{% translate "Turnaje sezóny" %}</h2>
+        <ol class="season-tournaments">
+          {% for tournament in tournaments %}
+            <li>
+              <span class="season-tournament-date">{% if tournament.starts_on %}{{ tournament.starts_on|date:"j. n." }}{% endif %}</span>
+              <span>{{ tournament.name }}</span>
+            </li>
+          {% endfor %}
+        </ol>
+      </section>
+    </aside>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}
