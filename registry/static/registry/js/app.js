@@ -342,9 +342,19 @@
     if (event.defaultPrevented || form.dataset.skipSubmitState === "true") {
       return;
     }
-    const button = form.querySelector('button[type="submit"]');
-    if (!button || button.disabled) {
+    // Mark the button that was actually clicked, not just the first one.
+    const button = event.submitter || form.querySelector('button[type="submit"]');
+    if (!(button instanceof HTMLButtonElement) || button.disabled) {
       return;
+    }
+    // A disabled button is left out of the submitted data, so keep a named
+    // button's value (e.g. language=sk in the switcher) in a hidden field.
+    if (button.name) {
+      const carry = document.createElement("input");
+      carry.type = "hidden";
+      carry.name = button.name;
+      carry.value = button.value;
+      form.appendChild(carry);
     }
     button.dataset.originalText = button.textContent;
     button.classList.add("is-submitting");
