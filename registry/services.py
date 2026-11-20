@@ -33,6 +33,8 @@ from .models import (
     UserJudgeProfileClaim,
 )
 from .seasons import season_name_for_date
+from .domain import accreditation_policy as policy
+from . import audit
 from .api.errors import PayloadConflictError, PayloadValidationError  # noqa: F401
 from .api.payload import (  # noqa: F401  (re-exported for importers)
     clean_int,
@@ -396,7 +398,7 @@ def normalize_assessment_value(value):
 def assessment_expiry_from(source_created_at):
     if not source_created_at:
         return None
-    return source_created_at + timedelta(days=365)
+    return source_created_at + timedelta(days=policy.ASSESSMENT_VALIDITY_DAYS)
 
 
 def get_or_create_current_cycle(judge, started_at=None):
@@ -593,22 +595,24 @@ def accreditation_summary(judge, at=None):
     active = active_assessment_queryset(judge, at)
     positive = active.filter(adjudicator_assessment=Feedback.ASSESSMENT_POSITIVE)
     negative = active.filter(adjudicator_assessment=Feedback.ASSESSMENT_NEGATIVE)
-    total_for_ratio = positive.count() + negative.count()
     positive_count = positive.count()
+    negative_count = negative.count()
     assessor_count = positive.exclude(source_judge_profile__isnull=True).values(
         "source_judge_profile"
     ).distinct().count()
-    ratio = positive_count / total_for_ratio if total_for_ratio else 0
-    can_recommend = positive_count >= 3 and assessor_count >= 2 and ratio >= 0.6
-    must_recommend = positive_count >= 5 and assessor_count >= 3 and ratio >= 0.6
+    ratio = policy.positive_ratio(positive_count, negative_count)
+    recommendation = policy.recommendation(positive_count, assessor_count, ratio)
     complaints = recent_complaints_queryset(judge, at)
     complaint_count = complaints.count()
     complaint_club_count = complaints.values("club").distinct().count()
+    complaint_should_review, complaint_must_review = policy.complaint_review(
+        complaint_count, complaint_club_count
+    )
     return {
         "cycle": cycle,
         "active_assessments": active,
         "positive_count": positive_count,
-        "negative_count": negative.count(),
+        "negative_count": negative_count,
         "neutral_count": judge.feedbacks.filter(
             source_type=Feedback.SOURCE_ADJUDICATOR,
             ignored=False,
@@ -617,12 +621,12 @@ def accreditation_summary(judge, at=None):
         ).count(),
         "assessor_count": assessor_count,
         "ratio": ratio,
-        "can_recommend": can_recommend,
-        "must_recommend": must_recommend,
+        "can_recommend": recommendation != policy.RECOMMENDATION_NONE,
+        "must_recommend": recommendation == policy.RECOMMENDATION_MUST,
         "complaint_count": complaint_count,
         "complaint_club_count": complaint_club_count,
-        "complaint_should_review": complaint_count >= 2,
-        "complaint_must_review": complaint_count >= 4 and complaint_club_count > 1,
+        "complaint_should_review": complaint_should_review,
+        "complaint_must_review": complaint_must_review,
     }
 
 
@@ -1199,6 +1203,17 @@ def merge_judge_profiles(source, target, user=None):
     # profile (e.g. "not authorized" for a duplicate without authorizations).
     result.recalculated_assessments = len(recalculate_open_assessments([target.pk]))
     result.source_deleted, result.leftover_reason = try_delete_merged_source(source)
+    audit.record(
+        user, "profile.merged", judge=target,
+        summary=f"{source.name} ({source.public_id}) → {target.name}",
+        data={
+            "source_public_id": str(source.public_id),
+            "moved_received": result.moved_received,
+            "moved_given": result.moved_given,
+            "moved_claim": result.moved_claim,
+            "source_deleted": result.source_deleted,
+        },
+    )
     return result
 
 
@@ -1400,10 +1415,26 @@ def record_live_accreditation_milestone(judge, level, note=""):
     )
 
 
+DECIDE_PERMISSION = "registry.decide_accreditationproposal"
+
+
+def ensure_not_own_profile(user, judge_profile_id):
+    """Nobody decides about the judge profile linked to their own account."""
+    if user is None or not getattr(user, "is_authenticated", False):
+        return
+    if UserJudgeProfileClaim.objects.filter(
+        user=user, judge_profile_id=judge_profile_id
+    ).exists():
+        raise ValueError(
+            gettext("O akreditácii vlastného profilu nemôžeš rozhodovať.")
+        )
+
+
 @transaction.atomic
 def increase_accreditation(judge, user=None, note=""):
+    ensure_not_own_profile(user, judge.pk)
     judge = JudgeProfile.objects.select_for_update().get(pk=judge.pk)
-    if judge.accreditation_level >= 3:
+    if judge.accreditation_level >= policy.MAX_ACCREDITATION_LEVEL:
         raise ValueError(gettext("Judge is already at maximum accreditation level."))
     cycle = get_or_create_current_cycle(judge)
     old_level = judge.accreditation_level
@@ -1435,11 +1466,16 @@ def increase_accreditation(judge, user=None, note=""):
         created_by=user,
     )
     record_live_accreditation_milestone(judge, new_level, note=note)
+    audit.record(
+        user, "accreditation.increased", judge=judge,
+        summary=f"{old_level} → {new_level}", data={"note": note},
+    )
     return new_cycle
 
 
 @transaction.atomic
 def decrease_accreditation(judge, user=None, note=""):
+    ensure_not_own_profile(user, judge.pk)
     judge = JudgeProfile.objects.select_for_update().get(pk=judge.pk)
     if judge.accreditation_level <= 0:
         raise ValueError(gettext("Judge is already at the minimum accreditation level."))
@@ -1471,11 +1507,16 @@ def decrease_accreditation(judge, user=None, note=""):
         note=note,
         created_by=user,
     )
+    audit.record(
+        user, "accreditation.decreased", judge=judge,
+        summary=f"{old_level} → {judge.accreditation_level}", data={"note": note},
+    )
     return new_cycle
 
 
 @transaction.atomic
 def set_accreditation_status(judge, status, user=None, note=""):
+    ensure_not_own_profile(user, judge.pk)
     judge = JudgeProfile.objects.select_for_update().get(pk=judge.pk)
     if status not in {
         JudgeProfile.ACCREDITATION_ACTIVE,
@@ -1492,7 +1533,7 @@ def set_accreditation_status(judge, status, user=None, note=""):
         if status == JudgeProfile.ACCREDITATION_SUSPENDED
         else AccreditationEvent.ACTION_RESTORED
     )
-    return AccreditationEvent.objects.create(
+    event = AccreditationEvent.objects.create(
         judge_profile=judge,
         cycle=judge.accreditation_cycles.filter(ended_at__isnull=True).first(),
         action=action,
@@ -1503,6 +1544,11 @@ def set_accreditation_status(judge, status, user=None, note=""):
         note=note,
         created_by=user,
     )
+    audit.record(
+        user, f"accreditation.{action}", judge=judge,
+        summary=f"{old_status} → {status}", data={"note": note},
+    )
+    return event
 
 
 def open_accreditation_review_case(
@@ -1568,7 +1614,7 @@ def review_case_assessment_counts(review_case):
         "negative": included.filter(
             adjudicator_assessment=Feedback.ASSESSMENT_NEGATIVE
         ).count(),
-        "remaining": max(0, 2 - included.count()),
+        "remaining": policy.remaining_review_assessments(included.count()),
     }
 
 
@@ -1593,11 +1639,16 @@ def close_review_case(review_case, status, user=None, note=""):
             "updated_at",
         ]
     )
+    audit.record(
+        user, f"review.{status}", judge=review_case.judge_profile, obj=review_case,
+        summary=review_case.get_kind_display(), data={"note": note},
+    )
     return review_case
 
 
 @transaction.atomic
 def approve_increase_review_case(review_case, user=None, note=""):
+    ensure_not_own_profile(user, review_case.judge_profile_id)
     review_case = (
         AccreditationReviewCase.objects.select_for_update()
         .select_related("judge_profile")
@@ -1627,6 +1678,7 @@ def approve_increase_review_case(review_case, user=None, note=""):
 
 @transaction.atomic
 def reject_increase_review_case(review_case, user=None, note=""):
+    ensure_not_own_profile(user, review_case.judge_profile_id)
     note = (note or "").strip()
     if not note:
         raise ValueError(gettext("Zamietnutie musí mať komentár."))
@@ -1642,6 +1694,7 @@ def reject_increase_review_case(review_case, user=None, note=""):
 
 @transaction.atomic
 def suspend_review_case(review_case, user=None, note=""):
+    ensure_not_own_profile(user, review_case.judge_profile_id)
     if review_case.kind != AccreditationReviewCase.KIND_SUSPENSION_REVIEW:
         raise ValueError(gettext("Tento kontrolný prípad nie je návrh na pozastavenie."))
     if review_case.status != AccreditationReviewCase.STATUS_OPEN:
@@ -1662,6 +1715,7 @@ def suspend_review_case(review_case, user=None, note=""):
 
 @transaction.atomic
 def cancel_review_case(review_case, user=None, note=""):
+    ensure_not_own_profile(user, review_case.judge_profile_id)
     if review_case.kind != AccreditationReviewCase.KIND_SUSPENSION_REVIEW:
         raise ValueError(gettext("Zrušiť sa dá iba návrh na pozastavenie."))
     return close_review_case(
@@ -1700,11 +1754,17 @@ def propose_accreditation_increase(judge, user=None, note=""):
     if not created and note and not proposal.proposal_note:
         proposal.proposal_note = note
         proposal.save(update_fields=["proposal_note", "updated_at"])
+    if created:
+        audit.record(
+            user, "proposal.created", judge=judge, obj=proposal,
+            summary=f"→ {target_level}", data={"note": note},
+        )
     return proposal, created
 
 
 @transaction.atomic
 def approve_accreditation_proposal(proposal, user=None, note=""):
+    ensure_not_own_profile(user, proposal.judge_profile_id)
     proposal = (
         AccreditationProposal.objects.select_for_update()
         .select_related("judge_profile")
@@ -1735,11 +1795,16 @@ def approve_accreditation_proposal(proposal, user=None, note=""):
         status=AccreditationProposal.STATUS_REJECTED,
         hidden_after_approval=False,
     ).exclude(pk=proposal.pk).update(hidden_after_approval=True, updated_at=timezone.now())
+    audit.record(
+        user, "proposal.approved", judge=judge, obj=proposal,
+        summary=f"→ {proposal.target_level}", data={"note": note},
+    )
     return proposal
 
 
 @transaction.atomic
 def reject_accreditation_proposal(proposal, user=None, note=""):
+    ensure_not_own_profile(user, proposal.judge_profile_id)
     note = (note or "").strip()
     if not note:
         raise ValueError(gettext("Odmietnutie musí mať komentár."))
@@ -1770,5 +1835,9 @@ def reject_accreditation_proposal(proposal, user=None, note=""):
         user=user,
         note=note,
         source_proposal=proposal,
+    )
+    audit.record(
+        user, "proposal.rejected", judge=proposal.judge_profile, obj=proposal,
+        summary=f"→ {proposal.target_level}", data={"note": note},
     )
     return proposal

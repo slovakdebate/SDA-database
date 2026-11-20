@@ -116,7 +116,9 @@ def ensure_default_roles(sender, **kwargs):
         permissions = Permission.objects.filter(
             content_type__app_label="registry", codename__in=codenames
         )
-        group.permissions.set(permissions)
+        # Only add what is missing: permissions an administrator granted or
+        # removed by hand in the admin survive every deploy.
+        group.permissions.add(*permissions)
 
 
 @receiver(post_save, sender=JudgeProfile)

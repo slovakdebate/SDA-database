@@ -10,7 +10,7 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import login as auth_login, update_session_auth_hash
 from django.contrib.auth.decorators import login_not_required, permission_required
-from django.contrib.auth.views import LoginView
+from django.contrib.auth.views import LoginView, PasswordResetView
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
@@ -68,7 +68,9 @@ from .judge_email_export import (
     build_judge_email_export,
     filter_judge_profiles,
 )
-from .middleware import TWO_FACTOR_SESSION_KEY
+from .domain import accreditation_policy as policy
+from . import audit, ratelimit
+from .middleware import TWO_FACTOR_SESSION_KEY, user_requires_two_factor
 from .models import (
     accreditation_level_label,
     ActivityLeague,
@@ -107,8 +109,8 @@ from .services import (
     delete_leftover_merged_profile,
     feedback_counting_status,
     get_or_create_current_cycle,
-    increase_accreditation,
     maybe_open_suspension_review_case,
+    DECIDE_PERMISSION,
     MergeBlockedError,
     merge_judge_profiles,
     open_accreditation_review_case,
@@ -131,10 +133,7 @@ from .services import (
 )
 from .self_service import (
     ChallengeUnavailableError,
-    REGISTRATION_EMAIL_IN_USE_MESSAGE,
-    REGISTRATION_EMAIL_NOT_FOUND_MESSAGE,
-    REGISTRATION_SUCCESS_MESSAGE,
-    account_email_is_available,
+    REGISTRATION_REQUEST_RECEIVED_MESSAGE,
     challenge_for_token,
     confirm_email_change,
     create_registration_account,
@@ -146,7 +145,6 @@ from .self_service import (
 from .two_factor import (
     generate_totp_secret,
     otpauth_uri,
-    verify_totp_code,
     verify_two_factor_attempt,
 )
 
@@ -817,6 +815,32 @@ def user_can_access_management_hub(user):
 class RegistryLoginView(LoginView):
     template_name = "registration/login.html"
 
+    def post(self, request, *args, **kwargs):
+        ip = ratelimit.client_ip(request)
+        username = request.POST.get("username", "").strip()
+        if ratelimit.is_limited(ratelimit.LOGIN_PER_IP, ip) or ratelimit.is_limited(
+            ratelimit.LOGIN_PER_USERNAME, username
+        ):
+            # Refuse before checking the password, so guessing stops here.
+            form = self.get_form_class()(request)
+            return self.render_to_response(
+                self.get_context_data(form=form, rate_limited=True), status=429
+            )
+        return super().post(request, *args, **kwargs)
+
+    def form_invalid(self, form):
+        ratelimit.hit(ratelimit.LOGIN_PER_IP, ratelimit.client_ip(self.request))
+        ratelimit.hit(
+            ratelimit.LOGIN_PER_USERNAME, self.request.POST.get("username", "").strip()
+        )
+        return super().form_invalid(form)
+
+    def form_valid(self, form):
+        ratelimit.reset(
+            ratelimit.LOGIN_PER_USERNAME, self.request.POST.get("username", "").strip()
+        )
+        return super().form_valid(form)
+
     def get_success_url(self):
         return safe_next_url(self.request)
 
@@ -827,6 +851,29 @@ class RegistryLoginView(LoginView):
         context = super().get_context_data(**kwargs)
         context["registration_enabled"] = registration_is_enabled()
         return context
+
+
+class RateLimitedPasswordResetView(PasswordResetView):
+    """Password reset that quietly stops sending after a few requests.
+
+    The page always shows the same "check your inbox" result, so the limit
+    neither reveals which addresses exist nor lets anyone flood a mailbox.
+    """
+
+    def form_valid(self, form):
+        ip_ok = ratelimit.hit(
+            ratelimit.PASSWORD_RESET_PER_IP, ratelimit.client_ip(self.request)
+        )
+        email_ok = ratelimit.hit(
+            ratelimit.PASSWORD_RESET_PER_EMAIL, form.cleaned_data.get("email", "")
+        )
+        if ip_ok and email_ok:
+            return super().form_valid(form)
+        return redirect(self.get_success_url())
+
+
+def user_can_decide(user):
+    return user.has_perm(DECIDE_PERMISSION)
 
 
 def two_factor_config_for(user):
@@ -1026,27 +1073,23 @@ def account_settings(request):
         elif action == "enable_2fa" or (not action and "code" in request.POST):
             two_factor_form = TwoFactorCodeForm(request.POST)
             if not config.enabled and two_factor_form.is_valid():
-                counter = verify_totp_code(
-                    config.secret,
-                    two_factor_form.cleaned_data["code"],
-                    config.last_verified_counter,
+                # Same attempt counter and lockout as the sign-in check.
+                counter, locked = verify_two_factor_attempt(
+                    config, two_factor_form.cleaned_data["code"]
                 )
-                if counter is None:
+                if locked:
+                    two_factor_form.add_error(
+                        "code", _("Overovanie je dočasne uzamknuté. Skús to neskôr.")
+                    )
+                elif counter is None:
                     two_factor_form.add_error(
                         "code", _("Kód nesedí. Skús nový kód z aplikácie.")
                     )
                 else:
+                    config.refresh_from_db()
                     config.enabled = True
                     config.confirmed_at = timezone.now()
-                    config.last_verified_counter = counter
-                    config.save(
-                        update_fields=[
-                            "enabled",
-                            "confirmed_at",
-                            "last_verified_counter",
-                            "updated_at",
-                        ]
-                    )
+                    config.save(update_fields=["enabled", "confirmed_at", "updated_at"])
                     mark_two_factor_verified(request)
                     messages.success(request, _("Dvojfaktorové overenie bolo zapnuté."))
                     return redirect("account_settings")
@@ -1067,6 +1110,7 @@ def account_settings(request):
             ),
             "two_factor_form": two_factor_form,
             "config": config,
+            "two_factor_required": user_requires_two_factor(request.user),
             "otpauth_uri": uri,
             "qr_code_data_uri": qr_code_data_uri(uri),
         },
@@ -1083,15 +1127,15 @@ def registration_request(request):
     registration_message_level = ""
     if request.method == "POST" and form.is_valid():
         email = form.cleaned_data["email"]
-        if not account_email_is_available(email):
-            registration_message = REGISTRATION_EMAIL_IN_USE_MESSAGE
-            registration_message_level = "error"
-        elif send_registration_challenge(request, email):
-            registration_message = REGISTRATION_SUCCESS_MESSAGE
-            registration_message_level = "success"
-        else:
-            registration_message = REGISTRATION_EMAIL_NOT_FOUND_MESSAGE
-            registration_message_level = "error"
+        ip_ok = ratelimit.hit(ratelimit.REGISTRATION_PER_IP, ratelimit.client_ip(request))
+        email_ok = ratelimit.hit(ratelimit.REGISTRATION_PER_EMAIL, email)
+        if ip_ok and email_ok:
+            send_registration_challenge(request, email)
+        # One answer for every outcome (sent, unknown email, email already
+        # used, rate-limited), so the form cannot be used to test which
+        # addresses belong to judges or accounts.
+        registration_message = REGISTRATION_REQUEST_RECEIVED_MESSAGE
+        registration_message_level = "success"
     return render(
         request,
         "registration/registration_request.html",
@@ -1177,6 +1221,12 @@ def two_factor_verify(request):
 @require_POST
 def two_factor_disable(request):
     config = get_object_or_404(UserTwoFactorConfig, user=request.user, enabled=True)
+    if user_requires_two_factor(request.user):
+        messages.error(
+            request,
+            _("Tvoja rola vyžaduje dvojfaktorové overenie, preto ho nemožno vypnúť."),
+        )
+        return redirect("account_settings")
     form = TwoFactorCodeForm(request.POST)
     if form.is_valid():
         counter, locked = verify_two_factor_attempt(config, form.cleaned_data["code"])
@@ -2092,21 +2142,12 @@ def accreditation_candidate_rows(queryset, status_filter=""):
         ).select_related("judge_profile")
     }
     for judge in queryset:
-        total_for_ratio = judge.positive_count + judge.negative_count
-        ratio = judge.positive_count / total_for_ratio if total_for_ratio else 0
-        can_recommend = (
-            judge.positive_count >= 3
-            and judge.assessor_count >= 2
-            and ratio >= 0.6
+        ratio = policy.positive_ratio(judge.positive_count, judge.negative_count)
+        recommendation = policy.recommendation(
+            judge.positive_count, judge.assessor_count, ratio
         )
-        must_recommend = (
-            judge.positive_count >= 5
-            and judge.assessor_count >= 3
-            and ratio >= 0.6
-        )
-        if not can_recommend:
+        if recommendation == policy.RECOMMENDATION_NONE:
             continue
-        recommendation = "must" if must_recommend else "can"
         if status_filter and recommendation != status_filter:
             continue
         target_level = judge.next_accreditation_level
@@ -2197,7 +2238,7 @@ def accreditation_review_context(review_case):
         "judge": review_case.judge_profile,
         "assessments": assessments,
         "assessment_counts": counts,
-        "has_required_assessments": counts["total"] >= 2,
+        "has_required_assessments": counts["total"] >= policy.REVIEW_REQUIRED_ASSESSMENTS,
         "complaints": complaints,
         "decision_form": AccreditationProposalDecisionForm(),
         "status_chip": REVIEW_STATUS_CHIPS.get(review_case.status, "status-info"),
@@ -2571,42 +2612,53 @@ def bulk_accreditation_actions(request):
             action_labels = dict(BulkAccreditationForm.ACTION_CHOICES)
             changed_count = 0
             skipped = []
-            for judge in judges:
-                try:
-                    if action == BulkAccreditationForm.ACTION_INCREASE:
-                        increase_accreditation(judge, request.user, note)
-                        changed_count += 1
-                    elif action == BulkAccreditationForm.ACTION_DECREASE:
-                        decrease_accreditation(judge, request.user, note)
-                        changed_count += 1
-                    elif action == BulkAccreditationForm.ACTION_SUSPEND:
-                        event = set_accreditation_status(
-                            judge,
-                            JudgeProfile.ACCREDITATION_SUSPENDED,
-                            request.user,
-                            note,
-                        )
-                        if event is None:
-                            skipped.append(
-                                _("%(name)s: akreditácia už pozastavená") % {"name": judge.name}
+            # One transaction: an unexpected error undoes the whole batch;
+            # expected per-profile refusals (ValueError) only skip that profile.
+            with transaction.atomic():
+                for judge in judges:
+                    try:
+                        if action == BulkAccreditationForm.ACTION_INCREASE:
+                            _proposal, created = propose_accreditation_increase(
+                                judge, request.user, note
                             )
-                        else:
+                            if created:
+                                changed_count += 1
+                            else:
+                                skipped.append(
+                                    _("%(name)s: návrh už čaká na rozhodnutie")
+                                    % {"name": judge.name}
+                                )
+                        elif action == BulkAccreditationForm.ACTION_DECREASE:
+                            decrease_accreditation(judge, request.user, note)
                             changed_count += 1
-                    elif action == BulkAccreditationForm.ACTION_RESTORE:
-                        event = set_accreditation_status(
-                            judge,
-                            JudgeProfile.ACCREDITATION_ACTIVE,
-                            request.user,
-                            note,
-                        )
-                        if event is None:
-                            skipped.append(
-                                _("%(name)s: akreditácia už aktívna") % {"name": judge.name}
+                        elif action == BulkAccreditationForm.ACTION_SUSPEND:
+                            event = set_accreditation_status(
+                                judge,
+                                JudgeProfile.ACCREDITATION_SUSPENDED,
+                                request.user,
+                                note,
                             )
-                        else:
-                            changed_count += 1
-                except ValueError as exc:
-                    skipped.append(f"{judge.name}: {exc}")
+                            if event is None:
+                                skipped.append(
+                                    _("%(name)s: akreditácia už pozastavená") % {"name": judge.name}
+                                )
+                            else:
+                                changed_count += 1
+                        elif action == BulkAccreditationForm.ACTION_RESTORE:
+                            event = set_accreditation_status(
+                                judge,
+                                JudgeProfile.ACCREDITATION_ACTIVE,
+                                request.user,
+                                note,
+                            )
+                            if event is None:
+                                skipped.append(
+                                    _("%(name)s: akreditácia už aktívna") % {"name": judge.name}
+                                )
+                            else:
+                                changed_count += 1
+                    except ValueError as exc:
+                        skipped.append(f"{judge.name}: {exc}")
 
             if changed_count:
                 messages.success(
@@ -2724,16 +2776,28 @@ def assessor_authorization_list(request):
                                 )
                             )
                             changed_count += 1
+                            audit.record(
+                                request.user, "authorization.granted", judge=judge,
+                                summary=f"→ {target_level}",
+                            )
                         elif not authorization.active:
                             authorization.active = True
                             authorization.updated_at = updated_at
                             to_update.append(authorization)
                             changed_count += 1
+                            audit.record(
+                                request.user, "authorization.granted", judge=judge,
+                                obj=authorization, summary=f"→ {target_level}",
+                            )
                     elif authorization and authorization.active:
                         authorization.active = False
                         authorization.updated_at = updated_at
                         to_update.append(authorization)
                         changed_count += 1
+                        audit.record(
+                            request.user, "authorization.revoked", judge=judge,
+                            obj=authorization, summary=f"→ {target_level}",
+                        )
             if to_create:
                 AssessorAuthorization.objects.bulk_create(to_create)
             if to_update:
@@ -3311,18 +3375,30 @@ def judge_duplicate_profiles_merge(request):
     merged_count = 0
     deleted_count = 0
     leftover_count = 0
-    for pair_value in pair_values:
-        source, target = parse_duplicate_pair(pair_value)
-        try:
-            result = merge_judge_profiles(source, target, request.user)
-        except MergeBlockedError as exc:
-            messages.error(request, str(exc))
-            continue
-        merged_count += 1
-        if result.source_deleted:
-            deleted_count += 1
-        else:
-            leftover_count += 1
+    # All selected pairs merge in one transaction: chained pairs (A→B, B→C)
+    # resolve against each other's results, and an unexpected error undoes
+    # the whole batch instead of leaving it half merged.
+    with transaction.atomic():
+        for pair_value in pair_values:
+            try:
+                source, target = parse_duplicate_pair(pair_value)
+            except Http404:
+                # One side was already merged away by an earlier pair.
+                messages.warning(
+                    request,
+                    _("Jeden pár bol preskočený: profil už bol spojený s iným."),
+                )
+                continue
+            try:
+                result = merge_judge_profiles(source, target, request.user)
+            except MergeBlockedError as exc:
+                messages.error(request, str(exc))
+                continue
+            merged_count += 1
+            if result.source_deleted:
+                deleted_count += 1
+            else:
+                leftover_count += 1
 
     message = _(
         "Spojené návrhy: %(merged)s. Zmazané prázdne profily: %(deleted)s."
@@ -3711,7 +3787,13 @@ def feedback_edit(request, feedback_id):
             current_source_judge=feedback.source_judge_profile,
         )
         if form.is_valid():
-            save_manual_feedback(form, judge, instance=feedback)
+            with transaction.atomic():
+                save_manual_feedback(form, judge, instance=feedback)
+                audit.record(
+                    request.user, "feedback.edited", judge=judge, obj=feedback,
+                    summary=f"{feedback.source_type} / {feedback.adjudicator_assessment or '-'}"
+                    f" / ignored={feedback.ignored}",
+                )
             messages.success(request, _("Záznam bol upravený."))
             return redirect("judge_detail", public_id=judge.public_id)
     else:
@@ -3743,7 +3825,18 @@ def feedback_delete(request, feedback_id):
         pk=feedback_id,
     )
     judge = feedback.judge_profile
-    feedback.delete()
+    with transaction.atomic():
+        audit.record(
+            request.user, "feedback.deleted", judge=judge, obj=feedback,
+            summary=f"{feedback.source_type} / {feedback.adjudicator_assessment or '-'}",
+            data={
+                "source_system": feedback.source_system,
+                "source_feedback_id": feedback.source_feedback_id,
+                "tournament_id": feedback.tournament_id,
+                "source_judge_profile_id": feedback.source_judge_profile_id,
+            },
+        )
+        feedback.delete()
     if feedback.source_type == Feedback.SOURCE_ADJUDICATOR:
         messages.success(request, _("Posudok bol vymazaný."))
     else:
@@ -3962,13 +4055,17 @@ def judge_restore_accreditation(request, public_id):
     judge = get_object_or_404(JudgeProfile, public_id=public_id)
     form = AccreditationActionForm(request.POST)
     if form.is_valid():
-        set_accreditation_status(
-            judge,
-            JudgeProfile.ACCREDITATION_ACTIVE,
-            request.user,
-            form.cleaned_data["note"],
-        )
-        messages.success(request, _("Akreditácia bola obnovená."))
+        try:
+            set_accreditation_status(
+                judge,
+                JudgeProfile.ACCREDITATION_ACTIVE,
+                request.user,
+                form.cleaned_data["note"],
+            )
+        except ValueError as exc:
+            messages.error(request, str(exc))
+        else:
+            messages.success(request, _("Akreditácia bola obnovená."))
     return redirect("judge_detail", public_id=judge.public_id)
 
 
@@ -4004,7 +4101,7 @@ def judge_toggle_profile_activity(request, public_id):
 @permission_required("registry.add_judgeprofile", raise_exception=True)
 def judge_profile_create(request):
     if request.method == "POST":
-        form = JudgeProfileCreateForm(request.POST)
+        form = JudgeProfileCreateForm(request.POST, can_decide=user_can_decide(request.user))
         if form.is_valid():
             judge = form.save(commit=False)
             if judge.active:
@@ -4016,10 +4113,14 @@ def judge_profile_create(request):
                 note="Profil bol manuálne vytvorený.",
                 created_by=request.user,
             )
+            audit.record(
+                request.user, "profile.created", judge=judge, obj=judge,
+                summary=f"level={judge.accreditation_level}",
+            )
             messages.success(request, _("Profil bol vytvorený."))
             return redirect("judge_detail", public_id=judge.public_id)
     else:
-        form = JudgeProfileCreateForm()
+        form = JudgeProfileCreateForm(can_decide=user_can_decide(request.user))
     return render(
         request,
         "registry/judge_profile_form.html",
@@ -4038,7 +4139,9 @@ def judge_profile_edit(request, public_id):
     judge = get_object_or_404(JudgeProfile, public_id=public_id)
     was_active = judge.active
     if request.method == "POST":
-        form = JudgeProfileForm(request.POST, instance=judge)
+        form = JudgeProfileForm(
+            request.POST, instance=judge, can_decide=user_can_decide(request.user)
+        )
         if form.is_valid():
             judge = form.save(commit=False)
             if not was_active and judge.active:
@@ -4050,10 +4153,14 @@ def judge_profile_edit(request, public_id):
                 note="Profil bol manuálne upravený.",
                 created_by=request.user,
             )
+            audit.record(
+                request.user, "profile.edited", judge=judge, obj=judge,
+                summary=", ".join(form.changed_data),
+            )
             messages.success(request, _("Profil bol uložený."))
             return redirect("judge_detail", public_id=judge.public_id)
     else:
-        form = JudgeProfileForm(instance=judge)
+        form = JudgeProfileForm(instance=judge, can_decide=user_can_decide(request.user))
     return render(
         request,
         "registry/judge_profile_form.html",
@@ -4076,6 +4183,10 @@ def judge_add_complaint(request, public_id):
         complaint = form.save(commit=False)
         complaint.judge_profile = judge
         complaint.save()
+        audit.record(
+            request.user, "complaint.added", judge=judge, obj=complaint,
+            summary=f"{complaint.club} / {complaint.complaint_date}",
+        )
         review_case, created = maybe_open_suspension_review_case(
             judge,
             user=request.user,
@@ -4096,7 +4207,13 @@ def judge_add_complaint(request, public_id):
 @permission_required("registry.merge_judgeprofile", raise_exception=True)
 @transaction.atomic
 def judge_merge(request, public_id):
-    source = get_object_or_404(JudgeProfile.objects.select_for_update(), public_id=public_id)
+    # Lock the profile only when merging; showing the form needs no lock.
+    profiles = (
+        JudgeProfile.objects.select_for_update()
+        if request.method == "POST"
+        else JudgeProfile.objects
+    )
+    source = get_object_or_404(profiles, public_id=public_id)
     if request.method == "POST":
         form = JudgeMergeForm(request.POST, source_judge=source)
         if form.is_valid():

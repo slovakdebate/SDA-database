@@ -14,6 +14,13 @@
   </div>
 </section>
 
+{% if two_factor_required and not config.enabled %}
+  <p class="message warning" role="alert">
+    {% translate "Tvoja rola môže meniť akreditačné údaje, preto je dvojfaktorové overenie povinné. Kým ho nezapneš, ostatné stránky nebudú dostupné." %}
+    <a href="#two-factor">{% translate "Nastaviť 2FA" %}</a>
+  </p>
+{% endif %}
+
 <div class="account-settings-grid">
   <section class="panel">
     <div class="panel-title">
@@ -108,13 +115,19 @@
       {{ email_change_form.email }}
       {{ email_change_form.email.errors }}
     </label>
+    <label>
+      {{ email_change_form.current_password.label }}
+      {{ email_change_form.current_password }}
+      <span class="muted">{{ email_change_form.current_password.help_text }}</span>
+      {{ email_change_form.current_password.errors }}
+    </label>
     <div class="form-actions">
       <button type="submit" class="secondary-button">{% translate "Overiť nový email" %}</button>
     </div>
   </form>
 </section>
 
-<section class="panel account-two-factor-panel">
+<section class="panel account-two-factor-panel" id="two-factor">
   <div class="panel-title">
     <h2>2FA</h2>
     {% if config.enabled %}

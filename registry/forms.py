@@ -98,10 +98,22 @@ class EmailChangeRequestForm(forms.Form):
         label=_("Nový email účtu"),
         widget=forms.EmailInput(attrs={"autocomplete": "email"}),
     )
+    current_password = forms.CharField(
+        label=_("Aktuálne heslo"),
+        strip=False,
+        widget=forms.PasswordInput(attrs={"autocomplete": "current-password"}),
+        help_text=_("Zmena emailu umožňuje obnovu hesla, preto ju potvrď heslom."),
+    )
 
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.user = user
+
+    def clean_current_password(self):
+        password = self.cleaned_data.get("current_password", "")
+        if not self.user.check_password(password):
+            raise forms.ValidationError(_("Heslo nie je správne."))
+        return password
 
     def clean_email(self):
         email = self.cleaned_data["email"].strip()
@@ -215,8 +227,11 @@ class JudgeProfileForm(forms.ModelForm):
             ),
         }
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, can_decide=True, **kwargs):
         super().__init__(*args, **kwargs)
+        if not can_decide:
+            # Suspending or restoring is otherwise done through a review case.
+            self.fields.pop("accreditation_status", None)
         additional_emails = self.instance.additional_emails if self.instance.pk else []
         self.fields["additional_emails_text"].initial = "\n".join(
             additional_emails or []
@@ -251,6 +266,12 @@ class JudgeProfileForm(forms.ModelForm):
 
 
 class JudgeProfileCreateForm(JudgeProfileForm):
+    def __init__(self, *args, can_decide=False, **kwargs):
+        super().__init__(*args, can_decide=can_decide, **kwargs)
+        if not can_decide:
+            # A starting level above 0 is an accreditation decision.
+            self.fields.pop("accreditation_level", None)
+
     class Meta(JudgeProfileForm.Meta):
         fields = JudgeProfileForm.Meta.fields + ["accreditation_level"]
         labels = {
@@ -324,7 +345,7 @@ class BulkAccreditationForm(forms.Form):
     ACTION_SUSPEND = "suspend"
     ACTION_RESTORE = "restore"
     ACTION_CHOICES = [
-        (ACTION_INCREASE, _("Zvýšiť o 1. stupeň")),
+        (ACTION_INCREASE, _("Navrhnúť zvýšenie o 1 stupeň")),
         (ACTION_DECREASE, _("Znížiť o 1. stupeň")),
         (ACTION_SUSPEND, _("Pozastaviť akreditáciu")),
         (ACTION_RESTORE, _("Obnoviť akreditáciu")),
@@ -335,7 +356,13 @@ class BulkAccreditationForm(forms.Form):
         queryset=JudgeProfile.objects.none(),
         error_messages={"required": _("Vyber aspoň jeden záznam.")},
     )
-    action = forms.ChoiceField(label=_("Akcia"), choices=ACTION_CHOICES)
+    action = forms.ChoiceField(
+        label=_("Akcia"),
+        choices=[("", _("Vyber akciu"))] + ACTION_CHOICES,
+        help_text=_(
+            "Zvýšenie stupňa sa vytvorí ako návrh, o ktorom rozhoduje komisia."
+        ),
+    )
     note = forms.CharField(
         label=_("Poznámka"),
         required=False,
@@ -349,7 +376,9 @@ class BulkAccreditationForm(forms.Form):
 
     def __init__(self, *args, judge_queryset=None, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["judges"].queryset = judge_queryset or JudgeProfile.objects.none()
+        self.fields["judges"].queryset = (
+            judge_queryset if judge_queryset is not None else JudgeProfile.objects.none()
+        )
 
 
 class ComplaintForm(forms.ModelForm):

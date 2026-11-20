@@ -2,6 +2,7 @@ from django import forms
 from django.contrib import admin
 
 from .models import (
+    AuditLog,
     ActivityLeague,
     ActivityLeagueSeason,
     ActivitySeasonRegion,
@@ -31,7 +32,8 @@ from .models import (
     UserTwoFactorConfig,
     VerifiedEmailIdentity,
 )
-from .services import increase_accreditation
+from . import audit
+from .services import DECIDE_PERMISSION, increase_accreditation
 
 
 class FeedbackAnswerInline(admin.TabularInline):
@@ -82,6 +84,14 @@ class JudgeProfileAdmin(admin.ModelAdmin):
         "created_at",
         "updated_at",
     ]
+
+    def get_readonly_fields(self, request, obj=None):
+        fields = list(super().get_readonly_fields(request, obj))
+        # Raising a level or changing the status is a committee decision;
+        # without the decide permission the admin may only look.
+        if not request.user.has_perm(DECIDE_PERMISSION):
+            fields += ["accreditation_level", "accreditation_status"]
+        return fields
 
     def save_model(self, request, obj, form, change):
         if change and "accreditation_level" in form.changed_data:
@@ -142,7 +152,19 @@ class AccreditationCycleAdmin(admin.ModelAdmin):
 
 @admin.register(AccreditationEvent)
 class AccreditationEventAdmin(admin.ModelAdmin):
+    """Accreditation history is evidence; it is never edited or deleted."""
+
     list_display = ["judge_profile", "action", "from_level", "to_level", "created_at"]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
     list_filter = ["action", "from_level", "to_level", "from_status", "to_status"]
     search_fields = ["judge_profile__name", "note"]
     readonly_fields = ["created_at", "updated_at"]
@@ -473,17 +495,49 @@ class JudgeActivityImportEventAdmin(admin.ModelAdmin):
 
 @admin.register(UserTwoFactorConfig)
 class UserTwoFactorConfigAdmin(admin.ModelAdmin):
-    list_display = ["user", "enabled", "confirmed_at", "updated_at"]
+    list_display = ["user", "enabled", "confirmed_at", "locked_until", "updated_at"]
     list_filter = ["enabled", "confirmed_at"]
     search_fields = ["user__username", "user__email"]
-    readonly_fields = [
+    # The TOTP secret is the second factor itself; never show it.
+    fields = [
         "user",
-        "secret",
+        "enabled",
         "confirmed_at",
-        "last_verified_counter",
+        "failed_attempt_count",
+        "locked_until",
         "created_at",
         "updated_at",
     ]
+    readonly_fields = [
+        "user",
+        "enabled",
+        "confirmed_at",
+        "failed_attempt_count",
+        "locked_until",
+        "created_at",
+        "updated_at",
+    ]
+    actions = ["reset_two_factor"]
+
+    def has_add_permission(self, request):
+        return False
+
+    @admin.action(description="Resetovať 2FA (používateľ si ho nastaví znova)")
+    def reset_two_factor(self, request, queryset):
+        from .two_factor import generate_totp_secret
+
+        count = 0
+        for config in queryset:
+            config.enabled = False
+            config.secret = generate_totp_secret()
+            config.confirmed_at = None
+            config.last_verified_counter = None
+            config.failed_attempt_count = 0
+            config.locked_until = None
+            config.save()
+            audit.record(request.user, "two_factor.reset", summary=config.user.get_username())
+            count += 1
+        self.message_user(request, f"2FA resetované: {count}")
 
 
 @admin.register(RegistrySiteSettings)
@@ -546,3 +600,24 @@ class ComplaintAdmin(admin.ModelAdmin):
     list_filter = ["status", "complaint_date"]
     search_fields = ["judge_profile__name", "club", "description"]
     readonly_fields = ["created_at", "updated_at"]
+
+
+class ReadOnlyAdminMixin:
+    """History models: visible in the admin, never edited or deleted there."""
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(AuditLog)
+class AuditLogAdmin(ReadOnlyAdminMixin, admin.ModelAdmin):
+    list_display = ["created_at", "actor_label", "action", "judge_label", "summary"]
+    list_filter = ["action"]
+    search_fields = ["actor_label", "action", "judge_label", "summary", "object_id"]
+    date_hierarchy = "created_at"
