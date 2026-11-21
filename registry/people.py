@@ -158,3 +158,105 @@ def resolve_person(*, source_system, kind, source_id, name, email=""):
             defaults={"person": person},
         )
     return person
+
+
+def resolve_people_bulk(*, source_system, kind, rows):
+    """``resolve_person`` for many participants at once, with a handful of queries.
+
+    ``rows`` is a list of ``(source_id, name, email)``. Returns
+    ``{source_id: Person}``. The rules are the same as ``resolve_person``, applied
+    in order: a known source ID, then a unique email, then a unique
+    accent-insensitive name, else a new Person; people created earlier in the
+    same batch count as known (so a repeated name or email maps to one person).
+    """
+    rows = [(str(sid), name or "", email or "") for sid, name, email in rows]
+    if not rows:
+        return {}
+
+    by_identifier = {
+        row.value: row
+        for row in PersonIdentifier.objects.select_related("person").filter(
+            source_system=source_system, kind=kind, value__in=[sid for sid, _n, _e in rows]
+        )
+    }
+    email_keys = {normalize_email(email) for _sid, _name, email in rows if email}
+    email_keys.discard("")
+    people_by_email = {}
+    for key, person_id in PersonEmail.objects.filter(
+        normalized_email__in=email_keys, person__merged_into__isnull=True
+    ).values_list("normalized_email", "person_id"):
+        people_by_email.setdefault(key, set()).add(person_id)
+    name_keys = {normalize_person_name(name) for _sid, name, _email in rows if name}
+    name_keys.discard("")
+    people_by_name = {}
+    for person in Person.objects.filter(normalized_name__in=name_keys, merged_into__isnull=True):
+        people_by_name.setdefault(person.normalized_name, []).append(person)
+    loaded = {person.pk: person for people in people_by_name.values() for person in people}
+    missing = {pid for ids in people_by_email.values() for pid in ids} - set(loaded)
+    loaded.update({person.pk: person for person in Person.objects.filter(pk__in=missing)})
+
+    resolved, new_people = {}, []
+    for sid, name, email in rows:
+        email_key = normalize_email(email) if email else ""
+        name_key = normalize_person_name(name) if name else ""
+        person = None
+        identifier = by_identifier.get(sid)
+        if identifier is not None:
+            person = resolve_merged_person(identifier.person)
+        if person is None and email_key:
+            ids = people_by_email.get(email_key, set())
+            if len(ids) == 1:
+                person = loaded.get(next(iter(ids)))
+        if person is None and name_key:
+            matches = people_by_name.get(name_key, [])
+            if len(matches) == 1:
+                person = matches[0]
+        if person is None:
+            person = Person(name=name or email or "Neznáma osoba", primary_email=email)
+            person.normalized_name = normalize_person_name(person.name)
+            new_people.append(person)
+            if name_key:
+                people_by_name.setdefault(name_key, []).append(person)
+            if email_key:
+                people_by_email.setdefault(email_key, set()).add(id(person))
+                loaded[id(person)] = person
+        resolved[sid] = person
+
+    # bulk_create sets primary keys on PostgreSQL and SQLite.
+    Person.objects.bulk_create(new_people)
+
+    known_emails = set(
+        PersonEmail.objects.filter(
+            person__in=[p for p in resolved.values() if p.pk], normalized_email__in=email_keys
+        ).values_list("person_id", "normalized_email")
+    )
+    new_emails, seen = [], set()
+    for sid, _name, email in rows:
+        if not email:
+            continue
+        person = resolved[sid]
+        key = (person.pk, normalize_email(email))
+        if key in known_emails or key in seen:
+            continue
+        seen.add(key)
+        row = PersonEmail(person=person, email=email, origin=PersonEmail.ORIGIN_API)
+        row.normalized_email = key[1]
+        new_emails.append(row)
+    PersonEmail.objects.bulk_create(new_emails)
+
+    new_identifiers, moved = [], []
+    for sid, _name, _email in rows:
+        person = resolved[sid]
+        identifier = by_identifier.get(sid)
+        if identifier is None:
+            new_identifiers.append(
+                PersonIdentifier(source_system=source_system, kind=kind, value=sid, person=person)
+            )
+            by_identifier[sid] = new_identifiers[-1]
+        elif identifier.person_id != person.pk:
+            identifier.person = person
+            moved.append(identifier)
+    PersonIdentifier.objects.bulk_create(new_identifiers)
+    if moved:
+        PersonIdentifier.objects.bulk_update(moved, ["person"])
+    return resolved

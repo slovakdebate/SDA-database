@@ -29,7 +29,7 @@ from ...models import (
     Tournament,
     TournamentAdjudicator,
 )
-from ...people import resolve_person
+from ...people import resolve_people_bulk
 from ...seasons import season_name_for_date
 from .. import idempotency
 from ..errors import PayloadValidationError
@@ -296,21 +296,25 @@ def clear_results(tournament):
 def store_results(tournament, payload, source_system):
     t = tournament
 
+    # Rows are built and validated in memory, then written with bulk_create:
+    # a large tournament is thousands of rows and must import well inside
+    # Heroku's 30-second request limit.
     institutions = {}
     for i, row in _items(payload, "institutions"):
         sid = clean_int(row.get("id"), f"institutions[{i}].id", required=True)
-        institutions[sid] = Institution.objects.create(
+        institutions[sid] = Institution(
             tournament=t,
             source_id=sid,
             name=clean_string(row.get("name"), f"institutions[{i}].name", 255, required=True),
             code=clean_string(row.get("code"), f"institutions[{i}].code", 40),
             region=clean_string(row.get("region"), f"institutions[{i}].region", 100),
         )
+    Institution.objects.bulk_create(institutions.values())
 
     break_categories = {}
     for i, row in _items(payload, "break_categories"):
         sid = clean_int(row.get("id"), f"break_categories[{i}].id", required=True)
-        break_categories[sid] = BreakCategory.objects.create(
+        break_categories[sid] = BreakCategory(
             tournament=t,
             source_id=sid,
             slug=clean_string(row.get("slug"), f"break_categories[{i}].slug", 80),
@@ -318,23 +322,25 @@ def store_results(tournament, payload, source_system):
             is_general=bool(row.get("is_general", True)),
             break_size=clean_int(row.get("break_size") or 0, f"break_categories[{i}].break_size", positive=True) or 0,
         )
+    BreakCategory.objects.bulk_create(break_categories.values())
 
     speaker_categories = {}
     for i, row in _items(payload, "speaker_categories"):
         sid = clean_int(row.get("id"), f"speaker_categories[{i}].id", required=True)
-        speaker_categories[sid] = SpeakerCategory.objects.create(
+        speaker_categories[sid] = SpeakerCategory(
             tournament=t,
             source_id=sid,
             slug=clean_string(row.get("slug"), f"speaker_categories[{i}].slug", 80),
             name=clean_string(row.get("name"), f"speaker_categories[{i}].name", 100, required=True),
         )
+    SpeakerCategory.objects.bulk_create(speaker_categories.values())
 
-    teams, members = {}, {}
+    teams, team_break_categories, speaker_rows = {}, [], []
     for i, row in _items(payload, "teams"):
         prefix = f"teams[{i}]"
         sid = clean_int(row.get("id"), f"{prefix}.id", required=True)
         season_team = row.get("season_team") if isinstance(row.get("season_team"), dict) else {}
-        team = Team.objects.create(
+        teams[sid] = Team(
             tournament=t,
             source_id=sid,
             name=clean_string(row.get("name"), f"{prefix}.name", 255, required=True),
@@ -344,42 +350,60 @@ def store_results(tournament, payload, source_system):
             season_team_source_id=clean_int(season_team.get("id"), f"{prefix}.season_team.id"),
             season_team_name=clean_string(season_team.get("name"), f"{prefix}.season_team.name", 150),
         )
-        team.break_categories.set(
-            [
-                _ref(break_categories, value, f"{prefix}.break_category_ids")
-                for value in (row.get("break_category_ids") or [])
-            ]
-        )
-        teams[sid] = team
+        for value in row.get("break_category_ids") or []:
+            team_break_categories.append(
+                (sid, _ref(break_categories, value, f"{prefix}.break_category_ids"))
+            )
         for j, speaker in enumerate(row.get("speakers") or []):
             sprefix = f"{prefix}.speakers[{j}]"
             if not isinstance(speaker, dict):
                 raise PayloadValidationError(f"Invalid object: {sprefix}", field=sprefix)
-            speaker_id = clean_int(speaker.get("id"), f"{sprefix}.id", required=True)
-            name = clean_string(speaker.get("name"), f"{sprefix}.name", 255, required=True)
-            email = clean_string(speaker.get("email"), f"{sprefix}.email", 254)
-            person = resolve_person(
-                source_system=source_system,
-                kind=PersonIdentifier.KIND_SPEAKER,
-                source_id=speaker_id,
-                name=name,
-                email=email,
-            )
-            member = TeamMember.objects.create(
-                tournament=t,
-                team=team,
-                source_id=speaker_id,
-                person=person,
-                name=name,
-                anonymous=bool(speaker.get("anonymous")),
-            )
-            member.speaker_categories.set(
-                [
+            speaker_rows.append({
+                "team": sid,
+                "id": clean_int(speaker.get("id"), f"{sprefix}.id", required=True),
+                "name": clean_string(speaker.get("name"), f"{sprefix}.name", 255, required=True),
+                "email": clean_string(speaker.get("email"), f"{sprefix}.email", 254),
+                "anonymous": bool(speaker.get("anonymous")),
+                "categories": [
                     _ref(speaker_categories, value, f"{sprefix}.speaker_category_ids")
                     for value in (speaker.get("speaker_category_ids") or [])
-                ]
+                ],
+            })
+    Team.objects.bulk_create(teams.values())
+    Team.break_categories.through.objects.bulk_create(
+        [
+            Team.break_categories.through(team_id=teams[team_sid].pk, breakcategory_id=category.pk)
+            for team_sid, category in team_break_categories
+        ],
+        ignore_conflicts=True,
+    )
+
+    people = resolve_people_bulk(
+        source_system=source_system,
+        kind=PersonIdentifier.KIND_SPEAKER,
+        rows=[(row["id"], row["name"], row["email"]) for row in speaker_rows],
+    )
+    members = {}
+    for row in speaker_rows:
+        members[row["id"]] = TeamMember(
+            tournament=t,
+            team=teams[row["team"]],
+            source_id=row["id"],
+            person=people[str(row["id"])],
+            name=row["name"],
+            anonymous=row["anonymous"],
+        )
+    TeamMember.objects.bulk_create(members.values())
+    TeamMember.speaker_categories.through.objects.bulk_create(
+        [
+            TeamMember.speaker_categories.through(
+                teammember_id=members[row["id"]].pk, speakercategory_id=category.pk
             )
-            members[speaker_id] = member
+            for row in speaker_rows
+            for category in row["categories"]
+        ],
+        ignore_conflicts=True,
+    )
 
     adjudicators = {}
     for i, row in _items(payload, "adjudicators"):
@@ -395,7 +419,7 @@ def store_results(tournament, payload, source_system):
             },
             source_system,
         )
-        adjudicators[sid] = TournamentAdjudicator.objects.create(
+        adjudicators[sid] = TournamentAdjudicator(
             tournament=t,
             source_id=sid,
             person=judge.person,
@@ -407,6 +431,8 @@ def store_results(tournament, payload, source_system):
             adj_core=bool(row.get("adj_core")),
         )
 
+    TournamentAdjudicator.objects.bulk_create(adjudicators.values())
+
     rounds, motions = {}, {}
     for i, row in _items(payload, "rounds"):
         prefix = f"rounds[{i}]"
@@ -416,7 +442,7 @@ def store_results(tournament, payload, source_system):
             raise PayloadValidationError(
                 f"Invalid stage (preliminary or elimination): {prefix}.stage", field=f"{prefix}.stage"
             )
-        round_ = Round.objects.create(
+        round_ = Round(
             tournament=t,
             source_id=sid,
             seq=clean_int(row.get("seq"), f"{prefix}.seq", required=True, positive=True),
@@ -433,7 +459,7 @@ def store_results(tournament, payload, source_system):
             if not isinstance(motion, dict):
                 raise PayloadValidationError(f"Invalid object: {mprefix}", field=mprefix)
             motion_id = clean_int(motion.get("id"), f"{mprefix}.id", required=True)
-            motions[motion_id] = Motion.objects.create(
+            motions[motion_id] = Motion(
                 tournament=t,
                 round=round_,
                 source_id=motion_id,
@@ -443,21 +469,27 @@ def store_results(tournament, payload, source_system):
                 info_slide=str(motion.get("info_slide") or ""),
             )
 
-    speeches, panels = [], []
+    Round.objects.bulk_create(rounds.values())
+    for motion in motions.values():
+        motion.round = motion.round  # refresh round_id now that rounds have keys
+    Motion.objects.bulk_create(motions.values())
+
+    debates, debate_teams, speeches, panels = [], [], [], []
     for i, row in _items(payload, "debates"):
         prefix = f"debates[{i}]"
-        debate = Debate.objects.create(
+        debate = Debate(
             tournament=t,
             source_id=clean_int(row.get("id"), f"{prefix}.id", required=True),
             round=_ref(rounds, row.get("round_id"), f"{prefix}.round_id"),
             motion=_ref(motions, row.get("motion_id"), f"{prefix}.motion_id", required=False),
             forfeit=bool(row.get("forfeit")),
         )
+        debates.append(debate)
         for j, side in enumerate(row.get("teams") or []):
             sprefix = f"{prefix}.teams[{j}]"
             if not isinstance(side, dict):
                 raise PayloadValidationError(f"Invalid object: {sprefix}", field=sprefix)
-            debate_team = DebateTeam.objects.create(
+            debate_team = DebateTeam(
                 tournament=t,
                 debate=debate,
                 team=_ref(teams, side.get("team_id"), f"{sprefix}.team_id"),
@@ -470,6 +502,7 @@ def store_results(tournament, payload, source_system):
                 votes_possible=clean_int(side.get("votes_possible"), f"{sprefix}.votes_possible", positive=True),
                 cross_examination=_scored_items(side.get("cross_examination")),
             )
+            debate_teams.append(debate_team)
             for k, speech in enumerate(side.get("speakers") or []):
                 pprefix = f"{sprefix}.speakers[{k}]"
                 if not isinstance(speech, dict):
@@ -502,7 +535,15 @@ def store_results(tournament, payload, source_system):
                     role=role,
                 )
             )
+    Debate.objects.bulk_create(debates)
+    for debate_team in debate_teams:
+        debate_team.debate = debate_team.debate
+    DebateTeam.objects.bulk_create(debate_teams)
+    for speech in speeches:
+        speech.debate_team = speech.debate_team
     Speech.objects.bulk_create(speeches)
+    for seat in panels:
+        seat.debate = seat.debate
     DebateAdjudication.objects.bulk_create(panels)
 
     TeamStanding.objects.bulk_create(
