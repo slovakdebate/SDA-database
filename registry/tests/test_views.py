@@ -1851,15 +1851,12 @@ class DataViewAccessTests(TestCase):
 
         response = self.client.get(reverse("account_profile"))
 
+        # Môj profil is the person page in self mode: the Rozhodca tab opens
+        # with the accreditation status, posudky have their own tab.
         self.assertContains(response, "Self Stats Judge")
-        self.assertContains(response, "Pozitívne")
-        self.assertContains(response, "Negatívne")
-        self.assertContains(response, "50 %")
-        self.assertContains(response, "Aktuálne posudky o profile")
-        self.assertContains(response, "Expirované")
-        self.assertContains(response, "Archivované")
-        self.assertContains(response, "Self Stats Assessor")
-        self.assertContains(response, "Ráta sa")
+        self.assertContains(response, "Stav akreditácie")
+        self.assertContains(response, "Postup k ")
+        self.assertContains(response, 'href="?tab=posudky"')
         self.assertContains(response, "S akreditáciou")
         self.assertContains(response, "2025/2026")
         self.assertContains(response, "Získanie akreditácie")
@@ -1872,6 +1869,18 @@ class DataViewAccessTests(TestCase):
         self.assertNotContains(response, "Treba navrhnúť zvýšenie")
         self.assertNotContains(response, "Pridať posudok")
         self.assertNotContains(response, "Vymazať")
+
+        response = self.client.get(f"{reverse('account_profile')}?tab=posudky")
+        self.assertContains(response, "Pozitívne")
+        self.assertContains(response, "Negatívne")
+        self.assertContains(response, "50 %")
+        self.assertContains(response, "Aktuálne posudky o profile")
+        self.assertContains(response, "Expirované")
+        self.assertContains(response, "Archivované")
+        self.assertContains(response, "Self Stats Assessor")
+        self.assertContains(response, "Ráta sa")
+        self.assertNotContains(response, "Tajný prijatý komentár")
+        self.assertNotContains(response, "Team Feedback Source")
 
         response = self.client.get(f"{reverse('account_profile')}?section=given")
 

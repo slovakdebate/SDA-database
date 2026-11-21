@@ -1,198 +1,29 @@
 {% extends "registry/base.html" %}
-{% load i18n registry_extras %}
+{% load i18n %}
 
 {% block title %}{% translate "Môj profil" %} | {% translate "Databáza SDA" %}{% endblock %}
 
 {% block content %}
+{% comment %}
+  Only for accounts without a person (e.g. staff accounts). Everyone with a
+  judge or debater claim gets registry/public/person.html in self mode.
+{% endcomment %}
 <section class="page-header">
   <div>
-    <h1>{% if self_profile %}{{ self_profile.name }}{% else %}{% translate "Rozhodcovský profil" %}{% endif %}</h1>
-    {% if self_profile %}
-      <p>{% translate "Tvoja akreditácia, posudky a odrozhodované debaty." %}</p>
-    {% endif %}
+    <h1>{% translate "Môj profil" %}</h1>
   </div>
   <div class="header-actions">
     <a class="secondary-button" href="{% url 'account_settings' %}">{% translate "Upraviť profil" %}</a>
   </div>
 </section>
 
-{% if self_profile %}
-  <div class="account-self-grid">
-    <section class="panel">
-      <div class="panel-title">
-        <h2>{% translate "Akreditácia" %}</h2>
-      </div>
-      <dl class="details">
-        <dt>{% translate "Stupeň" %}</dt><dd>{% accreditation_level_badge self_profile.accreditation_level self_profile.accreditation_status %}</dd>
-        <dt>{% translate "Stav" %}</dt><dd>{{ self_profile.accreditation_status_label }}</dd>
-      </dl>
-    </section>
-
-    <section class="panel">
-      <div class="panel-title">
-        <h2>{% translate "Odrozhodované debaty" %}</h2>
-      </div>
-      <dl class="details">
-        <dt>{% translate "S akreditáciou" %}</dt><dd>{{ self_activity_totals.accredited_count }}</dd>
-        <dt>FSDL</dt><dd>{{ self_activity_totals.fsdl_count }}</dd>
-        <dt>Shadow</dt><dd>{{ self_activity_totals.trainee_count }}</dd>
-        <dt>{% translate "Súčet" %}</dt><dd>{{ self_activity_totals.total_count }}</dd>
-      </dl>
-    </section>
-
-    <section class="panel profile-milestones-panel">
-      <div class="panel-title">
-        <h2>{% translate "Získanie akreditácie" %}</h2>
-      </div>
-      {% include "registry/profile_accreditation_milestones.html" %}
-    </section>
+<section class="panel account-unlinked-panel">
+  <div class="panel-title">
+    <h2>{% translate "Rozhodcovský profil" %}</h2>
   </div>
-
-  <section class="panel account-season-panel">
-    <div class="panel-title">
-      <h2>{% translate "Debaty podľa sezóny" %}</h2>
-    </div>
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>{% translate "Sezóna" %}</th>
-            <th>{% translate "S akreditáciou" %}</th>
-            <th>FSDL</th>
-            <th>Shadow</th>
-            <th>{% translate "Súčet" %}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for row in self_activity_by_season %}
-            <tr>
-              <td data-label="{% translate 'Sezóna' %}">{{ row.activity_tournament__season|default:_("Nezaradené") }}</td>
-              <td data-label="{% translate 'S akreditáciou' %}">{{ row.accredited_count }}</td>
-              <td data-label="FSDL">{{ row.fsdl_count }}</td>
-              <td data-label="Shadow">{{ row.trainee_count }}</td>
-              <td data-label="{% translate 'Súčet' %}">{{ row.total_count }}</td>
-            </tr>
-          {% empty %}
-            <tr><td colspan="5" class="muted">{% translate "Zatiaľ nemáme importované odrozhodované debaty." %}</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-  </section>
-
-  <section class="profile-workspace account-feedback-workspace">
-    <nav class="mobile-section-switcher" aria-label="{% translate 'Sekcie posudkov' %}">
-      <a class="mobile-section-link{% if active_self_section == 'received-current' %} active{% endif %}" href="{% url 'account_profile' %}?section=received-current">
-        <span>{% translate "Aktuálne" %}</span>
-        <strong>{{ self_section_counts.received_current }}</strong>
-      </a>
-      <a class="mobile-section-link{% if active_self_section == 'received-all' %} active{% endif %}" href="{% url 'account_profile' %}?section=received-all">
-        <span>{% translate "Všetky" %}</span>
-        <strong>{{ self_section_counts.received_all }}</strong>
-      </a>
-      <a class="mobile-section-link{% if active_self_section == 'given' %} active{% endif %}" href="{% url 'account_profile' %}?section=given">
-        <span>{% translate "Udelené" %}</span>
-        <strong>{{ self_section_counts.given }}</strong>
-      </a>
-      <details class="mobile-section-more">
-        <summary>{% translate "Viac" %}</summary>
-        <div class="mobile-section-more-list">
-          <a class="mobile-section-link{% if active_self_section == 'received-expired' %} active{% endif %}" href="{% url 'account_profile' %}?section=received-expired">
-            <span>{% translate "Expirované" %}</span>
-            <strong>{{ self_section_counts.received_expired }}</strong>
-          </a>
-          <a class="mobile-section-link{% if active_self_section == 'received-archived' %} active{% endif %}" href="{% url 'account_profile' %}?section=received-archived">
-            <span>{% translate "Archivované" %}</span>
-            <strong>{{ self_section_counts.received_archived }}</strong>
-          </a>
-        </div>
-      </details>
-    </nav>
-
-    <aside class="category-rail" aria-label="{% translate 'Kategórie posudkov' %}">
-      <details class="category-disclosure" open>
-        <summary>
-          <span>{% translate "Vyber kategóriu" %}</span>
-          <span aria-hidden="true">▾</span>
-        </summary>
-
-        <div class="rail-header">
-          <h2>{% translate "Posudky" %}</h2>
-          <p class="muted">{% translate "Akreditačné posudky naviazané na tvoj profil." %}</p>
-        </div>
-
-        <div class="rail-group">
-          <h3>{% translate "Posudky o profile" %}</h3>
-          <div class="rail-links">
-            <a class="category-link{% if active_self_section == 'received-current' %} active{% endif %}" href="{% url 'account_profile' %}?section=received-current">
-              <span>{% translate "Aktuálne" %}</span>
-              <strong>{{ self_section_counts.received_current }}</strong>
-            </a>
-            <a class="category-link{% if active_self_section == 'received-expired' %} active{% endif %}" href="{% url 'account_profile' %}?section=received-expired">
-              <span>{% translate "Expirované" %}</span>
-              <strong>{{ self_section_counts.received_expired }}</strong>
-            </a>
-            <a class="category-link{% if active_self_section == 'received-archived' %} active{% endif %}" href="{% url 'account_profile' %}?section=received-archived">
-              <span>{% translate "Archivované" %}</span>
-              <strong>{{ self_section_counts.received_archived }}</strong>
-            </a>
-            <a class="category-link{% if active_self_section == 'received-all' %} active{% endif %}" href="{% url 'account_profile' %}?section=received-all">
-              <span>{% translate "Všetky" %}</span>
-              <strong>{{ self_section_counts.received_all }}</strong>
-            </a>
-          </div>
-        </div>
-
-        <div class="rail-group">
-          <h3>{% translate "Udelené" %}</h3>
-          <div class="rail-links">
-            <a class="category-link{% if active_self_section == 'given' %} active{% endif %}" href="{% url 'account_profile' %}?section=given">
-              <span>{% translate "Udelené posudky" %}</span>
-              <strong>{{ self_section_counts.given }}</strong>
-            </a>
-          </div>
-        </div>
-      </details>
-    </aside>
-
-    <section class="dynamic-panel">
-      <div class="panel">
-        <div class="panel-title">
-          <h2>{{ self_section_title }}</h2>
-        </div>
-        <dl class="details self-assessment-summary">
-          <dt>{% translate "Pozitívne" %}</dt><dd>{{ self_assessment_summary.positive_count }}</dd>
-          <dt>{% translate "Negatívne" %}</dt><dd>{{ self_assessment_summary.negative_count }}</dd>
-          <dt>{% translate "Pomer" %}</dt><dd>{{ self_assessment_summary.ratio|percent }}</dd>
-        </dl>
-
-        {% if self_section_groups %}
-          <div class="assessment-groups">
-            {% for group in self_section_groups %}
-              <section class="assessment-group">
-                <div class="assessment-group-title">
-                  <h3>{{ group.label }}</h3>
-                  <span>{{ group.rows|length }}</span>
-                </div>
-                {% include "registration/self_feedback_record_list.html" with feedback_rows=group.rows show_full_detail=self_section_show_full_detail empty_message=_("V tejto kategórii nie sú žiadne posudky.") %}
-              </section>
-            {% endfor %}
-          </div>
-        {% else %}
-          {% include "registration/self_feedback_record_list.html" with feedback_rows=self_section_rows show_full_detail=self_section_show_full_detail empty_message=_("V tejto kategórii nie sú žiadne posudky.") %}
-        {% endif %}
-      </div>
-    </section>
-  </section>
-{% else %}
-  <section class="panel account-unlinked-panel">
-    <div class="panel-title">
-      <h2>{% translate "Rozhodcovský profil" %}</h2>
-    </div>
-    <p class="muted">{% translate "Tento účet zatiaľ nie je prepojený s rozhodcovským profilom." %}</p>
-    <div class="form-actions">
-      <a class="secondary-button" href="{% url 'account_settings' %}">{% translate "Otvoriť nastavenia účtu" %}</a>
-    </div>
-  </section>
-{% endif %}
+  <p class="muted">{% translate "Tento účet zatiaľ nie je prepojený s rozhodcovským profilom." %}</p>
+  <div class="form-actions">
+    <a class="secondary-button" href="{% url 'account_settings' %}">{% translate "Otvoriť nastavenia účtu" %}</a>
+  </div>
+</section>
 {% endblock %}

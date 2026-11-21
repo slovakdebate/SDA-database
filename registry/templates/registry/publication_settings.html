@@ -133,6 +133,33 @@
     {% endif %}
   </section>
 
+  <section class="panel">
+    <div class="panel-title">
+      <h2>{% translate "Registrácia" %}</h2>
+    </div>
+    <p class="muted">{% translate "Kto si môže založiť účet a vidieť svoj osobný profil. Registrácia pozná človeka podľa emailu, ktorý je v databáze; email zdieľaný viacerými ľuďmi nezaregistruje nikoho." %}</p>
+    <ul class="publication-list">
+      <li>
+        <label class="publication-row">
+          <input type="checkbox" name="judge_registration" value="1" {% if registration_row.registration_enabled %}checked{% endif %}>
+          <span class="publication-text">
+            <strong>{% translate "Registrácia rozhodcov" %}</strong>
+            <span>{% translate "Rozhodca s emailom z profilu rozhodcu uvidí akreditáciu, svoje posudky a ak debatoval, aj debatnú kariéru." %}</span>
+          </span>
+        </label>
+      </li>
+      <li>
+        <label class="publication-row">
+          <input type="checkbox" name="debater_registration" value="1" {% if registration_row.debater_registration_enabled %}checked{% endif %}>
+          <span class="publication-text">
+            <strong>{% translate "Registrácia debatérov" %}</strong>
+            <span>{% translate "Debatér s emailom z Tabbycatu uvidí svoju debatnú kariéru. Vypnutím prestanú platiť aj už poslané odkazy na registráciu debatérov." %}</span>
+          </span>
+        </label>
+      </li>
+    </ul>
+  </section>
+
   <div class="form-actions publication-actions">
     <button type="submit" class="primary-button">{% translate "Uložiť zverejnenie" %}</button>
   </div>

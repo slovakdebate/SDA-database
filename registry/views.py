@@ -90,6 +90,7 @@ from .models import (
     JudgeAccreditationMilestone,
     JudgeActivityImportEvent,
     PublicationSettings,
+    RegistrySiteSettings,
     ResultsImportEvent,
     SeasonBreaksImportEvent,
     JudgeActivityRoundRecord,
@@ -937,6 +938,35 @@ def self_activity_by_season(judge):
     ]
 
 
+def _progress_item(value, needed):
+    return {"value": value, "needed": needed, "met": value >= needed, "width": min(100, round(100 * value / needed)) if needed else 100}
+
+
+def accreditation_progress(judge, summary):
+    """How far a judge is from the next stupeň (the "may propose" threshold)."""
+    next_level = judge.next_accreditation_level
+    if next_level is None:
+        return None
+    threshold = policy.CAN_RECOMMEND
+    next_expiry = (
+        summary["active_assessments"]
+        .filter(adjudicator_assessment=Feedback.ASSESSMENT_POSITIVE)
+        .order_by("assessment_expires_at")
+        .values_list("assessment_expires_at", flat=True)
+        .first()
+    )
+    ratio = _progress_item(summary["ratio"], threshold.ratio)
+    ratio.update(percent=round(summary["ratio"] * 100), needed_percent=round(threshold.ratio * 100))
+    return {
+        "next_level": next_level,
+        "positive": _progress_item(summary["positive_count"], threshold.positive_count),
+        "assessors": _progress_item(summary["assessor_count"], threshold.assessor_count),
+        "ratio": ratio,
+        "met": summary["can_recommend"],
+        "next_expiry": next_expiry,
+    }
+
+
 SELF_PROFILE_SECTION_TITLES = {
     "received-current": gettext_lazy("Aktuálne posudky o profile"),
     "received-expired": gettext_lazy("Expirované posudky o profile"),
@@ -1023,6 +1053,7 @@ def self_profile_context(request):
             "negative_count": summary["negative_count"],
             "ratio": summary["ratio"],
         },
+        "self_progress": accreditation_progress(judge, summary),
         "self_activity_totals": aggregate_activity_stats(judge.activity_stats.all()),
         "self_activity_by_season": self_activity_by_season(judge),
         "historical_milestones": historical["historical_milestones"],
@@ -1043,11 +1074,15 @@ def self_profile_context(request):
 
 
 def account_profile(request):
-    return render(
-        request,
-        "registration/account_profile.html",
-        self_profile_context(request),
-    )
+    """Môj profil: the person page in self mode (career, accreditation, posudky)."""
+    from .people import person_for_user
+    from .public_people import own_person_page
+
+    context = self_profile_context(request)
+    person = person_for_user(request.user)
+    if person is None:
+        return render(request, "registration/account_profile.html", context)
+    return own_person_page(request, person, context, assessments=context["self_profile"] is not None)
 
 
 def account_settings(request):
@@ -2819,12 +2854,15 @@ def publication_settings(request):
         )
     )
     hidden_people = Person.objects.filter(hide_name_publicly=True, merged_into__isnull=True)
+    registration_row = RegistrySiteSettings.load()
 
     if request.method == "POST":
         before = {
             "site_public": settings_row.site_public,
             "categories": dict(settings_row.categories),
             "retention_seasons": settings_row.retention_seasons,
+            "judge_registration": registration_row.registration_enabled,
+            "debater_registration": registration_row.debater_registration_enabled,
         }
         try:
             retention = max(0, min(20, int(request.POST.get("retention_seasons") or 0)))
@@ -2840,6 +2878,9 @@ def publication_settings(request):
             }
             settings_row.retention_seasons = retention
             settings_row.save()
+            registration_row.registration_enabled = request.POST.get("judge_registration") == "1"
+            registration_row.debater_registration_enabled = request.POST.get("debater_registration") == "1"
+            registration_row.save()
 
             changed_tournaments = _apply_tournament_publication(request, tournaments)
 
@@ -2853,6 +2894,8 @@ def publication_settings(request):
                 "site_public": settings_row.site_public,
                 "categories": settings_row.categories,
                 "retention_seasons": settings_row.retention_seasons,
+                "judge_registration": registration_row.registration_enabled,
+                "debater_registration": registration_row.debater_registration_enabled,
             }
             switched = sorted(
                 key for key in after["categories"]
@@ -2874,6 +2917,10 @@ def publication_settings(request):
                             )) if switched else "",
                             f"sezóny: {before['retention_seasons']} → {after['retention_seasons']}"
                             if before["retention_seasons"] != after["retention_seasons"] else "",
+                            f"registrácia rozhodcov: {before['judge_registration']} → {after['judge_registration']}"
+                            if before["judge_registration"] != after["judge_registration"] else "",
+                            f"registrácia debatérov: {before['debater_registration']} → {after['debater_registration']}"
+                            if before["debater_registration"] != after["debater_registration"] else "",
                             ("turnaje: " + "; ".join(changed_tournaments)) if changed_tournaments else "",
                             ("odkryté osoby: " + ", ".join(unhidden)) if unhidden else "",
                         ] if part
@@ -2917,6 +2964,7 @@ def publication_settings(request):
         "registry/publication_settings.html",
         {
             "settings_row": settings_row,
+            "registration_row": registration_row,
             "groups": groups,
             "audiences": publication.AUDIENCES,
             "public_count": effective_audiences.count(publication.AUDIENCE_PUBLIC),

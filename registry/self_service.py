@@ -15,8 +15,12 @@ from django.utils.translation import gettext, gettext_lazy
 from .models import (
     AccountVerificationChallenge,
     JudgeProfile,
+    Person,
+    PersonEmail,
     RegistrySiteSettings,
+    TeamMember,
     UserJudgeProfileClaim,
+    UserPersonClaim,
     VerifiedEmailIdentity,
 )
 from .services import judge_email_keys, normalize_email
@@ -25,7 +29,8 @@ from .services import judge_email_keys, normalize_email
 REGISTRATION_REQUEST_RECEIVED_MESSAGE = gettext_lazy(
     "Ak je tento email v záznamoch databázy a ešte k nemu neexistuje účet, "
     "poslali sme naň odkaz na dokončenie registrácie. V záznamoch sú rozhodcovia "
-    "a rozhodkyne, ktorí rozhodovali v sezóne 2026/2027 alebo neskôr. Ak už účet "
+    "a rozhodkyne, ktorí rozhodovali v sezóne 2026/2027 alebo neskôr, a debatéri "
+    "a debatérky z turnajov v Tabbycate. Ak už účet "
     "máte, použite obnovu hesla. Ak do niekoľkých minút nič nepríde, kontaktujte "
     "administrátora databázy na tabbycat@sda.sk."
 )
@@ -37,8 +42,18 @@ class ChallengeUnavailableError(Exception):
     pass
 
 
+def judge_registration_is_enabled(settings_row=None):
+    return (settings_row or RegistrySiteSettings.load()).registration_enabled
+
+
+def debater_registration_is_enabled(settings_row=None):
+    return (settings_row or RegistrySiteSettings.load()).debater_registration_enabled
+
+
 def registration_is_enabled():
-    return RegistrySiteSettings.load().registration_enabled
+    """Whether the sign-up form is open at all (judges, debaters or both)."""
+    settings_row = RegistrySiteSettings.load()
+    return judge_registration_is_enabled(settings_row) or debater_registration_is_enabled(settings_row)
 
 
 def challenge_token_hash(token):
@@ -50,7 +65,7 @@ def challenge_expiration():
     return timezone.now() + timedelta(seconds=ttl_seconds)
 
 
-def build_verification_challenge(purpose, email, *, user=None, judge_profile=None):
+def build_verification_challenge(purpose, email, *, user=None, judge_profile=None, person=None):
     token = secrets.token_urlsafe(32)
     challenge = AccountVerificationChallenge.objects.create(
         purpose=purpose,
@@ -60,6 +75,7 @@ def build_verification_challenge(purpose, email, *, user=None, judge_profile=Non
         expires_at=challenge_expiration(),
         user=user,
         judge_profile=judge_profile,
+        person=person,
     )
     return challenge, token
 
@@ -100,6 +116,34 @@ def unique_claimable_judge_for_email(email):
     return profile
 
 
+def unique_claimable_debater_for_email(email):
+    """The one debater (a Person with team memberships) this email belongs to.
+
+    Emails are not unique across people (siblings and parents share them),
+    so an address known for more than one person registers nobody.
+    """
+    key = normalize_email(email)
+    if not key:
+        return None
+    person_ids = set(
+        PersonEmail.objects.filter(normalized_email=key).values_list("person_id", flat=True)
+    )
+    person_ids |= set(
+        Person.objects.filter(primary_email__iexact=key).values_list("pk", flat=True)
+    )
+    people = list(Person.objects.filter(pk__in=person_ids, merged_into__isnull=True))
+    if len(people) != 1:
+        return None
+    person = people[0]
+    if not TeamMember.objects.filter(person=person).exists():
+        return None
+    if UserPersonClaim.objects.filter(person=person).exists():
+        return None
+    if UserJudgeProfileClaim.objects.filter(judge_profile__person=person).exists():
+        return None
+    return person
+
+
 def account_email_is_available(email, *, exclude_user=None):
     key = normalize_email(email)
     if not key:
@@ -113,6 +157,7 @@ def account_email_is_available(email, *, exclude_user=None):
 
 
 def username_base_for_judge_profile(judge_profile):
+    """Username from the surname (works for a JudgeProfile or a Person)."""
     surname = (judge_profile.name or "").strip().split(" ")[-1]
     ascii_surname = (
         unicodedata.normalize("NFKD", surname)
@@ -142,13 +187,19 @@ def available_registration_username(judge_profile):
 def send_registration_challenge(request, email):
     if not account_email_is_available(email):
         return None
-    judge_profile = unique_claimable_judge_for_email(email)
-    if judge_profile is None:
+    settings_row = RegistrySiteSettings.load()
+    judge_profile = person = None
+    if judge_registration_is_enabled(settings_row):
+        judge_profile = unique_claimable_judge_for_email(email)
+    if judge_profile is None and debater_registration_is_enabled(settings_row):
+        person = unique_claimable_debater_for_email(email)
+    if judge_profile is None and person is None:
         return None
     challenge, token = build_verification_challenge(
         AccountVerificationChallenge.PURPOSE_REGISTRATION,
         email,
         judge_profile=judge_profile,
+        person=person,
     )
     link = request.build_absolute_uri(
         reverse("registration_complete", args=[token])
@@ -193,12 +244,15 @@ def send_email_change_challenge(request, user, email):
 
 
 def registration_challenge_is_usable(challenge):
-    return (
-        challenge
-        and registration_is_enabled()
-        and challenge.judge_profile_id
-        and challenge.is_usable()
-    )
+    """A link works only while registration for its kind of account is on."""
+    if not challenge or not challenge.is_usable():
+        return False
+    settings_row = RegistrySiteSettings.load()
+    if challenge.judge_profile_id:
+        return judge_registration_is_enabled(settings_row)
+    if challenge.person_id:
+        return debater_registration_is_enabled(settings_row)
+    return False
 
 
 def create_registration_account(token, password):
@@ -212,18 +266,25 @@ def create_registration_account(token, password):
         if not registration_challenge_is_usable(challenge):
             raise ChallengeUnavailableError
 
-        judge_profile = JudgeProfile.objects.select_for_update().filter(
-            pk=challenge.judge_profile_id
-        ).first()
-        if (
-            judge_profile is None
-            or UserJudgeProfileClaim.objects.filter(judge_profile=judge_profile).exists()
-            or not account_email_is_available(challenge.email)
-        ):
+        if challenge.judge_profile_id:
+            owner = JudgeProfile.objects.select_for_update().filter(
+                pk=challenge.judge_profile_id
+            ).first()
+            taken = owner is None or UserJudgeProfileClaim.objects.filter(judge_profile=owner).exists()
+        else:
+            owner = Person.objects.select_for_update().filter(
+                pk=challenge.person_id, merged_into__isnull=True
+            ).first()
+            taken = (
+                owner is None
+                or UserPersonClaim.objects.filter(person=owner).exists()
+                or UserJudgeProfileClaim.objects.filter(judge_profile__person=owner).exists()
+            )
+        if taken or not account_email_is_available(challenge.email):
             raise ChallengeUnavailableError
 
         user = user_model(
-            username=available_registration_username(judge_profile),
+            username=available_registration_username(owner),
             email=challenge.email,
             is_active=True,
         )
@@ -235,11 +296,12 @@ def create_registration_account(token, password):
                 email=challenge.email,
                 normalized_email=challenge.normalized_email,
             )
-            UserJudgeProfileClaim.objects.create(
-                user=user,
-                judge_profile=judge_profile,
-                claimed_email=challenge.email,
-            )
+            if challenge.judge_profile_id:
+                UserJudgeProfileClaim.objects.create(
+                    user=user, judge_profile=owner, claimed_email=challenge.email
+                )
+            else:
+                UserPersonClaim.objects.create(user=user, person=owner, claimed_email=challenge.email)
         except IntegrityError as exc:
             raise ChallengeUnavailableError from exc
 

@@ -68,6 +68,19 @@ def sync_person_from_judge(judge):
     return person
 
 
+def person_for_user(user):
+    """The Person an account belongs to: a debater's claim or a judge's profile."""
+    if not user or not user.is_authenticated:
+        return None
+    claim = getattr(user, "person_claim", None)
+    if claim is not None:
+        return claim.person
+    judge_claim = getattr(user, "judge_profile_claim", None)
+    if judge_claim is not None:
+        return judge_claim.judge_profile.person
+    return None
+
+
 def merge_persons(source, target):
     """Fold ``source`` into ``target``: emails and identifiers move over."""
     if source is None or target is None or source.pk == target.pk:
