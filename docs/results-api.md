@@ -66,7 +66,7 @@ People are matched to existing records by email and name, as described under
 | `season` | string | no | e.g. `2026/2027`; derived from the dates when missing |
 | `league`, `league_slug` | string | no | from `seasonbreaks.BreakLeague` |
 | `starts_on`, `ends_on` | date | no | first and last round date if known |
-| `format` | object | yes | `teams_per_debate` (2 or 4), `speakers_per_team` (int), `reply_speeches` (bool), `uses_cross_examination` (bool) |
+| `format` | object | yes | `teams_per_debate` (2 or 4), `speakers_per_team` (int), `reply_speeches` (bool), `uses_cross_examination` (bool), optional `adjudicator_weighting` (Tabbycat preference, e.g. `"weighted-to-three"`: speech scores are then weighted panel totals and DR divides them by the panel's `votes_possible`, as Tabbycat's speaker tab does) |
 | `break_tournament` | object | no | same shape as in the activity payload: `counts_for_break`, `frozen_at`, `region {name, slug}`, `season {slug, name}` |
 
 ## `institutions[]`

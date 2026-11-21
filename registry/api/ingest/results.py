@@ -266,6 +266,14 @@ def upsert_tournament(payload, source_system, generated_at):
             "speakers_per_team": clean_int(fmt.get("speakers_per_team"), "tournament.format.speakers_per_team", positive=True),
             "reply_speeches": bool(fmt.get("reply_speeches")),
             "uses_cross_examination": bool(fmt.get("uses_cross_examination")),
+            # Tabbycat's adjudicator_weighting preference, e.g. "weighted-to-three"
+            # (SDA): speech scores are then weighted panel totals.
+            **(
+                {"adjudicator_weighting": clean_string(
+                    fmt.get("adjudicator_weighting"), "tournament.format.adjudicator_weighting", 40
+                )}
+                if fmt.get("adjudicator_weighting") else {}
+            ),
             **{
                 key: _metric_keys(fmt.get(key), f"tournament.format.{key}")
                 for key in PRECEDENCE_KEYS
