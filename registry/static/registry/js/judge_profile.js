@@ -15,7 +15,47 @@
   }
 
   const sectionInputs = document.querySelectorAll("[data-section-input]");
-  document.querySelectorAll("[data-judge-section]").forEach((section) => {
+  const sections = document.querySelectorAll("[data-judge-section]");
+  const railLinks = document.querySelectorAll("[data-judge-rail]");
+  const records = document.querySelector("[data-judge-records]");
+
+  function markRail(slug) {
+    railLinks.forEach((link) => {
+      const active = link.dataset.judgeRail === slug;
+      link.classList.toggle("active", active);
+      if (active) {
+        link.setAttribute("aria-current", "true");
+      } else {
+        link.removeAttribute("aria-current");
+      }
+    });
+  }
+
+  // PC rail: show one section at a time without reloading the page.
+  railLinks.forEach((link) => {
+    link.addEventListener("click", (event) => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) {
+        return;
+      }
+      const target = document.getElementById(`sekcia-${link.dataset.judgeRail}`);
+      if (!(target instanceof HTMLDetailsElement)) {
+        return;
+      }
+      event.preventDefault();
+      target.open = true;
+      sections.forEach((section) => {
+        if (section !== target) {
+          section.open = false;
+        }
+      });
+      markRail(link.dataset.judgeRail);
+      if (records && records.getBoundingClientRect().top < 0) {
+        records.scrollIntoView({block: "start"});
+      }
+    });
+  });
+
+  sections.forEach((section) => {
     section.addEventListener("toggle", () => {
       const url = new URL(window.location.href);
       const slug = section.dataset.judgeSection;
@@ -30,6 +70,7 @@
       }
       window.history.replaceState(null, "", url);
       const current = url.searchParams.get("section") || "";
+      markRail(current);
       sectionInputs.forEach((input) => {
         input.value = current;
       });

@@ -5142,14 +5142,29 @@ pre {
 }
 
 /* A person's page: brand band, figures in the type, a season timeline. */
+/* A person header is a compact band: the name leads, but the data below
+   it is what people come for, so it stays in the first screen. */
 .person-band {
-  min-height: clamp(180px, 24vw, 280px);
+  gap: var(--space-2);
+  min-height: 0;
+  margin-bottom: var(--space-5);
+  padding: var(--space-5) clamp(var(--space-5), 3vw, var(--space-8));
 }
 
 .person-band-title {
   max-width: none;
+  font-size: clamp(32px, 4vw, 52px);
   overflow-wrap: anywhere;
 }
+
+.person-band .brand-band-lead {
+  font-size: var(--font-md);
+}
+
+.person-band .hidden-marker {
+  margin-top: var(--space-1);
+}
+
 
 .person-band-title .sda-shape {
   margin-left: 0.18em;
@@ -5167,6 +5182,7 @@ pre {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
+  margin-top: var(--space-2);
 }
 
 .person-band-button {
@@ -5442,7 +5458,7 @@ pre {
   }
 
   .person-band {
-    min-height: 0;
+    padding: var(--space-4);
   }
 }
 
@@ -5874,9 +5890,59 @@ pre {
 }
 
 @media (min-width: 821px) {
+  /* PC: Záznamy as the original category rail beside one open section. */
+  .judge-records {
+    display: grid;
+    grid-template-columns: minmax(200px, 240px) minmax(0, 1fr);
+    gap: var(--space-5);
+    align-items: start;
+  }
+
+  .judge-records-rail {
+    gap: var(--space-4);
+    padding: var(--space-4);
+  }
+
+  .judge-records-content {
+    min-width: 0;
+  }
+
+  .judge-records-content .judge-section:not([open]) {
+    display: none;
+  }
+
+  .judge-records-content .judge-section {
+    margin-top: 0;
+  }
+
+  /* The open section is chosen in the rail, so its title is not a toggle. */
+  .judge-records-content .judge-section > summary {
+    pointer-events: none;
+    cursor: default;
+  }
+
+  .judge-records-content .judge-section > summary h2::before {
+    display: none;
+  }
+
   /* Wide screens: the panel is always shown, so the toggle goes away. */
   .judge-actions-disclosure[open] > .judge-actions-toggle {
     display: none;
+  }
+}
+
+.judge-records,
+.judge-section {
+  scroll-margin-top: 96px;
+}
+
+.judge-records-empty {
+  display: none;
+}
+
+@media (min-width: 821px) {
+  .judge-records-content:not(:has(.judge-section[open])) .judge-records-empty {
+    display: grid;
   }
 }
 

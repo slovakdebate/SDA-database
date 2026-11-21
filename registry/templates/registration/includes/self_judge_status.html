@@ -13,7 +13,7 @@
       <h3>{% blocktranslate with level=self_progress.next_level %}Postup k {{ level }}. stupňu{% endblocktranslate %}</h3>
       <ul class="progress-list">
         <li class="{% if self_progress.positive.met %}is-met{% endif %}">
-          <span class="progress-label">{% translate "Platné kladné posudky" %}</span>
+          <span class="progress-label">{% translate "Platné pozitívne posudky" %}</span>
           <strong>{{ self_progress.positive.value }} / {{ self_progress.positive.needed }}</strong>
           <span class="progress-track" aria-hidden="true"><span class="progress-fill" style="width: {{ self_progress.positive.width }}%"></span></span>
         </li>
@@ -23,14 +23,14 @@
           <span class="progress-track" aria-hidden="true"><span class="progress-fill" style="width: {{ self_progress.assessors.width }}%"></span></span>
         </li>
         <li class="{% if self_progress.ratio.met %}is-met{% endif %}">
-          <span class="progress-label">{% translate "Podiel kladných" %}</span>
+          <span class="progress-label">{% translate "Podiel pozitívnych" %}</span>
           <strong>{{ self_progress.ratio.percent }} % / {{ self_progress.ratio.needed_percent }} %</strong>
           <span class="progress-track" aria-hidden="true"><span class="progress-fill" style="width: {{ self_progress.ratio.width }}%"></span></span>
         </li>
       </ul>
       <p class="muted">
         {% if self_progress.met %}{% if staff_view %}{% translate "Spĺňa podmienky na návrh vyššieho stupňa." %}{% else %}{% translate "Spĺňaš podmienky, aby ťa komisia mohla navrhnúť na vyšší stupeň." %}{% endif %}{% endif %}
-        {% if self_progress.next_expiry %}{% blocktranslate with date=self_progress.next_expiry|date:"j. n. Y" %}Najbližší kladný posudok vyprší {{ date }}.{% endblocktranslate %}{% endif %}
+        {% if self_progress.next_expiry %}{% blocktranslate with date=self_progress.next_expiry|date:"j. n. Y" %}Najbližší pozitívny posudok vyprší {{ date }}.{% endblocktranslate %}{% endif %}
       </p>
     {% else %}
       <p class="muted">{% if staff_view %}{% translate "Má najvyšší akreditačný stupeň." %}{% else %}{% translate "Máš najvyšší akreditačný stupeň." %}{% endif %}</p>
