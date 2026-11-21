@@ -126,6 +126,13 @@ RESULTS_MENU = (
         frozenset({"tournament_list", "tournament_detail"}),
         lambda user: publication.any_tournament_visible(user),
     ),
+    MenuItem(
+        "motions",
+        _("Tézy"),
+        "motion_archive",
+        frozenset({"motion_archive"}),
+        _public_category("motion_statistics"),
+    ),
 )
 
 # Pages that are neither area's menu item but clearly belong to Správa.
