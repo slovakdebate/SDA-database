@@ -1,5 +1,5 @@
 {% load i18n %}
-<details class="mobile-disclosure filters-disclosure" data-mobile-disclosure open>
+<details class="mobile-disclosure filters-disclosure" data-mobile-disclosure{% if filters_collapsed is not None %} data-keep-open-state{% if not filters_collapsed %} open{% endif %}{% else %} open{% endif %}>
   <summary>
     <span>{% translate "Filtre" %}</span>
     <span class="mobile-disclosure-meta" data-filter-count>{% translate "0 aktívne" %}</span>
@@ -54,7 +54,7 @@
     {% endif %}
     <label>
       {% translate "Ignorované" %}
-      <select name="ignored">
+      <select name="ignored" data-default="{{ ignored_default|default:'included' }}">
         <option value="included" {% if current_ignored == "included" %}selected{% endif %}>{% translate "Neignorované" %}</option>
         <option value="ignored" {% if current_ignored == "ignored" %}selected{% endif %}>{% translate "Iba ignorované" %}</option>
         <option value="all" {% if current_ignored == "all" %}selected{% endif %}>{% translate "Všetky" %}</option>

@@ -259,14 +259,18 @@ class DataViewAccessTests(TestCase):
             ).status_code,
             200,
         )
-        self.assertEqual(
-            self.client.get(
-                reverse(
-                    "judge_detail_section",
-                    args=[self.feedback.judge_profile.public_id, "team"],
-                )
-            ).status_code,
-            200,
+        # The old JavaScript fragment URL now opens the section on the page.
+        response = self.client.get(
+            reverse(
+                "judge_detail_section",
+                args=[self.feedback.judge_profile.public_id, "team"],
+            )
+        )
+        self.assertRedirects(
+            response,
+            reverse("judge_detail", args=[self.feedback.judge_profile.public_id])
+            + "?section=team#sekcia-team",
+            fetch_redirect_response=False,
         )
         self.assertEqual(self.client.get(reverse("feedback_list")).status_code, 200)
         response = self.client.get(reverse("account_profile"))
@@ -1281,22 +1285,24 @@ class DataViewAccessTests(TestCase):
         )
 
         response = self.client.get(
-            reverse("judge_detail_section", args=[judge.public_id, "statistics"])
+            reverse("judge_detail", args=[judge.public_id]) + "?section=statistics"
         )
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Štatistiky")
+        self.assertContains(response, 'id="sekcia-statistics" data-judge-section="statistics" open')
         self.assertContains(response, "SZ252 · 3. západ")
         self.assertContains(response, "Neznáme dáta")
         self.assertContains(response, "2. stupeň")
         self.assertContains(response, "3. stupeň")
         self.assertContains(response, timezone.now().date().isoformat())
 
+        # Without ?section= every section is closed, but rendered on the server.
         response = self.client.get(reverse("judge_detail", args=[judge.public_id]))
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Získanie akreditácie")
-        self.assertNotContains(response, "SZ252 · 3. západ")
+        self.assertContains(response, 'id="sekcia-statistics" data-judge-section="statistics">')
         self.assertContains(response, "Trvalo 2 debát")
         self.assertContains(response, "Trvalo 5 debát")
         self.assertContains(response, "Neznáme dáta")
@@ -2752,10 +2758,9 @@ class DataViewAccessTests(TestCase):
 
         response = self.client.get(reverse("judge_detail", args=[judge.public_id]))
 
-        self.assertContains(response, 'class="mobile-debate-stats"')
         self.assertContains(response, "Odrozhodované debaty")
         self.assertContains(response, reverse("judge_activity_detail", args=[judge.public_id]))
-        self.assertContains(response, "Zobraziť turnaje")
+        self.assertContains(response, "Odrozhodované turnaje")
         self.assertNotContains(response, "SDA Open")
         self.assertNotContains(response, "C 3")
 
@@ -3037,9 +3042,11 @@ class DataViewAccessTests(TestCase):
             reverse("judge_detail", args=[self.feedback.judge_profile.public_id])
         )
 
-        self.assertContains(response, "Vyber kategóriu")
-        self.assertNotContains(response, "Gymnázium 1 → Anna Nováková")
-        self.assertNotContains(response, "feedback-record")
+        content = response.content.decode()
+        self.assertContains(response, "Stav akreditácie")
+        self.assertLess(content.index("Stav akreditácie"), content.index('id="sekcia-'))
+        self.assertNotIn(" open>", content[content.index('id="sekcia-'):].split("</summary>")[0])
+        self.assertNotContains(response, "data-section-url")
 
     def test_judge_profile_sections_show_ignored_imported_feedback_by_default(self):
         user = get_user_model().objects.create_user("ignored-viewer", password="secret")
@@ -3064,10 +3071,8 @@ class DataViewAccessTests(TestCase):
         )
 
         response = self.client.get(
-            reverse(
-                "judge_detail_section",
-                args=[self.feedback.judge_profile.public_id, "team"],
-            )
+            reverse("judge_detail", args=[self.feedback.judge_profile.public_id])
+            + "?section=team"
         )
 
         self.assertContains(response, "Ignorovaný tím")
@@ -3116,10 +3121,7 @@ class DataViewAccessTests(TestCase):
         )
 
         response = self.client.get(
-            reverse(
-                "judge_detail_section",
-                args=[judge.public_id, "received-current"],
-            )
+            reverse("judge_detail", args=[judge.public_id]) + "?section=received-current"
         )
 
         self.assertContains(response, "Na 1. stupeň akreditácie")
@@ -3133,29 +3135,21 @@ class DataViewAccessTests(TestCase):
         self.grant_registry_permissions(user, "view_judgeprofile")
         self.client.login(username="profile-viewer", password="secret")
 
-        sections = ["complaints", "history", "actions"]
+        sections = ["complaints", "history", "statistics"]
         for section in sections:
             with self.subTest(section=section):
                 response = self.client.get(
-                    reverse(
-                        "judge_detail_section",
-                        args=[self.feedback.judge_profile.public_id, section],
-                    )
+                    reverse("judge_detail", args=[self.feedback.judge_profile.public_id])
+                    + f"?section={section}"
                 )
                 self.assertEqual(response.status_code, 200)
 
         response = self.client.get(
-            reverse(
-                "judge_detail_section",
-                args=[self.feedback.judge_profile.public_id, "actions"],
-            )
+            reverse("judge_detail", args=[self.feedback.judge_profile.public_id])
         )
         self.assertNotContains(response, "Navrhnúť zvýšenie")
         self.assertNotContains(response, "Pozastaviť akreditáciu")
-
-        response = self.client.get(
-            reverse("judge_detail", args=[self.feedback.judge_profile.public_id])
-        )
+        self.assertNotContains(response, "Pridať sťažnosť")
         self.assertNotContains(response, "Upraviť profil")
         self.assertNotContains(response, "Deaktivovať profil")
 
@@ -3620,10 +3614,8 @@ class DataViewAccessTests(TestCase):
         self.assertEqual(review_case.target_level, proposal.target_level)
 
         response = self.client.get(
-            reverse(
-                "judge_detail_section",
-                args=[self.feedback.judge_profile.public_id, "actions"],
-            )
+            reverse("judge_detail", args=[self.feedback.judge_profile.public_id])
+            + "?section=history"
         )
         self.assertContains(response, "Chýba tretí pozitívny posudok.")
 
@@ -4307,7 +4299,8 @@ class DataViewAccessTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(
             response["Location"],
-            reverse("judge_detail", args=[self.feedback.judge_profile.public_id]),
+            reverse("judge_detail", args=[self.feedback.judge_profile.public_id])
+            + "?section=received-all#sekcia-received-all",
         )
         self.assertFalse(Feedback.objects.filter(pk=self.feedback.pk).exists())
         self.assertFalse(FeedbackAnswer.objects.filter(question_reference="delete-test").exists())

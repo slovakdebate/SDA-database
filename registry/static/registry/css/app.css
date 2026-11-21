@@ -5084,7 +5084,8 @@ pre {
   font-size: var(--font-lg);
 }
 
-.round-details > summary h2::before {
+.round-details > summary h2::before,
+.round-details > summary h3::before {
   content: "▸";
   display: inline-block;
   width: 1.2em;
@@ -5092,7 +5093,8 @@ pre {
   transition: transform var(--duration-fast) var(--ease-standard);
 }
 
-.round-details[open] > summary h2::before {
+.round-details[open] > summary h2::before,
+.round-details[open] > summary h3::before {
   transform: rotate(90deg);
 }
 
@@ -5688,5 +5690,217 @@ pre {
 
   .motion-table .breaks-sub a {
     color: var(--accent-strong);
+  }
+}
+
+/* ── Správa: the staff judge page (the person page with evidence) ───────── */
+.judge-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 320px);
+  gap: var(--space-6);
+  align-items: start;
+}
+
+.judge-main {
+  grid-column: 1;
+  grid-row: 1;
+  min-width: 0;
+}
+
+.judge-actions {
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
+}
+
+.judge-actions-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text-strong);
+  font-weight: var(--weight-bold);
+  list-style: none;
+  cursor: pointer;
+}
+
+.judge-actions-toggle::-webkit-details-marker {
+  display: none;
+}
+
+.judge-actions-toggle::after {
+  content: "▾";
+  color: var(--muted);
+}
+
+.judge-actions-disclosure[open] > .judge-actions-toggle::after {
+  content: "▴";
+}
+
+.judge-actions-panel {
+  padding: var(--space-5) 0 var(--space-4);
+}
+
+.judge-actions-panel > h2,
+.judge-action-links,
+.judge-action-toggle {
+  margin-left: var(--space-5);
+  margin-right: var(--space-5);
+}
+
+.judge-actions-panel > h2 {
+  margin-top: 0;
+  margin-bottom: var(--space-3);
+  font-size: var(--font-lg);
+}
+
+.judge-action-links {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: 0;
+  margin-bottom: var(--space-4);
+  padding: 0;
+  list-style: none;
+  font-weight: var(--weight-bold);
+}
+
+.judge-action {
+  border-top: 1px solid var(--line);
+}
+
+.judge-action + .judge-action {
+  margin-top: 0;
+}
+
+.judge-action > summary {
+  padding: var(--space-3) var(--space-5);
+}
+
+.judge-action > summary h3 {
+  margin: 0;
+  font-size: var(--font-sm);
+}
+
+.judge-action form {
+  padding: 0 var(--space-5) var(--space-4);
+}
+
+.judge-action-toggle {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+}
+
+.judge-records-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: var(--space-6) 0 var(--space-3);
+}
+
+.judge-records-head h2 {
+  margin: 0;
+  font-size: var(--font-xl);
+}
+
+.judge-records-head .filters-disclosure {
+  flex: 1 1 100%;
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.judge-records-head .filters-disclosure > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 44px;
+  padding: var(--space-2) var(--space-4);
+  font-size: var(--font-sm);
+  font-weight: var(--weight-bold);
+  list-style: none;
+  cursor: pointer;
+}
+
+.judge-records-head .filters-disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+
+.judge-records-head .filters-disclosure .filters {
+  margin: 0;
+  padding: var(--space-4);
+  border-top: 1px solid var(--line);
+}
+
+.judge-section-count {
+  color: var(--muted);
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+
+.judge-section-body {
+  padding: 0 var(--space-6) var(--space-5);
+  border-top: 1px solid var(--line);
+}
+
+.judge-section-body > h3 {
+  margin: var(--space-5) 0 var(--space-3);
+  font-size: var(--font-md);
+}
+
+.judge-section-body > .details,
+.judge-section-body > .muted,
+.judge-section-body > .assessment-groups,
+.judge-section-body > .feedback-records,
+.judge-section-body > table {
+  margin-top: var(--space-4);
+}
+
+.judge-main .account-self-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
+}
+
+.judge-staff-flags {
+  margin-top: var(--space-5);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+}
+
+@media (min-width: 821px) {
+  /* Wide screens: the panel is always shown, so the toggle goes away. */
+  .judge-actions-disclosure[open] > .judge-actions-toggle {
+    display: none;
+  }
+}
+
+@media (max-width: 820px) {
+  .judge-page {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+
+  .judge-main,
+  .judge-actions {
+    grid-column: 1;
+    grid-row: auto;
+  }
+
+  .judge-actions-panel {
+    margin-top: var(--space-2);
+  }
+
+  .judge-section-body {
+    padding: 0 var(--space-4) var(--space-4);
+  }
+
+  .judge-records-head .filters-disclosure .filters {
+    grid-template-columns: 1fr;
   }
 }

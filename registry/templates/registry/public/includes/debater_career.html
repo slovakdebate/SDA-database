@@ -1,0 +1,46 @@
+{% load i18n %}
+  {% with summary=debater.summary %}
+    <p class="person-figures">
+      <span><span class="person-figure-label">{% translate "Debaty" %}</span> <strong>{{ summary.debates }}</strong></span>
+      <span><span class="person-figure-label">{% translate "Turnaje" %}</span> <strong>{{ summary.tournaments }}</strong></span>
+      {% if debater.careers %}
+        <span><span class="person-figure-label">{% translate "Výhry – prehry" %}</span> <strong>{{ summary.wins }} – {{ summary.losses }}</strong></span>
+        {% if summary.average is not None %}<span><span class="person-figure-label">{% translate "Priemer rečníckych bodov" %}</span> <strong>{{ summary.average|floatformat:"-2" }}</strong></span>{% endif %}
+      {% endif %}
+      {% if careers_marker and debater.careers %}<span class="hidden-chip">{{ careers_marker }}</span>{% endif %}
+    </p>
+  {% endwith %}
+
+  <ol class="person-timeline" aria-label="{% translate 'Kariéra debatéra po sezónach' %}">
+    {% for season in debater.seasons %}
+      <li class="timeline-season">
+        <div class="timeline-head">
+          <h2>{{ season.season }}</h2>
+          <p class="timeline-meta">
+            {% if season.league %}<span>{{ season.league }}</span>{% endif %}
+            <span class="timeline-team">{{ season.teams|join:", " }}</span>
+            {% if debater.careers %}
+              <span>{% blocktranslate with record=season.record %}V – P {{ record }}{% endblocktranslate %}</span>
+              {% if season.average is not None %}<span>{% blocktranslate with average=season.average|floatformat:"-2" %}priemer {{ average }}{% endblocktranslate %}</span>{% endif %}
+            {% endif %}
+          </p>
+          {% if season.season_break %}<p class="timeline-break">{% translate "Sezónny postup:" %} {% include "registry/public/includes/season_break.html" with item=season.season_break %}</p>{% endif %}
+        </div>
+        <ul class="timeline-rows">
+          {% for row in season.tournaments %}
+            <li class="timeline-row">
+              <span class="timeline-date">{% if row.tournament.starts_on %}{{ row.tournament.starts_on|date:"j. n." }}{% endif %}</span>
+              <span class="timeline-main">
+                <a class="timeline-name" href="{% url 'tournament_detail' row.tournament.pk %}">{{ row.tournament.name }}</a>
+                {% if row.marker %}<span class="hidden-chip">{{ row.marker }}</span>{% endif %}
+                {% if row.anonymous %}<span class="hidden-chip">{% translate "anonymný v Tabbycate" %}</span>{% endif %}
+                <span class="timeline-detail">{{ row.team }}{% if row.team_rank %} · {% blocktranslate with rank=row.team_rank.rank %}tím {{ rank }}.{% endblocktranslate %}{% endif %}{% if row.speaker_rank %} · {% blocktranslate with rank=row.speaker_rank.rank %}rečník {{ rank }}.{% endblocktranslate %}{% endif %}</span>
+              </span>
+              {% if debater.careers %}<span class="timeline-record" title="{% translate 'Výhry – prehry' %}">{{ row.record }}</span>{% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      </li>
+    {% endfor %}
+  </ol>
+

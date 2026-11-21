@@ -1,0 +1,32 @@
+{% load i18n registry_extras %}
+<dl class="details judge-staff-flags">
+  {% if judge.accreditation_level < 3 %}
+    <dt>{% translate "Aktuálny cyklus" %}</dt><dd>{{ cycle.start_level|accreditation_level_label }} → {{ cycle.target_level|accreditation_level_label }}</dd>
+    <dt>{% translate "Odporúčanie" %}</dt>
+    <dd>
+      {% if summary.must_recommend %}
+        <span class="status status-imported">{% translate "Treba navrhnúť zvýšenie" %}</span>
+      {% elif summary.can_recommend %}
+        <span class="status status-received">{% translate "Možno navrhnúť zvýšenie" %}</span>
+      {% else %}
+        <span class="status status-replayed">{% translate "Zatiaľ nespĺňa pravidlá" %}</span>
+      {% endif %}
+      {% if pending_proposal %}<span class="muted">· {% translate "návrh čaká na rozhodnutie" %}</span>{% endif %}
+    </dd>
+  {% endif %}
+  <dt>{% translate "Kladné posudky" %}</dt><dd>{{ summary.positive_count }}</dd>
+  <dt>{% translate "Negatívne posudky" %}</dt><dd>{{ summary.negative_count }}</dd>
+  <dt>{% translate "Sťažnosti" %}</dt>
+  <dd>
+    {% if summary.complaint_must_review %}
+      <span class="status status-failed">{% translate "Povinné posúdenie" %}</span>
+    {% elif summary.complaint_should_review %}
+      <span class="status status-replayed">{% translate "Možné posúdenie" %}</span>
+    {% elif summary.complaint_count %}
+      {% blocktranslate with count=summary.complaint_count %}za posledný rok: {{ count }}{% endblocktranslate %}
+    {% else %}
+      {% translate "žiadne za posledný rok" %}
+    {% endif %}
+  </dd>
+  <dt>{% translate "Stav profilu" %}</dt><dd>{% if judge.active %}{% translate "Aktívny" %}{% else %}{% translate "Neaktívny" %}{% endif %}</dd>
+</dl>

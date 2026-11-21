@@ -58,6 +58,9 @@
       return false;
     }
     if (control instanceof HTMLSelectElement) {
+      if (control.dataset.default !== undefined) {
+        return control.value !== control.dataset.default;
+      }
       return control.selectedIndex > 0;
     }
     if (control instanceof HTMLInputElement && (control.type === "checkbox" || control.type === "radio")) {
@@ -83,10 +86,9 @@
     const disclosures = root.querySelectorAll("[data-mobile-disclosure]");
     disclosures.forEach((disclosure) => {
       updateFilterCount(disclosure);
-      if (mobileQuery.matches) {
-        disclosure.open = false;
-      } else {
-        disclosure.open = true;
+      // data-keep-open-state: the server already chose open or closed.
+      if (disclosure.dataset.keepOpenState === undefined) {
+        disclosure.open = !mobileQuery.matches;
       }
       if (disclosure.dataset.mobileDisclosureReady === "true") {
         return;
