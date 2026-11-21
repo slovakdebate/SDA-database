@@ -967,6 +967,23 @@ def accreditation_progress(judge, summary):
     }
 
 
+def judge_status_context(judge, summary):
+    """Stav akreditácie: what both the judge (Môj profil) and staff see first."""
+    return {
+        "self_profile": {
+            "name": judge.name,
+            "accreditation_level": judge.accreditation_level,
+            "accreditation_status": judge.accreditation_status,
+            "accreditation_status_label": ACCREDITATION_STATUS_LABELS.get(
+                judge.accreditation_status, judge.get_accreditation_status_display()
+            ),
+        },
+        "self_progress": accreditation_progress(judge, summary),
+        "self_activity_totals": aggregate_activity_stats(judge.activity_stats.all()),
+        "self_activity_by_season": self_activity_by_season(judge),
+    }
+
+
 SELF_PROFILE_SECTION_TITLES = {
     "received-current": gettext_lazy("Aktuálne posudky o profile"),
     "received-expired": gettext_lazy("Expirované posudky o profile"),
@@ -1040,22 +1057,12 @@ def self_profile_context(request):
     active_rows = section_rows[active_section]
 
     return {
-        "self_profile": {
-            "name": judge.name,
-            "accreditation_level": judge.accreditation_level,
-            "accreditation_status": judge.accreditation_status,
-            "accreditation_status_label": ACCREDITATION_STATUS_LABELS.get(
-                judge.accreditation_status, judge.get_accreditation_status_display()
-            ),
-        },
+        **judge_status_context(judge, summary),
         "self_assessment_summary": {
             "positive_count": summary["positive_count"],
             "negative_count": summary["negative_count"],
             "ratio": summary["ratio"],
         },
-        "self_progress": accreditation_progress(judge, summary),
-        "self_activity_totals": aggregate_activity_stats(judge.activity_stats.all()),
-        "self_activity_by_season": self_activity_by_season(judge),
         "historical_milestones": historical["historical_milestones"],
         "missing_historical_levels": historical["missing_historical_levels"],
         "active_self_section": active_section,
@@ -3754,6 +3761,7 @@ def judge_duplicate_profiles_delete_leftover(request):
 
 @permission_required("registry.view_judgeprofile", raise_exception=True)
 def judge_detail(request, public_id):
+    """The staff person page: Rozhodca (status, evidence, actions) and Debatér."""
     judge = get_object_or_404(JudgeProfile, public_id=public_id)
     context = build_judge_detail_context(request, judge)
     return render(request, "registry/judge_detail.html", context)
@@ -3807,11 +3815,14 @@ def judge_activity_detail(request, public_id):
 
 @permission_required("registry.view_judgeprofile", raise_exception=True)
 def judge_detail_section(request, public_id, section):
+    """Old fragment URL: sections now live on the page itself (?section=)."""
     judge = get_object_or_404(JudgeProfile, public_id=public_id)
-    context = build_judge_detail_context(request, judge, section=section)
-    if context["active_section"] == "overview":
-        return JsonResponse({"detail": "Unknown section."}, status=404)
-    return render(request, "registry/judge_panel_fragment.html", context)
+    section = LEGACY_JUDGE_SECTIONS.get(section, section)
+    if section not in JUDGE_SECTION_SLUGS:
+        raise Http404("Neznáma sekcia")
+    params = request.GET.copy()
+    params["section"] = section
+    return redirect(judge_section_url(judge, section, params))
 
 
 def judge_historical_statistics(judge):
@@ -4023,7 +4034,7 @@ def judge_feedback_create(request, public_id, source_type):
         if form.is_valid():
             feedback = save_manual_feedback(form, judge)
             messages.success(request, _("Záznam bol uložený."))
-            return redirect("judge_detail", public_id=feedback.judge_profile.public_id)
+            return redirect(judge_section_url(feedback.judge_profile, feedback_section(feedback)))
     else:
         now = timezone.localtime(timezone.now()).strftime("%Y-%m-%dT%H:%M")
         form = ManualFeedbackForm(
@@ -4076,7 +4087,7 @@ def feedback_edit(request, feedback_id):
                     f" / ignored={feedback.ignored}",
                 )
             messages.success(request, _("Záznam bol upravený."))
-            return redirect("judge_detail", public_id=judge.public_id)
+            return redirect(judge_section_url(judge, feedback_section(feedback)))
     else:
         form = ManualFeedbackForm(
             judge=judge,
@@ -4122,13 +4133,105 @@ def feedback_delete(request, feedback_id):
         messages.success(request, _("Posudok bol vymazaný."))
     else:
         messages.success(request, _("Spätná väzba bola vymazaná."))
-    return redirect("judge_detail", public_id=judge.public_id)
+    return redirect(judge_section_url(judge, feedback_section(feedback)))
 
 
-def build_judge_detail_context(request, judge, section="overview"):
+JUDGE_SECTIONS = (
+    ("profile", gettext_lazy("Údaje profilu")),
+    ("received-current", gettext_lazy("Aktuálne posudky")),
+    ("received-expired", gettext_lazy("Expirované posudky")),
+    ("received-archived", gettext_lazy("Archivované posudky z minulých cyklov")),
+    ("received-all", gettext_lazy("Všetky posudky o profile")),
+    ("team", gettext_lazy("Spätné väzby od tímov")),
+    ("given", gettext_lazy("Udelené posudky")),
+    ("complaints", gettext_lazy("Sťažnosti")),
+    ("history", gettext_lazy("História akreditácie")),
+    ("statistics", gettext_lazy("Štatistiky")),
+)
+JUDGE_SECTION_SLUGS = {slug for slug, _label in JUDGE_SECTIONS}
+# Sections of the old JavaScript panel that moved.
+LEGACY_JUDGE_SECTIONS = {"actions": "history"}
+JUDGE_ASSESSMENT_SECTIONS = {
+    "received-current",
+    "received-expired",
+    "received-archived",
+    "received-all",
+    "given",
+}
+JUDGE_TAB_JUDGE = "rozhodca"
+JUDGE_TAB_DEBATER = "debater"
+
+
+def judge_section_url(judge, section=None, params=None):
+    """judge_detail opened at one section, keeping the feedback filters."""
+    url = reverse("judge_detail", args=[judge.public_id])
+    params = params.copy() if params is not None else QueryDict(mutable=True)
+    for key in ("tab", "section"):
+        params.pop(key, None)
+    if section in JUDGE_SECTION_SLUGS:
+        params["section"] = section
+    query = params.urlencode()
+    if query:
+        url = f"{url}?{query}"
+    if section in JUDGE_SECTION_SLUGS:
+        url = f"{url}#sekcia-{section}"
+    return url
+
+
+def feedback_section(feedback):
+    """The judge page section that lists this record."""
+    if feedback.source_type == Feedback.SOURCE_ADJUDICATOR:
+        return "received-all"
+    if feedback.source_type == Feedback.SOURCE_TEAM:
+        return "team"
+    return None
+
+
+def judge_detail_redirect(request, judge, default=None):
+    """After a POST on the judge page, go back to the section it came from."""
+    section = request.POST.get("section", "")
+    if section not in JUDGE_SECTION_SLUGS:
+        section = default
+    return redirect(judge_section_url(judge, section))
+
+
+def _judge_debater_tab(request, judge):
+    """The Debatér tab: the person page's career, in staff mode."""
+    if judge.person_id is None:
+        return None
+    from .models import PublicationSettings
+    from .public_people import MODE_PUBLIC, MODE_STAFF, _viewer, debater_career
+
+    mode = MODE_STAFF if publication.is_staff_viewer(request.user) else MODE_PUBLIC
+    viewer = _viewer(request.user, PublicationSettings.load(), mode)
+    debater = debater_career(judge.person, viewer)
+    if debater is None:
+        return None
+    return {
+        "debater": debater,
+        "staff": viewer.markers,
+        "careers_marker": publication.staff_marker("debater_careers", settings=viewer.settings)
+        if viewer.markers else None,
+    }
+
+
+def build_judge_detail_context(request, judge):
     now = timezone.now()
     summary = accreditation_summary(judge, now)
     cycle = summary["cycle"]
+
+    debater_tab = _judge_debater_tab(request, judge)
+    tabs = [{"slug": JUDGE_TAB_JUDGE, "label": _("Rozhodca")}]
+    if debater_tab:
+        tabs.append({"slug": JUDGE_TAB_DEBATER, "label": _("Debatér")})
+    current_tab = JUDGE_TAB_JUDGE
+    if request.GET.get("tab") == JUDGE_TAB_DEBATER and debater_tab:
+        current_tab = JUDGE_TAB_DEBATER
+
+    section = request.GET.get("section", "")
+    section = LEGACY_JUDGE_SECTIONS.get(section, section)
+    if section not in JUDGE_SECTION_SLUGS:
+        section = ""
 
     profile_default_ignored = "all"
     received_feedbacks = filter_feedback_queryset(
@@ -4166,11 +4269,6 @@ def build_judge_detail_context(request, judge, section="overview"):
     )
     all_assessments = list(all_received_assessments)
     team_feedbacks = list(received_feedbacks.filter(source_type=Feedback.SOURCE_TEAM))
-    other_feedbacks = list(
-        received_feedbacks.exclude(
-            source_type__in=[Feedback.SOURCE_ADJUDICATOR, Feedback.SOURCE_TEAM]
-        )
-    )
     given_assessments = list(
         given_feedbacks_queryset.filter(
             ignored=False, source_type=Feedback.SOURCE_ADJUDICATOR
@@ -4182,40 +4280,9 @@ def build_judge_detail_context(request, judge, section="overview"):
         archived_assessments,
         all_assessments,
         team_feedbacks,
-        other_feedbacks,
         given_assessments,
     ]:
         decorate_feedback_records(rows, now)
-
-    section_rows = {
-        "received-current": current_assessments,
-        "received-expired": expired_assessments,
-        "received-archived": archived_assessments,
-        "received-all": all_assessments,
-        "team": team_feedbacks,
-        "given": given_assessments,
-    }
-    assessment_sections = {
-        "received-current",
-        "received-expired",
-        "received-archived",
-        "received-all",
-        "given",
-    }
-    section_titles = {
-        "received-current": _("Aktuálne posudky o profile"),
-        "received-expired": _("Expirované posudky o profile"),
-        "received-archived": _("Archivované posudky z minulých cyklov"),
-        "received-all": _("Všetky posudky o profile"),
-        "team": _("Spätné väzby"),
-        "given": _("Udelené posudky"),
-        "statistics": _("Štatistiky"),
-        "complaints": _("Sťažnosti"),
-        "history": _("História akreditácie"),
-        "actions": _("Akcie akreditácie"),
-    }
-    if section not in [*section_rows.keys(), "overview", "statistics", "complaints", "history", "actions"]:
-        section = "overview"
 
     events = list(judge.accreditation_events.select_related("created_by")[:100])
     complaints = list(judge.complaints.all()[:100])
@@ -4233,29 +4300,54 @@ def build_judge_detail_context(request, judge, section="overview"):
         ),
         None,
     )
-    activity_totals = aggregate_activity_stats(judge.activity_stats.all())
+    historical = judge_historical_statistics(judge)
 
+    record_rows = {
+        "received-current": current_assessments,
+        "received-expired": expired_assessments,
+        "received-archived": archived_assessments,
+        "received-all": all_assessments,
+        "team": team_feedbacks,
+        "given": given_assessments,
+    }
+    counts = {
+        **{slug: len(rows) for slug, rows in record_rows.items()},
+        "complaints": len(complaints),
+        "history": len(events) + len(visible_proposals),
+        "statistics": len(historical["historical_milestones"]),
+    }
+    sections = []
+    for slug, label in JUDGE_SECTIONS:
+        rows = record_rows.get(slug)
+        sections.append({
+            "slug": slug,
+            "label": label,
+            "count": counts.get(slug),
+            "open": slug == section,
+            "is_records": rows is not None,
+            "is_assessment": slug in JUDGE_ASSESSMENT_SECTIONS,
+            "rows": rows or [],
+            "groups": group_assessments_by_target(rows)
+            if rows and slug in JUDGE_ASSESSMENT_SECTIONS else [],
+            "url": judge_section_url(judge, slug, request.GET),
+        })
+
+    user = request.user
+    can_manage = user.has_perm("registry.manage_accreditation")
     return {
         "judge": judge,
         "summary": summary,
         "cycle": cycle,
-        "activity_totals": activity_totals,
+        "tabs": tabs if len(tabs) > 1 else [],
+        "current_tab": current_tab,
         "active_section": section,
+        "sections": sections,
         "current_ignored": request.GET.get("ignored", profile_default_ignored),
-        "section_rows": section_rows.get(section, []),
-        "section_groups": group_assessments_by_target(section_rows.get(section, []))
-        if section in assessment_sections
-        else [],
-        "section_is_assessment": section in assessment_sections,
-        "section_title": section_titles.get(section, ""),
-        "current_assessments": current_assessments,
-        "expired_assessments": expired_assessments,
-        "archived_assessments": archived_assessments,
-        "all_assessments": all_assessments,
-        "team_feedbacks": team_feedbacks,
-        "team_feedback_count": len(team_feedbacks),
-        "other_feedbacks": other_feedbacks,
-        "given_assessments": given_assessments,
+        "ignored_default": profile_default_ignored,
+        "filters_active": any(
+            request.GET.get(key) for key in ("q", "tournament", "season", "source_type", "assessment", "question")
+        )
+        or request.GET.get("ignored", profile_default_ignored) != profile_default_ignored,
         "events": events,
         "complaints": complaints,
         "visible_proposals": visible_proposals,
@@ -4263,7 +4355,16 @@ def build_judge_detail_context(request, judge, section="overview"):
         "action_form": AccreditationActionForm(),
         "proposal_form": AccreditationProposalForm(),
         "complaint_form": ComplaintForm(),
-        **judge_historical_statistics(judge),
+        "can_manage": can_manage,
+        "has_actions": can_manage
+        or user.has_perm("registry.merge_judgeprofile")
+        or user.has_perm("registry.add_feedback")
+        or user.has_perm("registry.add_complaint"),
+        "person_url": reverse("person_detail", args=[judge.person.public_id])
+        if judge.person_id and judge.person.merged_into_id is None else None,
+        **judge_status_context(judge, summary),
+        **(debater_tab or {}),
+        **historical,
         **filter_context(),
     }
 
@@ -4286,7 +4387,7 @@ def judge_propose_accreditation(request, public_id):
                 return redirect("accreditation_proposal_detail", proposal_id=proposal.id)
         except ValueError as exc:
             messages.error(request, str(exc))
-    return redirect("judge_detail", public_id=judge.public_id)
+    return judge_detail_redirect(request, judge, "history")
 
 
 @permission_required("registry.manage_accreditation", raise_exception=True)
@@ -4305,7 +4406,7 @@ def judge_decrease_accreditation(request, public_id):
             )
         except ValueError as exc:
             messages.error(request, str(exc))
-    return redirect("judge_detail", public_id=judge.public_id)
+    return judge_detail_redirect(request, judge, "history")
 
 
 @permission_required("registry.manage_accreditation", raise_exception=True)
@@ -4327,7 +4428,7 @@ def judge_suspend_accreditation(request, public_id):
             messages.info(request, _("Tento návrh na pozastavenie už je v kontrole."))
         if request.user.has_perm("registry.decide_accreditationproposal"):
             return redirect("accreditation_review_detail", review_id=review_case.id)
-    return redirect("judge_detail", public_id=judge.public_id)
+    return judge_detail_redirect(request, judge, "history")
 
 
 @permission_required("registry.manage_accreditation", raise_exception=True)
@@ -4347,7 +4448,7 @@ def judge_restore_accreditation(request, public_id):
             messages.error(request, str(exc))
         else:
             messages.success(request, _("Akreditácia bola obnovená."))
-    return redirect("judge_detail", public_id=judge.public_id)
+    return judge_detail_redirect(request, judge, "history")
 
 
 @permission_required("registry.manage_accreditation", raise_exception=True)
@@ -4376,7 +4477,7 @@ def judge_toggle_profile_activity(request, public_id):
             created_by=request.user,
         )
         messages.success(request, _("Profil bol aktivovaný."))
-    return redirect("judge_detail", public_id=judge.public_id)
+    return judge_detail_redirect(request, judge, "profile")
 
 
 @permission_required("registry.add_judgeprofile", raise_exception=True)
@@ -4439,7 +4540,7 @@ def judge_profile_edit(request, public_id):
                 summary=", ".join(form.changed_data),
             )
             messages.success(request, _("Profil bol uložený."))
-            return redirect("judge_detail", public_id=judge.public_id)
+            return redirect(judge_section_url(judge, "profile"))
     else:
         form = JudgeProfileForm(instance=judge, can_decide=user_can_decide(request.user))
     return render(
@@ -4482,7 +4583,7 @@ def judge_add_complaint(request, public_id):
             messages.success(request, _("Sťažnosť bola uložená."))
     else:
         messages.error(request, _("Sťažnosť sa nepodarilo uložiť. Skontroluj formulár."))
-    return redirect("judge_detail", public_id=judge.public_id)
+    return judge_detail_redirect(request, judge, "complaints")
 
 
 @permission_required("registry.merge_judgeprofile", raise_exception=True)

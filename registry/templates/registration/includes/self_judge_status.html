@@ -2,7 +2,7 @@
 <section class="panel accreditation-status" aria-labelledby="accreditation-heading">
   <div class="breaks-region-head">
     <h2 id="accreditation-heading">{% translate "Stav akreditácie" %}</h2>
-    <p>{% translate "Vidíš len ty a správcovia." %}</p>
+    <p>{% if staff_view %}{% translate "Vidia správcovia a rozhodca sám." %}{% else %}{% translate "Vidíš len ty a správcovia." %}{% endif %}</p>
   </div>
   <div class="accreditation-status-body">
     <p class="accreditation-level">
@@ -29,12 +29,13 @@
         </li>
       </ul>
       <p class="muted">
-        {% if self_progress.met %}{% translate "Spĺňaš podmienky, aby ťa komisia mohla navrhnúť na vyšší stupeň." %}{% endif %}
+        {% if self_progress.met %}{% if staff_view %}{% translate "Spĺňa podmienky na návrh vyššieho stupňa." %}{% else %}{% translate "Spĺňaš podmienky, aby ťa komisia mohla navrhnúť na vyšší stupeň." %}{% endif %}{% endif %}
         {% if self_progress.next_expiry %}{% blocktranslate with date=self_progress.next_expiry|date:"j. n. Y" %}Najbližší kladný posudok vyprší {{ date }}.{% endblocktranslate %}{% endif %}
       </p>
     {% else %}
-      <p class="muted">{% translate "Máš najvyšší akreditačný stupeň." %}</p>
+      <p class="muted">{% if staff_view %}{% translate "Má najvyšší akreditačný stupeň." %}{% else %}{% translate "Máš najvyšší akreditačný stupeň." %}{% endif %}</p>
     {% endif %}
+    {% if staff_view %}{% include "registry/includes/judge_staff_flags.html" %}{% endif %}
   </div>
 </section>
 
