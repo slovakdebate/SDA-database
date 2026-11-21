@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-21 14:15+0100\n"
+"POT-Creation-Date: 2026-11-21 14:19+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1723,7 +1723,7 @@ msgid "Postup k %(level)s. stupňu"
 msgstr "Progress to level %(level)s"
 
 #: registry/templates/registration/includes/self_judge_status.html:16
-msgid "Platné kladné posudky"
+msgid "Platné pozitívne posudky"
 msgstr "Valid positive assessments"
 
 #: registry/templates/registration/includes/self_judge_status.html:21
@@ -1731,7 +1731,7 @@ msgid "Rôzni hodnotitelia"
 msgstr "Different assessors"
 
 #: registry/templates/registration/includes/self_judge_status.html:26
-msgid "Podiel kladných"
+msgid "Podiel pozitívnych"
 msgstr "Share of positive"
 
 #: registry/templates/registration/includes/self_judge_status.html:32
@@ -1745,8 +1745,8 @@ msgstr ""
 
 #: registry/templates/registration/includes/self_judge_status.html:33
 #, python-format
-msgid "Najbližší kladný posudok vyprší %(date)s."
-msgstr "Your next positive assessment expires on %(date)s."
+msgid "Najbližší pozitívny posudok vyprší %(date)s."
+msgstr "The next positive assessment expires on %(date)s."
 
 #: registry/templates/registration/includes/self_judge_status.html:36
 msgid "Má najvyšší akreditačný stupeň."
@@ -3588,6 +3588,7 @@ msgid "Dáta"
 msgstr "Data"
 
 #: registry/templates/registry/includes/accreditation_criteria.html:12
+#: registry/templates/registry/includes/judge_staff_flags.html:17
 msgid "Pozitívne posudky"
 msgstr "Positive assessments"
 
@@ -3813,10 +3814,6 @@ msgstr "Does not meet the rules yet"
 #: registry/templates/registry/includes/judge_staff_flags.html:14
 msgid "návrh čaká na rozhodnutie"
 msgstr "proposal awaiting decision"
-
-#: registry/templates/registry/includes/judge_staff_flags.html:17
-msgid "Kladné posudky"
-msgstr "Positive assessments"
 
 #: registry/templates/registry/includes/judge_staff_flags.html:18
 msgid "Negatívne posudky"
