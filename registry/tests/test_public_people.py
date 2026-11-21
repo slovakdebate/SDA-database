@@ -299,3 +299,59 @@ class OwnProfileTests(TestCase):
         self.assertContains(judge_tab, "0 / 3")
         assessments = self.client.get(reverse("account_profile"), {"tab": "posudky"})
         self.assertContains(assessments, "Aktuálne posudky o profile")
+
+
+class SpeakerAverageTests(TestCase):
+    """The career average follows Tabbycat's speaker tab, not raw panel totals."""
+
+    def setUp(self):
+        self.tournament = results.ingest(example_payload(), "results-1").obj
+        self.member = TeamMember.objects.get(tournament=self.tournament, name="Speaker A1")
+        self.url = reverse("person_detail", args=[self.member.person.public_id])
+        configure(tournaments=True, person_pages=True, debater_careers=True, speaker_scores=True)
+
+    def average(self):
+        html = self.client.get(self.url).content.decode()
+        return html.split("Priemer rečníckych bodov</span> <strong>")[1].split("<")[0] if "Priemer rečníckych bodov" in html else None
+
+    def test_uses_the_speaker_tab_average(self):
+        from registry.models import SpeakerStanding
+
+        SpeakerStanding.objects.filter(member=self.member, kind="substantive", speaker_category=None).update(
+            metrics={"average": 21.86, "count": 2}
+        )
+        self.assertEqual(self.average(), "21,86")
+
+    def counted(self, divide):
+        from registry.models import Speech
+
+        speeches = Speech.objects.filter(
+            member=self.member, reply=False, ghost=False, debate_team__debate__round__stage="preliminary"
+        ).select_related("debate_team")
+        expected = sum(s.score / ((s.debate_team.votes_possible or 1) if divide else 1) for s in speeches) / len(speeches)
+        # floatformat:"-2": two decimals unless the value is whole.
+        return str(int(expected)) if expected == int(expected) else f"{expected:.2f}".replace(".", ",")
+
+    def test_without_the_tab_sda_panels_are_divided_by_their_votes(self):
+        from registry.models import SpeakerStanding
+
+        # Every SDA tournament is weighted to three, also when the export does not say so.
+        SpeakerStanding.objects.filter(member=self.member).delete()
+        self.assertEqual(self.average(), self.counted(divide=True))
+        self.tournament.format["adjudicator_weighting"] = "weighted-to-three"
+        self.tournament.save()
+        self.assertEqual(self.average(), self.counted(divide=True))
+
+    def test_tabbycat_default_weighting_keeps_raw_scores(self):
+        from registry.models import SpeakerStanding
+
+        SpeakerStanding.objects.filter(member=self.member).delete()
+        self.tournament.format["adjudicator_weighting"] = "tabbycat-default"
+        self.tournament.save()
+        self.assertEqual(self.average(), self.counted(divide=False))
+
+    def test_import_keeps_the_weighting(self):
+        payload = example_payload()
+        payload["tournament"]["format"]["adjudicator_weighting"] = "weighted-to-three"
+        tournament = results.ingest(payload, "results-2").obj
+        self.assertEqual(tournament.format["adjudicator_weighting"], "weighted-to-three")
