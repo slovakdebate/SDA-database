@@ -942,6 +942,12 @@ def _progress_item(value, needed):
     return {"value": value, "needed": needed, "met": value >= needed, "width": min(100, round(100 * value / needed)) if needed else 100}
 
 
+# The progress bar shows positive posudky out of 4. This is only the target
+# shown to people: the rules (policy.CAN_RECOMMEND) still allow a proposal
+# from 3 and require one from 5.
+PROGRESS_POSITIVE_TARGET = 4
+
+
 def accreditation_progress(judge, summary):
     """How far a judge is from the next stupeň (the "may propose" threshold)."""
     next_level = judge.next_accreditation_level
@@ -959,7 +965,7 @@ def accreditation_progress(judge, summary):
     ratio.update(percent=round(summary["ratio"] * 100), needed_percent=round(threshold.ratio * 100))
     return {
         "next_level": next_level,
-        "positive": _progress_item(summary["positive_count"], threshold.positive_count),
+        "positive": _progress_item(summary["positive_count"], PROGRESS_POSITIVE_TARGET),
         "assessors": _progress_item(summary["assessor_count"], threshold.assessor_count),
         "ratio": ratio,
         "met": summary["can_recommend"],

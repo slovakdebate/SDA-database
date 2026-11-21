@@ -31,7 +31,7 @@ class StaffJudgePageTests(TestCase):
         content = response.content.decode()
         self.assertContains(response, "Stav akreditácie")
         self.assertContains(response, "Postup k 2. stupňu")
-        self.assertContains(response, "0 / 3")
+        self.assertContains(response, "0 / 4")
         self.assertContains(response, "Zatiaľ nespĺňa pravidlá")
         self.assertContains(response, "Aktuálny cyklus")
         self.assertContains(response, "Vidia správcovia a rozhodca sám.")

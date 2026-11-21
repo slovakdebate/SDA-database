@@ -296,6 +296,6 @@ class OwnProfileTests(TestCase):
         judge_tab = self.client.get(reverse("account_profile"), {"tab": "rozhodca"})
         self.assertContains(judge_tab, "Stav akreditácie")
         self.assertContains(judge_tab, "Platné pozitívne posudky")
-        self.assertContains(judge_tab, "0 / 3")
+        self.assertContains(judge_tab, "0 / 4")
         assessments = self.client.get(reverse("account_profile"), {"tab": "posudky"})
         self.assertContains(assessments, "Aktuálne posudky o profile")
