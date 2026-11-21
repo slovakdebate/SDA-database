@@ -599,7 +599,10 @@ class RegistrySiteSettings(TimeStampedModel):
         primary_key=True, default=1, editable=False
     )
     registration_enabled = models.BooleanField(
-        _("Registrácia povolená"), default=False
+        _("Registrácia rozhodcov"), default=False
+    )
+    debater_registration_enabled = models.BooleanField(
+        _("Registrácia debatérov"), default=False
     )
 
     class Meta:
@@ -669,6 +672,34 @@ class UserJudgeProfileClaim(TimeStampedModel):
         return f"{self.user} -> {self.judge_profile}"
 
 
+class UserPersonClaim(TimeStampedModel):
+    """An account that belongs to a person who is not (only) a judge.
+
+    Judges keep their UserJudgeProfileClaim; debaters who register get this.
+    """
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="person_claim",
+    )
+    person = models.OneToOneField(
+        Person,
+        on_delete=models.CASCADE,
+        related_name="user_claim",
+    )
+    claimed_email = models.EmailField(blank=True)
+    claimed_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["person__name", "claimed_at"]
+        verbose_name = _("Prepojenie účtu s osobou")
+        verbose_name_plural = _("Prepojenia účtov s osobami")
+
+    def __str__(self):
+        return f"{self.user} -> {self.person}"
+
+
 class AccountVerificationChallenge(TimeStampedModel):
     PURPOSE_REGISTRATION = "registration"
     PURPOSE_EMAIL_CHANGE = "email_change"
@@ -692,6 +723,13 @@ class AccountVerificationChallenge(TimeStampedModel):
     )
     judge_profile = models.ForeignKey(
         JudgeProfile,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="account_verification_challenges",
+    )
+    person = models.ForeignKey(
+        Person,
         on_delete=models.CASCADE,
         null=True,
         blank=True,

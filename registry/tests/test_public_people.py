@@ -156,31 +156,31 @@ class PublicPeopleTests(TestCase):
         configure(**PEOPLE)
         response = self.client.get(self.url(self.a1))
         self.assertContains(response, 'aria-current="page">Debatér</a>')
-        self.assertContains(response, "Po sezónach")
+        self.assertContains(response, "Kariéra debatéra po sezónach")
         self.assertContains(response, "Results Open")
         self.assertContains(response, reverse("tournament_detail", args=[self.tournament.pk]))
         self.assertContains(response, "Gymnázium Alfa A")
-        self.assertNotContains(response, "V – P")
-        self.assertNotContains(response, "Poradie tímu")
+        self.assertNotContains(response, "Výhry – prehry")
+        self.assertNotContains(response, "timeline-record")
 
     def test_debater_careers_and_scores_follow_their_categories(self):
         configure(**PEOPLE, debater_careers=True)
         response = self.client.get(self.url(self.a1))
-        self.assertContains(response, "V – P")
-        self.assertContains(response, "Debaty: ")
-        self.assertNotContains(response, "priemer rečníckych bodov")
+        self.assertContains(response, "Výhry – prehry")
+        self.assertContains(response, "timeline-record")
+        self.assertNotContains(response, "Priemer rečníckych bodov")
         self.assertNotContains(response, "tím 1.")  # no team rank without the team tab
         configure(**PEOPLE, debater_careers=True, speaker_scores=True, team_tab=True)
         response = self.client.get(self.url(self.a1))
-        self.assertContains(response, "priemer rečníckych bodov")
+        self.assertContains(response, "Priemer rečníckych bodov")
         self.assertContains(response, "tím 1.")  # team rank from the team tab
 
     def test_judge_tab_shows_debates_but_accreditation_only_with_judge_list(self):
         configure(**PEOPLE)
         response = self.client.get(self.url(self.chair, tab="rozhodca"))
         self.assertContains(response, 'aria-current="page">Rozhodca</a>')
-        self.assertContains(response, "Rozhodované turnaje")
-        self.assertContains(response, "Rozhodované debaty:")
+        self.assertContains(response, "Rozhodované turnaje po sezónach")
+        self.assertContains(response, "Rozhodované debaty")
         self.assertNotContains(response, "Akreditácia")
         configure(**PEOPLE, judge_list=True)
         response = self.client.get(self.url(self.chair, tab="rozhodca"))
@@ -235,3 +235,67 @@ class PublicPeopleTests(TestCase):
         self.assertContains(response, "Sezónny postup")
         self.assertContains(response, "Západ: 2. miesto")
         self.assertContains(response, "postupuje")
+
+
+class OwnProfileTests(TestCase):
+    """Môj profil: the person page in self mode."""
+
+    def setUp(self):
+        self.tournament = results.ingest(example_payload(), "results-1").obj
+        self.a1 = TeamMember.objects.get(tournament=self.tournament, name="Speaker A1").person
+        self.a2 = TeamMember.objects.get(tournament=self.tournament, name="Speaker A2").person
+        self.chair = TournamentAdjudicator.objects.get(tournament=self.tournament, name="Chair Judge").person
+
+    def login_as(self, person, *, judge=False):
+        from registry.models import UserJudgeProfileClaim, UserPersonClaim
+
+        user = get_user_model().objects.create_user(f"user-{person.pk}", password="pw-123456789")
+        if judge:
+            UserJudgeProfileClaim.objects.create(user=user, judge_profile=JudgeProfile.objects.get(person=person))
+        else:
+            UserPersonClaim.objects.create(user=user, person=person)
+        self.client.force_login(user)
+        return user
+
+    def test_debater_sees_own_career_even_when_nothing_is_published(self):
+        configure(tournaments=True)
+        self.login_as(self.a2)  # anonymous in Tabbycat
+        response = self.client.get(reverse("account_profile"))
+        self.assertContains(response, "Speaker A2")
+        self.assertContains(response, "Results Open")
+        self.assertContains(response, "Výhry – prehry")
+        self.assertContains(response, "Priemer rečníckych bodov")
+        self.assertNotContains(response, "?tab=rozhodca")
+        self.assertNotContains(response, "?tab=posudky")
+        # The public page of the same person stays closed to others.
+        self.client.logout()
+        self.assertEqual(self.client.get(reverse("person_detail", args=[self.a2.public_id])).status_code, 404)
+
+    def test_own_public_page_and_other_people(self):
+        configure(tournaments=True)
+        self.login_as(self.a1)
+        own = self.client.get(reverse("person_detail", args=[self.a1.public_id]))
+        self.assertContains(own, "Toto si ty: Môj profil")
+        self.assertEqual(self.client.get(reverse("person_detail", args=[self.a2.public_id])).status_code, 404)
+
+    def test_hidden_tournaments_stay_hidden_from_their_own_people(self):
+        Tournament.objects.filter(pk=self.tournament.pk).update(publication=Tournament.PUBLICATION_HIDDEN)
+        self.login_as(self.a1)
+        response = self.client.get(reverse("account_profile"))
+        self.assertNotContains(response, "Results Open")
+
+    def test_judge_who_debated_sees_career_accreditation_and_assessments(self):
+        configure(tournaments=True)
+        member = TeamMember.objects.get(tournament=self.tournament, name="Speaker B1")
+        TeamMember.objects.filter(pk=member.pk).update(person=self.chair)
+        self.login_as(self.chair, judge=True)
+        response = self.client.get(reverse("account_profile"))
+        self.assertContains(response, 'href="?tab=debater"')
+        self.assertContains(response, 'href="?tab=rozhodca"')
+        self.assertContains(response, 'href="?tab=posudky"')
+        judge_tab = self.client.get(reverse("account_profile"), {"tab": "rozhodca"})
+        self.assertContains(judge_tab, "Stav akreditácie")
+        self.assertContains(judge_tab, "Platné kladné posudky")
+        self.assertContains(judge_tab, "0 / 3")
+        assessments = self.client.get(reverse("account_profile"), {"tab": "posudky"})
+        self.assertContains(assessments, "Aktuálne posudky o profile")
