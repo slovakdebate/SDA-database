@@ -1,0 +1,189 @@
+{% extends "registry/base.html" %}
+{% load i18n %}
+
+{% block title %}{{ person.name }}{% if current %} · {{ current.label }}{% endif %} | {% translate "Databáza SDA" %}{% endblock %}
+
+{% block content %}
+<nav class="breadcrumbs" aria-label="{% translate 'Omrvinky' %}">
+  <a href="{% url 'person_list' %}">{% translate "Ľudia" %}</a>
+  <span aria-hidden="true">›</span>
+  <span aria-current="page">{{ person.name }}</span>
+</nav>
+
+<section class="page-header">
+  <div>
+    <h1>{{ person.name }}</h1>
+    {% if since %}
+      <p>
+        {% for role, season in since %}{% if not forloop.first %} · {% endif %}{% if role == "debater" %}{% blocktranslate %}debatér od sezóny {{ season }}{% endblocktranslate %}{% else %}{% blocktranslate %}rozhodca od sezóny {{ season }}{% endblocktranslate %}{% endif %}{% endfor %}
+      </p>
+    {% endif %}
+  </div>
+  {% if judge_admin_url %}
+    <div><a class="secondary-button" href="{{ judge_admin_url }}">{% translate "Profil v Správe" %}</a></div>
+  {% endif %}
+</section>
+{% if marker %}<p class="hidden-marker">{% blocktranslate with who=marker|lower %}Skryté verejne: stránky osôb vidia {{ who }}.{% endblocktranslate %}</p>{% endif %}
+{% if anonymous_only %}<p class="hidden-marker">{% translate "Skryté verejne: Tabbycat túto osobu označil ako anonymnú." %}</p>{% endif %}
+{% if staff and person.hide_name_publicly %}<p class="hidden-marker">{% translate "Skryté verejne: táto osoba požiadala o skrytie mena." %}</p>{% endif %}
+
+{% if tabs %}
+  <nav class="page-tabs" aria-label="{% translate 'Roly' %}">
+    {% for tab in tabs %}
+      <a href="?tab={{ tab.slug }}"{% if tab == current %} aria-current="page"{% endif %}>{{ tab.label }}</a>
+    {% endfor %}
+  </nav>
+{% else %}
+  <section class="panel public-empty">
+    <h2>{% translate "Žiadne zverejnené výsledky" %}</h2>
+    <p>{% translate "Táto osoba sa zatiaľ nezúčastnila na žiadnom zverejnenom turnaji." %}</p>
+  </section>
+{% endif %}
+
+{% if current.slug == "debater" %}
+  {% with summary=debater.summary %}
+    {% if careers %}
+      <p class="person-summary">
+        {% blocktranslate trimmed with debates=summary.debates tournaments=summary.tournaments wins=summary.wins losses=summary.losses %}
+          Debaty: {{ debates }} · turnaje: {{ tournaments }} · výhry a prehry: {{ wins }} – {{ losses }}
+        {% endblocktranslate %}{% if summary.average is not None %} · {% blocktranslate with average=summary.average|floatformat:"-2" %}priemer rečníckych bodov: {{ average }}{% endblocktranslate %}{% endif %}
+        {% if careers_marker %}<span class="hidden-chip">{{ careers_marker }}</span>{% endif %}
+      </p>
+    {% endif %}
+  {% endwith %}
+
+  <section class="panel breaks-region" aria-labelledby="debater-seasons">
+    <div class="breaks-region-head"><h2 id="debater-seasons">{% translate "Po sezónach" %}</h2></div>
+    <div class="table-scroll">
+      <table class="breaks-table">
+        <thead>
+          <tr>
+            <th scope="col">{% translate "Sezóna" %}</th>
+            <th scope="col" class="col-secondary">{% translate "Liga" %}</th>
+            <th scope="col">{% translate "Tím" %}</th>
+            <th scope="col" class="num col-secondary">{% translate "Turnaje" %}</th>
+            {% if careers %}
+              <th scope="col" class="num">{% translate "V – P" %}</th>
+              <th scope="col" class="num col-secondary">{% translate "Priem. body" %}</th>
+              {% if debater.show_breaks %}<th scope="col" class="col-secondary">{% translate "Sezónny postup" %}</th>{% endif %}
+            {% endif %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in debater.seasons %}
+            <tr>
+              <td class="breaks-team person-date">{{ row.season }}</td>
+              <td class="col-secondary">{{ row.league }}</td>
+              <td>
+                {{ row.teams|join:", " }}
+                <span class="breaks-sub">{{ row.league }} · {% blocktranslate with count=row.tournaments %}turnaje: {{ count }}{% endblocktranslate %}{% if careers and row.average is not None %} · {% blocktranslate with average=row.average|floatformat:"-2" %}priemer {{ average }}{% endblocktranslate %}{% endif %}{% if row.season_break %} · {% include "registry/public/includes/season_break.html" with item=row.season_break %}{% endif %}</span>
+              </td>
+              <td class="num col-secondary">{{ row.tournaments }}</td>
+              {% if careers %}
+                <td class="num">{{ row.record }}</td>
+                <td class="num col-secondary">{% if row.average is not None %}{{ row.average|floatformat:"-2" }}{% else %}–{% endif %}</td>
+                {% if debater.show_breaks %}<td class="col-secondary">{% if row.season_break %}{% include "registry/public/includes/season_break.html" with item=row.season_break %}{% else %}–{% endif %}</td>{% endif %}
+              {% endif %}
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel breaks-region" aria-labelledby="debater-tournaments">
+    <div class="breaks-region-head"><h2 id="debater-tournaments">{% translate "Turnaje" %}</h2></div>
+    <div class="table-scroll">
+      <table class="breaks-table">
+        <thead>
+          <tr>
+            <th scope="col" class="col-secondary">{% translate "Dátum" %}</th>
+            <th scope="col">{% translate "Turnaj" %}</th>
+            <th scope="col" class="col-secondary">{% translate "Tím" %}</th>
+            {% if careers %}
+              <th scope="col" class="num">{% translate "V – P" %}</th>
+              <th scope="col" class="num col-secondary">{% translate "Poradie tímu" %}</th>
+              <th scope="col" class="num col-secondary">{% translate "Poradie rečníka" %}</th>
+            {% endif %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in debater.rows %}
+            <tr>
+              <td class="person-date col-secondary">{% if row.tournament.starts_on %}{{ row.tournament.starts_on|date:"j. n. Y" }}{% else %}–{% endif %}</td>
+              <td>
+                <a class="breaks-team" href="{% url 'tournament_detail' row.tournament.pk %}">{{ row.tournament.name }}</a>
+                {% if row.marker %}<span class="hidden-chip">{{ row.marker }}</span>{% endif %}
+                {% if row.anonymous %}<span class="hidden-chip">{% translate "anonymný v Tabbycate" %}</span>{% endif %}
+                <span class="breaks-sub">{% if row.tournament.starts_on %}{{ row.tournament.starts_on|date:"j. n. Y" }} · {% endif %}{{ row.team }}{% if careers and row.team_rank %} · {% blocktranslate with rank=row.team_rank.rank|default:"–" %}tím {{ rank }}.{% endblocktranslate %}{% endif %}{% if careers and row.speaker_rank %} · {% blocktranslate with rank=row.speaker_rank.rank|default:"–" %}rečník {{ rank }}.{% endblocktranslate %}{% endif %}</span>
+              </td>
+              <td class="col-secondary">{{ row.team }}</td>
+              {% if careers %}
+                <td class="num">{{ row.record }}</td>
+                <td class="num col-secondary">{% if row.team_rank and row.team_rank.rank %}{{ row.team_rank.rank }}{% if row.team_rank.rank_tied %}={% endif %}{% else %}–{% endif %}</td>
+                <td class="num col-secondary">{% if row.speaker_rank and row.speaker_rank.rank %}{{ row.speaker_rank.rank }}{% if row.speaker_rank.rank_tied %}={% endif %}{% else %}–{% endif %}</td>
+              {% endif %}
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+{% elif current.slug == "rozhodca" %}
+  {% with summary=judging.summary %}
+    {% if judging.accreditation %}
+      <p class="person-summary">
+        {% blocktranslate trimmed with level=judging.accreditation.level|lower status=judging.accreditation.status|lower %}
+          Akreditácia: {{ level }}, {{ status }}
+        {% endblocktranslate %}
+        {% if judging.accreditation.marker %}<span class="hidden-chip">{{ judging.accreditation.marker }}</span>{% endif %}
+      </p>
+    {% endif %}
+    {% if summary.tournaments %}
+      <p class="person-summary">
+        {% blocktranslate trimmed with debates=summary.debates tournaments=summary.tournaments chair=summary.chair %}
+          Rozhodované debaty: {{ debates }} · z toho ako predseda: {{ chair }} · turnaje: {{ tournaments }}
+        {% endblocktranslate %}
+      </p>
+    {% endif %}
+  {% endwith %}
+
+  {% if judging.rows %}
+    <section class="panel breaks-region" aria-labelledby="judge-tournaments">
+      <div class="breaks-region-head"><h2 id="judge-tournaments">{% translate "Rozhodované turnaje" %}</h2></div>
+      <div class="table-scroll">
+        <table class="breaks-table">
+          <thead>
+            <tr>
+              <th scope="col" class="col-secondary">{% translate "Dátum" %}</th>
+              <th scope="col">{% translate "Turnaj" %}</th>
+              <th scope="col" class="num">{% translate "Debaty" %}</th>
+              <th scope="col" class="num col-secondary">{% translate "Ako predseda" %}</th>
+              <th scope="col" class="num col-secondary">{% translate "Vyraďovacie kolá" %}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in judging.rows %}
+              <tr>
+                <td class="person-date col-secondary">{% if row.tournament.starts_on %}{{ row.tournament.starts_on|date:"j. n. Y" }}{% else %}–{% endif %}</td>
+                <td>
+                  <a class="breaks-team" href="{% url 'tournament_detail' row.tournament.pk %}">{{ row.tournament.name }}</a>
+                  {% if row.trainee %} <span class="muted">{% translate "shadow" %}</span>{% endif %}
+                  {% if row.marker %}<span class="hidden-chip">{{ row.marker }}</span>{% endif %}
+                  {% if row.anonymous %}<span class="hidden-chip">{% translate "anonymný v Tabbycate" %}</span>{% endif %}
+                  <span class="breaks-sub">{% if row.tournament.starts_on %}{{ row.tournament.starts_on|date:"j. n. Y" }} · {% endif %}{% blocktranslate with chair=row.chair elimination=row.elimination %}ako predseda: {{ chair }} · vyraďovacie kolá: {{ elimination }}{% endblocktranslate %}</span>
+                </td>
+                <td class="num">{{ row.debates }}</td>
+                <td class="num col-secondary">{{ row.chair }}</td>
+                <td class="num col-secondary">{{ row.elimination }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  {% endif %}
+  <p class="muted people-note">{% translate "Posudky, spätná väzba a sťažnosti sa verejne nezobrazujú." %}</p>
+{% endif %}
+{% endblock %}

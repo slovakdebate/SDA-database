@@ -127,10 +127,28 @@ def tournament_list(request):
     )
 
 
-def _member_names(tournament, user):
+class PersonName(str):
+    """A printed name that may link to the person's page (``name.url``)."""
+
+    url = None
+
+
+def _person_name(person, user, *, anonymous=False, links=False, anonymous_label=None):
+    staff = publication.is_staff_viewer(user)
+    if anonymous and not staff and anonymous_label is not None:
+        name = PersonName(anonymous_label)
+    else:
+        name = PersonName(publication.public_person_name(person, user, anonymous=anonymous))
+    if links and (staff or not (anonymous or person.hide_name_publicly)):
+        name.url = reverse("person_detail", args=[person.public_id])
+    return name
+
+
+def _member_names(tournament, user, settings=None):
+    links = publication.can_show(user, "person_pages", settings=settings)
     members = TeamMember.objects.filter(tournament=tournament).select_related("person")
     return {
-        member.pk: publication.public_person_name(member.person, user, anonymous=member.anonymous)
+        member.pk: _person_name(member.person, user, anonymous=member.anonymous, links=links)
         for member in members
     }
 
@@ -299,7 +317,7 @@ def _motions_tab(tournament):
     return [{"round": round_, "motions": list(round_.motions.all())} for round_ in rounds if round_.motions.all()]
 
 
-def _adjudicators_tab(tournament, user):
+def _adjudicators_tab(tournament, user, settings=None):
     adjudicators = (
         TournamentAdjudicator.objects.filter(tournament=tournament)
         .select_related("person")
@@ -310,11 +328,12 @@ def _adjudicators_tab(tournament, user):
         .filter(debate_count__gt=0)
         .order_by("name")
     )
-    staff = publication.is_staff_viewer(user)
+    links = publication.can_show(user, "person_pages", settings=settings)
     return [
         {
-            "name": ANONYMOUS_ADJUDICATOR if adj.anonymous and not staff
-            else publication.public_person_name(adj.person, user),
+            "name": _person_name(
+                adj.person, user, anonymous=adj.anonymous, links=links, anonymous_label=ANONYMOUS_ADJUDICATOR
+            ),
             "debates": adj.debate_count,
             "chair": adj.chair_count,
             "trainee": adj.trainee,
@@ -373,7 +392,7 @@ def tournament_detail(request, pk):
         "team_count": TeamStanding.objects.filter(tournament=tournament).count(),
     }
     if current:
-        names = _member_names(tournament, user)
+        names = _member_names(tournament, user, settings)
         key = current["key"]
         if key == "team_tab":
             context["team_tab"] = _team_tab(tournament, user, names)
@@ -386,5 +405,5 @@ def tournament_detail(request, pk):
         elif key == "motions":
             context["motion_rounds"] = _motions_tab(tournament)
         elif key == "adjudicators":
-            context["adjudicators"] = _adjudicators_tab(tournament, user)
+            context["adjudicators"] = _adjudicators_tab(tournament, user, settings)
     return render(request, "registry/public/tournament.html", context)

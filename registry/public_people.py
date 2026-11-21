@@ -1,0 +1,499 @@
+"""Public Ľudia: the people list and one person's page.
+
+A person shows up because of what Tabbycat published about them: speeches
+for a team (TeamMember) and debates judged (TournamentAdjudicator), limited
+to tournaments the viewer may see. Judges from the registry are added when
+the "judge_list" category allows it.
+
+Rules shared with the rest of the public part (registry/domain/publication.py):
+- hidden people (Person.hide_name_publicly) and rows Tabbycat marked
+  anonymous never appear to the public; staff see them with a marker;
+- teams are named, institutions never are;
+- per-tournament details follow that tournament's categories (team tab,
+  speaker tab, speaker scores);
+- posudky, feedback, complaints and accreditation decisions are never public.
+"""
+
+from collections import defaultdict
+from dataclasses import dataclass, field
+
+from django.contrib.auth.decorators import login_not_required
+from django.core.paginator import Paginator
+from django.db.models import Count, F, Q
+from django.http import Http404
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils.translation import gettext_lazy as _
+
+from .domain import publication
+from .models import (
+    DebateAdjudication,
+    JudgeProfile,
+    Person,
+    PublicationSettings,
+    Round,
+    SeasonBreakSnapshot,
+    SpeakerStanding,
+    Speech,
+    TeamMember,
+    TeamStanding,
+    Tournament,
+    TournamentAdjudicator,
+)
+from .normalize import normalize_person_name
+
+
+PAGE_SIZE = 50
+ALL_SEASONS = "vsetky"
+
+ROLE_DEBATER = "debater"
+ROLE_JUDGE = "judge"
+ROLE_LABELS = {ROLE_DEBATER: _("Debatér"), ROLE_JUDGE: _("Rozhodca")}
+ROLE_FILTERS = (("debateri", ROLE_DEBATER, _("Debatéri")), ("rozhodcovia", ROLE_JUDGE, _("Rozhodcovia")))
+
+TAB_DEBATER = "debater"
+TAB_JUDGE = "rozhodca"
+
+
+def _login_or_404(request, settings):
+    if not settings.site_public and not request.user.is_authenticated:
+        return redirect(f"{reverse('login')}?next={request.get_full_path()}")
+    raise Http404
+
+
+def person_url(person):
+    return reverse("person_detail", args=[person.public_id])
+
+
+def profile_links(user, settings=None):
+    """Whether names on other public pages may link to person pages."""
+    return publication.can_show(user, "person_pages", settings=settings)
+
+
+def _visible_tournaments(user, settings):
+    queryset = Tournament.objects.filter(results_imported_at__isnull=False).order_by(
+        F("starts_on").desc(nulls_last=True), "-season", "name"
+    )
+    return publication.visible_tournaments(user, queryset, settings)
+
+
+def _season_param(season):
+    return season.replace("/", "-")
+
+
+# ── The list ───────────────────────────────────────────────────────────────
+
+
+@dataclass
+class _Row:
+    person_id: int
+    teams: list = field(default_factory=list)
+    roles: set = field(default_factory=set)
+    tournaments: set = field(default_factory=set)
+    debates: int = 0
+    anonymous_only: bool = True
+
+    def add_team(self, name):
+        if name and name not in self.teams:
+            self.teams.append(name)
+
+
+def _collect(tournament_ids, staff, include_registry_judges):
+    """person_id → _Row for everyone who took part in these tournaments."""
+    rows = {}
+
+    def row(person_id):
+        if person_id not in rows:
+            rows[person_id] = _Row(person_id)
+        return rows[person_id]
+
+    members = TeamMember.objects.filter(
+        tournament_id__in=tournament_ids, person__merged_into__isnull=True
+    ).order_by("-tournament__starts_on")
+    if not staff:
+        members = members.filter(anonymous=False, person__hide_name_publicly=False)
+    for member in members.values("person_id", "tournament_id", "anonymous", "team__name", "team__season_team_name"):
+        item = row(member["person_id"])
+        item.roles.add(ROLE_DEBATER)
+        item.tournaments.add(member["tournament_id"])
+        item.add_team(member["team__season_team_name"] or member["team__name"])
+        item.anonymous_only &= member["anonymous"]
+
+    speeches = Speech.objects.filter(tournament_id__in=tournament_ids)
+    if not staff:
+        speeches = speeches.filter(member__anonymous=False)
+    for entry in speeches.values("member__person_id").annotate(
+        count=Count("debate_team__debate_id", distinct=True)
+    ):
+        if entry["member__person_id"] in rows:
+            rows[entry["member__person_id"]].debates += entry["count"]
+
+    adjudicators = TournamentAdjudicator.objects.filter(
+        tournament_id__in=tournament_ids, person__merged_into__isnull=True, debates__isnull=False
+    ).distinct()
+    if not staff:
+        adjudicators = adjudicators.filter(anonymous=False, person__hide_name_publicly=False)
+    for adjudicator in adjudicators.values("person_id", "tournament_id", "anonymous"):
+        item = row(adjudicator["person_id"])
+        item.roles.add(ROLE_JUDGE)
+        item.tournaments.add(adjudicator["tournament_id"])
+        item.anonymous_only &= adjudicator["anonymous"]
+
+    seats = DebateAdjudication.objects.filter(tournament_id__in=tournament_ids)
+    if not staff:
+        seats = seats.filter(adjudicator__anonymous=False)
+    for entry in seats.values("adjudicator__person_id").annotate(count=Count("debate_id", distinct=True)):
+        if entry["adjudicator__person_id"] in rows:
+            rows[entry["adjudicator__person_id"]].debates += entry["count"]
+
+    if include_registry_judges:
+        judges = JudgeProfile.objects.filter(
+            active=True, person__isnull=False, person__merged_into__isnull=True
+        )
+        if not staff:
+            judges = judges.filter(person__hide_name_publicly=False)
+        for person_id in judges.values_list("person_id", flat=True):
+            item = row(person_id)
+            item.roles.add(ROLE_JUDGE)
+            item.anonymous_only = False
+    return rows
+
+
+@login_not_required
+def person_list(request):
+    """Ľudia: everyone who appears in the results the viewer may see."""
+    settings = PublicationSettings.load()
+    user = request.user
+    if not publication.can_show(user, "person_pages", settings=settings):
+        return _login_or_404(request, settings)
+    staff = publication.is_staff_viewer(user)
+
+    tournaments = _visible_tournaments(user, settings)
+    seasons = sorted({t.season for t in tournaments if t.season}, reverse=True)
+    leagues = sorted(
+        {(t.league_slug, t.league_format or t.league_slug.upper()) for t in tournaments if t.league_slug}
+    )
+
+    season_value = request.GET.get("sezona", "").strip()
+    if season_value == ALL_SEASONS:
+        season = None
+    else:
+        season = season_value.replace("-", "/") or (seasons[0] if seasons else None)
+        if season not in seasons:
+            season = seasons[0] if seasons else None
+    league = request.GET.get("liga", "").strip()
+    if league not in {slug for slug, _name in leagues}:
+        league = ""
+    role_param = request.GET.get("rola", "").strip()
+    role = next((key for param, key, _label in ROLE_FILTERS if param == role_param), None)
+    query = request.GET.get("q", "").strip()
+
+    in_scope = [
+        t for t in tournaments
+        if (season is None or t.season == season) and (not league or t.league_slug == league)
+    ]
+    rows = _collect(
+        [t.pk for t in in_scope],
+        staff,
+        include_registry_judges=not league and publication.can_show(user, "judge_list", settings=settings),
+    )
+    if role:
+        rows = {pk: item for pk, item in rows.items() if role in item.roles}
+
+    people = Person.objects.filter(pk__in=list(rows))
+    if query:
+        people = people.filter(normalized_name__contains=normalize_person_name(query))
+    people = sorted(people.only("pk", "public_id", "name", "normalized_name", "hide_name_publicly"),
+                    key=lambda p: (p.normalized_name, p.pk))
+
+    page = Paginator(people, PAGE_SIZE).get_page(request.GET.get("strana"))
+    entries = []
+    for person in page:
+        item = rows[person.pk]
+        entries.append({
+            "name": person.name,
+            "url": person_url(person),
+            "teams": item.teams,
+            "roles": [ROLE_LABELS[key] for key in (ROLE_DEBATER, ROLE_JUDGE) if key in item.roles],
+            "debates": item.debates,
+            "tournaments": len(item.tournaments),
+            "hidden": staff and (person.hide_name_publicly or (item.anonymous_only and item.tournaments)),
+        })
+
+    params = {
+        "q": query,
+        "sezona": ALL_SEASONS if season is None else _season_param(season),
+        "liga": league,
+        "rola": role_param if role else "",
+    }
+    return render(
+        request,
+        "registry/public/person_list.html",
+        {
+            "page": page,
+            "entries": entries,
+            "total": len(people),
+            "query": query,
+            "season": params["sezona"],
+            "season_label": season,
+            "seasons": [{"value": _season_param(s), "label": s} for s in seasons],
+            "all_seasons": ALL_SEASONS,
+            "leagues": leagues,
+            "league": league,
+            "roles": [{"value": param, "label": label} for param, _key, label in ROLE_FILTERS],
+            "role": params["rola"],
+            "page_query": "&".join(f"{key}={value}" for key, value in params.items() if value and key != "q"),
+            "marker": publication.staff_marker("person_pages", settings=settings) if staff else None,
+        },
+    )
+
+
+# ── One person ─────────────────────────────────────────────────────────────
+
+
+def _record(wins, losses):
+    return f"{wins} – {losses}"
+
+
+def _mean(values):
+    return sum(values) / len(values) if values else None
+
+
+def _season_break(user, settings, season, league_slug, season_team_ids):
+    """The team's line in Tabbycat's published season break, if any."""
+    if not season_team_ids or not publication.can_show(user, "league_standings", settings=settings):
+        return None
+    snapshot = SeasonBreakSnapshot.objects.filter(season=season, league_slug=league_slug).first()
+    if snapshot is None:
+        return None
+    for region in snapshot.regions:
+        for row in region.get("ranking") or []:
+            if row.get("team_id") in season_team_ids:
+                return {
+                    "region": region.get("name", ""),
+                    "rank": row.get("rank"),
+                    "advancing": bool(row.get("advancing")),
+                    "url": reverse("season_region", args=[snapshot.pk, region.get("id")]),
+                }
+    return None
+
+
+def _debater_tab(person, user, settings, tournaments, staff, careers):
+    by_id = {t.pk: t for t in tournaments}
+    members = TeamMember.objects.filter(person=person, tournament_id__in=list(by_id)).select_related("team")
+    if not staff:
+        members = members.filter(anonymous=False)
+    members = list(members)
+    if not members:
+        return None
+
+    speeches = defaultdict(list)
+    for speech in Speech.objects.filter(member__in=members).select_related("debate_team"):
+        speeches[speech.member_id].append(speech)
+    team_ranks = {
+        standing.team_id: standing
+        for standing in TeamStanding.objects.filter(team_id__in=[m.team_id for m in members])
+    }
+    speaker_ranks = {
+        standing.member_id: standing
+        for standing in SpeakerStanding.objects.filter(
+            member__in=members, kind=SpeakerStanding.KIND_SUBSTANTIVE, speaker_category__isnull=True
+        )
+    }
+
+    rows = []
+    for member in members:
+        tournament = by_id[member.tournament_id]
+        sides = {speech.debate_team_id: speech.debate_team for speech in speeches[member.pk]}
+        wins = sum(1 for side in sides.values() if side.win is True)
+        losses = sum(1 for side in sides.values() if side.win is False)
+        show_scores = publication.can_show(user, "speaker_scores", tournament, settings)
+        scores = [
+            speech.score for speech in speeches[member.pk]
+            if show_scores and not speech.reply and speech.score is not None
+        ]
+        team_standing = team_ranks.get(member.team_id)
+        speaker_standing = speaker_ranks.get(member.pk)
+        rows.append({
+            "tournament": tournament,
+            "member": member,
+            "team": member.team.name,
+            "season_team": member.team.season_team_name or member.team.name,
+            "season_team_id": member.team.season_team_source_id,
+            "debates": len(sides),
+            "wins": wins,
+            "losses": losses,
+            "record": _record(wins, losses),
+            "scores": scores,
+            "team_rank": team_standing
+            if team_standing and publication.can_show(user, "team_tab", tournament, settings) else None,
+            "speaker_rank": speaker_standing
+            if speaker_standing and publication.can_show(user, "speaker_tab", tournament, settings) else None,
+            "marker": publication.staff_marker("tournaments", tournament, settings) if staff else None,
+            "anonymous": member.anonymous,
+        })
+    rows.sort(key=lambda r: (r["tournament"].starts_on is None, r["tournament"].starts_on), reverse=True)
+
+    seasons = {}
+    for row in rows:
+        tournament = row["tournament"]
+        key = (tournament.season, tournament.league_slug)
+        item = seasons.setdefault(key, {
+            "season": tournament.season or "–",
+            "league": (tournament.league_format or tournament.league_slug or "–").upper(),
+            "teams": [],
+            "season_team_ids": set(),
+            "tournaments": 0,
+            "wins": 0,
+            "losses": 0,
+            "scores": [],
+        })
+        if row["season_team"] not in item["teams"]:
+            item["teams"].append(row["season_team"])
+        if row["season_team_id"]:
+            item["season_team_ids"].add(row["season_team_id"])
+        item["tournaments"] += 1
+        item["wins"] += row["wins"]
+        item["losses"] += row["losses"]
+        item["scores"] += row["scores"]
+    season_rows = []
+    for (season, league_slug), item in sorted(seasons.items(), key=lambda pair: pair[0], reverse=True):
+        season_rows.append({
+            **item,
+            "record": _record(item["wins"], item["losses"]),
+            "average": _mean(item["scores"]),
+            "season_break": _season_break(user, settings, season, league_slug, item["season_team_ids"])
+            if careers else None,
+        })
+
+    all_scores = [score for row in rows for score in row["scores"]]
+    return {
+        "rows": rows,
+        "seasons": season_rows,
+        "show_breaks": any(row["season_break"] for row in season_rows),
+        "summary": {
+            "debates": sum(row["debates"] for row in rows),
+            "tournaments": len(rows),
+            "wins": sum(row["wins"] for row in rows),
+            "losses": sum(row["losses"] for row in rows),
+            "average": _mean(all_scores),
+        },
+        "first_season": min((row["tournament"].season for row in rows if row["tournament"].season), default=None),
+    }
+
+
+def _judge_tab(person, user, settings, tournaments, staff, judge):
+    by_id = {t.pk: t for t in tournaments}
+    adjudicators = (
+        TournamentAdjudicator.objects.filter(person=person, tournament_id__in=list(by_id))
+        .annotate(
+            debate_count=Count("debates", distinct=True),
+            chair_count=Count("debates", filter=Q(debates__role=DebateAdjudication.ROLE_CHAIR), distinct=True),
+            elimination_count=Count(
+                "debates",
+                filter=Q(debates__debate__round__stage=Round.STAGE_ELIMINATION),
+                distinct=True,
+            ),
+        )
+        .filter(debate_count__gt=0)
+    )
+    if not staff:
+        adjudicators = adjudicators.filter(anonymous=False)
+    rows = [
+        {
+            "tournament": by_id[adjudicator.tournament_id],
+            "debates": adjudicator.debate_count,
+            "chair": adjudicator.chair_count,
+            "elimination": adjudicator.elimination_count,
+            "trainee": adjudicator.trainee,
+            "anonymous": adjudicator.anonymous,
+            "marker": publication.staff_marker("tournaments", by_id[adjudicator.tournament_id], settings)
+            if staff else None,
+        }
+        for adjudicator in adjudicators
+    ]
+    rows.sort(key=lambda r: (r["tournament"].starts_on is None, r["tournament"].starts_on), reverse=True)
+
+    accreditation = None
+    if judge is not None and publication.can_show(user, "judge_list", settings=settings) and (judge.active or staff):
+        accreditation = {
+            "level": judge.get_accreditation_level_display(),
+            "status": judge.get_accreditation_status_display(),
+            "marker": publication.staff_marker("judge_list", settings=settings) if staff else None,
+        }
+    if not rows and accreditation is None:
+        return None
+    return {
+        "rows": rows,
+        "accreditation": accreditation,
+        "summary": {
+            "debates": sum(row["debates"] for row in rows),
+            "tournaments": len(rows),
+            "chair": sum(row["chair"] for row in rows),
+        },
+        "first_season": min((row["tournament"].season for row in rows if row["tournament"].season), default=None),
+    }
+
+
+@login_not_required
+def person_detail(request, public_id):
+    """One person: Debatér and Rozhodca tabs, each only with what may be shown."""
+    settings = PublicationSettings.load()
+    user = request.user
+    if not publication.can_show(user, "person_pages", settings=settings):
+        return _login_or_404(request, settings)
+    person = get_object_or_404(Person, public_id=public_id)
+    seen = set()
+    while person.merged_into_id and person.pk not in seen:
+        seen.add(person.pk)
+        person = person.merged_into
+    if person.public_id != public_id:
+        return redirect(f"{person_url(person)}?{request.GET.urlencode()}" if request.GET else person_url(person))
+
+    staff = publication.is_staff_viewer(user)
+    if person.hide_name_publicly and not staff:
+        raise Http404
+
+    tournaments = _visible_tournaments(user, settings)
+    judge = JudgeProfile.objects.filter(person=person).first()
+    careers = publication.can_show(user, "debater_careers", settings=settings)
+    debater = _debater_tab(person, user, settings, tournaments, staff, careers)
+    judging = _judge_tab(person, user, settings, tournaments, staff, judge)
+    if debater is None and judging is None and not staff:
+        raise Http404
+
+    tabs = []
+    if debater:
+        tabs.append({"slug": TAB_DEBATER, "label": ROLE_LABELS[ROLE_DEBATER]})
+    if judging:
+        tabs.append({"slug": TAB_JUDGE, "label": ROLE_LABELS[ROLE_JUDGE]})
+    current = next((tab for tab in tabs if tab["slug"] == request.GET.get("tab")), tabs[0] if tabs else None)
+
+    rows = (debater["rows"] if debater else []) + (judging["rows"] if judging else [])
+    anonymous_only = staff and bool(rows) and all(row["anonymous"] for row in rows)
+
+    since = []
+    if debater and debater["first_season"]:
+        since.append(("debater", debater["first_season"]))
+    if judging and judging["first_season"]:
+        since.append(("judge", judging["first_season"]))
+
+    return render(
+        request,
+        "registry/public/person.html",
+        {
+            "person": person,
+            "tabs": tabs,
+            "current": current,
+            "debater": debater,
+            "judging": judging,
+            "careers": careers,
+            "since": since,
+            "staff": staff,
+            "anonymous_only": anonymous_only,
+            "marker": publication.staff_marker("person_pages", settings=settings) if staff else None,
+            "careers_marker": publication.staff_marker("debater_careers", settings=settings) if staff else None,
+            "judge_admin_url": reverse("judge_detail", args=[judge.public_id])
+            if judge and user.has_perm("registry.view_judgeprofile") else None,
+        },
+    )
