@@ -208,7 +208,9 @@ class DebateTeam(ResultsRow):
     )
     debate = models.ForeignKey(Debate, on_delete=models.CASCADE, related_name="sides")
     team = models.ForeignKey(Team, on_delete=models.CASCADE, related_name="debate_sides")
-    side = models.PositiveSmallIntegerField()
+    # Tabbycat's DebateSide: 0, 1, … for the sides; -1 is a bye (no opponent).
+    SIDE_BYE = -1
+    side = models.SmallIntegerField()
     side_name = models.CharField(max_length=40, blank=True)
     win = models.BooleanField(null=True, blank=True)
     points = models.PositiveSmallIntegerField(null=True, blank=True)

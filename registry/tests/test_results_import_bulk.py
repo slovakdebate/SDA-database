@@ -110,3 +110,38 @@ class ImportQueryBudgetTests(TestCase):
         # Ten times the teams and debates may cost only a little more.
         self.assertLess(len(large_run.captured_queries), len(small_run.captured_queries) + 40)
         self.assertLess(len(large_run.captured_queries), 250)
+
+
+class ByeDebateTests(TestCase):
+    """Tabbycat sends a bye as a debate with one team on side -1."""
+
+    def payload_with_bye(self, side=-1):
+        payload = copy.deepcopy(example_payload())
+        bye = copy.deepcopy(payload["debates"][0])
+        bye["id"] = 99999
+        bye["adjudicators"] = []
+        bye["teams"] = [dict(bye["teams"][0], side=side, side_name="", votes_given=None, votes_possible=None, speakers=[])]
+        payload["debates"].append(bye)
+        return payload
+
+    def test_bye_is_imported_and_shown(self):
+        from django.urls import reverse
+
+        from registry.models import DebateTeam, PublicationSettings
+
+        tournament = results.ingest(self.payload_with_bye(), "bye-1").obj
+        self.assertTrue(DebateTeam.objects.filter(tournament=tournament, side=-1).exists())
+
+        row = PublicationSettings.load()
+        row.site_public = True
+        row.categories = {"tournaments": "public", "round_results": "public"}
+        row.save()
+        response = self.client.get(reverse("tournament_detail", args=[tournament.pk]), {"tab": "kola"})
+        self.assertContains(response, "Voľno")
+
+    def test_side_below_bye_is_rejected(self):
+        from registry.api.errors import PayloadValidationError
+
+        with self.assertRaises(PayloadValidationError) as raised:
+            results.ingest(self.payload_with_bye(side=-2), "bye-2")
+        self.assertIn(".side", raised.exception.field)

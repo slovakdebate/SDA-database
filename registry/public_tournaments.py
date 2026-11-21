@@ -67,6 +67,7 @@ TABS = (
 )
 
 ANONYMOUS_ADJUDICATOR = _("Anonymný rozhodca")
+BYE_LABEL = _("Voľno")
 
 
 def _login_or_404(request, settings):
@@ -260,7 +261,7 @@ def _debates(tournament, user, settings, stage=None):
             "motion": debate.motion.text if show_motions and debate.motion else "",
             "sides": [
                 {
-                    "name": side.side_name,
+                    "name": BYE_LABEL if side.side == DebateTeam.SIDE_BYE else side.side_name,
                     "team": side.team.name,
                     "win": side.win,
                     "votes": (
