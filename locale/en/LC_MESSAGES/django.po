@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-21 07:03+0100\n"
+"POT-Creation-Date: 2026-11-21 08:20+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -936,22 +936,22 @@ msgid "Spätné väzby"
 msgstr "Team feedback"
 
 #: registry/models.py:914 registry/models.py:1294
-#: registry/results_models.py:321
+#: registry/results_models.py:323
 msgid "Prijaté"
 msgstr "Received"
 
 #: registry/models.py:915 registry/models.py:1295
-#: registry/results_models.py:322
+#: registry/results_models.py:324
 msgid "Importované"
 msgstr "Imported"
 
 #: registry/models.py:916 registry/models.py:1296
-#: registry/results_models.py:323
+#: registry/results_models.py:325
 msgid "Duplicitné"
 msgstr "Duplicate"
 
 #: registry/models.py:917 registry/models.py:1297
-#: registry/results_models.py:324
+#: registry/results_models.py:326
 #: registry/templates/registry/import_log_list.html:53
 #: registry/templates/registry/import_log_list.html:65
 msgid "Chyba"
@@ -961,7 +961,7 @@ msgstr "Error"
 msgid "Región musí patriť vybranej ligovej sezóne."
 msgstr "The region must belong to the selected league season."
 
-#: registry/models.py:1179 registry/results_models.py:249
+#: registry/models.py:1179 registry/results_models.py:251
 #: registry/templates/registry/judge_activity_detail.html:101
 #: registry/templates/registry/judge_activity_detail.html:125
 #: registry/templates/registry/judge_activity_detail.html:162
@@ -1093,7 +1093,7 @@ msgstr "Standard deviation"
 msgid "Reči"
 msgstr "Speeches"
 
-#: registry/public_tournaments.py:53 registry/results_models.py:281
+#: registry/public_tournaments.py:53 registry/results_models.py:283
 #: registry/templates/registry/public/tournament.html:86
 msgid "Repliky"
 msgstr "Replies"
@@ -1103,7 +1103,7 @@ msgstr "Replies"
 msgid "Tímy"
 msgstr "Teams"
 
-#: registry/public_tournaments.py:62 registry/results_models.py:281
+#: registry/public_tournaments.py:62 registry/results_models.py:283
 #: registry/templates/registry/public/tournament.html:81
 msgid "Rečníci"
 msgstr "Speakers"
@@ -1120,6 +1120,10 @@ msgstr "Adjudicators"
 #: registry/public_tournaments.py:69
 msgid "Anonymný rozhodca"
 msgstr "Anonymous adjudicator"
+
+#: registry/public_tournaments.py:70
+msgid "Voľno"
+msgstr "Bye"
 
 #: registry/public_views.py:33
 #: registry/templates/registry/public/region.html:8
@@ -1169,11 +1173,11 @@ msgstr "Elimination round"
 msgid "Téza"
 msgstr "Motion"
 
-#: registry/results_models.py:247
+#: registry/results_models.py:249
 msgid "Predseda"
 msgstr "Chair"
 
-#: registry/results_models.py:248
+#: registry/results_models.py:250
 msgid "Člen panelu"
 msgstr "Panellist"
 

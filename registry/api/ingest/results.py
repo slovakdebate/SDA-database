@@ -105,6 +105,14 @@ def _date(value, field):
     return parsed
 
 
+def _side(value, field):
+    """Tabbycat side sequence: 0, 1, … or -1 for a bye."""
+    side = clean_int(value, field, required=True)
+    if side < DebateTeam.SIDE_BYE:
+        raise PayloadValidationError(f"Invalid side (-1 for a bye, else 0 or more): {field}", field=field)
+    return side
+
+
 def _bool(value):
     return bool(value) if value is not None else None
 
@@ -493,7 +501,7 @@ def store_results(tournament, payload, source_system):
                 tournament=t,
                 debate=debate,
                 team=_ref(teams, side.get("team_id"), f"{sprefix}.team_id"),
-                side=clean_int(side.get("side"), f"{sprefix}.side", required=True, positive=True),
+                side=_side(side.get("side"), f"{sprefix}.side"),
                 side_name=clean_string(side.get("side_name"), f"{sprefix}.side_name", 40),
                 win=_bool(side.get("win")),
                 points=clean_int(side.get("points"), f"{sprefix}.points", positive=True),
