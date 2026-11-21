@@ -1,0 +1,26 @@
+{% load i18n %}
+<div class="table-scroll">
+  <table class="breaks-table">
+    <thead>
+      <tr>
+        <th scope="col" class="num">#</th>
+        <th scope="col">{% translate "Rečník" %}</th>
+        <th scope="col" class="col-secondary">{% translate "Tím" %}</th>
+        {% for label in table.columns %}<th scope="col" class="num{% if not forloop.first %} col-secondary{% endif %}">{{ label }}</th>{% endfor %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in table.rows %}
+        <tr>
+          <td class="num breaks-rank">{{ row.rank|default:"–" }}{% if row.tied %}={% endif %}</td>
+          <td>
+            <span class="breaks-team">{{ row.name }}</span>
+            <span class="breaks-sub">{{ row.team }}</span>
+          </td>
+          <td class="col-secondary">{{ row.team }}</td>
+          {% for value in row.values %}<td class="num{% if forloop.first %} breaks-wins{% else %} col-secondary{% endif %}">{% if value is None %}–{% else %}{{ value|floatformat:"-2" }}{% endif %}</td>{% endfor %}
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>

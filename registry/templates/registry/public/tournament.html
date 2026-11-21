@@ -1,0 +1,153 @@
+{% extends "registry/base.html" %}
+{% load i18n %}
+
+{% block title %}{{ tournament.name }}{% if current %} · {{ current.label }}{% endif %} | {% translate "Databáza SDA" %}{% endblock %}
+
+{% block content %}
+<nav class="breadcrumbs" aria-label="{% translate 'Omrvinky' %}">
+  <a href="{% url 'tournament_list' %}">{% translate "Turnaje" %}</a>
+  <span aria-hidden="true">›</span>
+  <span aria-current="page">{{ tournament.name }}</span>
+</nav>
+
+<section class="page-header">
+  <div>
+    <h1>{{ tournament.name }}</h1>
+    <p>
+      {% if tournament.starts_on %}{{ tournament.starts_on|date:"j. n. Y" }}{% if tournament.ends_on and tournament.ends_on != tournament.starts_on %} – {{ tournament.ends_on|date:"j. n. Y" }}{% endif %} · {% endif %}
+      {% if tournament.league_format or tournament.league_slug %}{{ tournament.league_format|default:tournament.league_slug|upper }} · {% endif %}
+      {% if tournament.season %}{% blocktranslate with season=tournament.season %}sezóna {{ season }}{% endblocktranslate %} · {% endif %}
+      {% blocktranslate with teams=team_count %}počet tímov: {{ teams }}{% endblocktranslate %}
+    </p>
+  </div>
+</section>
+{% if marker %}<p class="hidden-marker">{% blocktranslate with who=marker|lower %}Skryté verejne: turnaj vidia {{ who }}.{% endblocktranslate %}</p>{% endif %}
+
+{% if tabs %}
+  <nav class="page-tabs" aria-label="{% translate 'Časti turnaja' %}">
+    {% for tab in tabs %}
+      <a href="?tab={{ tab.slug }}"{% if tab == current %} aria-current="page"{% endif %}>{{ tab.label }}{% if tab.marker %} <span class="pill-marker">· {{ tab.marker|lower }}</span>{% endif %}</a>
+    {% endfor %}
+  </nav>
+{% else %}
+  <section class="panel public-empty">
+    <h2>{% translate "Výsledky tohto turnaja zatiaľ nie sú zverejnené" %}</h2>
+    <p>{% translate "Turnaj je v databáze, ale jeho výsledky sa zatiaľ nezobrazujú." %}</p>
+  </section>
+{% endif %}
+
+{% if current.key == "team_tab" %}
+  <section class="panel breaks-region" aria-label="{% translate 'Poradie tímov' %}">
+    <div class="table-scroll">
+      <table class="breaks-table">
+        <thead>
+          <tr>
+            <th scope="col" class="num">#</th>
+            <th scope="col">{% translate "Tím" %}</th>
+            <th scope="col" class="num">{% translate "Výhry" %}</th>
+            <th scope="col" class="num">{% translate "Balloty" %}</th>
+            <th scope="col" class="num col-secondary">{% translate "Rečnícke body" %}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in team_tab.rows %}
+            <tr>
+              <td class="num breaks-rank">{{ row.rank|default:"–" }}{% if row.tied %}={% endif %}</td>
+              <td>
+                <span class="breaks-team">{{ row.team }}</span>
+                {% if row.members %}<span class="team-members">{{ row.members|join:", " }}</span>{% endif %}
+                <span class="breaks-sub">{% blocktranslate with points=row.speaks|floatformat:"-2" %}rečnícke body {{ points }}{% endblocktranslate %}</span>
+              </td>
+              <td class="num breaks-wins">{{ row.wins|floatformat:"-1" }}</td>
+              <td class="num">{{ row.ballots|floatformat:"-1" }}</td>
+              <td class="num col-secondary">{{ row.speaks|floatformat:"-2" }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+{% elif current.key == "speaker_tab" %}
+  {% if speaker_tab.categories %}
+    <nav class="page-tabs page-tabs--sub" aria-label="{% translate 'Kategória rečníkov' %}">
+      <a href="?tab=recnici"{% if not speaker_tab.selected %} aria-current="page"{% endif %}>{% translate "Všetci" %}</a>
+      {% for category in speaker_tab.categories %}
+        <a href="?tab=recnici&amp;kategoria={{ category.pk }}"{% if category == speaker_tab.selected %} aria-current="page"{% endif %}>{{ category.name }}</a>
+      {% endfor %}
+    </nav>
+  {% endif %}
+  <section class="panel breaks-region" aria-labelledby="speakers-heading">
+    <div class="breaks-region-head"><h2 id="speakers-heading">{% translate "Rečníci" %}</h2></div>
+    {% include "registry/public/includes/speaker_table.html" with table=speaker_tab.speakers %}
+  </section>
+  {% if speaker_tab.replies.rows %}
+    <section class="panel breaks-region" aria-labelledby="replies-heading">
+      <div class="breaks-region-head"><h2 id="replies-heading">{% translate "Repliky" %}</h2></div>
+      {% include "registry/public/includes/speaker_table.html" with table=speaker_tab.replies %}
+    </section>
+  {% endif %}
+
+{% elif current.key == "round_results" %}
+  {% for item in rounds %}
+    {% include "registry/public/includes/round_debates.html" with round=item.round debates=item.debates show_scores=show_scores %}
+  {% endfor %}
+
+{% elif current.key == "breaks" %}
+  {% for item in break_tab.categories %}
+    <section class="panel breaks-region" aria-labelledby="break-{{ item.category.pk }}">
+      <div class="breaks-region-head">
+        <h2 id="break-{{ item.category.pk }}">{% blocktranslate with name=item.category.name %}Postup: {{ name }}{% endblocktranslate %}</h2>
+      </div>
+      <div class="table-scroll">
+        <table class="breaks-table">
+          <thead><tr><th scope="col" class="num">#</th><th scope="col">{% translate "Tím" %}</th><th scope="col" class="num col-secondary">{% translate "Poradie v tabe" %}</th></tr></thead>
+          <tbody>
+            {% for result in item.rows %}
+              <tr><td class="num breaks-rank">{{ result.break_rank }}</td><td><span class="breaks-team">{{ result.team.name }}</span></td><td class="num col-secondary">{{ result.rank|default:"–" }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  {% endfor %}
+  {% for item in break_tab.elimination %}
+    {% include "registry/public/includes/round_debates.html" with round=item.round debates=item.debates show_scores=break_tab.show_scores open=True %}
+  {% endfor %}
+
+{% elif current.key == "motions" %}
+  <section class="panel motions-panel" aria-label="{% translate 'Tézy' %}">
+    <ol class="motion-rounds">
+      {% for item in motion_rounds %}
+        <li>
+          <h2>{{ item.round.name }}</h2>
+          {% for motion in item.motions %}
+            <p class="motion-text">{{ motion.text }}</p>
+            {% if motion.info_slide %}
+              <details class="motion-info"><summary>Info slide</summary><p>{{ motion.info_slide|linebreaksbr }}</p></details>
+            {% endif %}
+          {% endfor %}
+        </li>
+      {% endfor %}
+    </ol>
+  </section>
+
+{% elif current.key == "adjudicators" %}
+  <section class="panel breaks-region" aria-label="{% translate 'Rozhodcovia' %}">
+    <div class="table-scroll">
+      <table class="breaks-table">
+        <thead><tr><th scope="col">{% translate "Rozhodca" %}</th><th scope="col" class="num">{% translate "Debaty" %}</th><th scope="col" class="num">{% translate "Ako predseda" %}</th></tr></thead>
+        <tbody>
+          {% for adjudicator in adjudicators %}
+            <tr>
+              <td><span class="breaks-team">{{ adjudicator.name }}</span>{% if adjudicator.trainee %} <span class="muted">{% translate "shadow" %}</span>{% endif %}</td>
+              <td class="num">{{ adjudicator.debates }}</td>
+              <td class="num">{{ adjudicator.chair }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,33 @@
+{% load i18n %}
+<details class="panel breaks-region round-details"{% if open %} open{% endif %}>
+  <summary class="round-summary">
+    <h2>{{ round.name }}</h2>
+    <span class="muted">{% blocktranslate with count=debates|length %}Počet debát: {{ count }}{% endblocktranslate %}</span>
+  </summary>
+  <ol class="debate-list">
+    {% for debate in debates %}
+      <li class="debate-card">
+        {% if debate.motion %}<p class="debate-motion">{{ debate.motion }}</p>{% endif %}
+        <ul class="debate-sides">
+          {% for side in debate.sides %}
+            <li class="debate-side{% if side.win %} is-winner{% endif %}">
+              <span class="debate-side-name">{{ side.name|default:"" }}</span>
+              <span class="breaks-team">{{ side.team }}</span>
+              <span class="debate-side-result">
+                {% if side.win %}<span class="advancing-badge">{% translate "výhra" %}</span>{% endif %}
+                {% if side.votes %}<span class="muted">{% blocktranslate with votes=side.votes %}hlasy {{ votes }}{% endblocktranslate %}</span>{% endif %}
+                {% if side.score is not None %}<span class="muted">{{ side.score|floatformat:"-2" }}</span>{% endif %}
+              </span>
+            </li>
+          {% endfor %}
+        </ul>
+        {% if debate.forfeit %}<p class="muted">{% translate "Kontumácia" %}</p>{% endif %}
+        {% if debate.panel %}
+          <p class="debate-panel">
+            {% for seat in debate.panel %}{% if not forloop.first %}, {% endif %}{{ seat.name }}{% if seat.chair %} ({% translate "predseda" %}){% elif seat.trainee %} ({% translate "shadow" %}){% endif %}{% endfor %}
+          </p>
+        {% endif %}
+      </li>
+    {% endfor %}
+  </ol>
+</details>

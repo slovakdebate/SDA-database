@@ -1,10 +1,12 @@
 from django.urls import include, path
 
-from . import public_views, views
+from . import public_tournaments, public_views, views
 
 urlpatterns = [
     path("", public_views.public_home, name="public_home"),
     path("sezona/", public_views.season_overview, name="season_overview"),
+    path("turnaje/", public_tournaments.tournament_list, name="tournament_list"),
+    path("turnaje/<int:pk>/", public_tournaments.tournament_detail, name="tournament_detail"),
     path(
         "sezona/<int:snapshot_id>/region/<int:region_id>/",
         public_views.season_region,

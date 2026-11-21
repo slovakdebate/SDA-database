@@ -35,6 +35,13 @@ def _sections(user):
             "url": reverse("season_overview"),
             "hidden": publication.hidden_from_public("league_standings"),
         })
+    if publication.any_tournament_visible(user):
+        sections.append({
+            "title": _("Turnaje"),
+            "text": _("Výsledky kôl, poradie tímov a rečníkov, postup a tézy jednotlivých turnajov."),
+            "url": reverse("tournament_list"),
+            "hidden": not publication.any_tournament_visible(None),
+        })
     return sections
 
 
@@ -85,12 +92,10 @@ def _seasons():
 
 
 def _season_tournaments(user, snapshot):
-    if not publication.can_show(user, "tournaments"):
-        return []
-    queryset = Tournament.objects.filter(season=snapshot.season, league_slug=snapshot.league_slug).order_by(
-        "starts_on", "name"
-    )
-    return [t for t in queryset if publication.can_show(user, "tournaments", t)]
+    queryset = Tournament.objects.filter(
+        season=snapshot.season, league_slug=snapshot.league_slug, results_imported_at__isnull=False
+    ).order_by("starts_on", "name")
+    return publication.visible_tournaments(user, queryset)
 
 
 @publication.public_view("league_standings")

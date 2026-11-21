@@ -5,6 +5,13 @@
       "border-accent-on-rounded"
     ],
     "ignoreFiles": [],
-    "ignoreValues": []
+    "ignoreValues": [
+      {
+        "rule": "design-system-font-size",
+        "value": "44px",
+        "createdAt": "2026-11-20T23:24:30.196Z",
+        "reason": "Claude: brand-band display headline per the SDA brand register in DESIGN.md (clamp 44–96px, 1:1 leading)"
+      }
+    ]
   }
 }

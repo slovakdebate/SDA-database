@@ -30,7 +30,7 @@
   <p class="hidden-marker">{% translate "Skryté verejne: Tabbycat celkové poradie nezverejňuje, vidíš ho len ako správca." %}</p>
 {% endif %}
 
-<nav class="region-pills" aria-label="{% translate 'Regióny' %}">
+<nav class="page-tabs" aria-label="{% translate 'Regióny' %}">
   {% for item in snapshot.regions %}
     <a href="{% url 'season_region' snapshot.pk item.id %}"{% if region and item.id == region.id %} aria-current="page"{% endif %}>{{ item.name }}</a>
   {% endfor %}
@@ -42,5 +42,4 @@
 <section class="panel breaks-region" aria-label="{% if region %}{% blocktranslate with name=region.name %}Celé poradie: {{ name }}{% endblocktranslate %}{% else %}{% translate 'Celkové poradie' %}{% endif %}">
   {% include "registry/public/includes/breaks_table.html" with rows=rows show_region_column=show_region_column %}
 </section>
-<p class="breaks-note">{% translate "Poradie: výhry, potom ballots, potom rečnícke body. Počíta sa podľa pravidiel ligy v Tabbycate; tu sa nič neprepočítava." %}</p>
 {% endblock %}

@@ -12,11 +12,7 @@
       {% endfor %}
     </select>
   </td>
-  <td data-label="{% translate 'Verejne teraz' %}">
-    {% if tournament.is_public %}
-      <span class="status status-imported">{% translate "Verejný" %}</span>
-    {% else %}
-      <span class="status status-info">{% translate "Skrytý" %}</span>
-    {% endif %}
+  <td data-label="{% translate 'Kto vidí' %}">
+    <span class="status {% if tournament.is_public %}status-imported{% else %}status-info{% endif %}">{{ tournament.audience_label }}</span>
   </td>
 </tr>

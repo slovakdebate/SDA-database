@@ -571,6 +571,7 @@ class PublicationSettings(TimeStampedModel):
         default=False,
         help_text=_("Vypnuté: celý web je dostupný iba po prihlásení."),
     )
+    # {category key: "admin" | "signed_in" | "public"}; a missing key is "admin".
     categories = models.JSONField(default=dict, blank=True)
     retention_seasons = models.PositiveSmallIntegerField(
         _("Počet verejných sezón"),
@@ -731,13 +732,17 @@ class Tournament(TimeStampedModel):
     results_generated_at = models.DateTimeField(null=True, blank=True, editable=False)
     results_imported_at = models.DateTimeField(null=True, blank=True, editable=False)
 
+    # Who may see this tournament (registry/domain/publication.py). "hidden" =
+    # staff only, "signed_in" = anyone signed in, "visible" = the public.
     PUBLICATION_INHERIT = "inherit"
     PUBLICATION_HIDDEN = "hidden"
+    PUBLICATION_SIGNED_IN = "signed_in"
     PUBLICATION_VISIBLE = "visible"
     PUBLICATION_CHOICES = [
-        (PUBLICATION_INHERIT, _("Podľa nastavení")),
-        (PUBLICATION_HIDDEN, _("Vždy skrytý")),
-        (PUBLICATION_VISIBLE, _("Vždy zverejnený")),
+        (PUBLICATION_INHERIT, _("Podľa kategórie Turnaje")),
+        (PUBLICATION_HIDDEN, _("Len správcovia")),
+        (PUBLICATION_SIGNED_IN, _("Len prihlásení")),
+        (PUBLICATION_VISIBLE, _("Verejnosť")),
     ]
     publication = models.CharField(
         _("Zverejnenie"),

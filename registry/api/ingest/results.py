@@ -62,6 +62,23 @@ LISTS = (
 )
 
 
+# Tabbycat standings preferences (metric keys in the configured order). They
+# decide which tab columns show and in which order; JSON object key order is not
+# kept by PostgreSQL, so the metrics alone cannot tell.
+PRECEDENCE_KEYS = (
+    "team_standings_precedence",
+    "team_standings_extra_metrics",
+    "speaker_standings_precedence",
+    "speaker_standings_extra_metrics",
+)
+
+
+def _metric_keys(value, field):
+    if not isinstance(value, list) or len(value) > 30:
+        raise PayloadValidationError(f"Invalid list of metric keys: {field}", field=field)
+    return [clean_string(item, field, 40, required=True) for item in value]
+
+
 # ---------------------------------------------------------------- helpers
 
 
@@ -241,6 +258,11 @@ def upsert_tournament(payload, source_system, generated_at):
             "speakers_per_team": clean_int(fmt.get("speakers_per_team"), "tournament.format.speakers_per_team", positive=True),
             "reply_speeches": bool(fmt.get("reply_speeches")),
             "uses_cross_examination": bool(fmt.get("uses_cross_examination")),
+            **{
+                key: _metric_keys(fmt.get(key), f"tournament.format.{key}")
+                for key in PRECEDENCE_KEYS
+                if fmt.get(key) is not None
+            },
         },
         "break_tournament": break_tournament or (existing.break_tournament if existing else {}),
     }
