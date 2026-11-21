@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-21 08:54+0100\n"
+"POT-Creation-Date: 2026-11-21 08:57+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -32,7 +32,7 @@ msgstr ""
 #: registry/templates/registry/judge_panel_fragment.html:157
 #: registry/templates/registry/public/person.html:64
 #: registry/templates/registry/public/person.html:95
-#: registry/templates/registry/public/person_list.html:64
+#: registry/templates/registry/public/person_list.html:68
 #: registry/templates/registry/public/tournament.html:8
 #: registry/templates/registry/public/tournament_list.html:4
 #: registry/templates/registry/public/tournament_list.html:9
@@ -236,7 +236,7 @@ msgstr "Username"
 #: registry/templates/registry/judge_list.html:52
 #: registry/templates/registry/judge_list.html:92
 #: registry/templates/registry/judge_list.html:130
-#: registry/templates/registry/public/person_list.html:60
+#: registry/templates/registry/public/person_list.html:64
 msgid "Meno"
 msgstr "First name"
 
@@ -886,13 +886,13 @@ msgstr "Publication"
 #: registry/templates/registry/public/includes/speaker_table.html:8
 #: registry/templates/registry/public/person.html:63
 #: registry/templates/registry/public/person.html:102
-#: registry/templates/registry/public/person_list.html:61
+#: registry/templates/registry/public/person_list.html:65
 #: registry/templates/registry/public/tournament.html:46
 #: registry/templates/registry/public/tournament.html:104
 msgid "Tím"
 msgstr "Team"
 
-#: registry/models.py:777 registry/public_people.py:51
+#: registry/models.py:777 registry/public_people.py:52
 #: registry/templates/registry/public/tournament.html:139
 msgid "Rozhodca"
 msgstr "Judge"
@@ -1059,15 +1059,15 @@ msgstr "Home"
 msgid "Prehľad sezóny"
 msgstr "Season overview"
 
-#: registry/public_people.py:51
+#: registry/public_people.py:52
 msgid "Debatér"
 msgstr "Debater"
 
-#: registry/public_people.py:52
+#: registry/public_people.py:53
 msgid "Debatéri"
 msgstr "Debaters"
 
-#: registry/public_people.py:52 registry/public_tournaments.py:66
+#: registry/public_people.py:53 registry/public_tournaments.py:66
 #: registry/templates/registry/public/tournament.html:136
 msgid "Rozhodcovia"
 msgstr "Adjudicators"
@@ -1606,7 +1606,7 @@ msgstr "Debates by season"
 #: registry/templates/registry/judge_panel_fragment.html:159
 #: registry/templates/registry/judge_panel_fragment.html:164
 #: registry/templates/registry/public/person.html:61
-#: registry/templates/registry/public/person_list.html:41
+#: registry/templates/registry/public/person_list.html:45
 #: registry/templates/registry/public/season.html:20
 #: registry/templates/registry/public/tournament_list.html:21
 #: registry/templates/registry/public/tournament_list.html:49
@@ -1672,7 +1672,7 @@ msgstr "Current"
 #: registry/templates/registry/judge_duplicate_profiles.html:22
 #: registry/templates/registry/judge_duplicate_profiles.html:31
 #: registry/templates/registry/judge_list.html:35
-#: registry/templates/registry/public/person_list.html:34
+#: registry/templates/registry/public/person_list.html:38
 #: registry/templates/registry/public/tournament_list.html:23
 #: registry/templates/registry/public/tournament_list.html:32
 #: registry/templates/registry/publication_tournaments.html:30
@@ -2130,7 +2130,7 @@ msgstr "Name, email, external ID"
 #: registry/templates/registry/debate_activity_list.html:52
 #: registry/templates/registry/debate_activity_list.html:192
 #: registry/templates/registry/feedback_record_filters.html:16
-#: registry/templates/registry/public/person_list.html:44
+#: registry/templates/registry/public/person_list.html:48
 #: registry/templates/registry/statistics_dashboard.html:29
 #: registry/views.py:271 registry/views.py:427 registry/views.py:2060
 msgid "Všetky sezóny"
@@ -2300,7 +2300,7 @@ msgstr "Target level"
 #: registry/templates/registry/judge_activity_tournament_management.html:205
 #: registry/templates/registry/judge_duplicate_profiles.html:44
 #: registry/templates/registry/judge_list.html:38
-#: registry/templates/registry/public/person_list.html:48
+#: registry/templates/registry/public/person_list.html:52
 #: registry/templates/registry/public/tournament_list.html:37
 #: registry/templates/registry/publication_tournaments.html:45
 msgid "Filtrovať"
@@ -3091,7 +3091,7 @@ msgstr "No records yet."
 #: registry/templates/registry/judge_list.html:117
 #: registry/templates/registry/judge_list.html:154
 #: registry/templates/registry/public/person.html:161
-#: registry/templates/registry/public/person_list.html:63
+#: registry/templates/registry/public/person_list.html:67
 #: registry/templates/registry/public/tournament.html:139
 #: registry/templates/registry/statistics_dashboard.html:151
 msgid "Debaty"
@@ -3136,7 +3136,7 @@ msgstr "Name, email or tournament code"
 #: registry/templates/registry/judge_activity_detail.html:138
 #: registry/templates/registry/judge_activity_tournament_management.html:167
 #: registry/templates/registry/public/person.html:62
-#: registry/templates/registry/public/person_list.html:32
+#: registry/templates/registry/public/person_list.html:36
 #: registry/templates/registry/public/season.html:33
 #: registry/templates/registry/public/tournament_list.html:30
 #: registry/templates/registry/public/tournament_list.html:48
@@ -3829,7 +3829,7 @@ msgid "Názov alebo skratka turnaja"
 msgstr "Tournament name or abbreviation"
 
 #: registry/templates/registry/judge_activity_detail.html:78
-#: registry/templates/registry/public/person_list.html:24
+#: registry/templates/registry/public/person_list.html:28
 msgid "Rola"
 msgstr "Role"
 
@@ -4612,7 +4612,7 @@ msgstr "Open the classic Django administration."
 
 #: registry/templates/registry/pagination.html:5
 #: registry/templates/registry/pagination_named.html:5
-#: registry/templates/registry/public/person_list.html:91
+#: registry/templates/registry/public/person_list.html:95
 #: registry/templates/registry/public/tournament_list.html:77
 msgid "Predchádzajúca"
 msgstr "Previous"
@@ -4625,7 +4625,7 @@ msgstr "Page %(number)s of %(num_pages)s"
 
 #: registry/templates/registry/pagination.html:9
 #: registry/templates/registry/pagination_named.html:9
-#: registry/templates/registry/public/person_list.html:93
+#: registry/templates/registry/public/person_list.html:97
 #: registry/templates/registry/public/tournament_list.html:79
 msgid "Ďalšia"
 msgstr "Next"
@@ -4667,7 +4667,7 @@ msgid "Sekcie"
 msgstr "Sections"
 
 #: registry/templates/registry/public/home.html:23
-#: registry/templates/registry/public/person_list.html:72
+#: registry/templates/registry/public/person_list.html:76
 msgid "skryté verejne"
 msgstr "hidden from the public"
 
@@ -4798,7 +4798,7 @@ msgstr ""
 "Hidden from the public: this person asked for their name to be hidden."
 
 #: registry/templates/registry/public/person.html:31
-#: registry/templates/registry/public/person_list.html:62
+#: registry/templates/registry/public/person_list.html:66
 msgid "Roly"
 msgstr "Roles"
 
@@ -4924,44 +4924,48 @@ msgstr "Debaters and adjudicators from SDA tournaments."
 msgid "Hľadať meno"
 msgstr "Search name"
 
-#: registry/templates/registry/public/person_list.html:26
+#: registry/templates/registry/public/person_list.html:24
+msgid "Hľadať tím"
+msgstr "Search team"
+
+#: registry/templates/registry/public/person_list.html:30
 #: registry/templates/registry/public/tournament.html:74
 msgid "Všetci"
 msgstr "Everyone"
 
-#: registry/templates/registry/public/person_list.html:51
+#: registry/templates/registry/public/person_list.html:55
 msgid "Zoznam ľudí"
 msgstr "List of people"
 
-#: registry/templates/registry/public/person_list.html:53
+#: registry/templates/registry/public/person_list.html:57
 #, python-format
 msgid "Počet ľudí: %(count)s"
 msgstr "People: %(count)s"
 
-#: registry/templates/registry/public/person_list.html:61
+#: registry/templates/registry/public/person_list.html:65
 msgid "Tím v sezóne"
 msgstr "Team in season"
 
-#: registry/templates/registry/public/person_list.html:62
+#: registry/templates/registry/public/person_list.html:66
 msgid "Roly v sezóne"
 msgstr "Roles in season"
 
-#: registry/templates/registry/public/person_list.html:85
+#: registry/templates/registry/public/person_list.html:89
 msgid "Takému filtru nezodpovedá nikto."
 msgstr "Nobody matches this filter."
 
-#: registry/templates/registry/public/person_list.html:90
+#: registry/templates/registry/public/person_list.html:94
 #: registry/templates/registry/public/tournament_list.html:76
 msgid "Stránkovanie"
 msgstr "Pagination"
 
-#: registry/templates/registry/public/person_list.html:92
+#: registry/templates/registry/public/person_list.html:96
 #: registry/templates/registry/public/tournament_list.html:78
 #, python-format
 msgid "Strana %(number)s z %(total)s"
 msgstr "Page %(number)s of %(total)s"
 
-#: registry/templates/registry/public/person_list.html:97
+#: registry/templates/registry/public/person_list.html:101
 msgid ""
 "Ľudia, ktorí požiadali o skrytie mena, sa v zozname nezobrazujú; vo "
 "výsledkoch sú uvedení ako „Anonymný rečník“."

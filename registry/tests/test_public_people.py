@@ -108,6 +108,17 @@ class PublicPeopleTests(TestCase):
         older = self.client.get(self.list_url, {"sezona": "2025-2026"})
         self.assertContains(older, "Speaker B1")
 
+    def test_team_search(self):
+        configure(**PEOPLE)
+        response = self.client.get(self.list_url, {"tim": "alfa a"})
+        self.assertContains(response, "Speaker A1")
+        self.assertNotContains(response, "Speaker B1")
+        self.assertNotContains(response, "Panel Judge")
+        by_tournament_name = self.client.get(self.list_url, {"tim": "Gymnazium Beta C"})
+        self.assertContains(by_tournament_name, "Speaker C1")
+        self.assertNotContains(by_tournament_name, "Speaker A1")
+        self.assertNotContains(by_tournament_name, "Speaker D1")
+
     def test_hidden_tournament_people_are_not_listed(self):
         configure(**PEOPLE)
         Tournament.objects.filter(pk=self.tournament.pk).update(publication=Tournament.PUBLICATION_HIDDEN)

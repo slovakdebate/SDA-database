@@ -21,6 +21,10 @@
     <input type="search" name="q" value="{{ query }}">
   </label>
   <label>
+    <span>{% translate "Hľadať tím" %}</span>
+    <input type="search" name="tim" value="{{ team_query }}">
+  </label>
+  <label>
     <span>{% translate "Rola" %}</span>
     <select name="rola">
       <option value="">{% translate "Všetci" %}</option>
@@ -88,9 +92,9 @@
 
 {% if page.has_other_pages %}
   <nav class="pagination" aria-label="{% translate 'Stránkovanie' %}">
-    {% if page.has_previous %}<a href="?{% if query %}q={{ query|urlencode }}&amp;{% endif %}{{ page_query }}&amp;strana={{ page.previous_page_number }}">← {% translate "Predchádzajúca" %}</a>{% endif %}
+    {% if page.has_previous %}<a href="?{{ page_query }}&amp;strana={{ page.previous_page_number }}">← {% translate "Predchádzajúca" %}</a>{% endif %}
     <span>{% blocktranslate with number=page.number total=page.paginator.num_pages %}Strana {{ number }} z {{ total }}{% endblocktranslate %}</span>
-    {% if page.has_next %}<a href="?{% if query %}q={{ query|urlencode }}&amp;{% endif %}{{ page_query }}&amp;strana={{ page.next_page_number }}">{% translate "Ďalšia" %} →</a>{% endif %}
+    {% if page.has_next %}<a href="?{{ page_query }}&amp;strana={{ page.next_page_number }}">{% translate "Ďalšia" %} →</a>{% endif %}
   </nav>
 {% endif %}
 
