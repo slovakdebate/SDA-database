@@ -42,6 +42,13 @@ def _sections(user):
             "url": reverse("tournament_list"),
             "hidden": not publication.any_tournament_visible(None),
         })
+    if publication.can_show(user, "motion_statistics"):
+        sections.append({
+            "title": _("Tézy"),
+            "text": _("Archív téz z turnajov a ako často vyhral Súhlas a Nesúhlas."),
+            "url": reverse("motion_archive"),
+            "hidden": publication.hidden_from_public("motion_statistics"),
+        })
     if publication.can_show(user, "person_pages"):
         sections.append({
             "title": _("Ľudia"),

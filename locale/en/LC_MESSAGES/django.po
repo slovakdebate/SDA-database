@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-21 09:18+0100\n"
+"POT-Creation-Date: 2026-11-21 09:35+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -48,7 +48,7 @@ msgid "Sezóny a štatistiky"
 msgstr "Seasons and statistics"
 
 #: registry/domain/publication.py:39 registry/navigation.py:65
-#: registry/navigation.py:131 registry/public_views.py:47
+#: registry/navigation.py:138 registry/public_views.py:54
 #: registry/templates/registry/public/person.html:10
 #: registry/templates/registry/public/person_list.html:4
 #: registry/templates/registry/public/person_list.html:9
@@ -95,8 +95,11 @@ msgstr "Speaker scores"
 msgid "Body za jednotlivé reči v debatách a súčty v tabe rečníkov."
 msgstr "Scores for each speech in debates and totals in the speaker tab."
 
-#: registry/domain/publication.py:79 registry/public_tournaments.py:65
+#: registry/domain/publication.py:79 registry/navigation.py:131
+#: registry/public_tournaments.py:65 registry/public_views.py:47
 #: registry/results_models.py:185
+#: registry/templates/registry/public/motions.html:4
+#: registry/templates/registry/public/motions.html:9
 #: registry/templates/registry/public/tournament.html:119
 msgid "Tézy"
 msgstr "Motions"
@@ -521,6 +524,7 @@ msgstr "Record date"
 #: registry/templates/registry/judge_activity_tournament_management.html:248
 #: registry/templates/registry/judge_panel_fragment.html:159
 #: registry/templates/registry/judge_panel_fragment.html:163
+#: registry/templates/registry/public/motions.html:71
 #: registry/templates/registry/public/tournament_list.html:47
 #: registry/templates/registry/publication_settings.html:98
 #: registry/templates/registry/publication_tournaments.html:60
@@ -1071,6 +1075,14 @@ msgstr "Home"
 msgid "Prehľad sezóny"
 msgstr "Season overview"
 
+#: registry/public_motions.py:38
+msgid "Základné kolá"
+msgstr "Preliminary rounds"
+
+#: registry/public_motions.py:39
+msgid "Vyraďovacie kolá"
+msgstr "Elimination rounds"
+
 #: registry/public_people.py:52
 msgid "Debatér"
 msgstr "Debater"
@@ -1174,6 +1186,10 @@ msgstr ""
 "Round results, team and speaker tabs, breaks and motions of each tournament."
 
 #: registry/public_views.py:48
+msgid "Archív téz z turnajov a ako často vyhral Súhlas a Nesúhlas."
+msgstr "Motions from tournaments and how often Affirmative and Negative won."
+
+#: registry/public_views.py:55
 msgid "Debatéri a rozhodcovia, ich tímy a turnaje, na ktorých sa zúčastnili."
 msgstr ""
 "Debaters and adjudicators, their teams and the tournaments they took part "
@@ -1208,6 +1224,7 @@ msgid "Vyraďovacie kolo"
 msgstr "Elimination round"
 
 #: registry/results_models.py:184
+#: registry/templates/registry/public/motions.html:70
 msgid "Téza"
 msgstr "Motion"
 
@@ -1458,6 +1475,7 @@ msgstr "My profile"
 #: registry/templates/registry/management_hub.html:4
 #: registry/templates/registry/public/home.html:4
 #: registry/templates/registry/public/home.html:9
+#: registry/templates/registry/public/motions.html:4
 #: registry/templates/registry/public/person.html:4
 #: registry/templates/registry/public/person_list.html:4
 #: registry/templates/registry/public/region.html:4
@@ -1623,6 +1641,9 @@ msgstr "Current"
 #: registry/templates/registry/judge_duplicate_profiles.html:22
 #: registry/templates/registry/judge_duplicate_profiles.html:31
 #: registry/templates/registry/judge_list.html:35
+#: registry/templates/registry/public/motions.html:26
+#: registry/templates/registry/public/motions.html:35
+#: registry/templates/registry/public/motions.html:43
 #: registry/templates/registry/public/person_list.html:38
 #: registry/templates/registry/public/tournament_list.html:23
 #: registry/templates/registry/public/tournament_list.html:32
@@ -1806,6 +1827,7 @@ msgstr "Accredited"
 #: registry/templates/registry/judge_panel_fragment.html:144
 #: registry/templates/registry/judge_panel_fragment.html:159
 #: registry/templates/registry/judge_panel_fragment.html:164
+#: registry/templates/registry/public/motions.html:24
 #: registry/templates/registry/public/person_list.html:45
 #: registry/templates/registry/public/season.html:20
 #: registry/templates/registry/public/tournament_list.html:21
@@ -2304,6 +2326,7 @@ msgstr "Target level"
 #: registry/templates/registry/judge_activity_tournament_management.html:205
 #: registry/templates/registry/judge_duplicate_profiles.html:44
 #: registry/templates/registry/judge_list.html:38
+#: registry/templates/registry/public/motions.html:47
 #: registry/templates/registry/public/person_list.html:52
 #: registry/templates/registry/public/tournament_list.html:37
 #: registry/templates/registry/publication_tournaments.html:45
@@ -2497,6 +2520,7 @@ msgstr "Previous rejections"
 #: registry/templates/registry/judge_panel_fragment.html:165
 #: registry/templates/registry/judge_panel_fragment.html:194
 #: registry/templates/registry/judge_panel_fragment.html:198
+#: registry/templates/registry/public/motions.html:73
 #: registry/templates/registry/public/tournament_list.html:46
 #: registry/templates/registry/statistics_dashboard.html:141
 #: registry/templates/registry/statistics_dashboard.html:150
@@ -3173,6 +3197,7 @@ msgstr "Name, email or tournament code"
 #: registry/templates/registry/judge_activity_detail.html:119
 #: registry/templates/registry/judge_activity_detail.html:138
 #: registry/templates/registry/judge_activity_tournament_management.html:167
+#: registry/templates/registry/public/motions.html:33
 #: registry/templates/registry/public/person_list.html:36
 #: registry/templates/registry/public/season.html:33
 #: registry/templates/registry/public/tournament_list.html:30
@@ -3565,6 +3590,7 @@ msgstr "No answers."
 
 #: registry/templates/registry/feedback_table.html:7
 #: registry/templates/registry/feedback_table.html:19
+#: registry/templates/registry/public/motions.html:72
 msgid "Kolo"
 msgstr "Round"
 
@@ -4649,6 +4675,7 @@ msgstr "Open the classic Django administration."
 
 #: registry/templates/registry/pagination.html:5
 #: registry/templates/registry/pagination_named.html:5
+#: registry/templates/registry/public/motions.html:110
 #: registry/templates/registry/public/person_list.html:95
 #: registry/templates/registry/public/tournament_list.html:77
 msgid "Predchádzajúca"
@@ -4662,6 +4689,7 @@ msgstr "Page %(number)s of %(num_pages)s"
 
 #: registry/templates/registry/pagination.html:9
 #: registry/templates/registry/pagination_named.html:9
+#: registry/templates/registry/public/motions.html:112
 #: registry/templates/registry/public/person_list.html:97
 #: registry/templates/registry/public/tournament_list.html:79
 msgid "Ďalšia"
@@ -4798,6 +4826,68 @@ msgstr "%(region)s: place %(rank)s"
 #: registry/templates/registry/public/includes/speaker_table.html:7
 msgid "Rečník"
 msgstr "Speaker"
+
+#: registry/templates/registry/public/motions.html:10
+msgid ""
+"Tézy z turnajov a ako často na nich vyhral Súhlas a Nesúhlas. Kontumácie a "
+"voľné kolá sa nepočítajú."
+msgstr ""
+"Motions from tournaments and how often Affirmative and Negative won on them."
+" Forfeits and byes are not counted."
+
+#: registry/templates/registry/public/motions.html:14
+#, python-format
+msgid "Skryté verejne: archív téz vidia %(who)s."
+msgstr "Hidden from the public: the motion archive is visible to %(who)s."
+
+#: registry/templates/registry/public/motions.html:19
+msgid "Hľadať v tézach"
+msgstr "Search motions"
+
+#: registry/templates/registry/public/motions.html:41
+msgid "Kolá"
+msgstr "Rounds"
+
+#: registry/templates/registry/public/motions.html:52
+msgid "Úspešnosť strán v sezóne"
+msgstr "Side success in the season"
+
+#: registry/templates/registry/public/motions.html:57
+#: registry/templates/registry/public/motions.html:88
+#: registry/templates/registry/public/motions.html:97
+#, python-format
+msgid "Súhlas %(yes)s – Nesúhlas %(no)s"
+msgstr "Affirmative %(yes)s – Negative %(no)s"
+
+#: registry/templates/registry/public/motions.html:57
+#: registry/templates/registry/public/motions.html:88
+msgid "bez výsledkov debát"
+msgstr "no debate results"
+
+#: registry/templates/registry/public/motions.html:64
+msgid "Archív téz"
+msgstr "Motion archive"
+
+#: registry/templates/registry/public/motions.html:74
+msgid "Víťazné strany"
+msgstr "Winning sides"
+
+#: registry/templates/registry/public/motions.html:104
+msgid "Takému filtru nezodpovedá žiadna téza."
+msgstr "No motion matches this filter."
+
+#: registry/templates/registry/public/motions.html:109
+#: registry/templates/registry/public/person_list.html:94
+#: registry/templates/registry/public/tournament_list.html:76
+msgid "Stránkovanie"
+msgstr "Pagination"
+
+#: registry/templates/registry/public/motions.html:111
+#: registry/templates/registry/public/person_list.html:96
+#: registry/templates/registry/public/tournament_list.html:78
+#, python-format
+msgid "Strana %(number)s z %(total)s"
+msgstr "Page %(number)s of %(total)s"
 
 #: registry/templates/registry/public/person.html:9
 #: registry/templates/registry/public/region.html:7
@@ -4969,17 +5059,6 @@ msgstr "Roles in season"
 #: registry/templates/registry/public/person_list.html:89
 msgid "Takému filtru nezodpovedá nikto."
 msgstr "Nobody matches this filter."
-
-#: registry/templates/registry/public/person_list.html:94
-#: registry/templates/registry/public/tournament_list.html:76
-msgid "Stránkovanie"
-msgstr "Pagination"
-
-#: registry/templates/registry/public/person_list.html:96
-#: registry/templates/registry/public/tournament_list.html:78
-#, python-format
-msgid "Strana %(number)s z %(total)s"
-msgstr "Page %(number)s of %(total)s"
 
 #: registry/templates/registry/public/person_list.html:101
 msgid ""

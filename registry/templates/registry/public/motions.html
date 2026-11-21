@@ -1,0 +1,115 @@
+{% extends "registry/base.html" %}
+{% load i18n %}
+
+{% block title %}{% translate "Tézy" %} | {% translate "Databáza SDA" %}{% endblock %}
+
+{% block content %}
+<section class="page-header">
+  <div>
+    <h1>{% translate "Tézy" %}</h1>
+    <p>{% translate "Tézy z turnajov a ako často na nich vyhral Súhlas a Nesúhlas. Kontumácie a voľné kolá sa nepočítajú." %}</p>
+  </div>
+</section>
+{% if marker %}
+  <p class="hidden-marker">{% blocktranslate with who=marker|lower %}Skryté verejne: archív téz vidia {{ who }}.{% endblocktranslate %}</p>
+{% endif %}
+
+<form class="filters public-filters" method="get" role="search">
+  <label>
+    <span>{% translate "Hľadať v tézach" %}</span>
+    <input type="search" name="q" value="{{ query }}">
+  </label>
+  {% if seasons|length > 1 %}
+    <label>
+      <span>{% translate "Sezóna" %}</span>
+      <select name="sezona">
+        <option value="">{% translate "Všetky" %}</option>
+        {% for item in seasons %}<option value="{{ item.value }}"{% if item.value == season %} selected{% endif %}>{{ item.label }}</option>{% endfor %}
+      </select>
+    </label>
+  {% endif %}
+  {% if leagues|length > 1 %}
+    <label>
+      <span>{% translate "Liga" %}</span>
+      <select name="liga">
+        <option value="">{% translate "Všetky" %}</option>
+        {% for slug, name in leagues %}<option value="{{ slug }}"{% if slug == league %} selected{% endif %}>{{ name }}</option>{% endfor %}
+      </select>
+    </label>
+  {% endif %}
+  <label>
+    <span>{% translate "Kolá" %}</span>
+    <select name="kolo">
+      <option value="">{% translate "Všetky" %}</option>
+      {% for value, label in stages %}<option value="{{ value }}"{% if value == stage %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </label>
+  <button type="submit" class="secondary-button">{% translate "Filtrovať" %}</button>
+</form>
+
+{% if season_lines %}
+  <section class="panel side-summary" aria-labelledby="side-summary-heading">
+    <h2 id="side-summary-heading">{% translate "Úspešnosť strán v sezóne" %}</h2>
+    <ul>
+      {% for line in season_lines %}
+        <li>
+          <span class="side-summary-label">{{ line.league|default:"–" }} {{ line.season }}</span>
+          {% if line.counts %}{% blocktranslate with yes=line.counts.for no=line.counts.against %}Súhlas {{ yes }} – Nesúhlas {{ no }}{% endblocktranslate %}{% else %}<span class="muted">{% translate "bez výsledkov debát" %}</span>{% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+  </section>
+{% endif %}
+
+<section class="panel breaks-region" aria-label="{% translate 'Archív téz' %}">
+  {% if rows %}
+    <div class="table-scroll">
+      <table class="breaks-table motion-table">
+        <thead>
+          <tr>
+            <th scope="col">{% translate "Téza" %}</th>
+            <th scope="col" class="col-secondary">{% translate "Turnaj" %}</th>
+            <th scope="col" class="col-secondary">{% translate "Kolo" %}</th>
+            <th scope="col" class="col-secondary">{% translate "Dátum" %}</th>
+            <th scope="col" class="col-secondary">{% translate "Víťazné strany" %}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+            <tr>
+              <td>
+                <p class="motion-table-text">{{ row.motion.text }}</p>
+                {% if row.motion.info_slide %}
+                  <details class="motion-info"><summary>Info slide</summary><p>{{ row.motion.info_slide|linebreaksbr }}</p></details>
+                {% endif %}
+                {% if row.marker %}<span class="hidden-chip">{{ row.marker }}</span>{% endif %}
+                <span class="breaks-sub">
+                  <a href="{% url 'tournament_detail' row.tournament.pk %}">{{ row.tournament.name }}</a> · {{ row.round.name }}{% if row.date %} · {{ row.date|date:"j. n. Y" }}{% endif %}{% if row.league or row.tournament.season %} · {{ row.league }} {{ row.tournament.season }}{% endif %}
+                  <br>{% if row.counts %}{% blocktranslate with yes=row.counts.for no=row.counts.against %}Súhlas {{ yes }} – Nesúhlas {{ no }}{% endblocktranslate %}{% else %}{% translate "bez výsledkov debát" %}{% endif %}
+                </span>
+              </td>
+              <td class="col-secondary">
+                <a class="breaks-team" href="{% url 'tournament_detail' row.tournament.pk %}">{{ row.tournament.name }}</a>
+                <span class="motion-table-meta">{{ row.league|default:"–" }}{% if row.tournament.season %} · {{ row.tournament.season }}{% endif %}</span>
+              </td>
+              <td class="col-secondary">{{ row.round.name }}</td>
+              <td class="col-secondary num-left">{% if row.date %}{{ row.date|date:"j. n. Y" }}{% else %}–{% endif %}</td>
+              <td class="col-secondary motion-table-sides">{% if row.counts %}{% blocktranslate with yes=row.counts.for no=row.counts.against %}Súhlas {{ yes }} – Nesúhlas {{ no }}{% endblocktranslate %}{% else %}<span class="muted">–</span>{% endif %}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="public-empty-inline">{% translate "Takému filtru nezodpovedá žiadna téza." %}</p>
+  {% endif %}
+</section>
+
+{% if page.has_other_pages %}
+  <nav class="pagination" aria-label="{% translate 'Stránkovanie' %}">
+    {% if page.has_previous %}<a href="?{% if page_query %}{{ page_query }}&amp;{% endif %}strana={{ page.previous_page_number }}">← {% translate "Predchádzajúca" %}</a>{% endif %}
+    <span>{% blocktranslate with number=page.number total=page.paginator.num_pages %}Strana {{ number }} z {{ total }}{% endblocktranslate %}</span>
+    {% if page.has_next %}<a href="?{% if page_query %}{{ page_query }}&amp;{% endif %}strana={{ page.next_page_number }}">{% translate "Ďalšia" %} →</a>{% endif %}
+  </nav>
+{% endif %}
+{% endblock %}

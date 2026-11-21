@@ -1,12 +1,13 @@
 from django.urls import include, path
 
-from . import public_people, public_tournaments, public_views, views
+from . import public_motions, public_people, public_tournaments, public_views, views
 
 urlpatterns = [
     path("", public_views.public_home, name="public_home"),
     path("sezona/", public_views.season_overview, name="season_overview"),
     path("turnaje/", public_tournaments.tournament_list, name="tournament_list"),
     path("turnaje/<int:pk>/", public_tournaments.tournament_detail, name="tournament_detail"),
+    path("tezy/", public_motions.motion_archive, name="motion_archive"),
     path("ludia/", public_people.person_list, name="person_list"),
     path("ludia/<uuid:public_id>/", public_people.person_detail, name="person_detail"),
     path(

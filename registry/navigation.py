@@ -127,6 +127,13 @@ RESULTS_MENU = (
         lambda user: publication.any_tournament_visible(user),
     ),
     MenuItem(
+        "motions",
+        _("Tézy"),
+        "motion_archive",
+        frozenset({"motion_archive"}),
+        _public_category("motion_statistics"),
+    ),
+    MenuItem(
         "people",
         _("Ľudia"),
         "person_list",
