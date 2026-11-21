@@ -318,6 +318,45 @@ def _mean(values):
     return sum(values) / len(values) if values else None
 
 
+def _weighted_mean(pairs):
+    """Mean of (value, weight) pairs, e.g. tournament averages by speeches."""
+    total = sum(weight for _value, weight in pairs)
+    return sum(value * weight for value, weight in pairs) / total if total else None
+
+
+WEIGHTED_TO_THREE = "weighted-to-three"
+
+
+def _speaker_average(tournament, speeches, standing):
+    """(average speaker score, number of speeches) for one tournament.
+
+    Tabbycat's own speaker-tab average comes first: in SDA tournaments
+    (adjudicator weighting "weighted-to-three") a stored speech score is the
+    weighted total of the whole panel, and only the tab divides it by the
+    panel's votes. Like Tabbycat, the average counts preliminary rounds only,
+    substantive speeches, no ghost scores. Without the tab's average it is
+    computed here the same way. Every SDA tournament is weighted to three, so
+    that is assumed unless the export says otherwise ("tabbycat-default").
+    """
+    counted = [
+        speech for speech in speeches
+        if not speech.reply and not speech.ghost and speech.score is not None
+        and speech.debate_team.debate.round.stage == Round.STAGE_PRELIMINARY
+    ]
+    if not counted:
+        return None, 0
+    metrics = standing.metrics if standing else {}
+    if metrics.get("average") is not None:
+        return metrics["average"], int(metrics.get("count") or len(counted))
+    weighting = (tournament.format or {}).get("adjudicator_weighting") or WEIGHTED_TO_THREE
+    values = [
+        speech.score / (speech.debate_team.votes_possible or 1)
+        if weighting == WEIGHTED_TO_THREE else speech.score
+        for speech in counted
+    ]
+    return _mean(values), len(values)
+
+
 def _newest_first(rows):
     rows.sort(key=lambda r: (r["tournament"].starts_on is not None, r["tournament"].starts_on or 0), reverse=True)
     return rows
@@ -367,7 +406,7 @@ def debater_career(person, viewer):
     careers = viewer.can("debater_careers")
 
     speeches = defaultdict(list)
-    for speech in Speech.objects.filter(member__in=members).select_related("debate_team"):
+    for speech in Speech.objects.filter(member__in=members).select_related("debate_team__debate__round"):
         speeches[speech.member_id].append(speech)
     team_ranks = {
         standing.team_id: standing
@@ -386,11 +425,9 @@ def debater_career(person, viewer):
         sides = {speech.debate_team_id: speech.debate_team for speech in speeches[member.pk]}
         wins = sum(1 for side in sides.values() if side.win is True)
         losses = sum(1 for side in sides.values() if side.win is False)
-        show_scores = viewer.can("speaker_scores", tournament)
-        scores = [
-            speech.score for speech in speeches[member.pk]
-            if show_scores and not speech.reply and speech.score is not None
-        ]
+        average = (None, 0)
+        if viewer.can("speaker_scores", tournament):
+            average = _speaker_average(tournament, speeches[member.pk], speaker_ranks.get(member.pk))
         team_standing = team_ranks.get(member.team_id)
         speaker_standing = speaker_ranks.get(member.pk)
         rows.append({
@@ -402,7 +439,7 @@ def debater_career(person, viewer):
             "wins": wins,
             "losses": losses,
             "record": _record(wins, losses),
-            "scores": scores,
+            "average": average if average[0] is not None else None,
             "team_rank": team_standing
             if careers and team_standing and team_standing.rank and viewer.can("team_tab", tournament) else None,
             "speaker_rank": speaker_standing
@@ -420,7 +457,6 @@ def debater_career(person, viewer):
         for row in season_rows:
             if row["season_team"] not in teams:
                 teams.append(row["season_team"])
-        scores = [score for row in season_rows for score in row["scores"]]
         wins = sum(row["wins"] for row in season_rows)
         losses = sum(row["losses"] for row in season_rows)
         seasons.append({
@@ -429,7 +465,7 @@ def debater_career(person, viewer):
             "teams": teams,
             "tournaments": season_rows,
             "record": _record(wins, losses),
-            "average": _mean(scores),
+            "average": _weighted_mean([row["average"] for row in season_rows if row["average"]]),
             "season_break": _season_break(
                 viewer, season, league_slug, {r["season_team_id"] for r in season_rows if r["season_team_id"]}
             ) if careers else None,
@@ -443,7 +479,7 @@ def debater_career(person, viewer):
             "tournaments": len(rows),
             "wins": sum(row["wins"] for row in rows),
             "losses": sum(row["losses"] for row in rows),
-            "average": _mean([score for row in rows for score in row["scores"]]),
+            "average": _weighted_mean([row["average"] for row in rows if row["average"]]),
         },
         "first_season": min((row["tournament"].season for row in rows if row["tournament"].season), default=None),
         "latest": rows[0]["tournament"].starts_on,
