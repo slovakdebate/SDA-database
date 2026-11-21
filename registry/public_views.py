@@ -42,6 +42,13 @@ def _sections(user):
             "url": reverse("tournament_list"),
             "hidden": not publication.any_tournament_visible(None),
         })
+    if publication.can_show(user, "person_pages"):
+        sections.append({
+            "title": _("Ľudia"),
+            "text": _("Debatéri a rozhodcovia, ich tímy a turnaje, na ktorých sa zúčastnili."),
+            "url": reverse("person_list"),
+            "hidden": publication.hidden_from_public("person_pages"),
+        })
     return sections
 
 

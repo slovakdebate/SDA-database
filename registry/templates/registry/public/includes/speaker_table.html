@@ -14,7 +14,7 @@
         <tr>
           <td class="num breaks-rank">{{ row.rank|default:"–" }}{% if row.tied %}={% endif %}</td>
           <td>
-            <span class="breaks-team">{{ row.name }}</span>
+            {% if row.name.url %}<a class="breaks-team" href="{{ row.name.url }}">{{ row.name }}</a>{% else %}<span class="breaks-team">{{ row.name }}</span>{% endif %}
             <span class="breaks-sub">{{ row.team }}</span>
           </td>
           <td class="col-secondary">{{ row.team }}</td>

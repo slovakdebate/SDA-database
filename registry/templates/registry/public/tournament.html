@@ -55,7 +55,7 @@
               <td class="num breaks-rank">{{ row.rank|default:"–" }}{% if row.tied %}={% endif %}</td>
               <td>
                 <span class="breaks-team">{{ row.team }}</span>
-                {% if row.members %}<span class="team-members">{{ row.members|join:", " }}</span>{% endif %}
+                {% if row.members %}<span class="team-members">{% for member in row.members %}{% if not forloop.first %}, {% endif %}{% if member.url %}<a href="{{ member.url }}">{{ member }}</a>{% else %}{{ member }}{% endif %}{% endfor %}</span>{% endif %}
                 <span class="breaks-sub">{% blocktranslate with points=row.speaks|floatformat:"-2" %}rečnícke body {{ points }}{% endblocktranslate %}</span>
               </td>
               <td class="num breaks-wins">{{ row.wins|floatformat:"-1" }}</td>
@@ -140,7 +140,7 @@
         <tbody>
           {% for adjudicator in adjudicators %}
             <tr>
-              <td><span class="breaks-team">{{ adjudicator.name }}</span>{% if adjudicator.trainee %} <span class="muted">{% translate "shadow" %}</span>{% endif %}</td>
+              <td>{% if adjudicator.name.url %}<a class="breaks-team" href="{{ adjudicator.name.url }}">{{ adjudicator.name }}</a>{% else %}<span class="breaks-team">{{ adjudicator.name }}</span>{% endif %}{% if adjudicator.trainee %} <span class="muted">{% translate "shadow" %}</span>{% endif %}</td>
               <td class="num">{{ adjudicator.debates }}</td>
               <td class="num">{{ adjudicator.chair }}</td>
             </tr>

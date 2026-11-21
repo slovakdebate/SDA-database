@@ -5122,6 +5122,43 @@ pre {
   font-size: var(--font-sm);
 }
 
+/* Ľudia: list and person pages */
+.role-tags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.role-tag {
+  padding: 1px var(--space-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  color: var(--text-strong);
+  font-size: var(--font-xs);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+
+.person-summary {
+  max-width: 72ch;
+  margin: 0 0 var(--space-5);
+  font-size: var(--font-md);
+  line-height: 1.5;
+}
+
+.person-summary .hidden-chip {
+  margin-left: var(--space-1);
+}
+
+.person-date {
+  white-space: nowrap;
+}
+
+.people-note {
+  margin: var(--space-5) 0 0;
+  font-size: var(--font-sm);
+}
+
 .page > .breaks-region + .breaks-region {
   margin-top: var(--space-6);
 }
