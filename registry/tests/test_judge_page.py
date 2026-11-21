@@ -51,6 +51,21 @@ class StaffJudgePageTests(TestCase):
         self.assertContains(response, "Klub Gama")
         self.assertContains(response, 'name="section" value="complaints"')
 
+    def test_pc_rail_lists_every_section_and_marks_the_open_one(self):
+        self.login("view_judgeprofile")
+        response = self.client.get(self.url)
+        self.assertContains(response, 'class="category-rail judge-records-rail"')
+        self.assertContains(response, "Vyber kategóriu profilu")
+        self.assertContains(response, 'data-judge-rail="received-current"')
+        self.assertContains(response, 'data-judge-rail="statistics"')
+        self.assertNotContains(response, 'class="category-link active"')
+        self.assertNotContains(response, "Pridať posudok")  # needs add_feedback
+        response = self.client.get(self.url, {"section": "team"})
+        self.assertContains(
+            response, 'class="category-link active" href="/judges/'
+            f'{self.judge.public_id}/?section=team#sekcia-team" data-judge-rail="team"'
+        )
+
     def test_old_section_urls_redirect_to_the_page(self):
         self.login("view_judgeprofile")
         old = reverse("judge_detail_section", args=[self.judge.public_id, "received-all"])

@@ -4149,6 +4149,37 @@ JUDGE_SECTIONS = (
     ("statistics", gettext_lazy("Štatistiky")),
 )
 JUDGE_SECTION_SLUGS = {slug for slug, _label in JUDGE_SECTIONS}
+# The desktop category rail: (group title, [(slug, short label)], add-record type).
+JUDGE_RAIL_GROUPS = (
+    (
+        gettext_lazy("Posudky o profile"),
+        (
+            ("received-current", gettext_lazy("Aktuálne")),
+            ("received-expired", gettext_lazy("Expirované")),
+            ("received-archived", gettext_lazy("Archivované")),
+            ("received-all", gettext_lazy("Všetky")),
+        ),
+        "adjudicator",
+    ),
+    (
+        gettext_lazy("Spätné väzby"),
+        (
+            ("team", gettext_lazy("Spätné väzby")),
+            ("given", gettext_lazy("Udelené posudky")),
+        ),
+        "team",
+    ),
+    (
+        gettext_lazy("Správa"),
+        (
+            ("profile", gettext_lazy("Údaje profilu")),
+            ("complaints", gettext_lazy("Sťažnosti")),
+            ("history", gettext_lazy("História")),
+            ("statistics", gettext_lazy("Štatistiky")),
+        ),
+        None,
+    ),
+)
 # Sections of the old JavaScript panel that moved.
 LEGACY_JUDGE_SECTIONS = {"actions": "history"}
 JUDGE_ASSESSMENT_SECTIONS = {
@@ -4332,6 +4363,16 @@ def build_judge_detail_context(request, judge):
             "url": judge_section_url(judge, slug, request.GET),
         })
 
+    by_slug = {item["slug"]: item for item in sections}
+    rail_groups = [
+        {
+            "label": label,
+            "links": [{**by_slug[slug], "short_label": short} for slug, short in links],
+            "add_type": add_type,
+        }
+        for label, links, add_type in JUDGE_RAIL_GROUPS
+    ]
+
     user = request.user
     can_manage = user.has_perm("registry.manage_accreditation")
     return {
@@ -4342,6 +4383,7 @@ def build_judge_detail_context(request, judge):
         "current_tab": current_tab,
         "active_section": section,
         "sections": sections,
+        "rail_groups": rail_groups,
         "current_ignored": request.GET.get("ignored", profile_default_ignored),
         "ignored_default": profile_default_ignored,
         "filters_active": any(

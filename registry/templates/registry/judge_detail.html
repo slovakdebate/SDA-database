@@ -145,17 +145,45 @@
         {% include "registry/feedback_filters.html" with filters_collapsed=filters_active|yesno:",1" %}
       </div>
 
-      {% for section in sections %}
-        <details class="panel breaks-region round-details judge-section" id="sekcia-{{ section.slug }}" data-judge-section="{{ section.slug }}"{% if section.open %} open{% endif %}>
-          <summary>
-            <h2>{{ section.label }}</h2>
-            {% if section.count is not None %}<span class="judge-section-count">{{ section.count }}</span>{% endif %}
-          </summary>
-          <div class="judge-section-body">
-            {% include "registry/includes/judge_section.html" %}
+      <div class="judge-records">
+        {# PC: the original category rail; phones keep the collapsible blocks. #}
+        <nav class="category-rail judge-records-rail" aria-label="{% translate 'Kategórie profilu' %}">
+          {% for group in rail_groups %}
+            <div class="rail-group">
+              <h3>{{ group.label }}</h3>
+              <div class="rail-links">
+                {% for link in group.links %}
+                  <a class="category-link{% if link.open %} active{% endif %}" href="{{ link.url }}" data-judge-rail="{{ link.slug }}"{% if link.open %} aria-current="true"{% endif %}>
+                    <span>{{ link.short_label }}</span>
+                    {% if link.count is not None %}<strong>{{ link.count }}</strong>{% endif %}
+                  </a>
+                {% endfor %}
+                {% if group.add_type and perms.registry.add_feedback %}
+                  <a class="rail-action" href="{% url 'judge_feedback_create' judge.public_id group.add_type %}">{% if group.add_type == "team" %}{% translate "Pridať spätnú väzbu" %}{% else %}{% translate "Pridať posudok" %}{% endif %}</a>
+                {% endif %}
+              </div>
+            </div>
+          {% endfor %}
+        </nav>
+
+        <div class="judge-records-content" data-judge-records>
+          <div class="panel empty-panel judge-records-empty">
+            <h2>{% translate "Vyber kategóriu profilu" %}</h2>
+            <p class="muted">{% translate "Vyber kategóriu vľavo." %}</p>
           </div>
-        </details>
-      {% endfor %}
+          {% for section in sections %}
+            <details class="panel breaks-region round-details judge-section" id="sekcia-{{ section.slug }}" data-judge-section="{{ section.slug }}"{% if section.open %} open{% endif %}>
+              <summary>
+                <h2>{{ section.label }}</h2>
+                {% if section.count is not None %}<span class="judge-section-count">{{ section.count }}</span>{% endif %}
+              </summary>
+              <div class="judge-section-body">
+                {% include "registry/includes/judge_section.html" %}
+              </div>
+            </details>
+          {% endfor %}
+        </div>
+      </div>
     </div>
   </div>
 {% endif %}
