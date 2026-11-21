@@ -1,0 +1,82 @@
+{% extends "registry/base.html" %}
+{% load i18n %}
+
+{% block title %}{% translate "Turnaje" %} | {% translate "Databáza SDA" %}{% endblock %}
+
+{% block content %}
+<section class="page-header">
+  <div>
+    <h1>{% translate "Turnaje" %}</h1>
+    <p>{% translate "Výsledky turnajov tak, ako ich zverejnil Tabbycat." %}</p>
+  </div>
+</section>
+
+<form class="filters public-filters" method="get" role="search">
+  <label>
+    <span>{% translate "Hľadať turnaj" %}</span>
+    <input type="search" name="q" value="{{ query }}">
+  </label>
+  {% if seasons|length > 1 %}
+    <label>
+      <span>{% translate "Sezóna" %}</span>
+      <select name="sezona">
+        <option value="">{% translate "Všetky" %}</option>
+        {% for item in seasons %}<option value="{{ item.value }}"{% if item.value == season %} selected{% endif %}>{{ item.label }}</option>{% endfor %}
+      </select>
+    </label>
+  {% endif %}
+  {% if leagues|length > 1 %}
+    <label>
+      <span>{% translate "Liga" %}</span>
+      <select name="liga">
+        <option value="">{% translate "Všetky" %}</option>
+        {% for slug, name in leagues %}<option value="{{ slug }}"{% if slug == league %} selected{% endif %}>{{ name }}</option>{% endfor %}
+      </select>
+    </label>
+  {% endif %}
+  <button type="submit" class="secondary-button">{% translate "Filtrovať" %}</button>
+</form>
+
+<section class="panel breaks-region" aria-label="{% translate 'Zoznam turnajov' %}">
+  {% if page.object_list %}
+    <div class="table-scroll">
+      <table class="breaks-table">
+        <thead>
+          <tr>
+            <th scope="col">{% translate "Dátum" %}</th>
+            <th scope="col">{% translate "Turnaj" %}</th>
+            <th scope="col" class="col-secondary">{% translate "Liga" %}</th>
+            <th scope="col" class="col-secondary">{% translate "Sezóna" %}</th>
+            <th scope="col" class="num col-secondary">{% translate "Tímy" %}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for tournament in page %}
+            <tr>
+              <td class="num-left">{% if tournament.starts_on %}{{ tournament.starts_on|date:"j. n. Y" }}{% else %}–{% endif %}</td>
+              <td>
+                <a class="breaks-team" href="{% url 'tournament_detail' tournament.pk %}">{{ tournament.name }}</a>
+                {% if tournament.staff_marker %}<span class="hidden-chip">{{ tournament.staff_marker }}</span>{% endif %}
+                <span class="breaks-sub">{{ tournament.league_format|default:tournament.league_slug|upper }}{% if tournament.season %} · {{ tournament.season }}{% endif %}</span>
+              </td>
+              <td class="col-secondary">{{ tournament.league_format|default:tournament.league_slug|upper|default:"–" }}</td>
+              <td class="col-secondary">{{ tournament.season|default:"–" }}</td>
+              <td class="num col-secondary">{{ tournament.team_count }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="public-empty-inline">{% translate "Takému filtru nezodpovedá žiadny turnaj." %}</p>
+  {% endif %}
+</section>
+
+{% if page.has_other_pages %}
+  <nav class="pagination" aria-label="{% translate 'Stránkovanie' %}">
+    {% if page.has_previous %}<a href="?{% if query %}q={{ query|urlencode }}&amp;{% endif %}{% if season %}sezona={{ season }}&amp;{% endif %}{% if league %}liga={{ league }}&amp;{% endif %}strana={{ page.previous_page_number }}">← {% translate "Predchádzajúca" %}</a>{% endif %}
+    <span>{% blocktranslate with number=page.number total=page.paginator.num_pages %}Strana {{ number }} z {{ total }}{% endblocktranslate %}</span>
+    {% if page.has_next %}<a href="?{% if query %}q={{ query|urlencode }}&amp;{% endif %}{% if season %}sezona={{ season }}&amp;{% endif %}{% if league %}liga={{ league }}&amp;{% endif %}strana={{ page.next_page_number }}">{% translate "Ďalšia" %} →</a>{% endif %}
+  </nav>
+{% endif %}
+{% endblock %}

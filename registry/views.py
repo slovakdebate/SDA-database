@@ -745,7 +745,14 @@ def default_authenticated_landing(user):
 
 
 # Public Výsledky pages a signed-in user may always return to after login.
-PUBLIC_URL_NAMES = frozenset({"public_home", "season_overview", "season_region", "season_global"})
+PUBLIC_URL_NAMES = frozenset({
+    "public_home",
+    "season_overview",
+    "season_region",
+    "season_global",
+    "tournament_list",
+    "tournament_detail",
+})
 
 
 def user_can_follow_next_url(user, next_url):
@@ -2735,10 +2742,14 @@ def _apply_tournament_publication(request, tournaments):
 
 
 def _mark_public(tournaments, settings_row):
+    """Annotate who can see each tournament right now (the site switch included)."""
     for tournament in tournaments:
-        tournament.is_public = settings_row.site_public and publication.tournament_public(
-            tournament, settings_row
-        )
+        audience = publication.tournament_audience(tournament, settings_row)
+        if audience == publication.AUDIENCE_PUBLIC and not settings_row.site_public:
+            audience = publication.AUDIENCE_SIGNED_IN
+        tournament.audience = audience
+        tournament.audience_label = publication.AUDIENCE_LABELS[audience]
+        tournament.is_public = audience == publication.AUDIENCE_PUBLIC
     return tournaments
 
 
@@ -2822,7 +2833,9 @@ def publication_settings(request):
         with transaction.atomic():
             settings_row.site_public = request.POST.get("site_public") == "1"
             settings_row.categories = {
-                category.key: request.POST.get(f"category_{category.key}") == "1"
+                category.key: publication.normalize_audience(
+                    request.POST.get(f"category_{category.key}")
+                )
                 for category in publication.CATEGORIES
             }
             settings_row.retention_seasons = retention
@@ -2843,7 +2856,8 @@ def publication_settings(request):
             }
             switched = sorted(
                 key for key in after["categories"]
-                if bool(before["categories"].get(key)) != after["categories"][key]
+                if publication.normalize_audience(before["categories"].get(key))
+                != after["categories"][key]
             )
             if before != after or changed_tournaments or unhidden:
                 audit.record(
@@ -2854,7 +2868,9 @@ def publication_settings(request):
                             f"web verejný: {before['site_public']} → {after['site_public']}"
                             if before["site_public"] != after["site_public"] else "",
                             ("kategórie: " + ", ".join(
-                                f"{key}={'on' if after['categories'][key] else 'off'}" for key in switched
+                                f"{key}: {publication.normalize_audience(before['categories'].get(key))}"
+                                f" → {after['categories'][key]}"
+                                for key in switched
                             )) if switched else "",
                             f"sezóny: {before['retention_seasons']} → {after['retention_seasons']}"
                             if before["retention_seasons"] != after["retention_seasons"] else "",
@@ -2867,28 +2883,32 @@ def publication_settings(request):
         messages.success(request, _("Nastavenia zverejnenia boli uložené."))
         return redirect("publication_settings")
 
-    enabled = settings_row.categories
     groups = []
     for group_key, group_label in publication.GROUPS:
         rows = []
         for category in publication.CATEGORIES:
             if category.group != group_key:
                 continue
-            missing = [
-                publication.CATEGORY_BY_KEY[required].label
-                for required in category.requires
-                if not enabled.get(required)
-            ]
+            chosen = publication.normalize_audience(settings_row.categories.get(category.key))
+            effective = publication.category_audience(category.key, settings_row)
             rows.append(
                 {
                     "category": category,
-                    "checked": bool(enabled.get(category.key)),
+                    "audience": chosen,
+                    "effective": effective,
+                    # Chosen wider than a requirement allows: say what holds it back.
+                    "limited_by": [
+                        publication.CATEGORY_BY_KEY[required].label
+                        for required in category.requires
+                        if effective != chosen
+                        and publication.category_audience(required, settings_row) == effective
+                    ],
+                    "effective_label": publication.AUDIENCE_LABELS[effective],
                     "requires": [publication.CATEGORY_BY_KEY[r].label for r in category.requires],
-                    "blocked_by": missing,
-                    "effective": publication.category_enabled(category.key, settings_row),
                 }
             )
         groups.append({"key": group_key, "label": group_label, "rows": rows})
+    effective_audiences = [row["effective"] for group in groups for row in group["rows"]]
 
     _mark_public(tournaments, settings_row)
 
@@ -2898,7 +2918,9 @@ def publication_settings(request):
         {
             "settings_row": settings_row,
             "groups": groups,
-            "public_count": sum(1 for group in groups for row in group["rows"] if row["effective"]),
+            "audiences": publication.AUDIENCES,
+            "public_count": effective_audiences.count(publication.AUDIENCE_PUBLIC),
+            "signed_in_count": effective_audiences.count(publication.AUDIENCE_SIGNED_IN),
             "tournaments": tournaments,
             "tournament_total": _publication_tournaments().count(),
             "publication_choices": Tournament.PUBLICATION_CHOICES,

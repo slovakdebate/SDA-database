@@ -74,10 +74,6 @@
     {% empty %}
       <section class="panel public-empty"><p>{% translate "Tabbycat zverejnil túto sezónu bez regiónov." %}</p></section>
     {% endfor %}
-    <p class="breaks-note">
-      {% translate "Poradie: výhry, potom ballots, potom rečnícke body. Pravidlá postupu určuje liga v Tabbycate; tu sa nič neprepočítava." %}
-      {% if snapshot.published_at %}{% blocktranslate with date=snapshot.published_at|date:"j. n. Y" %}Zverejnené {{ date }}.{% endblocktranslate %}{% endif %}
-    </p>
   </div>
 
   {% if tournaments %}
@@ -88,7 +84,7 @@
           {% for tournament in tournaments %}
             <li>
               <span class="season-tournament-date">{% if tournament.starts_on %}{{ tournament.starts_on|date:"j. n." }}{% endif %}</span>
-              <span>{{ tournament.name }}</span>
+              <a href="{% url 'tournament_detail' tournament.pk %}">{{ tournament.name }}</a>
             </li>
           {% endfor %}
         </ol>

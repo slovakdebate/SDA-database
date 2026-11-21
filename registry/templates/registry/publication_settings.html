@@ -32,7 +32,7 @@
           <input type="checkbox" name="site_public" value="1" {% if settings_row.site_public %}checked{% endif %}>
           <span class="publication-text">
             <strong>{% translate "Web je verejný" %}</strong>
-            <span>{% translate "Vypnuté: kto nie je prihlásený, uvidí iba prihlasovaciu stránku. Zapnuté: verejnosť uvidí kategórie, ktoré sú nižšie zapnuté." %}</span>
+            <span>{% translate "Vypnuté: kto nie je prihlásený, uvidí iba prihlasovaciu stránku a kategórie pre Verejnosť vidia len prihlásení. Zapnuté: kategórie pre Verejnosť uvidí ktokoľvek." %}</span>
           </span>
         </label>
       </li>
@@ -45,12 +45,10 @@
       </li>
     </ul>
     <p class="publication-summary">
-      {% blocktranslate count counter=public_count trimmed %}
-        Verejne sa zobrazuje {{ counter }} kategória.
-      {% plural %}
-        Verejne sa zobrazuje {{ counter }} kategórií.
+      {% blocktranslate trimmed with public=public_count signed_in=signed_in_count %}
+        Kategórie pre verejnosť: {{ public }} · len pre prihlásených: {{ signed_in }} · ostatné vidia len správcovia.
       {% endblocktranslate %}
-      {% if not settings_row.site_public %}{% translate "Kým web nie je verejný, vidia ich iba prihlásení." %}{% endif %}
+      {% if not settings_row.site_public and public_count %}{% translate "Kým web nie je verejný, aj kategórie pre verejnosť vidia iba prihlásení." %}{% endif %}
     </p>
   </section>
 
@@ -62,18 +60,25 @@
       <ul class="publication-list">
         {% for row in group.rows %}
           <li>
-            <label class="publication-row">
-              <input type="checkbox" name="category_{{ row.category.key }}" value="1" {% if row.checked %}checked{% endif %}>
-              <span class="publication-text">
-                <strong>{{ row.category.label }}</strong>
+            <div class="publication-row publication-audience-row">
+              <div class="publication-text">
+                <strong id="category-{{ row.category.key }}">{{ row.category.label }}</strong>
                 <span>{{ row.category.help }}</span>
-                {% if row.blocked_by %}
-                  <span class="publication-blocked">{% blocktranslate with names=row.blocked_by|join:", " %}Nezobrazí sa, kým nie je zapnuté: {{ names }}{% endblocktranslate %}</span>
+                {% if row.limited_by %}
+                  <span class="publication-blocked">{% blocktranslate with names=row.limited_by|join:", " audience=row.effective_label %}Teraz vidia len: {{ audience }}, lebo to isté platí pre: {{ names }}{% endblocktranslate %}</span>
                 {% elif row.requires %}
                   <span class="publication-requires">{% blocktranslate with names=row.requires|join:", " %}Vyžaduje: {{ names }}{% endblocktranslate %}</span>
                 {% endif %}
+              </div>
+              <span class="audience-choice" role="radiogroup" aria-labelledby="category-{{ row.category.key }}">
+                {% for value, label in audiences %}
+                  <label>
+                    <input type="radio" name="category_{{ row.category.key }}" value="{{ value }}" {% if row.audience == value %}checked{% endif %}>
+                    <span>{{ label }}</span>
+                  </label>
+                {% endfor %}
               </span>
-            </label>
+            </div>
           </li>
         {% endfor %}
       </ul>
@@ -85,7 +90,7 @@
       <h2>{% translate "Výnimky pre turnaje" %}</h2>
       <a class="record-action" href="{% url 'publication_tournaments' %}">{% blocktranslate count counter=tournament_total trimmed %}Všetky turnaje ({{ counter }}){% plural %}Všetky turnaje ({{ counter }}){% endblocktranslate %}</a>
     </div>
-    <p class="muted">{% translate "Turnaje sa riadia kategóriami vyššie. Výnimkou je turnaj „Vždy zverejnený“ (zobrazí sa, aj keď sú turnaje vypnuté; jeho taby či tézy sa aj tak riadia kategóriami) alebo „Vždy skrytý“ (nezobrazí sa nikdy). Výnimku nastavíš v zozname všetkých turnajov." %}</p>
+    <p class="muted">{% translate "Turnaje sa riadia kategóriou Turnaje vyššie. Turnaj s výnimkou vidia tí, ktorých pri ňom nastavíš (Len správcovia, Len prihlásení alebo Verejnosť); jeho taby a tézy sa aj tak riadia svojimi kategóriami. Výnimku nastavíš v zozname všetkých turnajov." %}</p>
     {% if tournaments %}
       <table>
         <thead>
@@ -93,7 +98,7 @@
             <th scope="col">{% translate "Turnaj" %}</th>
             <th scope="col">{% translate "Sezóna" %}</th>
             <th scope="col">{% translate "Zverejnenie" %}</th>
-            <th scope="col">{% translate "Verejne teraz" %}</th>
+            <th scope="col">{% translate "Kto vidí" %}</th>
           </tr>
         </thead>
         <tbody>

@@ -119,6 +119,13 @@ RESULTS_MENU = (
         frozenset({"season_overview", "season_region", "season_global"}),
         _public_category("league_standings"),
     ),
+    MenuItem(
+        "tournaments",
+        _("Turnaje"),
+        "tournament_list",
+        frozenset({"tournament_list", "tournament_detail"}),
+        lambda user: publication.any_tournament_visible(user),
+    ),
 )
 
 # Pages that are neither area's menu item but clearly belong to Správa.

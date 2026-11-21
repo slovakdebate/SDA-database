@@ -12,7 +12,7 @@
         <th scope="col">{% translate "Tím" %}</th>
         {% if show_region_column %}<th scope="col" class="col-secondary">{% translate "Región" %}</th>{% endif %}
         <th scope="col" class="num">{% translate "Výhry" %}</th>
-        <th scope="col" class="num col-secondary">{% translate "Ballots" %}</th>
+        <th scope="col" class="num col-secondary">{% translate "Balloty" %}</th>
         <th scope="col" class="num col-secondary">{% translate "Rečnícke body" %}</th>
         <th scope="col" class="num col-secondary">{% translate "Účasti" %}</th>
       </tr>
@@ -26,7 +26,7 @@
             {% if row.advancing %}<span class="advancing-badge">{% translate "postupuje" %}</span>{% endif %}
             <span class="breaks-sub">
               {% if show_region_column %}{{ row.region }} · {% endif %}{% blocktranslate trimmed with ballots=row.ballots|floatformat:"-1" points=row.speaker_score|floatformat:"-1g" participations=row.participations %}
-                ballots {{ ballots }} · body {{ points }} · účasti {{ participations }}
+                balloty {{ ballots }} · body {{ points }} · účasti {{ participations }}
               {% endblocktranslate %}
             </span>
           </td>

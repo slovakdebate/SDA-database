@@ -71,6 +71,45 @@ class PolicyTests(TestCase):
         self.assertTrue(publication.can_show(self.anonymous, "team_tab", self.tournament))
         self.assertFalse(publication.can_show(self.anonymous, "team_tab"))  # other tournaments
 
+    def test_audiences(self):
+        configure(site_public=True)
+        row = PublicationSettings.load()
+        row.categories = {"tournaments": "public", "team_tab": "signed_in", "motions": "admin"}
+        row.save()
+        self.assertTrue(publication.can_show(self.anonymous, "tournaments"))
+        self.assertFalse(publication.can_show(self.anonymous, "team_tab"))
+        self.assertTrue(publication.can_show(self.member, "team_tab"))
+        self.assertFalse(publication.can_show(self.member, "motions"))
+        self.assertTrue(publication.can_show(self.staff, "motions"))
+
+    def test_audience_is_never_wider_than_a_requirement(self):
+        configure(site_public=True)
+        row = PublicationSettings.load()
+        row.categories = {"tournaments": "signed_in", "team_tab": "public"}
+        row.save()
+        self.assertEqual(publication.category_audience("team_tab"), publication.AUDIENCE_SIGNED_IN)
+        self.assertFalse(publication.can_show(self.anonymous, "team_tab"))
+        self.assertTrue(publication.can_show(self.member, "team_tab"))
+
+    def test_private_site_keeps_public_categories_to_signed_in_users(self):
+        row = PublicationSettings.load()
+        row.categories = {"tournaments": "public"}
+        row.save()
+        self.assertFalse(publication.can_show(self.anonymous, "tournaments"))
+        self.assertTrue(publication.can_show(self.member, "tournaments"))
+
+    def test_tournament_for_signed_in_users_only(self):
+        configure(site_public=True, tournaments=True, team_tab=True)
+        self.tournament.publication = Tournament.PUBLICATION_SIGNED_IN
+        self.tournament.save()
+        self.assertFalse(publication.can_show(self.anonymous, "tournaments", self.tournament))
+        self.assertTrue(publication.can_show(self.member, "team_tab", self.tournament))
+
+    def test_old_boolean_settings_still_read(self):
+        self.assertEqual(publication.normalize_audience(True), publication.AUDIENCE_PUBLIC)
+        self.assertEqual(publication.normalize_audience(False), publication.AUDIENCE_ADMIN)
+        self.assertEqual(publication.normalize_audience("bogus"), publication.AUDIENCE_ADMIN)
+
     def test_retention_hides_old_seasons(self):
         configure(site_public=True, tournaments=True, retention=1)
         old = Tournament.objects.create(
@@ -153,12 +192,13 @@ class SettingsPageTests(TestCase):
         self.client.force_login(user)
         self.assertEqual(self.client.get(reverse("publication_settings")).status_code, 403)
 
-    def test_page_shows_blocked_dependencies(self):
+    def test_page_shows_what_limits_a_category(self):
         configure(team_tab=True)
         self.client.force_login(self.admin)
         response = self.client.get(reverse("publication_settings"))
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Nezobrazí sa, kým nie je zapnuté")
+        self.assertContains(response, "Teraz vidia len: Správcovia, lebo to isté platí pre: Turnaje")
+        self.assertContains(response, 'name="category_team_tab" value="public" checked')
 
     def test_saving_settings_and_people_is_audited(self):
         hidden = Person.objects.create(name="Skrytá Osoba", hide_name_publicly=True)
@@ -169,8 +209,8 @@ class SettingsPageTests(TestCase):
             {
                 "site_public": "1",
                 "retention_seasons": "3",
-                "category_tournaments": "1",
-                "category_team_tab": "1",
+                "category_tournaments": "public",
+                "category_team_tab": "signed_in",
                 "unhide_person": [hidden.pk],
             },
         )
@@ -179,12 +219,13 @@ class SettingsPageTests(TestCase):
         row = PublicationSettings.load()
         self.assertTrue(row.site_public)
         self.assertEqual(row.retention_seasons, 3)
-        self.assertTrue(row.categories["team_tab"])
-        self.assertFalse(row.categories["motions"])
+        self.assertEqual(row.categories["team_tab"], "signed_in")
+        self.assertEqual(row.categories["motions"], "admin")
         hidden.refresh_from_db()
         self.assertFalse(hidden.hide_name_publicly)
         entry = AuditLog.objects.get(action="publication.changed")
         self.assertIn("web verejný: False → True", entry.summary)
+        self.assertIn("team_tab: admin → signed_in", entry.summary)
         self.assertIn("Skrytá Osoba", entry.summary)
 
     def test_main_page_lists_only_tournament_exceptions(self):
