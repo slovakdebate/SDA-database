@@ -35,6 +35,7 @@ from .models import (
     TeamFeedback,
     Tournament,
     UserJudgeProfileClaim,
+    UserPersonClaim,
     UserTwoFactorConfig,
     VerifiedEmailIdentity,
 )
@@ -548,7 +549,7 @@ class UserTwoFactorConfigAdmin(admin.ModelAdmin):
 
 @admin.register(RegistrySiteSettings)
 class RegistrySiteSettingsAdmin(admin.ModelAdmin):
-    fields = ["registration_enabled", "created_at", "updated_at"]
+    fields = ["registration_enabled", "debater_registration_enabled", "created_at", "updated_at"]
     readonly_fields = ["created_at", "updated_at"]
 
     def has_add_permission(self, request):
@@ -578,9 +579,17 @@ class UserJudgeProfileClaimAdmin(admin.ModelAdmin):
     readonly_fields = ["claimed_at", "created_at", "updated_at"]
 
 
+@admin.register(UserPersonClaim)
+class UserPersonClaimAdmin(admin.ModelAdmin):
+    list_display = ["person", "user", "claimed_email", "claimed_at"]
+    search_fields = ["person__name", "user__username", "user__email", "claimed_email"]
+    raw_id_fields = ["person", "user"]
+    readonly_fields = ["claimed_at", "created_at", "updated_at"]
+
+
 @admin.register(AccountVerificationChallenge)
 class AccountVerificationChallengeAdmin(admin.ModelAdmin):
-    list_display = ["purpose", "email", "user", "judge_profile", "expires_at", "used_at"]
+    list_display = ["purpose", "email", "user", "judge_profile", "person", "expires_at", "used_at"]
     list_filter = ["purpose", "used_at", "expires_at"]
     search_fields = ["email", "normalized_email", "user__username", "judge_profile__name"]
     readonly_fields = [
@@ -592,6 +601,7 @@ class AccountVerificationChallengeAdmin(admin.ModelAdmin):
         "used_at",
         "user",
         "judge_profile",
+        "person",
         "created_at",
         "updated_at",
     ]

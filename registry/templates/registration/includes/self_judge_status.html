@@ -1,0 +1,88 @@
+{% load i18n registry_extras %}
+<section class="panel accreditation-status" aria-labelledby="accreditation-heading">
+  <div class="breaks-region-head">
+    <h2 id="accreditation-heading">{% translate "Stav akreditácie" %}</h2>
+    <p>{% translate "Vidíš len ty a správcovia." %}</p>
+  </div>
+  <div class="accreditation-status-body">
+    <p class="accreditation-level">
+      {% accreditation_level_badge self_profile.accreditation_level self_profile.accreditation_status %}
+      <span>{{ self_profile.accreditation_status_label }}</span>
+    </p>
+    {% if self_progress %}
+      <h3>{% blocktranslate with level=self_progress.next_level %}Postup k {{ level }}. stupňu{% endblocktranslate %}</h3>
+      <ul class="progress-list">
+        <li class="{% if self_progress.positive.met %}is-met{% endif %}">
+          <span class="progress-label">{% translate "Platné kladné posudky" %}</span>
+          <strong>{{ self_progress.positive.value }} / {{ self_progress.positive.needed }}</strong>
+          <span class="progress-track" aria-hidden="true"><span class="progress-fill" style="width: {{ self_progress.positive.width }}%"></span></span>
+        </li>
+        <li class="{% if self_progress.assessors.met %}is-met{% endif %}">
+          <span class="progress-label">{% translate "Rôzni hodnotitelia" %}</span>
+          <strong>{{ self_progress.assessors.value }} / {{ self_progress.assessors.needed }}</strong>
+          <span class="progress-track" aria-hidden="true"><span class="progress-fill" style="width: {{ self_progress.assessors.width }}%"></span></span>
+        </li>
+        <li class="{% if self_progress.ratio.met %}is-met{% endif %}">
+          <span class="progress-label">{% translate "Podiel kladných" %}</span>
+          <strong>{{ self_progress.ratio.percent }} % / {{ self_progress.ratio.needed_percent }} %</strong>
+          <span class="progress-track" aria-hidden="true"><span class="progress-fill" style="width: {{ self_progress.ratio.width }}%"></span></span>
+        </li>
+      </ul>
+      <p class="muted">
+        {% if self_progress.met %}{% translate "Spĺňaš podmienky, aby ťa komisia mohla navrhnúť na vyšší stupeň." %}{% endif %}
+        {% if self_progress.next_expiry %}{% blocktranslate with date=self_progress.next_expiry|date:"j. n. Y" %}Najbližší kladný posudok vyprší {{ date }}.{% endblocktranslate %}{% endif %}
+      </p>
+    {% else %}
+      <p class="muted">{% translate "Máš najvyšší akreditačný stupeň." %}</p>
+    {% endif %}
+  </div>
+</section>
+
+<div class="account-self-grid">
+  <section class="panel">
+    <div class="panel-title">
+      <h2>{% translate "Odrozhodované debaty" %}</h2>
+    </div>
+    <dl class="details">
+      <dt>{% translate "S akreditáciou" %}</dt><dd>{{ self_activity_totals.accredited_count }}</dd>
+      <dt>FSDL</dt><dd>{{ self_activity_totals.fsdl_count }}</dd>
+      <dt>Shadow</dt><dd>{{ self_activity_totals.trainee_count }}</dd>
+      <dt>{% translate "Súčet" %}</dt><dd>{{ self_activity_totals.total_count }}</dd>
+    </dl>
+    {% if self_activity_by_season %}
+      <div class="table-scroll">
+        <table class="breaks-table">
+          <thead>
+            <tr>
+              <th scope="col">{% translate "Sezóna" %}</th>
+              <th scope="col" class="num">{% translate "S akreditáciou" %}</th>
+              <th scope="col" class="num">FSDL</th>
+              <th scope="col" class="num">Shadow</th>
+              <th scope="col" class="num">{% translate "Súčet" %}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in self_activity_by_season %}
+              <tr>
+                <td class="person-date">{{ row.activity_tournament__season|default:_("Nezaradené") }}</td>
+                <td class="num">{{ row.accredited_count }}</td>
+                <td class="num">{{ row.fsdl_count }}</td>
+                <td class="num">{{ row.trainee_count }}</td>
+                <td class="num">{{ row.total_count }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="muted">{% translate "Zatiaľ nemáme importované odrozhodované debaty." %}</p>
+    {% endif %}
+  </section>
+
+  <section class="panel profile-milestones-panel">
+    <div class="panel-title">
+      <h2>{% translate "Získanie akreditácie" %}</h2>
+    </div>
+    {% include "registry/profile_accreditation_milestones.html" %}
+  </section>
+</div>

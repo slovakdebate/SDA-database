@@ -133,6 +133,13 @@ RESULTS_MENU = (
         frozenset({"motion_archive"}),
         _public_category("motion_statistics"),
     ),
+    MenuItem(
+        "people",
+        _("Ľudia"),
+        "person_list",
+        frozenset({"person_list", "person_detail"}),
+        _public_category("person_pages"),
+    ),
 )
 
 # Pages that are neither area's menu item but clearly belong to Správa.
