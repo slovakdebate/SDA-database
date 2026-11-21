@@ -16,6 +16,7 @@ Rules shared with the rest of the public part (registry/domain/publication.py):
 
 from collections import defaultdict
 from dataclasses import dataclass, field
+from urllib.parse import urlencode
 
 from django.contrib.auth.decorators import login_not_required
 from django.core.paginator import Paginator
@@ -92,6 +93,7 @@ class _Row:
     tournaments: set = field(default_factory=set)
     debates: int = 0
     anonymous_only: bool = True
+    team_keys: set = field(default_factory=set)
 
     def add_team(self, name):
         if name and name not in self.teams:
@@ -117,6 +119,11 @@ def _collect(tournament_ids, staff, include_registry_judges):
         item.roles.add(ROLE_DEBATER)
         item.tournaments.add(member["tournament_id"])
         item.add_team(member["team__season_team_name"] or member["team__name"])
+        item.team_keys.update(
+            normalize_person_name(name)
+            for name in (member["team__name"], member["team__season_team_name"])
+            if name
+        )
         item.anonymous_only &= member["anonymous"]
 
     speeches = Speech.objects.filter(tournament_id__in=tournament_ids)
@@ -187,6 +194,7 @@ def person_list(request):
     role_param = request.GET.get("rola", "").strip()
     role = next((key for param, key, _label in ROLE_FILTERS if param == role_param), None)
     query = request.GET.get("q", "").strip()
+    team_query = request.GET.get("tim", "").strip()
 
     in_scope = [
         t for t in tournaments
@@ -199,6 +207,10 @@ def person_list(request):
     )
     if role:
         rows = {pk: item for pk, item in rows.items() if role in item.roles}
+
+    if team_query:
+        wanted = normalize_person_name(team_query)
+        rows = {pk: item for pk, item in rows.items() if any(wanted in key for key in item.team_keys)}
 
     people = Person.objects.filter(pk__in=list(rows))
     if query:
@@ -222,6 +234,7 @@ def person_list(request):
 
     params = {
         "q": query,
+        "tim": team_query,
         "sezona": ALL_SEASONS if season is None else _season_param(season),
         "liga": league,
         "rola": role_param if role else "",
@@ -234,6 +247,7 @@ def person_list(request):
             "entries": entries,
             "total": len(people),
             "query": query,
+            "team_query": team_query,
             "season": params["sezona"],
             "season_label": season,
             "seasons": [{"value": _season_param(s), "label": s} for s in seasons],
@@ -242,7 +256,7 @@ def person_list(request):
             "league": league,
             "roles": [{"value": param, "label": label} for param, _key, label in ROLE_FILTERS],
             "role": params["rola"],
-            "page_query": "&".join(f"{key}={value}" for key, value in params.items() if value and key != "q"),
+            "page_query": urlencode({key: value for key, value in params.items() if value}),
             "marker": publication.staff_marker("person_pages", settings=settings) if staff else None,
         },
     )
