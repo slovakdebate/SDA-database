@@ -138,3 +138,44 @@ class TournamentBackfillMigrationTests(TransactionTestCase):
         self.assertIsNone(tournament.season_ref_id)
         self.assertEqual(tournament.season, "Jar 2025")
         self.assertIn(f"no Season for league season: {league_season.pk} Jar 2025", output)
+
+    def test_newest_row_without_league_season_keeps_older_assignment(self):
+        league_season = self.league_season("2023/2024")
+        region = self.model("ActivitySeasonRegion").objects.create(season=league_season, name="Západ", slug="zapad")
+        self.activity(11, source_season_id="a", activity_season=league_season, activity_region=region, is_fsdl=True)
+        self.activity(11, source_season_id="b")
+
+        output = self.migrate()
+
+        tournament = self.apps.get_model("registry", "Tournament").objects.get()
+        self.assertEqual(tournament.league_season_id, league_season.pk)
+        self.assertEqual(tournament.region_id, region.pk)
+        self.assertEqual(tournament.season, "2023/2024")
+        self.assertNotIn("conflict:", output)
+
+    def test_prefilled_tournament_is_not_overwritten(self):
+        Season = self.model("Season")
+        kept_season = Season.objects.create(
+            name="2022/2023", slug="2022-2023", starts_on=date(2022, 9, 1), ends_on=date(2023, 8, 31)
+        )
+        kept_league_season = self.league_season("Jar 2023")
+        kept_region = self.model("ActivitySeasonRegion").objects.create(
+            season=kept_league_season, name="Východ", slug="vychod"
+        )
+        tournament = self.model("Tournament").objects.create(
+            source_system="tabbycat-sda", tabbycat_id=12, slug="t", name="Turnaj", season="2022/2023",
+            season_ref=kept_season, league_season=kept_league_season, region=kept_region,
+        )
+        other_league_season = self.league_season("2024/2025")
+        other_region = self.model("ActivitySeasonRegion").objects.create(
+            season=other_league_season, name="Západ", slug="zapad"
+        )
+        self.activity(12, activity_season=other_league_season, activity_region=other_region)
+
+        self.migrate()
+
+        tournament = self.apps.get_model("registry", "Tournament").objects.get(pk=tournament.pk)
+        self.assertEqual(tournament.league_season_id, kept_league_season.pk)
+        self.assertEqual(tournament.region_id, kept_region.pk)
+        self.assertEqual(tournament.season_ref_id, kept_season.pk)
+        self.assertEqual(tournament.season, "2022/2023")

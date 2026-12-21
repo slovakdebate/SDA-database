@@ -21,9 +21,10 @@ def backfill(apps, schema_editor):
     Tournament = apps.get_model("registry", "Tournament")
     JudgeActivityTournament = apps.get_model("registry", "JudgeActivityTournament")
 
-    # Steps 2-3: link every activity row; copy the newest row's assignment.
+    # Steps 2-3: link every activity row; merge the rows' assignment into
+    # whatever the tournament lacks, never overwriting a set field.
     groups = {}
-    for row in JudgeActivityTournament.objects.order_by("updated_at", "pk"):
+    for row in JudgeActivityTournament.objects.select_related("activity_region").order_by("updated_at", "pk"):
         groups.setdefault((row.source_system, row.source_tournament_id), []).append(row)
     for (source_system, tabbycat_id), rows in groups.items():
         newest = rows[-1]
@@ -39,20 +40,36 @@ def backfill(apps, schema_editor):
             },
         )
         JudgeActivityTournament.objects.filter(pk__in=[row.pk for row in rows]).update(tournament=tournament)
-        if len({(row.activity_season_id, row.activity_region_id, row.is_fsdl) for row in rows}) > 1:
-            pks = ", ".join(str(row.pk) for row in rows)
-            print(f"conflict: {tournament.pk} activity rows {pks} disagree, kept {newest.pk}")
-        tournament.league_season_id = newest.activity_season_id
-        tournament.region_id = newest.activity_region_id
-        tournament.is_fsdl = newest.is_fsdl
+
+        # Per field, the newest row that has a value wins.
+        league_rows = [row for row in rows if row.activity_season_id]
+        if tournament.league_season_id is None and league_rows:
+            tournament.league_season_id = league_rows[-1].activity_season_id
+        region_rows = [
+            row for row in rows
+            if row.activity_region_id and row.activity_region.season_id == tournament.league_season_id
+        ]
+        if tournament.region_id is None and region_rows:
+            tournament.region_id = region_rows[-1].activity_region_id
+        tournament.is_fsdl = tournament.is_fsdl or newest.is_fsdl
         tournament.save(update_fields=["league_season", "region", "is_fsdl"])
+
+        if len({row.activity_season_id for row in league_rows}) > 1:
+            kept = league_rows[-1]
+        elif len({row.activity_region_id for row in rows if row.activity_region_id}) > 1:
+            kept = region_rows[-1] if region_rows else newest
+        else:
+            continue
+        pks = ", ".join(str(row.pk) for row in rows)
+        print(f"conflict: {tournament.pk} activity rows {pks} disagree, kept {kept.pk}")
 
     # Steps 4-5: season_ref, then season text only where season_ref is set.
     reported_league_seasons = set()
     for tournament in Tournament.objects.select_related("league_season__season").order_by("pk"):
         old_season = tournament.season
         league_season = tournament.league_season
-        if league_season is not None:
+        unassigned = tournament.season_ref_id is None  # a set season_ref is kept
+        if unassigned and league_season is not None:
             if league_season.season is None:
                 league_season.season = season_for_name(Season, league_season.name)
                 if league_season.season is not None:
@@ -61,7 +78,7 @@ def backfill(apps, schema_editor):
                     reported_league_seasons.add(league_season.pk)
                     print(f"no Season for league season: {league_season.pk} {league_season.name}")
             tournament.season_ref = league_season.season
-        else:
+        elif unassigned:
             tournament.season_ref = season_for_name(Season, old_season)
         if tournament.season_ref is not None:
             tournament.season = tournament.season_ref.name
