@@ -228,10 +228,18 @@ class AssessorAuthorizationAdmin(admin.ModelAdmin):
 
 @admin.register(Tournament)
 class TournamentAdmin(admin.ModelAdmin):
-    list_display = ["name", "short_name", "season", "source_system", "tabbycat_id"]
-    list_filter = ["season", "source_system"]
+    list_display = [
+        "name",
+        "short_name",
+        "season_ref",
+        "league_season",
+        "source_system",
+        "tabbycat_id",
+    ]
+    list_select_related = ["season_ref", "league_season__league"]
+    list_filter = ["season_ref", "league_season", "source_system"]
     search_fields = ["name", "short_name", "slug"]
-    readonly_fields = ["created_at", "updated_at"]
+    readonly_fields = ["season", "source_season", "created_at", "updated_at"]
 
 
 @admin.register(Feedback)
@@ -361,7 +369,8 @@ class JudgeActivityStatInline(admin.TabularInline):
 class JudgeActivityTournamentAdmin(admin.ModelAdmin):
     list_display = [
         "tournament",
-        "season_name",
+        "tournament__season_ref",
+        "tournament__league_season",
         "tournament_short_name",
         "tournament_name",
         "source_system",
@@ -372,9 +381,7 @@ class JudgeActivityTournamentAdmin(admin.ModelAdmin):
         "tournament__league_season__league",
         "tournament__league_season",
         "tournament__region",
-        "tournament__season",
-        "season_name",
-        "league",
+        "tournament__season_ref",
         "source_system",
         "tournament__is_fsdl",
         "counts_for_break",
@@ -386,7 +393,18 @@ class JudgeActivityTournamentAdmin(admin.ModelAdmin):
         "tournament_short_name",
         "tournament_slug",
     ]
-    readonly_fields = ["created_at", "updated_at"]
+    list_select_related = [
+        "tournament__season_ref",
+        "tournament__league_season__league",
+    ]
+    readonly_fields = [
+        "season_slug",
+        "season_name",
+        "tournament_season",
+        "league",
+        "created_at",
+        "updated_at",
+    ]
     raw_id_fields = ["tournament"]
     inlines = [JudgeActivityStatInline]
 

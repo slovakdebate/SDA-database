@@ -4099,3 +4099,130 @@ class DataViewAccessTests(TestCase):
                 feedback__isnull=True,
             ).exists()
         )
+
+
+class TournamentDjangoAdminTests(TestCase):
+    def setUp(self):
+        self.client.force_login(
+            get_user_model().objects.create_superuser("root", "root@example.com", "secret")
+        )
+        league = ActivityLeague.objects.create(name="SDL admin", slug="sdl-admin")
+        self.league_season = ActivityLeagueSeason.objects.create(
+            league=league, name="2025/2026", slug="2025-2026"
+        )
+        other = ActivityLeagueSeason.objects.create(
+            league=league, name="2024/2025", slug="2024-2025"
+        )
+        self.foreign_region = ActivitySeasonRegion.objects.create(
+            season=other, name="Stred", slug="stred"
+        )
+        self.tournament = self.make_tournament(1, season="2019/2020")
+
+    def make_tournament(self, number, **fields):
+        return Tournament.objects.create(
+            source_system="tabbycat",
+            tabbycat_id=number,
+            slug=f"t{number}",
+            name=f"Turnaj {number}",
+            **fields,
+        )
+
+    def change_url(self, obj):
+        return reverse(f"admin:registry_{obj._meta.model_name}_change", args=[obj.pk])
+
+    def post_data(self, **fields):
+        return {
+            "source_system": "tabbycat",
+            "tabbycat_id": 1,
+            "slug": "t1",
+            "name": "Turnaj 1",
+            "format": "{}",
+            "break_tournament": "{}",
+            "publication": "inherit",
+            **fields,
+        }
+
+    def test_admin_tournament_season_text_is_readonly(self):
+        page = self.client.get(self.change_url(self.tournament))
+        for name in ("season", "source_season"):
+            self.assertNotContains(page, f'name="{name}"')
+        for name in ("season_ref", "league_season", "region", "is_fsdl"):
+            self.assertContains(page, f'name="{name}"')
+
+        activity = JudgeActivityTournament.objects.create(
+            source_system="tabbycat",
+            source_season_id="s",
+            source_break_tournament_id="1",
+            source_tournament_id=1,
+            tournament=self.tournament,
+            season_slug="s",
+            season_name="S",
+            tournament_slug="t1",
+            tournament_name="Turnaj 1",
+        )
+        page = self.client.get(self.change_url(activity))
+        for name in ("season_slug", "season_name", "tournament_season", "league"):
+            self.assertNotContains(page, f'name="{name}"')
+        self.assertContains(page, 'name="tournament"')
+
+    def test_admin_save_with_new_season_ref_derives_season_text(self):
+        season = Season.objects.for_name("2025/2026")
+
+        response = self.client.post(
+            self.change_url(self.tournament), self.post_data(season_ref=season.pk)
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.tournament.refresh_from_db()
+        self.assertEqual(self.tournament.season, "2025/2026")
+
+    def test_admin_rejects_region_from_another_league_season(self):
+        response = self.client.post(
+            self.change_url(self.tournament),
+            self.post_data(league_season=self.league_season.pk, region=self.foreign_region.pk),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("region", response.context["adminform"].form.errors)
+        self.tournament.refresh_from_db()
+        self.assertIsNone(self.tournament.region)
+
+    def test_admin_tournament_list_queries_do_not_grow_with_rows(self):
+        url = reverse("admin:registry_tournament_changelist")
+        Tournament.objects.filter(pk=self.tournament.pk).update(
+            league_season=self.league_season, season_ref=self.league_season.season
+        )
+        self.client.get(url)
+        with CaptureQueriesContext(connection) as one_row:
+            self.client.get(url)
+        for number in range(2, 6):
+            self.make_tournament(number, league_season=self.league_season)
+        with CaptureQueriesContext(connection) as five_rows:
+            self.client.get(url)
+        self.assertEqual(len(five_rows), len(one_row))
+
+    def test_admin_activity_list_queries_do_not_grow_with_rows(self):
+        def add(number):
+            tournament = self.make_tournament(number + 10, league_season=self.league_season)
+            JudgeActivityTournament.objects.create(
+                source_system="tabbycat",
+                source_season_id="s",
+                source_break_tournament_id=str(number),
+                source_tournament_id=tournament.tabbycat_id,
+                tournament=tournament,
+                season_slug="s",
+                season_name="S",
+                tournament_slug=tournament.slug,
+                tournament_name=tournament.name,
+            )
+
+        url = reverse("admin:registry_judgeactivitytournament_changelist")
+        add(1)
+        self.client.get(url)
+        with CaptureQueriesContext(connection) as one_row:
+            self.client.get(url)
+        for number in range(2, 6):
+            add(number)
+        with CaptureQueriesContext(connection) as five_rows:
+            self.client.get(url)
+        self.assertEqual(len(five_rows), len(one_row))
