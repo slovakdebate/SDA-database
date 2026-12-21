@@ -140,6 +140,17 @@ class SelfProfileTests(TestCase):
         self.assertEqual(positive_row["value"], str(counted))
         self.assertEqual(positive_row["needed"], "4")
 
+    def test_posudky_grouped_by_target_level_newest_first(self):
+        old = self.posudok()
+        new = self.posudok()
+        Feedback.objects.filter(pk=old.pk).update(
+            assessment_target_level=1, source_created_at=self.now - timedelta(days=300))
+        Feedback.objects.filter(pk=new.pk).update(assessment_target_level=2)
+        content = self.client.get(reverse("account_profile")).content.decode()
+        self.assertIn("Na 2. stupeň akreditácie", content)
+        self.assertIn("Na 1. stupeň akreditácie", content)
+        self.assertLess(content.index("Na 2. stupeň akreditácie"), content.index("Na 1. stupeň akreditácie"))
+
     def test_suspended_status_is_coloured(self):
         JudgeProfile.objects.filter(pk=self.judge.pk).update(accreditation_status=JudgeProfile.ACCREDITATION_SUSPENDED)
         r = self.client.get(reverse("account_profile"))
@@ -305,3 +316,4 @@ class SelfProfileTests(TestCase):
         counted = sum(1 for f in r.context["posudky_page"] if f.counts_now)
         self.assertEqual(counted, 1)
         self.assertEqual(r.context["checklist"]["rows"][0]["value"], "1")
+

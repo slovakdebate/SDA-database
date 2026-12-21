@@ -63,7 +63,16 @@
   </div>
   <div class="list-panel">
     {% translate "Zatiaľ bez posudkov." as empty %}
-    {% include "registry/ui/record_list.html" with rows=posudky_page.object_list who="assessor" expandable=False show_expiry=True link_people=False empty=empty %}
+    {% if posudky_page.object_list %}
+      {# regroup keeps runs of the newest-first list, so the latest stupeň comes first. #}
+      {% regroup posudky_page.object_list by assessment_target_level as level_groups %}
+      {% for group in level_groups %}
+        <h3 class="record-group">{% if group.grouper %}{% blocktranslate with level=group.grouper %}Na {{ level }}. stupeň akreditácie{% endblocktranslate %}{% else %}{% translate "Bez cieľového stupňa" %}{% endif %}</h3>
+        {% include "registry/ui/record_list.html" with rows=group.list who="assessor" expandable=False show_expiry=True link_people=False %}
+      {% endfor %}
+    {% else %}
+      {% include "registry/ui/record_list.html" with rows=posudky_page.object_list who="assessor" expandable=False show_expiry=True link_people=False empty=empty %}
+    {% endif %}
   </div>
   {% include "registry/ui/pager.html" with page_obj=posudky_page page_param="posudky_strana" %}
 </section>
