@@ -550,10 +550,7 @@ def judge_career(person, viewer, judge):
     }
 
 
-TAB_ASSESSMENTS = "posudky"
-
-
-def person_page_context(request, person, viewer, *, extra_tabs=()):
+def person_page_context(request, person, viewer):
     """Everything person.html needs; None when the viewer may see nothing."""
     judge = JudgeProfile.objects.filter(person=person).first()
     debater = debater_career(person, viewer)
@@ -566,14 +563,13 @@ def person_page_context(request, person, viewer, *, extra_tabs=()):
         tabs.append({"slug": TAB_DEBATER, "label": ROLE_LABELS[ROLE_DEBATER]})
     if judging:
         tabs.append({"slug": TAB_JUDGE, "label": ROLE_LABELS[ROLE_JUDGE]})
-    tabs.extend(extra_tabs)
     # Open the role with the most recent activity.
     default = tabs[0] if tabs else None
     if debater and judging and (judging["latest"] or 0) and (
         not debater["latest"] or judging["latest"] > debater["latest"]
     ):
         default = tabs[1]
-    wanted = request.GET.get("tab") or (TAB_ASSESSMENTS if "section" in request.GET else None)
+    wanted = request.GET.get("tab")
     current = next((tab for tab in tabs if tab["slug"] == wanted), default)
 
     rows = [row for career in (debater, judging) if career for season in career["seasons"]
@@ -637,13 +633,10 @@ def person_detail(request, public_id):
     return render(request, "registry/public/person.html", context)
 
 
-def own_person_page(request, person, extra_context, *, assessments=False):
+def own_person_page(request, person, extra_context):
     """Môj profil: the person page in self mode, plus private judge sections."""
     settings = PublicationSettings.load()
-    extra_tabs = [{"slug": TAB_ASSESSMENTS, "label": _("Posudky")}] if assessments else []
-    context = person_page_context(
-        request, person, _viewer(request.user, settings, MODE_SELF), extra_tabs=extra_tabs
-    )
+    context = person_page_context(request, person, _viewer(request.user, settings, MODE_SELF))
     context.update(extra_context)
     context["own"] = True
     context["account_page"] = True

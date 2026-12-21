@@ -18,7 +18,7 @@
     {% if since %}
       <p class="person-facts">{% for role, season in since %}{% if role == "debater" %}<span>{% blocktranslate %}debatér od sezóny {{ season }}{% endblocktranslate %}</span>{% else %}<span>{% blocktranslate %}rozhodca od sezóny {{ season }}{% endblocktranslate %}</span>{% endif %}{% endfor %}</p>
     {% endif %}
-    {% if judging.accreditation and not self_profile %}
+    {% if judging.accreditation %}
       <p class="person-facts">{% blocktranslate trimmed with level=judging.accreditation.level|lower status=judging.accreditation.status|lower %}
           Akreditácia: {{ level }}, {{ status }}
         {% endblocktranslate %}</p>
@@ -34,7 +34,7 @@
 {% if marker %}<p class="hidden-marker">{% blocktranslate with who=marker|lower %}Skryté verejne: stránky osôb vidia {{ who }}.{% endblocktranslate %}</p>{% endif %}
 {% if anonymous_only %}<p class="hidden-marker">{% translate "Skryté verejne: Tabbycat túto osobu označil ako anonymnú." %}</p>{% endif %}
 {% if staff and person.hide_name_publicly %}<p class="hidden-marker">{% translate "Skryté verejne: táto osoba požiadala o skrytie mena." %}</p>{% endif %}
-{% if judging.accreditation.marker and not self_profile %}<p class="hidden-marker">{% blocktranslate with who=judging.accreditation.marker|lower %}Akreditáciu vidia {{ who }}.{% endblocktranslate %}</p>{% endif %}
+{% if judging.accreditation.marker %}<p class="hidden-marker">{% blocktranslate with who=judging.accreditation.marker|lower %}Akreditáciu vidia {{ who }}.{% endblocktranslate %}</p>{% endif %}
 
 {% if tabs %}
   <nav class="page-tabs" aria-label="{% translate 'Roly' %}">
@@ -52,7 +52,6 @@
 {% if current.slug == "debater" %}
   {% include "registry/public/includes/debater_career.html" %}
 {% elif current.slug == "rozhodca" %}
-  {% if self_profile %}{% include "registration/includes/self_judge_status.html" %}{% endif %}
   {% with summary=judging.summary %}
     {% if summary.tournaments %}
       <table class="person-summary">
@@ -104,7 +103,5 @@
     </table>
   {% endif %}
 
-{% elif current.slug == "posudky" %}
-  {% include "registration/includes/self_assessments.html" %}
 {% endif %}
 {% endblock %}
