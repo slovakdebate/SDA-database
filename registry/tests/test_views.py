@@ -4226,3 +4226,36 @@ class TournamentDjangoAdminTests(TestCase):
         with CaptureQueriesContext(connection) as five_rows:
             self.client.get(url)
         self.assertEqual(len(five_rows), len(one_row))
+
+    def test_admin_rejects_season_that_differs_from_the_league_season(self):
+        self.league_season.refresh_from_db()
+        response = self.client.post(
+            self.change_url(self.tournament),
+            self.post_data(
+                season_ref=Season.objects.for_name("2024/2025").pk,
+                league_season=self.league_season.pk,
+            ),
+        )
+
+        self.assertContains(response, "Sezóna musí sedieť s ligovou sezónou.")
+        self.assertIn("season_ref", response.context["adminform"].form.errors)
+        self.tournament.refresh_from_db()
+        self.assertIsNone(self.tournament.season_ref)
+        self.assertIsNone(self.tournament.league_season)
+
+    def test_admin_league_season_saves_with_empty_or_matching_season(self):
+        season = self.league_season.season
+        for season_ref in ("", season.pk):
+            with self.subTest(season_ref=season_ref):
+                Tournament.objects.filter(pk=self.tournament.pk).update(
+                    season_ref=None, league_season=None, season=""
+                )
+                response = self.client.post(
+                    self.change_url(self.tournament),
+                    self.post_data(season_ref=season_ref, league_season=self.league_season.pk),
+                )
+
+                self.assertEqual(response.status_code, 302)
+                self.tournament.refresh_from_db()
+                self.assertEqual(self.tournament.season_ref, season)
+                self.assertEqual(self.tournament.season, "2025/2026")

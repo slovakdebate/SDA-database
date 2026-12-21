@@ -829,6 +829,13 @@ class Tournament(TimeStampedModel):
 
     def clean(self):
         super().clean()
+        # save() would silently replace a mismatching season_ref.
+        if (
+            self.season_ref_id
+            and self.league_season_id
+            and self.league_season.season_id not in (None, self.season_ref_id)
+        ):
+            raise ValidationError({"season_ref": _("Sezóna musí sedieť s ligovou sezónou.")})
         if self.region_id and self.region.season_id != self.league_season_id:
             raise ValidationError({"region": _("Región musí patriť vybranej ligovej sezóne.")})
 
