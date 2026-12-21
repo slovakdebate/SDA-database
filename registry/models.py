@@ -2,7 +2,7 @@ import uuid
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.db import models
+from django.db import models, transaction
 from django.db.models import Q
 from django.utils import timezone
 from django.utils.translation import gettext, gettext_lazy as _
@@ -1124,14 +1124,22 @@ class ActivityLeagueSeason(TimeStampedModel):
         return f"{self.league} / {self.name}"
 
     def save(self, *args, **kwargs):
-        if self.season_id is None:
+        update_fields = kwargs.get("update_fields")
+        if update_fields is not None and not {"name", "season", "season_id"} & set(update_fields):
+            return super().save(*args, **kwargs)
+        with transaction.atomic():
+            # The name decides the season; one without a year range leaves it as it is.
             season = Season.objects.for_name(self.name)
-            if season is not None:
+            if season is not None and season.pk != self.season_id:
                 self.season = season
-                update_fields = kwargs.get("update_fields")
                 if update_fields is not None:
                     kwargs["update_fields"] = list(update_fields) + ["season"]
-        super().save(*args, **kwargs)
+            super().save(*args, **kwargs)
+            if self.season_id:
+                # Otherwise Tournament.save() would move them silently at the next import.
+                Tournament.objects.filter(league_season=self).exclude(
+                    season_ref=self.season_id, season=self.season.name
+                ).update(season_ref=self.season_id, season=self.season.name)
 
 
 class ActivitySeasonRegion(TimeStampedModel):

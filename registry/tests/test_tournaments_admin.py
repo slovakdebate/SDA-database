@@ -505,3 +505,53 @@ class LeagueCatalogTests(TournamentsAdminTestCase):
         region = ActivitySeasonRegion.objects.get(season=self.jdl_last, name="Východ")
         self.client.post(url, {"action": "delete_region", "region_id": region.pk})
         self.assertFalse(ActivitySeasonRegion.objects.filter(pk=region.pk).exists())
+
+    def rename_season(self, league_season, name):
+        return self.client.post(
+            reverse("league_catalog"),
+            {"action": "rename_season", "season_id": league_season.pk, "name": name},
+        )
+
+    def test_renaming_a_season_moves_only_its_own_tournaments(self):
+        moved = self.make_tournament(1, league_season=self.sdl_last)
+        other = self.make_tournament(2, league_season=self.jdl_last)
+
+        self.rename_season(self.sdl_last, "2024/2025")
+
+        self.sdl_last.refresh_from_db()
+        moved.refresh_from_db()
+        other.refresh_from_db()
+        self.assertEqual(self.sdl_last.season.name, "2024/2025")
+        self.assertEqual((moved.season_ref.name, moved.season), ("2024/2025", "2024/2025"))
+        self.assertEqual((other.season_ref, other.season), (self.last_season, "2025/2026"))
+
+    def test_naming_a_season_properly_gives_its_tournaments_the_season(self):
+        league_season = self.make_league_season(self.sdl, "Jar 2025")
+        tournament = self.make_tournament(1, season="Jar 2025", league_season=league_season)
+        self.assertIsNone(tournament.season_ref)
+
+        self.rename_season(league_season, "2024/2025")
+
+        tournament.refresh_from_db()
+        self.assertEqual((tournament.season_ref.name, tournament.season), ("2024/2025", "2024/2025"))
+
+    def test_renaming_to_a_free_name_keeps_the_season(self):
+        tournament = self.make_tournament(1, league_season=self.sdl_last)
+
+        self.rename_season(self.sdl_last, "Jar 2026")
+
+        self.sdl_last.refresh_from_db()
+        tournament.refresh_from_db()
+        self.assertEqual(self.sdl_last.season, self.last_season)
+        self.assertEqual((tournament.season_ref, tournament.season), (self.last_season, "2025/2026"))
+
+    def test_saving_other_fields_does_not_apply_an_unsaved_name(self):
+        tournament = self.make_tournament(1, league_season=self.sdl_last)
+
+        self.sdl_last.name = "2024/2025"
+        self.sdl_last.save(update_fields=["slug"])
+
+        self.sdl_last.refresh_from_db()
+        tournament.refresh_from_db()
+        self.assertEqual(self.sdl_last.season, self.last_season)
+        self.assertEqual(tournament.season_ref, self.last_season)

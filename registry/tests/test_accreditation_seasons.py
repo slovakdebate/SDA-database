@@ -1,7 +1,9 @@
 from datetime import date
+from io import StringIO
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
+from django.core.management import call_command
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -54,6 +56,26 @@ class SeasonArithmeticTests(TestCase):
         )
         self.assertIsNotNone(league_season.season)
         self.assertEqual(league_season.season.name, "2025/2026")
+
+    def test_sync_command_moves_tournaments_with_their_league_season(self):
+        league, _ = ActivityLeague.objects.get_or_create(
+            name="JDL 1. kat", defaults={"slug": "jdl-1-kat"}
+        )
+        league_season = ActivityLeagueSeason.objects.create(
+            league=league, name="2025/2026", slug="jdl-2025-2026"
+        )
+        tournament = Tournament.objects.create(
+            source_system="test", tabbycat_id=1, slug="t", name="T", league_season=league_season
+        )
+        # A rename from before save() kept the two in line.
+        ActivityLeagueSeason.objects.filter(pk=league_season.pk).update(name="2024/2025")
+
+        call_command("sync_accreditation_seasons", "--commit", stdout=StringIO())
+
+        league_season.refresh_from_db()
+        tournament.refresh_from_db()
+        self.assertEqual(league_season.season.name, "2024/2025")
+        self.assertEqual((tournament.season_ref.name, tournament.season), ("2024/2025", "2024/2025"))
 
 
 class MilestoneSeasonAssignmentTests(TestCase):

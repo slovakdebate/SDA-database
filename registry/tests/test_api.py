@@ -676,13 +676,14 @@ class TabbycatAdjudicatorStatsApiTests(TestCase):
         )
         feedback_payload = sample_payload()
         feedback_payload["tournament"]["season"] = "2026/2027"
-        self.client.post(
+        response = self.client.post(
             reverse("api_v1_feedback"),
             data=json.dumps(feedback_payload),
             content_type="application/json",
             HTTP_AUTHORIZATION="Bearer secret-token",
             HTTP_IDEMPOTENCY_KEY=feedback_payload["idempotency_key"],
         )
+        self.assertEqual(response.status_code, 201)
         tournament = Tournament.objects.get()
         self.assertEqual(tournament.season, "2026/2027")
         self.assertIsNone(tournament.league_season)
@@ -900,6 +901,25 @@ class TabbycatAdjudicatorStatsApiTests(TestCase):
         self.assertEqual(response.status_code, 201)
         tournament.refresh_from_db()
         self.assertEqual(tournament.season, "2020/2021")
+
+    def test_reimport_after_league_season_rename_keeps_the_new_season(self):
+        league, _ = ActivityLeague.objects.get_or_create(name="SDL", defaults={"slug": "sdl"})
+        league_season = ActivityLeagueSeason.objects.create(
+            league=league, name="2026/2027", slug="sdl-2026-2027"
+        )
+        self.assertEqual(self.post_payload().status_code, 201)
+        tournament = Tournament.objects.get()
+        self.assertEqual(tournament.league_season, league_season)
+        league_season.name = "2025/2026"
+        league_season.save()
+
+        payload = copy.deepcopy(sample_activity_payload())
+        payload["idempotency_key"] = "tabbycat-sda:adjudicator-stats:1:12:renamed:v1"
+        self.assertEqual(self.post_payload(payload).status_code, 201)
+
+        tournament.refresh_from_db()
+        self.assertEqual((tournament.season_ref.name, tournament.season), ("2025/2026", "2025/2026"))
+        self.assertEqual(tournament.league_season, league_season)
 
     def test_repeated_payload_does_not_create_duplicate_activity_stats(self):
         first = self.post_payload()
