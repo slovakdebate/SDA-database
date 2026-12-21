@@ -6,7 +6,9 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
 from django.template.loader import render_to_string
 from django.contrib.auth.models import Group, Permission
+from django.db import connection
 from django.test import RequestFactory, TestCase
+from django.test.utils import CaptureQueriesContext
 from django.urls import resolve, reverse
 
 from registry import navigation
@@ -122,6 +124,81 @@ class HeaderTests(TestCase):
         nobody = get_user_model().objects.create_user("nobody", password="pw-123456789")
         self.client.force_login(nobody)
         self.assertEqual(self.client.get(reverse("dashboard")).status_code, 403)
+
+    def test_statistics_tab_is_active_and_season_tables_moved_off_progress(self):
+        self.client.force_login(self.admin)
+        response = self.client.get(reverse("statistics_dashboard"), follow=True)
+        self.assertEqual(response.context["view_mode"], "overview")
+        self.assertContains(
+            response, '<a href="?view=overview" class="active" aria-current="page">'
+        )
+        progress = self.client.get(reverse("debate_activity_list") + "?view=stats")
+        self.assertNotContains(progress, "Debaty podľa sezóny")
+        self.assertNotContains(progress, "<h2>Sezóny</h2>", html=True)
+        ranking = self.client.get(reverse("accreditation_assessor_ranking"))
+        self.assertContains(ranking, "view=overview")
+
+    def test_statistics_import_and_record_sections_follow_permissions(self):
+        url = reverse("debate_activity_list") + "?view=overview"
+        only_judges = self._user_with("view_judgeprofile")
+        self.client.force_login(only_judges)
+        response = self.client.get(url)
+        self.assertNotContains(response, "Posledné importy")
+        self.assertNotContains(response, "Najnovšie záznamy")
+        both = self._user_with("view_judgeprofile", "view_importevent", "view_feedback")
+        self.client.force_login(both)
+        response = self.client.get(url)
+        self.assertContains(response, "Posledné importy")
+        self.assertContains(response, "Všetky importy")
+        self.assertContains(response, "Najnovšie záznamy")
+        self.assertContains(response, "Všetky záznamy")
+
+    def test_statistics_recent_records_query_count_is_flat(self):
+        from registry.models import Feedback, JudgeProfile, Tournament
+
+        self.client.force_login(self._user_with("view_judgeprofile", "view_feedback"))
+        url = reverse("debate_activity_list") + "?view=overview"
+
+        def add(n):
+            for i in range(n):
+                judge = JudgeProfile.objects.create(name=f"Judge {n}-{i}")
+                source = JudgeProfile.objects.create(name=f"Source {n}-{i}")
+                tournament = Tournament.objects.create(
+                    source_system="test",
+                    tabbycat_id=9000 + n * 100 + i,
+                    slug=f"t-{n}-{i}",
+                    name=f"T {n}-{i}",
+                    season="2026/2027",
+                )
+                Feedback.objects.create(
+                    source_system="test",
+                    source_feedback_id=f"f-{n}-{i}",
+                    idempotency_key=f"stats:{n}:{i}",
+                    judge_profile=judge,
+                    source_judge_profile=source,
+                    tournament=tournament,
+                    source_type=Feedback.SOURCE_ADJUDICATOR,
+                    raw_payload_hash=f"h-{n}-{i}",
+                )
+
+        add(1)
+        with CaptureQueriesContext(connection) as few:
+            self.client.get(url)
+        add(8)
+        with CaptureQueriesContext(connection) as many:
+            self.client.get(url)
+        self.assertEqual(len(few), len(many))
+
+    def _user_with(self, *codenames):
+        user = get_user_model().objects.create_user(
+            f"u{len(codenames)}{'-'.join(codenames)}", password="pw-123456789"
+        )
+        user.user_permissions.add(
+            *Permission.objects.filter(
+                content_type__app_label="registry", codename__in=codenames
+            )
+        )
+        return user
 
     def test_statistics_shows_season_tables(self):
         self.client.force_login(self.admin)

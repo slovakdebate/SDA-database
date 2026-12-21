@@ -13,6 +13,7 @@
 <nav class="view-switcher" aria-label="{% translate 'Zobrazenie debát' %}">
   <a href="{% url 'debate_activity_list' %}?view=ranking"><strong>{% translate "Rebríček" %}</strong></a>
   <a href="{% url 'debate_activity_list' %}?view=tournaments"><strong>{% translate "Turnaje v sezóne" %}</strong></a>
+  <a href="{% url 'debate_activity_list' %}?view=overview"><strong>{% translate "Štatistiky" %}</strong></a>
   <a href="{% url 'debate_activity_list' %}?view=stats"><strong>{% translate "Akreditačný progres" %}</strong></a>
   <a href="{% url 'accreditation_assessor_ranking' %}" class="active" aria-current="page"><strong>{% translate "Poradie posudzovateľov" %}</strong></a>
 </nav>

@@ -246,7 +246,7 @@ class DataViewAccessTests(TestCase):
         response = self.client.get(reverse("statistics_dashboard"))
         self.assertEqual(response.status_code, 302)
         self.assertIn(reverse("debate_activity_list"), response["Location"])
-        self.assertIn("view=stats", response["Location"])
+        self.assertIn("view=overview", response["Location"])
         self.assertEqual(
             self.client.get(reverse("statistics_dashboard"), follow=True).status_code,
             200,
@@ -1147,7 +1147,7 @@ class DataViewAccessTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertIn(reverse("debate_activity_list"), response["Location"])
         self.assertIn("q=SZ252", response["Location"])
-        self.assertIn("view=stats", response["Location"])
+        self.assertIn("view=overview", response["Location"])
 
         response = self.client.get(reverse("debate_activity_list") + "?view=stats&q=SZ252")
 

@@ -1334,11 +1334,88 @@ def dashboard(request):
     return redirect(target)
 
 
+def season_statistics():
+    """Feedback and debate totals per season, for the Štatistiky tab."""
+    by_season = (
+        Feedback.objects.filter(ignored=False)
+        .values("tournament__season")
+        .annotate(
+            adjudicator_count=Count(
+                "id",
+                filter=Q(
+                    source_type=Feedback.SOURCE_ADJUDICATOR,
+                ),
+            ),
+            team_count=Count("id", filter=Q(source_type=Feedback.SOURCE_TEAM)),
+            positive_count=Count(
+                "id",
+                filter=Q(
+                    source_type=Feedback.SOURCE_ADJUDICATOR,
+                    adjudicator_assessment=Feedback.ASSESSMENT_POSITIVE,
+                ),
+            ),
+            negative_count=Count(
+                "id",
+                filter=Q(
+                    source_type=Feedback.SOURCE_ADJUDICATOR,
+                    adjudicator_assessment=Feedback.ASSESSMENT_NEGATIVE,
+                ),
+            ),
+        )
+        .order_by("-tournament__season")
+    )
+    activity_by_season = [
+        normalize_activity_row(row)
+        for row in JudgeActivityStat.objects.values(
+            "activity_tournament__season",
+            "activity_tournament__activity_season__name",
+            "activity_tournament__activity_season__slug",
+            "activity_tournament__activity_season__league__name",
+            "activity_tournament__activity_season__league__slug",
+        )
+        .annotate(
+            tournament_count=Count("activity_tournament", distinct=True),
+            judge_count=Count("judge_profile", distinct=True),
+            accredited_count=Coalesce(Sum(accredited_activity_count_expr()), 0),
+            separate_fsdl_count=Coalesce(Sum(fsdl_activity_count_expr()), 0),
+            separate_trainee_count=Coalesce(Sum("trainee_count"), 0),
+            overall_total_count=Coalesce(Sum(overall_activity_count_expr()), 0),
+        )
+        .order_by("-activity_tournament__season")
+    ]
+    return by_season, activity_by_season
+
+
 @permission_required("registry.view_judgeprofile", raise_exception=True)
 def debate_activity_list(request):
     view_mode = request.GET.get("view", "ranking").strip() or "ranking"
-    if view_mode not in {"ranking", "tournaments", "stats"}:
+    if view_mode not in {"ranking", "tournaments", "stats", "overview"}:
         view_mode = "ranking"
+    if view_mode == "overview":
+        by_season, activity_by_season = season_statistics()
+        can_view_imports = request.user.has_perm("registry.view_importevent")
+        can_view_feedback = request.user.has_perm("registry.view_feedback")
+        return render(
+            request,
+            "registry/debate_activity_list.html",
+            {
+                "view_mode": view_mode,
+                "by_season": by_season,
+                "activity_by_season": activity_by_season,
+                "can_view_imports": can_view_imports,
+                "recent_imports": (
+                    list(import_log_queryset("")[:8]) if can_view_imports else []
+                ),
+                "can_view_feedback": can_view_feedback,
+                "recent_feedback": (
+                    Feedback.objects.select_related(
+                        "judge_profile", "source_judge_profile", "tournament"
+                    )[:10]
+                    if can_view_feedback
+                    else []
+                ),
+            },
+        )
     sort = request.GET.get("sort", "total").strip() or "total"
     sort_defaults = {
         "name": "asc",
@@ -1520,8 +1597,6 @@ def debate_activity_list(request):
     accreditation_seasons = []
     selected_accreditation_season = None
     missing_milestone_profiles = []
-    by_season = []
-    activity_by_season = []
     if view_mode == "stats":
         accreditation_seasons = list(Season.objects.all())
         selected_accreditation_season = resolve_accreditation_season(
@@ -1558,54 +1633,6 @@ def debate_activity_list(request):
         milestone_page = paginate(request, milestone_list, 50, page_param="mpage")
         milestone_rows = list(milestone_page.object_list)
         missing_milestone_profiles = missing_historical_milestone_profiles(query)
-        # Feedback and debates per season (Prehľad's old season tables).
-        by_season = (
-            Feedback.objects.filter(ignored=False)
-            .values("tournament__season")
-            .annotate(
-                adjudicator_count=Count(
-                    "id",
-                    filter=Q(
-                        source_type=Feedback.SOURCE_ADJUDICATOR,
-                    ),
-                ),
-                team_count=Count("id", filter=Q(source_type=Feedback.SOURCE_TEAM)),
-                positive_count=Count(
-                    "id",
-                    filter=Q(
-                        source_type=Feedback.SOURCE_ADJUDICATOR,
-                        adjudicator_assessment=Feedback.ASSESSMENT_POSITIVE,
-                    ),
-                ),
-                negative_count=Count(
-                    "id",
-                    filter=Q(
-                        source_type=Feedback.SOURCE_ADJUDICATOR,
-                        adjudicator_assessment=Feedback.ASSESSMENT_NEGATIVE,
-                    ),
-                ),
-            )
-            .order_by("-tournament__season")
-        )
-        activity_by_season = [
-            normalize_activity_row(row)
-            for row in JudgeActivityStat.objects.values(
-                "activity_tournament__season",
-                "activity_tournament__activity_season__name",
-                "activity_tournament__activity_season__slug",
-                "activity_tournament__activity_season__league__name",
-                "activity_tournament__activity_season__league__slug",
-            )
-            .annotate(
-                tournament_count=Count("activity_tournament", distinct=True),
-                judge_count=Count("judge_profile", distinct=True),
-                accredited_count=Coalesce(Sum(accredited_activity_count_expr()), 0),
-                separate_fsdl_count=Coalesce(Sum(fsdl_activity_count_expr()), 0),
-                separate_trainee_count=Coalesce(Sum("trainee_count"), 0),
-                overall_total_count=Coalesce(Sum(overall_activity_count_expr()), 0),
-            )
-            .order_by("-activity_tournament__season")
-        ]
 
     page_size = 50 if view_mode == "stats" else 30
     page_obj = paginate(request, rows, page_size)
@@ -1651,8 +1678,6 @@ def debate_activity_list(request):
         "accreditation_seasons": accreditation_seasons,
         "selected_accreditation_season": selected_accreditation_season,
         "missing_milestone_profiles": missing_milestone_profiles,
-        "by_season": by_season,
-        "activity_by_season": activity_by_season,
         "selected_season_label": (
             selected_accreditation_season.name
             if view_mode == "stats" and selected_accreditation_season
@@ -1847,7 +1872,7 @@ def missing_historical_milestone_profiles(query=""):
 @permission_required("registry.view_judgeprofile", raise_exception=True)
 def statistics_dashboard(request):
     params = request.GET.copy()
-    params["view"] = "stats"
+    params["view"] = "overview"
     target = reverse("debate_activity_list")
     querystring = params.urlencode()
     if querystring:
