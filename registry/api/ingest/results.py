@@ -30,7 +30,7 @@ from ...models import (
     TournamentAdjudicator,
 )
 from ...people import resolve_people_bulk
-from ...seasons import season_name_for_date
+from ...tournament_catalog import suggest_assignment
 from .. import idempotency
 from ..errors import PayloadValidationError
 from ..identity import resolve_activity_judge
@@ -244,10 +244,10 @@ def upsert_tournament(payload, source_system, generated_at):
 
     starts_on = keep("starts_on", _date(data.get("starts_on"), "tournament.starts_on"))
     ends_on = keep("ends_on", _date(data.get("ends_on"), "tournament.ends_on"))
-    season = keep("season", clean_string(data.get("season"), "tournament.season", 20))
-    if not season:
-        held_on = starts_on or _earliest_round_date(payload) or ends_on
-        season = season_name_for_date(held_on) if held_on else ""
+    source_season = keep(
+        "source_season", clean_string(data.get("season"), "tournament.season", 20)
+    )
+    held_on = starts_on or _earliest_round_date(payload) or ends_on
     fmt = data.get("format") if isinstance(data.get("format"), dict) else {}
     break_tournament = (
         data.get("break_tournament") if isinstance(data.get("break_tournament"), dict) else {}
@@ -256,7 +256,7 @@ def upsert_tournament(payload, source_system, generated_at):
         "slug": clean_string(data.get("slug") or tabbycat_id, "tournament.slug", 120),
         "name": clean_string(require_value(data, "name", prefix="tournament."), "tournament.name", 255, required=True),
         "short_name": keep("short_name", clean_string(data.get("short_name"), "tournament.short_name", 80)),
-        "season": season,
+        "source_season": source_season,
         "league_format": keep("league_format", clean_string(data.get("league"), "tournament.league", 120)),
         "league_slug": keep("league_slug", clean_string(data.get("league_slug"), "tournament.league_slug", 80)),
         "starts_on": starts_on,
@@ -282,8 +282,11 @@ def upsert_tournament(payload, source_system, generated_at):
         },
         "break_tournament": break_tournament or (existing.break_tournament if existing else {}),
     }
-    tournament, _created = Tournament.objects.update_or_create(
+    tournament, created = Tournament.objects.update_or_create(
         source_system=source_system, tabbycat_id=tabbycat_id, defaults=defaults
+    )
+    suggest_assignment(
+        tournament, season_name=source_season, held_on=held_on, created=created
     )
     return tournament
 

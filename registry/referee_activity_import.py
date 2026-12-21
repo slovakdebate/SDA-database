@@ -14,6 +14,7 @@ from openpyxl import load_workbook
 
 from .models import JudgeActivityStat, JudgeActivityTournament, JudgeProfile, JudgeProfileMergeAlias
 from .seasons import season_name_for_date
+from .tournament_catalog import suggest_assignment, tournament_for_activity
 from .services import (
     assign_activity_catalog_if_known,
     normalize_person_name,
@@ -701,6 +702,15 @@ def import_referee_activity_workbook(
                 league_name="SDL",
                 season_name=tournament_data.season,
                 region_name=tournament_data.league,
+            )
+            tournament, tournament_created = tournament_for_activity(activity_tournament)
+            suggest_assignment(
+                tournament,
+                season_name=tournament_data.season,
+                league_name="SDL",
+                region_name=tournament_data.league,
+                is_fsdl=activity_tournament.is_fsdl,
+                created=tournament_created,
             )
 
             JudgeActivityStat.objects.filter(activity_tournament=activity_tournament).delete()

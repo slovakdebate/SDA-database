@@ -3,6 +3,7 @@
 import copy
 import gzip
 import json
+from datetime import date
 from pathlib import Path
 from unittest import mock
 
@@ -10,6 +11,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from registry.models import (
+    Season,
     BreakResult,
     Debate,
     DebateAdjudication,
@@ -219,6 +221,28 @@ class TournamentSeasonTests(TestCase):
         for round_ in payload["rounds"]:
             round_["starts_at"] = None
         return payload
+
+    def test_results_import_does_not_overwrite_staff_season(self):
+        payload = example_payload()
+        staff_season, _ = Season.objects.get_or_create(
+            name="2024/2025",
+            defaults={"slug": "2024-2025", "starts_on": date(2024, 9, 1), "ends_on": date(2025, 8, 31)},
+        )
+        Tournament.objects.create(
+            source_system="tabbycat-sda",
+            tabbycat_id=payload["tournament"]["id"],
+            slug="zc263",
+            name="Old",
+            season_ref=staff_season,
+        )
+        payload["tournament"]["season"] = "2025/2026"
+
+        self.assertEqual(self.post(payload).status_code, 201)
+
+        tournament = Tournament.objects.get(tabbycat_id=payload["tournament"]["id"])
+        self.assertEqual(tournament.season_ref, staff_season)
+        self.assertEqual(tournament.season, "2024/2025")
+        self.assertEqual(tournament.source_season, "2025/2026")
 
     def test_season_known_from_feedback_is_kept(self):
         payload = self.payload_without_dates()

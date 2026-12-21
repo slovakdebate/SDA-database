@@ -1,6 +1,6 @@
 import json
 import re
-from datetime import timedelta
+from datetime import date, timedelta
 from io import StringIO
 
 from django.contrib.auth import get_user_model
@@ -16,6 +16,7 @@ from django.utils import timezone
 from registry.seasons import season_name_for_date
 
 from registry.models import (
+    Season,
     AccreditationCycle,
     AccreditationEvent,
     AccreditationProposal,
@@ -379,8 +380,12 @@ class DataViewAccessTests(TestCase):
         self.grant_registry_permissions(user, "view_feedback")
         self.client.login(username="records-season", password="secret")
         current_tournament = Tournament.objects.get()
-        current_tournament.season = "2026/2027"
-        current_tournament.save(update_fields=["season", "updated_at"])
+        season_ref, _ = Season.objects.get_or_create(
+            name="2026/2027",
+            defaults={"slug": "2026-2027", "starts_on": date(2026, 9, 1), "ends_on": date(2027, 8, 31)},
+        )
+        current_tournament.season_ref = season_ref
+        current_tournament.save(update_fields=["season_ref", "updated_at"])
         same_season = Tournament.objects.create(
             source_system="test",
             tabbycat_id=7001,

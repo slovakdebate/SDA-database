@@ -9,6 +9,7 @@ from django.utils import timezone
 
 from ...models import JudgeActivityImportEvent, JudgeActivityStat, JudgeActivityTournament
 from ...services import assign_activity_catalog_if_known, update_judge_activity
+from ...tournament_catalog import suggest_assignment, tournament_for_activity
 from .. import idempotency
 from ..errors import PayloadValidationError
 from ..identity import resolve_activity_judge
@@ -144,6 +145,15 @@ def upsert_activity_tournament(payload, source_system):
         league_name=defaults["league"],
         league_slug=league_slug,
         season_name=activity_tournament.season or default_season,
+        region_name=region_name,
+        region_slug=region_slug,
+    )
+    tournament, _ = tournament_for_activity(activity_tournament)
+    suggest_assignment(
+        tournament,
+        season_name=activity_tournament.season or default_season,
+        league_name=defaults["league"],
+        league_slug=league_slug,
         region_name=region_name,
         region_slug=region_slug,
     )

@@ -33,6 +33,7 @@ from .referee_activity_import import (
     _source_season_id,
 )
 from .seasons import season_name_for_date
+from .tournament_catalog import suggest_assignment, tournament_for_activity
 from .services import (
     assign_activity_catalog_if_known,
     assign_milestone_seasons,
@@ -928,7 +929,7 @@ def import_referee_officials_workbook(path, *, calendar_ics_path=None, commit=Fa
         }
         old_tournaments = JudgeActivityTournament.objects.select_for_update().filter(
             source_system=LEGACY_ACTIVITY_SOURCE_SYSTEM,
-            season__in=seasons_to_replace,
+            tournament_season__in=seasons_to_replace,
         )
         JudgeActivityRoundRecord.objects.filter(activity_tournament__in=old_tournaments).delete()
         JudgeAccreditationMilestone.objects.filter(
@@ -966,6 +967,15 @@ def import_referee_officials_workbook(path, *, calendar_ics_path=None, commit=Fa
                 league_name="SDL",
                 season_name=tournament_data.season,
                 region_name=tournament_data.league,
+            )
+            tournament, tournament_created = tournament_for_activity(activity_tournament)
+            suggest_assignment(
+                tournament,
+                season_name=tournament_data.season,
+                league_name="SDL",
+                region_name=tournament_data.league,
+                is_fsdl=activity_tournament.is_fsdl,
+                created=tournament_created,
             )
             summary.created_tournament_count += 1
             tournaments_by_code[tournament_data.code] = activity_tournament

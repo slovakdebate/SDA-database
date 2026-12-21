@@ -12,6 +12,7 @@ from django.utils.text import slugify
 from django.utils import timezone
 
 from .models import AccreditationCycle, Feedback, JudgeProfile, Tournament
+from .tournament_catalog import suggest_assignment
 from .services import payload_hash, replace_answers, resolve_merged_judge_profile
 
 
@@ -577,11 +578,12 @@ class LegacyPosudkyImporter:
             return self._tournament_cache[season]
         tabbycat_id = tournament_id_for_season(season)
         slug_season = slugify(season.replace("/", "-")) or "unknown"
+        season_name = "" if season == UNKNOWN_SEASON else season
         defaults = {
             "slug": f"legacy-posudky-{slug_season}",
             "name": f"Staršie posudky {season}",
             "short_name": f"Staršie {season}"[:80],
-            "season": "" if season == UNKNOWN_SEASON else season,
+            "source_season": season_name,
             "league_format": "Staršie dáta",
         }
         tournament, created = Tournament.objects.update_or_create(
@@ -589,6 +591,7 @@ class LegacyPosudkyImporter:
             tabbycat_id=tabbycat_id,
             defaults=defaults,
         )
+        suggest_assignment(tournament, season_name=season_name, created=created)
         if created:
             summary.tournaments_created += 1
         else:

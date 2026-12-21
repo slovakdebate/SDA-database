@@ -15,6 +15,8 @@ from registry.models import (
     JudgeActivityStat,
     JudgeActivityTournament,
     JudgeProfile,
+    Season,
+    Tournament,
 )
 from registry.accreditation_date_import import MANUAL_ACCREDITATION_DATE_SOURCE_CODE
 from registry.referee_activity_import import parse_referee_activity_workbook
@@ -578,6 +580,45 @@ END:VCALENDAR
         self.assertEqual(anna_milestone.debates_since_previous_level, 2)
         self.assertEqual(anna_milestone.shadow_debates_since_previous_level, 2)
         self.assertEqual(anna_milestone.cumulative_debates, 2)
+
+    def test_rerun_keeps_tournament_assignment(self):
+        workbook = Workbook()
+        add_officials_sheet(workbook)
+        path = save_workbook(workbook)
+        calendar_path = save_text(sample_calendar_ics())
+
+        def run_import():
+            call_command(
+                "import_referee_officials_xlsx",
+                str(path),
+                "--calendar-ics",
+                str(calendar_path),
+                "--commit",
+                stdout=StringIO(),
+            )
+
+        run_import()
+        staff_season, _ = Season.objects.get_or_create(
+            name="2019/2020",
+            defaults={"slug": "2019-2020", "starts_on": date(2019, 9, 1), "ends_on": date(2020, 8, 31)},
+        )
+        tournament = Tournament.objects.filter(
+            source_system="legacy-referee-table"
+        ).first()
+        tournament.season_ref = staff_season
+        tournament.save()
+        activity_ids = set(
+            JudgeActivityTournament.objects.filter(tournament=tournament).values_list("pk", flat=True)
+        )
+        self.assertTrue(activity_ids)
+
+        run_import()
+
+        tournament.refresh_from_db()
+        self.assertEqual(tournament.season_ref, staff_season)
+        new_activity = JudgeActivityTournament.objects.filter(tournament=tournament)
+        self.assertTrue(new_activity.exists())
+        self.assertFalse(activity_ids & set(new_activity.values_list("pk", flat=True)))
 
     def test_command_imports_rounds_stats_milestones_and_preserves_newer_season(self):
         workbook = Workbook()

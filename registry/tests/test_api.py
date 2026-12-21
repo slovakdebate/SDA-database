@@ -1,5 +1,6 @@
 import copy
 import json
+from datetime import date
 
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -17,6 +18,7 @@ from registry.models import (
     JudgeActivityTournament,
     JudgeProfile,
     JudgeProfileMergeAlias,
+    Season,
     Tournament,
 )
 from registry.services import accreditation_summary
@@ -145,6 +147,28 @@ class TabbycatFeedbackApiTests(TestCase):
             HTTP_AUTHORIZATION=f"Bearer {token}",
             HTTP_IDEMPOTENCY_KEY=idempotency_key,
         )
+
+    def test_feedback_import_does_not_overwrite_staff_season(self):
+        staff_season, _ = Season.objects.get_or_create(
+            name="2024/2025",
+            defaults={"slug": "2024-2025", "starts_on": date(2024, 9, 1), "ends_on": date(2025, 8, 31)},
+        )
+        payload = sample_payload()
+        Tournament.objects.create(
+            source_system="tabbycat-sda",
+            tabbycat_id=payload["tournament"]["id"],
+            slug="x",
+            name="X",
+            season_ref=staff_season,
+        )
+        payload["tournament"]["season"] = "2025/2026"
+
+        self.assertEqual(self.post_payload(payload).status_code, 201)
+
+        tournament = Tournament.objects.get()
+        self.assertEqual(tournament.season_ref, staff_season)
+        self.assertEqual(tournament.season, "2024/2025")
+        self.assertEqual(tournament.source_season, "2025/2026")
 
     def test_valid_payload_is_saved(self):
         response = self.post_payload()
@@ -641,6 +665,35 @@ class TabbycatAdjudicatorStatsApiTests(TestCase):
         self.assertEqual(peter_stat.trainee_count, 2)
         self.assertEqual(peter_stat.total_count, 0)
         self.assertEqual(JudgeActivityTournament.objects.get().season, "2026/2027")
+
+    def test_activity_import_links_tournament_and_fills_league(self):
+        sdl = ActivityLeague.objects.get(slug="sdl")
+        league_season = ActivityLeagueSeason.objects.create(
+            league=sdl, name="2026/2027", slug="sdl-2026-2027"
+        )
+        region = ActivitySeasonRegion.objects.create(
+            season=league_season, name="Západ", slug="zapad"
+        )
+        feedback_payload = sample_payload()
+        feedback_payload["tournament"]["season"] = "2026/2027"
+        self.client.post(
+            reverse("api_v1_feedback"),
+            data=json.dumps(feedback_payload),
+            content_type="application/json",
+            HTTP_AUTHORIZATION="Bearer secret-token",
+            HTTP_IDEMPOTENCY_KEY=feedback_payload["idempotency_key"],
+        )
+        tournament = Tournament.objects.get()
+        self.assertEqual(tournament.season, "2026/2027")
+        self.assertIsNone(tournament.league_season)
+
+        self.assertEqual(self.post_payload().status_code, 201)
+
+        tournament.refresh_from_db()
+        self.assertEqual(Tournament.objects.count(), 1)
+        self.assertEqual(JudgeActivityTournament.objects.get().tournament, tournament)
+        self.assertEqual(tournament.league_season, league_season)
+        self.assertEqual(tournament.region, region)
 
     def test_v2_activity_payload_is_keyed_by_source_tournament_not_break_tournament(self):
         payload = sample_activity_payload_v2()

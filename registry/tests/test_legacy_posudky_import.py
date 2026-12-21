@@ -1,6 +1,6 @@
 import csv
 import tempfile
-from datetime import timedelta
+from datetime import date, timedelta
 from pathlib import Path
 
 from django.core.management import call_command
@@ -9,7 +9,7 @@ from django.utils import timezone
 from openpyxl import Workbook
 
 from registry.legacy_posudky import LegacyPosudkyImporter, parse_workbook
-from registry.models import AccreditationCycle, Feedback, JudgeProfile
+from registry.models import AccreditationCycle, Feedback, JudgeProfile, Season, Tournament
 from registry.services import accreditation_summary
 
 
@@ -112,6 +112,38 @@ class LegacyPosudkyImportTests(TestCase):
         self.assertEqual(
             accreditation_summary(feedback.judge_profile)["negative_count"], 1
         )
+
+    def test_rerun_keeps_staff_season_on_standin(self):
+        self.make_judge("Anna Nováková")
+        self.make_judge("Peter Kováč")
+        path = build_workbook(
+            [
+                (
+                    5,
+                    {
+                        "status": "Otvorený",
+                        "name": "Anna Nováková",
+                        "current": 0,
+                        "start": 0,
+                        "assessments": [(self.recent, "j", "Peter Kováč")],
+                    },
+                )
+            ]
+        )
+        LegacyPosudkyImporter(path, now=self.now).run(commit=True)
+        staff_season, _ = Season.objects.get_or_create(
+            name="2019/2020",
+            defaults={"slug": "2019-2020", "starts_on": date(2019, 9, 1), "ends_on": date(2020, 8, 31)},
+        )
+        tournament = Tournament.objects.get()
+        tournament.season_ref = staff_season
+        tournament.save()
+
+        LegacyPosudkyImporter(path, now=self.now).run(commit=True)
+
+        tournament.refresh_from_db()
+        self.assertEqual(tournament.season_ref, staff_season)
+        self.assertEqual(tournament.season, "2019/2020")
 
     def test_closed_cycle_assessment_is_visible_but_not_counted(self):
         self.make_judge("Anna Nováková", level=1)

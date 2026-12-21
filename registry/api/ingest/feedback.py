@@ -5,9 +5,9 @@ from django.db import transaction
 from django.db.models import Q
 
 from ...models import Feedback, ImportEvent, Tournament
+from ...tournament_catalog import suggest_assignment
 from ...services import (
     build_assessment_metadata,
-    derive_season,
     normalize_assessment_value,
     record_feedback_activity,
     replace_answers,
@@ -53,28 +53,31 @@ def extract_adjudicator_assessment(answers):
 def upsert_tournament(payload, source_system, source_created_at):
     data = require_mapping(payload, "tournament")
     tabbycat_id = clean_int(data.get("id"), "tournament.id", required=True)
-    season = clean_string(
-        data.get("season") or derive_season(source_created_at),
-        "tournament.season",
-        20,
-    )
+    source_season = clean_string(data.get("season"), "tournament.season", 20)
     defaults = {
         "slug": clean_string(data.get("slug") or tabbycat_id, "tournament.slug", 120),
         "name": clean_string(
             data.get("name") or "Turnaj bez názvu", "tournament.name", 255
         ),
         "short_name": clean_string(data.get("short_name"), "tournament.short_name", 80),
-        "season": season,
         "league_format": clean_string(
             data.get("league") or data.get("format") or data.get("league_format") or "",
             "tournament.league",
             120,
         ),
     }
-    tournament, _ = Tournament.objects.update_or_create(
+    if source_season:
+        defaults["source_season"] = source_season
+    tournament, created = Tournament.objects.update_or_create(
         source_system=source_system,
         tabbycat_id=tabbycat_id,
         defaults=defaults,
+    )
+    suggest_assignment(
+        tournament,
+        season_name=source_season,
+        held_on=source_created_at.date() if source_created_at else None,
+        created=created,
     )
     return tournament
 
