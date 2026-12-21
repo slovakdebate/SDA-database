@@ -1,0 +1,4 @@
+<nav class="view-links" aria-label="{{ label }}">
+  {% for view in views %}<a href="{{ view.url }}"{% if view.active %} aria-current="page"{% endif %}{% if view.due %} class="is-due"{% endif %}>{{ view.label }}{% if view.count is not None %} <span class="count">{{ view.count }}</span>{% endif %}</a>
+  {% endfor %}
+</nav>
