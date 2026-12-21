@@ -758,7 +758,29 @@ class Tournament(TimeStampedModel):
     slug = models.SlugField(max_length=120)
     name = models.CharField(max_length=255)
     short_name = models.CharField(max_length=80, blank=True)
+    # Text copy of season_ref.name, derived in save(); source_season is what
+    # Tabbycat last sent.
     season = models.CharField(max_length=20, blank=True)
+    source_season = models.CharField(max_length=40, blank=True)
+    # Staff-set assignment; imports only fill what is still empty.
+    season_ref = models.ForeignKey(
+        "Season", on_delete=models.PROTECT, null=True, blank=True, related_name="tournaments"
+    )
+    league_season = models.ForeignKey(
+        "ActivityLeagueSeason",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="assigned_tournaments",
+    )
+    region = models.ForeignKey(
+        "ActivitySeasonRegion",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="assigned_tournaments",
+    )
+    is_fsdl = models.BooleanField(default=False)
     league_format = models.CharField(max_length=120, blank=True)
     # Filled by the results import (docs/results-api.md).
     league_slug = models.CharField(max_length=80, blank=True)
@@ -804,6 +826,24 @@ class Tournament(TimeStampedModel):
 
     def __str__(self):
         return self.short_name or self.name
+
+    def clean(self):
+        super().clean()
+        if self.region_id and self.region.season_id != self.league_season_id:
+            raise ValidationError({"region": _("Región musí patriť vybranej ligovej sezóne.")})
+
+    def save(self, *args, **kwargs):
+        touched = []
+        if self.league_season_id and self.league_season.season_id:
+            self.season_ref = self.league_season.season
+            touched.append("season_ref")
+        if self.season_ref_id:
+            self.season = self.season_ref.name
+            touched.append("season")
+        update_fields = kwargs.get("update_fields")
+        if update_fields is not None:
+            kwargs["update_fields"] = list(update_fields) + touched
+        super().save(*args, **kwargs)
 
 
 class Feedback(TimeStampedModel):
@@ -1121,6 +1161,13 @@ class JudgeActivityTournament(TimeStampedModel):
     season_slug = models.SlugField(max_length=120)
     season_name = models.CharField(max_length=120)
     league = models.CharField(max_length=40, blank=True)
+    tournament = models.ForeignKey(
+        Tournament,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="activity_records",
+    )
     activity_season = models.ForeignKey(
         ActivityLeagueSeason,
         on_delete=models.PROTECT,
