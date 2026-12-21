@@ -1,4 +1,5 @@
 from django.db import migrations
+from django.db.models import F
 
 from registry.seasons import normalize_season_name, season_bounds, season_slug_for_name
 
@@ -16,6 +17,23 @@ def season_for_name(Season, name):
     return season
 
 
+def league_season_label(league_season):
+    return f"{league_season.league.name} / {league_season.name}"
+
+
+def region_label(region):
+    return f"{league_season_label(region.season)} / {region.name}"
+
+
+def report_dropped(tournament, field, label, kept, candidates):
+    """Print the rows' values that lost to the one the tournament ends up with."""
+    dropped = sorted({label(value) for value in candidates if value is not None and value != kept})
+    if dropped:
+        stays = f'"{label(kept)}"' if kept else "none"
+        values = ", ".join(f'"{value}"' for value in dropped)
+        print(f"conflict: {tournament.pk} {tournament.name}: {field} stays {stays}, dropped {values}")
+
+
 def backfill(apps, schema_editor):
     Season = apps.get_model("registry", "Season")
     Tournament = apps.get_model("registry", "Tournament")
@@ -24,7 +42,9 @@ def backfill(apps, schema_editor):
     # Steps 2-3: link every activity row; merge the rows' assignment into
     # whatever the tournament lacks, never overwriting a set field.
     groups = {}
-    for row in JudgeActivityTournament.objects.select_related("activity_region").order_by("updated_at", "pk"):
+    for row in JudgeActivityTournament.objects.select_related(
+        "activity_season__league", "activity_region__season__league"
+    ).order_by("updated_at", "pk"):
         groups.setdefault((row.source_system, row.source_tournament_id), []).append(row)
     for (source_system, tabbycat_id), rows in groups.items():
         newest = rows[-1]
@@ -54,14 +74,20 @@ def backfill(apps, schema_editor):
         tournament.is_fsdl = tournament.is_fsdl or newest.is_fsdl
         tournament.save(update_fields=["league_season", "region", "is_fsdl"])
 
-        if len({row.activity_season_id for row in league_rows}) > 1:
-            kept = league_rows[-1]
-        elif len({row.activity_region_id for row in rows if row.activity_region_id}) > 1:
-            kept = region_rows[-1] if region_rows else newest
-        else:
-            continue
-        pks = ", ".join(str(row.pk) for row in rows)
-        print(f"conflict: {tournament.pk} activity rows {pks} disagree, kept {kept.pk}")
+        report_dropped(
+            tournament, "league season", league_season_label,
+            tournament.league_season, [row.activity_season for row in rows],
+        )
+        report_dropped(
+            tournament, "region", region_label,
+            tournament.region, [row.activity_region for row in rows],
+        )
+        if any(row.is_fsdl != tournament.is_fsdl for row in rows):
+            values = ", ".join(f"{row.pk}={row.is_fsdl}" for row in rows)
+            print(
+                f"is_fsdl differs: {tournament.pk} {tournament.name}: "
+                f"activity rows {values}, result {tournament.is_fsdl}"
+            )
 
     # Steps 4-5: season_ref, then season text only where season_ref is set.
     reported_league_seasons = set()
@@ -87,6 +113,17 @@ def backfill(apps, schema_editor):
         if old_season and not tournament.source_season:
             tournament.source_season = old_season
         tournament.save(update_fields=["season_ref", "season", "source_season"])
+
+    # Public pages showed the row's own season; they now show the tournament's.
+    for row in (
+        JudgeActivityTournament.objects.exclude(season=F("tournament__season"))
+        .select_related("tournament")
+        .order_by("tournament_id", "pk")
+    ):
+        print(
+            f"activity row season differs: {row.tournament_id} {row.tournament.name}: "
+            f'row {row.pk} "{row.season}" -> "{row.tournament.season}"'
+        )
 
 
 class Migration(migrations.Migration):

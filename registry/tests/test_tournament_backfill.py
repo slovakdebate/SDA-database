@@ -121,8 +121,73 @@ class TournamentBackfillMigrationTests(TransactionTestCase):
         rows = self.apps.get_model("registry", "JudgeActivityTournament").objects.filter(tournament=tournament)
         self.assertEqual(rows.count(), 2)
         self.assertIn(
-            f"conflict: {tournament.pk} activity rows {older.pk}, {newer.pk} disagree, kept {newer.pk}", output
+            f'conflict: {tournament.pk} Turnaj 9: league season stays "SDL / 2024/2025", '
+            'dropped "SDL / 2023/2024"',
+            output,
         )
+        self.assertIn(
+            f"is_fsdl differs: {tournament.pk} Turnaj 9: activity rows {older.pk}=False, {newer.pk}=True, "
+            "result True",
+            output,
+        )
+
+    def test_region_conflict_names_the_kept_and_the_dropped_region(self):
+        league_season = self.league_season("2024/2025")
+        Region = self.model("ActivitySeasonRegion")
+        west = Region.objects.create(season=league_season, name="Západ", slug="zapad")
+        east = Region.objects.create(season=league_season, name="Východ", slug="vychod")
+        self.activity(9, source_season_id="a", activity_season=league_season, activity_region=west)
+        self.activity(9, source_season_id="b", activity_season=league_season, activity_region=east)
+
+        output = self.migrate()
+
+        tournament = self.apps.get_model("registry", "Tournament").objects.get()
+        self.assertEqual(tournament.region_id, east.pk)
+        self.assertIn(
+            f'conflict: {tournament.pk} Turnaj 9: region stays "SDL / 2024/2025 / Východ", '
+            'dropped "SDL / 2024/2025 / Západ"',
+            output,
+        )
+        self.assertNotIn("league season stays", output)
+
+    def test_reports_activity_rows_that_showed_another_season(self):
+        tournament = self.model("Tournament").objects.create(
+            source_system="tabbycat-sda", tabbycat_id=13, slug="t", name="Turnaj", season="2024/2025"
+        )
+        same = self.activity(13, source_season_id="a", season="2024/2025")
+        other = self.activity(13, source_season_id="b", season="2023/2024")
+
+        output = self.migrate()
+
+        self.assertIn(
+            f'activity row season differs: {tournament.pk} Turnaj: row {other.pk} "2023/2024" -> "2024/2025"',
+            output,
+        )
+        self.assertNotIn(f"row {same.pk} ", output)
+        self.assertNotIn("season changed:", output)
+
+    def test_reports_fsdl_that_differs_from_the_tournament(self):
+        tournament = self.model("Tournament").objects.create(
+            source_system="tabbycat-sda", tabbycat_id=14, slug="t", name="Turnaj", is_fsdl=True
+        )
+        row = self.activity(14)
+
+        output = self.migrate()
+
+        self.assertIn(
+            f"is_fsdl differs: {tournament.pk} Turnaj: activity rows {row.pk}=False, result True", output
+        )
+
+    def test_reports_nothing_when_nothing_differs(self):
+        league_season = self.league_season("2024/2025")
+        region = self.model("ActivitySeasonRegion").objects.create(season=league_season, name="Západ", slug="zapad")
+        for source_season_id in ("a", "b"):
+            self.activity(
+                15, source_season_id=source_season_id, season="2024/2025",
+                activity_season=league_season, activity_region=region, is_fsdl=True,
+            )
+
+        self.assertEqual(self.migrate(), "")
 
     def test_league_season_without_season_keeps_text(self):
         league_season = self.league_season("Jar 2025")
@@ -172,7 +237,17 @@ class TournamentBackfillMigrationTests(TransactionTestCase):
         )
         self.activity(12, activity_season=other_league_season, activity_region=other_region)
 
-        self.migrate()
+        output = self.migrate()
+
+        self.assertIn(
+            f'conflict: {tournament.pk} Turnaj: league season stays "SDL / Jar 2023", dropped "SDL / 2024/2025"',
+            output,
+        )
+        self.assertIn(
+            f'conflict: {tournament.pk} Turnaj: region stays "SDL / Jar 2023 / Východ", '
+            'dropped "SDL / 2024/2025 / Západ"',
+            output,
+        )
 
         tournament = self.apps.get_model("registry", "Tournament").objects.get(pk=tournament.pk)
         self.assertEqual(tournament.league_season_id, kept_league_season.pk)
