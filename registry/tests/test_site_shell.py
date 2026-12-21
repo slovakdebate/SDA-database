@@ -50,10 +50,15 @@ class HeaderTests(TestCase):
         self.assertContains(response, "Prihlásiť sa")
         self.assertNotContains(response, "topbar--admin")
 
+    def test_staff_land_in_sprava(self):
+        self.client.force_login(self.admin)
+        self.assertRedirects(self.client.get("/"), "/sprava/")
+
     def test_staff_can_switch_areas(self):
         self.client.force_login(self.admin)
-        home = self.client.get("/")
+        home = self.client.get("/?vysledky")
         self.assertContains(home, 'class="area-switch"')
+        self.assertContains(home, 'href="/?vysledky"')
         self.assertNotContains(home, "topbar--admin")
         self.assertEqual(home.context["nav"].area, navigation.AREA_RESULTS)
 

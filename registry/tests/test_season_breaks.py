@@ -273,7 +273,7 @@ class PublicHomeTests(TestCase):
         admin = get_user_model().objects.create_user("admin", password="pw-123456789")
         admin.groups.add(Group.objects.get(name="superadmin"))
         self.client.force_login(admin)
-        response = self.client.get("/")
+        response = self.client.get("/?vysledky")
         self.assertContains(response, "Prehľad sezóny 2026/2027")
         self.assertContains(response, "skryté verejne")
         self.assertContains(response, "web je dostupný iba po prihlásení")

@@ -17,6 +17,8 @@ from .domain import publication
 
 AREA_RESULTS = "vysledky"
 AREA_ADMIN = "sprava"
+# Staff opening / land in Správa; links that mean "show me Výsledky" carry this flag.
+RESULTS_QUERY = "?vysledky"
 
 
 @dataclass(frozen=True)
@@ -26,6 +28,7 @@ class MenuItem:
     url_name: str
     covers: frozenset
     visible: Callable
+    query: str = ""
 
 
 def _perm(codename):
@@ -111,7 +114,9 @@ ADMIN_MENU = (
 )
 
 RESULTS_MENU = (
-    MenuItem("home", _("Domov"), "public_home", frozenset({"public_home"}), lambda user: True),
+    MenuItem(
+        "home", _("Domov"), "public_home", frozenset({"public_home"}), lambda user: True, RESULTS_QUERY
+    ),
     MenuItem(
         "season",
         _("Prehľad sezóny"),
@@ -150,6 +155,14 @@ def user_sees_admin(user):
     return any(item.visible(user) for item in ADMIN_MENU)
 
 
+def admin_home_url(user):
+    """The first Správa page the user may open, or None."""
+    for item in ADMIN_MENU:
+        if item.visible(user):
+            return reverse(item.url_name)
+    return None
+
+
 def area_for(request):
     match = getattr(request, "resolver_match", None)
     url_name = match.url_name if match else None
@@ -173,7 +186,7 @@ def _items(menu, request):
             url = reverse(item.url_name)
         except NoReverseMatch:
             continue
-        items.append({"label": item.label, "url": url, "current": current in item.covers})
+        items.append({"label": item.label, "url": url + item.query, "current": current in item.covers})
     return items
 
 

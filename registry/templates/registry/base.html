@@ -16,7 +16,7 @@
 <body>
   <a class="skip-link" href="#obsah">{% translate "Preskočiť na obsah" %}</a>
   <header class="topbar{% if nav.in_admin %} topbar--admin{% endif %}">
-    <a class="brand" href="{% if nav.in_admin %}{% url 'dashboard' %}{% else %}{% url 'public_home' %}{% endif %}">
+    <a class="brand" href="{% if nav.in_admin %}{% url 'dashboard' %}{% else %}{% url 'public_home' %}?vysledky{% endif %}">
       {% include "registry/includes/brand_logo.html" with logo_class="brand-logo" %}
     </a>
     <div class="topbar-tools">
@@ -49,7 +49,7 @@
       <nav class="nav" aria-label="{% translate 'Hlavná navigácia' %}">
         {% if nav.can_switch %}
           <span class="area-switch" role="group" aria-label="{% translate 'Časť webu' %}">
-            <a href="{% url 'public_home' %}" {% if not nav.in_admin %}aria-current="true"{% endif %}>{% translate "Výsledky" %}</a>
+            <a href="{% url 'public_home' %}?vysledky" {% if not nav.in_admin %}aria-current="true"{% endif %}>{% translate "Výsledky" %}</a>
             <a href="{{ nav.admin_menu.0.url }}" {% if nav.in_admin %}aria-current="true"{% endif %}>{% translate "Správa" %}</a>
           </span>
         {% endif %}

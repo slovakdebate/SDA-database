@@ -16,6 +16,7 @@ from django.urls import reverse
 from django.utils.translation import gettext as _
 
 from .domain import publication
+from .navigation import admin_home_url
 from .models import PublicationSettings, SeasonBreakSnapshot, Tournament
 
 
@@ -66,6 +67,9 @@ def public_home(request):
     user = request.user
     if not settings.site_public and not user.is_authenticated:
         return redirect(f"{reverse('login')}?next={request.path}")
+    admin_url = None if "vysledky" in request.GET else admin_home_url(user)
+    if admin_url:
+        return redirect(admin_url)
     return render(
         request,
         "registry/public/home.html",
