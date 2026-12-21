@@ -1407,6 +1407,91 @@ body.ui .sort-links {
   }
 }
 
+/* Shared directory and filter layouts */
+.tools-directory {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
+  gap: 36px 48px;
+  align-items: start;
+}
+.management-group .panel-title { margin: 0 0 12px; }
+.management-tools {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+.management-tool {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) 18px;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 16px;
+  color: var(--text-strong);
+}
+.management-tool + .management-tool { border-top: 1px solid var(--line); }
+.management-tool:first-child { border-radius: 8px 8px 0 0; }
+.management-tool:last-child { border-radius: 0 0 8px 8px; }
+.management-tool:only-child { border-radius: 8px; }
+.management-tool:is(:hover, :focus-visible) { background: var(--hover); text-decoration: none; }
+.management-tool > span { grid-column: 2; font-size: 14px; color: var(--text-soft); }
+.management-tool > .icon:first-child { color: var(--text-soft); }
+.management-tool > .icon:last-child { grid-column: 3; grid-row: 1 / span 2; color: var(--muted); }
+.management-tool:hover > .icon { color: var(--text-strong); }
+
+body.ui .filters {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  margin: 0 0 24px;
+  gap: 12px;
+  padding: 16px;
+  background: var(--surface);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line);
+}
+body.ui .filters > label {
+  flex: 1 1 164px;
+  min-width: 0;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 550;
+}
+body.ui .filters > label:has(input[type="search"]) { flex: 1.6 1 224px; }
+body.ui .filters :is(select, input) { min-height: 40px; width: 100%; font-size: 14px; font-weight: 450; }
+.filter-label, .search-field { display: flex; align-items: center; gap: 8px; }
+.search-field { position: relative; min-width: 0; }
+.search-field .icon { position: absolute; left: 12px; color: var(--muted); pointer-events: none; width: 16px; }
+body.ui .search-field input[type="search"] { padding-left: 38px; }
+body.ui .filters .clear-filters { align-self: flex-end; }
+body.ui .panel.narrow:has(> form), .account-settings-grid > .panel,
+body.ui .account-email-panel, body.ui .account-two-factor-panel {
+  background: var(--surface);
+  padding: clamp(16px, 3vw, 28px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+body.ui .panel > table:not(.breaks-table, .data-table),
+body.ui .panel > .table-scroll > table:not(.breaks-table, .data-table) {
+  background: var(--surface);
+}
+@media (min-width: 821px) {
+  .panel > table:not(.breaks-table) :is(td, th) { padding-inline: 14px; }
+  .panel > table:not(.breaks-table) thead th {
+    background: var(--surface-raised);
+    color: var(--text-soft);
+    font-size: 13px;
+  }
+}
+@media (max-width: 820px) {
+  body.ui .filters-disclosure .filters { border: 0; margin: 0; }
+  body.ui .filters :is(select, input) { min-height: 44px; font-size: 16px; }
+  body.ui .filters > label, body.ui .filters > label:has(input[type="search"]) { flex-basis: 100%; }
+  .tools-directory { gap: 24px; }
+  .management-tool { gap: 4px 8px; padding: 14px 12px; }
+  .management-tool span { line-height: 1.45; }
+  .record-action { min-height: 44px; }
+}
+
 /* ---- Judge profiles ---- */
 /* Shared by the committee judge page and Môj profil. Each track edits only its own sub-block. */
 

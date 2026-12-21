@@ -13,7 +13,7 @@
 <form method="get" class="filters">
   <label>
     {% translate "Hľadať" %}
-    <input type="search" name="q" value="{{ query }}" placeholder="{% translate 'Meno, email alebo externé ID' %}">
+    <span class="search-field">{% include "registry/includes/icon.html" with name="search" %}<input type="search" name="q" value="{{ query }}" placeholder="{% translate 'Meno, email alebo externé ID' %}"></span>
   </label>
   <label>
     {% translate "Istota zhody" %}
@@ -40,7 +40,7 @@
     <input type="checkbox" name="ignored" value="show" {% if ignored == "show" %}checked{% endif %}>
     {% translate "Zobraziť skryté návrhy" %}
   </label>
-  <button type="submit">{% translate "Filtrovať" %}</button>
+  <button type="submit" class="btn">{% include "registry/includes/icon.html" with name="sliders-horizontal" %}{% translate "Filtrovať" %}</button>
 </form>
 
 <section class="panel duplicate-panel">

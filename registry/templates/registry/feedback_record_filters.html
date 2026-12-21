@@ -1,14 +1,14 @@
-{% load i18n %}
+{% load i18n registry_extras %}
 <details class="mobile-disclosure filters-disclosure" data-mobile-disclosure open>
   <summary>
-    <span>{% translate "Filtre" %}</span>
+    <span class="filter-label">{% include "registry/includes/icon.html" with name="sliders-horizontal" %}{% translate "Filtre" %}</span>
     <span class="mobile-disclosure-meta" data-filter-count>{% translate "0 aktívne" %}</span>
   </summary>
-  <form method="get" class="filters records-filter">
+  <form method="get" class="filters records-filter toolbar">
     <input type="hidden" name="view" value="{{ view_mode }}">
     <label>
       {% translate "Hľadať" %}
-      <input type="search" name="q" value="{{ query }}" placeholder="{% translate 'Profil, zdroj, ID' %}">
+      <span class="search-field">{% include "registry/includes/icon.html" with name="search" %}<input type="search" name="q" value="{{ query }}" placeholder="{% translate 'Profil, zdroj, ID' %}"></span>
     </label>
     <label>
       {% translate "Sezóna" %}
@@ -51,6 +51,10 @@
         <option value="all" {% if current_ignored == "all" %}selected{% endif %}>{% translate "Všetky" %}</option>
       </select>
     </label>
-    <button type="submit">{% translate "Zobraziť" %}</button>
+    <button type="submit" class="btn">{% include "registry/includes/icon.html" with name="sliders-horizontal" %}{% translate "Filtrovať" %}</button>
+    {% if query or selected_season != "all" or selected_tournament or selected_assessment or current_ignored != "included" %}
+      {% query_url q='' season='' tournament='' assessment='' ignored='' as reset_url %}
+      {% include "registry/ui/clear_filters.html" %}
+    {% endif %}
   </form>
 </details>

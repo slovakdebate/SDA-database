@@ -16,13 +16,13 @@
 
 <details class="mobile-disclosure filters-disclosure" data-mobile-disclosure open>
   <summary>
-    <span>{% translate "Filtre" %}</span>
+    <span class="filter-label">{% include "registry/includes/icon.html" with name="sliders-horizontal" %}{% translate "Filtre" %}</span>
     <span class="mobile-disclosure-meta">{% blocktranslate with n=page_obj.paginator.count %}{{ n }} záznamov{% endblocktranslate %}</span>
   </summary>
   <form method="get" class="filters" data-activity-filter-form>
     <label>
       {% translate "Hľadať" %}
-      <input type="search" name="q" value="{{ activity_query }}" placeholder="{% translate 'Názov alebo skratka turnaja' %}">
+      <span class="search-field">{% include "registry/includes/icon.html" with name="search" %}<input type="search" name="q" value="{{ activity_query }}" placeholder="{% translate 'Názov alebo skratka turnaja' %}"></span>
     </label>
     <label>
       {% translate "Liga" %}
@@ -82,7 +82,7 @@
         {% endfor %}
       </select>
     </label>
-    <button type="submit">{% translate "Filtrovať" %}</button>
+    <button type="submit" class="btn">{% include "registry/includes/icon.html" with name="sliders-horizontal" %}{% translate "Filtrovať" %}</button>
   </form>
 </details>
 

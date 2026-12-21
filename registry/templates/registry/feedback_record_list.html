@@ -15,10 +15,10 @@
               {% else %}
                 {{ feedback.source_display_name|default:_("Neznámy profil") }}
               {% endif %}
-              <span class="arrow" aria-hidden="true">→</span> <a href="{% url 'judge_detail' feedback.judge_profile.public_id %}">{{ feedback.judge_profile.name }}</a>
+              {% include "registry/includes/icon.html" with name="arrow-right" %} <a href="{% url 'judge_detail' feedback.judge_profile.public_id %}">{{ feedback.judge_profile.name }}</a>
             {% else %}
               {{ feedback.source_display_name|default:feedback.source_type|source_type_label }}
-              <span class="arrow" aria-hidden="true">→</span> <a href="{% url 'judge_detail' feedback.judge_profile.public_id %}">{{ feedback.judge_profile.name }}</a>
+              {% include "registry/includes/icon.html" with name="arrow-right" %} <a href="{% url 'judge_detail' feedback.judge_profile.public_id %}">{{ feedback.judge_profile.name }}</a>
             {% endif %}
           </div>
           {% if feedback.source_type == "adjudicator" %}
@@ -29,7 +29,7 @@
         </div>
         <div class="record-flags">
           {% if perms.registry.change_feedback %}
-            <a class="record-action" href="{% url 'feedback_edit' feedback.id %}">{% translate "Upraviť" %}</a>
+            <a class="record-action" href="{% url 'feedback_edit' feedback.id %}">{% include "registry/includes/icon.html" with name="pencil" %}{% translate "Upraviť" %}</a>
           {% endif %}
           {% if feedback.adjudicator_assessment %}
             <span class="assessment assessment-{{ feedback.adjudicator_assessment }}">{{ feedback.get_adjudicator_assessment_display }}</span>

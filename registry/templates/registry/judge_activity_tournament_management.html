@@ -10,12 +10,12 @@
   </div>
 </section>
 
-<nav class="view-switcher" aria-label="{% translate 'Správa ligových dát' %}">
+<nav class="view-links" aria-label="{% translate 'Správa ligových dát' %}">
   <a href="{% query_url tab='catalog' %}" class="{% if active_activity_catalog_tab == 'catalog' %}active{% endif %}" {% if active_activity_catalog_tab == "catalog" %}aria-current="page"{% endif %}>
-    <strong>{% translate "Ligy a sezóny" %}</strong>
+    {% translate "Ligy a sezóny" %}
   </a>
   <a href="{% query_url tab='tournaments' %}" class="{% if active_activity_catalog_tab == 'tournaments' %}active{% endif %}" {% if active_activity_catalog_tab == "tournaments" %}aria-current="page"{% endif %}>
-    <strong>{% translate "Turnaje" %}</strong>
+    {% translate "Turnaje" %}
   </a>
 </nav>
 
@@ -160,7 +160,7 @@
     <input type="hidden" name="tab" value="tournaments">
     <label>
       {% translate "Hľadať" %}
-      <input type="search" name="q" value="{{ query }}" placeholder="{% translate 'Názov, skratka alebo importovaná sezóna' %}">
+      <span class="search-field">{% include "registry/includes/icon.html" with name="search" %}<input type="search" name="q" value="{{ query }}" placeholder="{% translate 'Názov, skratka alebo importovaná sezóna' %}"></span>
     </label>
     <label>
       {% translate "Liga" %}
@@ -201,7 +201,7 @@
       <input type="checkbox" name="unassigned" value="1" {% if unassigned %}checked{% endif %}>
       {% translate "Iba nezaradené" %}
     </label>
-    <button type="submit">{% translate "Filtrovať" %}</button>
+    <button type="submit" class="btn">{% include "registry/includes/icon.html" with name="sliders-horizontal" %}{% translate "Filtrovať" %}</button>
   </form>
 </details>
 

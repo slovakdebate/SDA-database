@@ -176,14 +176,6 @@
   opacity: 1;
 }
 
-:root[data-theme="dark"] .view-switcher a {
-  color: var(--text-soft);
-}
-
-:root[data-theme="dark"] .view-switcher a:is(:hover, .active) {
-  color: var(--text-strong);
-}
-
 :root[data-theme="dark"] :is(input, select, textarea):focus {
   border-color: var(--accent);
 }
@@ -753,66 +745,6 @@ button.record-action {
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
   gap: var(--space-6);
   align-items: start;
-}
-
-.management-group .panel-title {
-  margin-bottom: var(--space-4);
-}
-
-.management-tools {
-  display: grid;
-  gap: var(--space-3);
-}
-
-.management-tool {
-  display: grid;
-  gap: var(--space-2);
-  padding: var(--space-4);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--surface-muted);
-  color: var(--text);
-}
-
-.management-tool:hover {
-  border-color: var(--accent-strong);
-  background: var(--surface-raised);
-  color: var(--text);
-  text-decoration: none;
-}
-
-.management-tool span {
-  color: var(--text-soft);
-  font-size: var(--font-sm);
-  line-height: 1.45;
-}
-
-.activity-module-nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-bottom: var(--space-6);
-}
-
-.activity-module-nav a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 38px;
-  padding: var(--space-2) var(--space-4);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  color: var(--text-soft);
-  font-size: var(--font-sm);
-  font-weight: var(--weight-bold);
-}
-
-.activity-module-nav a:hover,
-.activity-module-nav a[aria-current="page"] {
-  border-color: var(--keyline);
-  background: var(--accent);
-  color: var(--sda-black);
-  text-decoration: none;
 }
 
 table {
@@ -1458,58 +1390,6 @@ select:not([multiple]):not([size]):focus {
   min-width: 205px;
 }
 
-.view-switcher {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
-  gap: var(--space-2);
-  margin: calc(var(--space-2) * -1) 0 var(--space-4);
-}
-
-.view-switcher a {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-  padding: var(--space-3) var(--space-4);
-  color: var(--text);
-  text-decoration: none;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-}
-
-.records-view-switcher {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.view-switcher a:hover,
-.view-switcher a.active {
-  color: var(--text-strong);
-  border-color: var(--line-strong);
-  text-decoration: none;
-}
-
-.view-switcher a.active {
-  box-shadow: inset 0 -3px 0 var(--accent);
-}
-
-.view-switcher strong {
-  overflow: hidden;
-  font-size: var(--font-sm);
-  line-height: 1.2;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.view-switcher span {
-  overflow: hidden;
-  color: var(--muted);
-  font-size: var(--font-xs);
-  font-weight: var(--weight-bold);
-  line-height: 1.2;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .assessor-page-header {
   margin-bottom: var(--space-5);
 }
@@ -2153,15 +2033,20 @@ td,
 
 .feedback-records {
   display: grid;
-  gap: var(--space-4);
+  gap: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
 }
 
 .feedback-record {
   padding: var(--space-5);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--surface-raised);
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
 }
+
+.feedback-record:last-child { border-bottom: 0; }
+.feedback-records > p { padding: 8px 20px; }
 
 .feedback-record.is-ignored {
   opacity: 0.78;
@@ -2190,8 +2075,10 @@ td,
   font-weight: var(--weight-heavy);
 }
 
-.record-title .arrow {
-  color: var(--faint);
+.record-title .icon {
+  margin-inline: 5px;
+  vertical-align: middle;
+  color: var(--muted);
 }
 
 .record-meta {
@@ -2210,6 +2097,7 @@ td,
 
 .record-action {
   display: inline-flex;
+  gap: 6px;
   align-items: center;
   min-height: 24px;
 }
@@ -2218,11 +2106,8 @@ td,
   display: grid;
   gap: var(--space-2);
   margin-bottom: var(--space-4);
-  padding: var(--space-4);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-left: 4px solid var(--line-strong);
-  border-radius: var(--radius-sm);
+  padding-left: var(--space-4);
+  border-left: 2px solid var(--line-strong);
 }
 
 .assessment-comment span {
@@ -2562,23 +2447,6 @@ pre {
   .activity-toolbar,
   .two-factor-grid {
     grid-template-columns: 1fr;
-  }
-
-  .view-switcher {
-    grid-template-columns: 1fr;
-    gap: var(--space-2);
-    margin-bottom: var(--space-3);
-  }
-
-  .view-switcher a {
-    grid-template-columns: minmax(0, 1fr);
-    min-height: 44px;
-    padding: var(--space-2) var(--space-3);
-  }
-
-  .view-switcher strong,
-  .view-switcher span {
-    white-space: normal;
   }
 
   .activity-action-panel {
