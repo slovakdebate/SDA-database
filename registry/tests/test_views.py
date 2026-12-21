@@ -2918,6 +2918,18 @@ class DataViewAccessTests(TestCase):
         self.assertContains(response, '<span class="state state--wait">Čaká na rozhodnutie</span>', html=True)
         self.assertNotContains(response, 'class="dot')
 
+    def test_judge_list_suspended_and_inactive_states(self):
+        self.login_judge_list_viewer()
+        JudgeProfile.objects.create(
+            name="Pozastavená Rozhodkyňa",
+            accreditation_status=JudgeProfile.ACCREDITATION_SUSPENDED,
+        )
+        JudgeProfile.objects.create(name="Neaktívny Rozhodca", active=False)
+        response = self.client.get(reverse("judge_list"))
+        self.assertContains(response, '<span class="state state--bad">Pozastavená</span>', html=True)
+        response = self.client.get(reverse("judge_list"), {"view": "inactive"})
+        self.assertContains(response, '<span class="state state--muted">Neaktívny</span>', html=True)
+
     def test_junk_parameters_fall_back(self):
         self.login_judge_list_viewer()
         response = self.client.get(reverse("judge_list"), {

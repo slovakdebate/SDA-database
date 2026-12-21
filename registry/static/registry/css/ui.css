@@ -12,7 +12,7 @@
 
 /* Tokens change only on opted-in pages and in the shared header, so the other
    pages look as before. Muted is a touch darker/lighter than the mockup's
-   #8A929C/#7C858F so it passes 4.5:1 on both panel and ground.
+   #8A929C/#7C858F so it passes 4.5:1 on panel, ground and row hover.
    The dark rule has the specificity to beat the light one. */
 body.ui,
 .topbar {
@@ -40,8 +40,8 @@ body.ui,
   --text: #E6E8EB;
   --text-strong: #E6E8EB;
   --text-soft: #A7AFB9;
-  --muted: #7F8892;
-  --text-muted: #7F8892;
+  --muted: #868F99;
+  --text-muted: #868F99;
   --line: #2B2F35;
   --line-strong: #3A3F46;
   --warn: #F0B35A;
@@ -798,11 +798,18 @@ body.ui .btn--danger:hover {
   color: #FFFFFF;
 }
 
-body.ui .btn:focus-visible,
-body.ui .view-links a:focus-visible,
-body.ui .pager a:focus-visible {
+/* Focus is neutral, never green. :root[data-theme] matches app.css's dark rules
+   and the extra body.ui outranks them. */
+:root body.ui :is(a, button, summary, [type="checkbox"], [type="radio"]):focus-visible,
+:root[data-theme] body.ui :is(a, button, summary, [type="checkbox"], [type="radio"]):focus-visible {
   outline: 2px solid var(--text-strong);
   outline-offset: 2px;
+}
+
+:root body.ui :is(input, select, textarea):focus,
+:root[data-theme] body.ui :is(input, select, textarea):focus {
+  border-color: var(--text-strong);
+  box-shadow: none;
 }
 
 /* Dropdown: details.menu > summary + .menu-items. */
@@ -1200,7 +1207,8 @@ body.ui .section-head a {
   white-space: nowrap;
 }
 
-body.ui .page .section-head a:not(:hover) {
+body.ui .page .section-head a,
+body.ui .page .section-head a:hover {
   text-decoration: none;
 }
 
