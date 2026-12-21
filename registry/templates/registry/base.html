@@ -22,26 +22,26 @@
     <div class="topbar-tools">
       {% if nav.can_switch %}
         {% if nav.in_admin %}
-          <a class="area-switch" href="{% url 'public_home' %}?vysledky">{% translate "Výsledky" %} <span aria-hidden="true">→</span></a>
+          <a class="area-switch" href="{% url 'public_home' %}?vysledky">{% include "registry/includes/icon.html" with name="trophy" %}{% translate "Výsledky" %}</a>
         {% else %}
-          <a class="area-switch" href="{{ nav.admin_menu.0.url }}">{% translate "Správa" %} <span aria-hidden="true">→</span></a>
+          <a class="area-switch" href="{{ nav.admin_menu.0.url }}">{% include "registry/includes/icon.html" with name="layout-dashboard" %}{% translate "Správa" %}</a>
         {% endif %}
       {% endif %}
       {% if request.user.is_authenticated %}
         <details class="account-menu">
           <summary class="account-trigger" aria-label="{% translate 'Účet' %}">
-            <svg class="account-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>
+            {% include "registry/includes/icon.html" with name="user" %}
             <span class="account-name">{{ request.user.email|default:request.user.get_username }}</span>
-            <span aria-hidden="true">▾</span>
+            {% include "registry/includes/icon.html" with name="chevron-down" %}
           </summary>
           <div class="menu-list">
-            <a href="{% url 'account_profile' %}">{% translate "Môj profil" %}</a>
+            <a href="{% url 'account_profile' %}">{% include "registry/includes/icon.html" with name="user" %}{% translate "Môj profil" %}</a>
             <div class="menu-prefs">
               {% include "registry/includes/display_prefs.html" %}
             </div>
             <form class="menu-form" method="post" action="{% url 'logout' %}">
               {% csrf_token %}
-              <button type="submit" class="menu-action">{% translate "Odhlásiť" %}</button>
+              <button type="submit" class="menu-action">{% include "registry/includes/icon.html" with name="log-out" %}{% translate "Odhlásiť" %}</button>
             </form>
           </div>
         </details>

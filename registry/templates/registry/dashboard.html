@@ -11,49 +11,20 @@
 </section>
 
 {% if can_decide_accreditation or failed_import_count %}
-  <section class="panel attention">
-    <div class="panel-title">
-      <h2>{% translate "Vyžaduje pozornosť" %}</h2>
-      <a href="{% url 'accreditation_proposal_list' %}">{% translate "Akreditačné fronty" %}</a>
-    </div>
-    <div class="action-queue">
-      {% if failed_import_count %}
-      <a class="action-item urgent" href="{% url 'import_log_list' %}?status=failed">
-        <span class="action-count">{{ failed_import_count }}</span>
-        <span class="action-body">
-          <b>{% translate "Neúspešné importy" %}</b>
-          <span>{% translate "Dáta z Tabbycatu, ktoré sa nepodarilo uložiť." %}</span>
-        </span>
-        <span class="action-go">{% translate "Skontrolovať" %}</span>
-      </a>
-      {% endif %}
-      {% if can_decide_accreditation %}
-      <a class="action-item{% if pending_proposal_count %} urgent{% endif %}" href="{% url 'accreditation_proposal_list' %}">
-        <span class="action-count">{{ pending_proposal_count }}</span>
-        <span class="action-body">
-          <b>{% translate "Návrhy čakajú na rozhodnutie" %}</b>
-          <span>{% translate "Schválenie alebo odmietnutie zvýšenia akreditácie." %}</span>
-        </span>
-        <span class="action-go">{% translate "Otvoriť" %}</span>
-      </a>
-      <a class="action-item" href="{% url 'accreditation_candidate_list' %}">
-        <span class="action-count">{{ candidate_count }}</span>
-        <span class="action-body">
-          <b>{% translate "Odporúčania na zvýšenie" %}</b>
-          <span>{% translate "Profily, ktoré spĺňajú pravidlá na návrh vyššieho stupňa." %}</span>
-        </span>
-        <span class="action-go">{% translate "Prejsť" %}</span>
-      </a>
-      <a class="action-item{% if open_review_count %} urgent{% endif %}" href="{% url 'accreditation_review_list' %}">
-        <span class="action-count">{{ open_review_count }}</span>
-        <span class="action-body">
-          <b>{% translate "Otvorené kontroly" %}</b>
-          <span>{% translate "Kontroly po odmietnutí zvýšenia alebo po návrhu na pozastavenie." %}</span>
-        </span>
-        <span class="action-go">{% translate "Skontrolovať" %}</span>
-      </a>
-      {% endif %}
-    </div>
+  <section class="worklist-section" aria-labelledby="worklist-heading">
+    <h2 id="worklist-heading">{% translate "Vyžaduje pozornosť" %}</h2>
+    <table class="worklist">
+      <tbody>
+        {% if failed_import_count %}
+          <tr class="is-due"><th scope="row"><a href="{% url 'import_log_list' %}?status=failed">{% translate "Neúspešné importy" %}</a></th><td class="num">{{ failed_import_count }}</td></tr>
+        {% endif %}
+        {% if can_decide_accreditation %}
+          <tr{% if pending_proposal_count %} class="is-due"{% endif %}><th scope="row"><a href="{% url 'accreditation_proposal_list' %}">{% translate "Návrhy čakajú na rozhodnutie" %}</a></th><td class="num">{{ pending_proposal_count }}</td></tr>
+          <tr{% if candidate_count %} class="is-due"{% endif %}><th scope="row"><a href="{% url 'accreditation_candidate_list' %}">{% translate "Odporúčania na zvýšenie" %}</a></th><td class="num">{{ candidate_count }}</td></tr>
+          <tr{% if open_review_count %} class="is-due"{% endif %}><th scope="row"><a href="{% url 'accreditation_review_list' %}">{% translate "Otvorené kontroly" %}</a></th><td class="num">{{ open_review_count }}</td></tr>
+        {% endif %}
+      </tbody>
+    </table>
   </section>
 {% endif %}
 

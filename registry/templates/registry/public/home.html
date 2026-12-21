@@ -18,7 +18,7 @@
     <form class="home-search" method="get" action="{{ search.url }}" role="search">
       <label class="sr-only" for="home-search-q">{{ search.label }}</label>
       <input id="home-search-q" type="search" name="q" placeholder="{{ search.label }}">
-      <button type="submit" class="secondary-button">{% translate "Hľadať" %}</button>
+      <button type="submit" class="secondary-button">{% include "registry/includes/icon.html" with name="search" %}{% translate "Hľadať" %}</button>
     </form>
   {% endif %}
 

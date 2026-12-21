@@ -152,7 +152,7 @@
 }
 
 :root[data-theme="dark"] :is(label, .label-text, th, .ranking-position,
-  .action-count, .criteria .cv, .pos-num, .neg-num, .neu-num) {
+  .criteria .cv, .pos-num, .neg-num, .neu-num) {
   font-weight: var(--weight-semibold);
 }
 
@@ -474,12 +474,25 @@ a:hover {
   color: var(--text-strong);
 }
 
-.account-icon {
-  width: 20px;
-  height: 20px;
+/* Lucide icons, drawn in the text colour. */
+.icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.7;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.account-trigger .icon:last-child {
+  width: 16px;
+  height: 16px;
+}
+
+.home-search button {
+  gap: var(--space-2);
 }
 
 .account-name {
@@ -977,7 +990,9 @@ h3 {
 }
 
 .menu-list a {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   padding: var(--space-3);
   border-radius: var(--radius-sm);
   color: var(--text);
@@ -997,7 +1012,9 @@ h3 {
 }
 
 .menu-action {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   width: 100%;
   min-height: 0;
   padding: var(--space-3);
@@ -1097,80 +1114,40 @@ button.record-action {
   align-items: start;
 }
 
-.attention {
-  margin-bottom: var(--space-6);
-  border-top: 3px solid var(--accent);
+/* Prehľad's worklist: a name and a count; counts that need work are bold. */
+.worklist-section {
+  margin-bottom: var(--space-10);
 }
 
-.action-queue {
-  display: grid;
-  gap: var(--space-3);
+.worklist-section h2 {
+  margin-bottom: var(--space-3);
 }
 
-.action-item {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: var(--space-4);
-  align-items: center;
-  padding: var(--space-4);
-  background: var(--surface-raised);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  color: var(--text);
-}
-
-.action-item:hover {
-  background: var(--surface-muted);
-  border-color: var(--line-strong);
-  color: var(--text);
-  text-decoration: none;
-}
-
-.action-item.urgent {
-  border-left: 4px solid var(--urgent);
-}
-
-.action-count {
-  display: grid;
-  place-items: center;
-  width: 42px;
-  height: 42px;
-  background: var(--surface-muted);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-sm);
-  color: var(--text);
-  font-size: var(--font-lg);
-  font-weight: var(--weight-heavy);
+.worklist {
+  width: auto;
+  min-width: min(480px, 100%);
+  font-size: var(--font-md);
   font-variant-numeric: tabular-nums;
 }
 
-.action-item.urgent .action-count {
-  background: var(--urgent-muted);
-  border-color: var(--urgent);
-  color: var(--urgent);
+.page .worklist th {
+  color: inherit;
+  font-size: inherit;
+  font-weight: 400;
 }
 
-.action-body {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-
-.action-body b {
-  font-size: var(--font-md);
-  font-weight: var(--weight-bold);
-}
-
-.action-body span {
+.worklist td {
   color: var(--muted);
-  font-size: var(--font-sm);
 }
 
-.action-go {
-  color: var(--link);
-  font-size: var(--font-sm);
-  font-weight: var(--weight-bold);
-  white-space: nowrap;
+.worklist tr:last-child > * {
+  border-bottom: 0;
+}
+
+.worklist .is-due th a,
+.worklist .is-due td {
+  color: var(--text-strong);
+  font-weight: 650;
 }
 
 .management-group .panel-title {
@@ -1245,6 +1222,14 @@ td {
   border-bottom: 1px solid var(--line);
   text-align: left;
   vertical-align: middle;
+}
+
+:is(th, td):first-child {
+  padding-left: 0;
+}
+
+:is(th, td):last-child {
+  padding-right: 0;
 }
 
 th {
@@ -1544,10 +1529,6 @@ tbody tr:hover {
   gap: var(--space-4);
   align-items: end;
   margin-bottom: var(--space-6);
-  padding: var(--space-4);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
 }
 
 .mobile-disclosure > summary {
@@ -3577,15 +3558,6 @@ pre {
     padding: var(--space-4);
   }
 
-  .action-item {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-
-  .action-go {
-    grid-column: 2;
-    justify-self: start;
-  }
-
   .criteria li {
     grid-template-columns: auto minmax(0, 1fr);
   }
@@ -3925,6 +3897,13 @@ pre {
 
   tbody tr:hover {
     background: var(--surface-raised);
+  }
+
+  /* An empty-table message is a sentence, not a card. */
+  tbody tr:has(> td[colspan]:only-child) {
+    padding: 0;
+    background: none;
+    border: 0;
   }
 
   td {
@@ -4798,7 +4777,7 @@ pre {
   align-items: baseline;
   justify-content: space-between;
   gap: var(--space-2) var(--space-4);
-  padding: var(--space-5) var(--space-6) var(--space-3);
+  padding: 0 0 var(--space-3);
 }
 
 .breaks-region-head h2 {
@@ -4828,6 +4807,14 @@ pre {
 .breaks-table th,
 .breaks-table td {
   padding: var(--space-3) var(--space-6);
+}
+
+.breaks-table :is(th, td):first-child {
+  padding-left: 0;
+}
+
+.breaks-table :is(th, td):last-child {
+  padding-right: 0;
 }
 
 .breaks-table th {
@@ -4879,7 +4866,7 @@ pre {
   flex-wrap: wrap;
   justify-content: space-between;
   gap: var(--space-2);
-  padding: var(--space-4) var(--space-6);
+  padding: var(--space-4) 0;
   border-top: 1px solid var(--line);
   font-weight: var(--weight-bold);
 }
@@ -5059,7 +5046,7 @@ pre {
 }
 
 .accreditation-status-body {
-  padding: 0 var(--space-6) var(--space-5);
+  padding: 0;
 }
 
 .accreditation-status h3 {
@@ -5264,7 +5251,16 @@ pre {
   /* Rankings stay a table on phones (the global card layout would make a
      40-row standing unreadable); secondary columns fold under the team. */
   table.breaks-table { display: table; }
-  table.person-summary { display: table; }
+  table.person-summary,
+  table.worklist { display: table; width: 100%; }
+  .worklist tbody { display: table-row-group; }
+  .worklist tr { display: table-row; padding: 0; border: 0; background: none; }
+  .worklist tr th,
+  .worklist tr td { display: table-cell; border-bottom: 1px solid var(--line); }
+  .worklist td::before { content: none; }
+  .worklist tr th { width: 100%; }
+  .worklist tr td { width: auto; }
+  .worklist tr:last-child > * { border-bottom: 0; }
   .person-summary tbody { display: table-row-group; }
   .person-summary tr { display: table-row; padding: 0; border: 0; background: none; }
   .person-summary tr th,
@@ -5300,10 +5296,12 @@ pre {
     font-size: var(--font-xs);
     font-weight: var(--weight-regular, 400);
   }
-  .breaks-region-head,
-  .breaks-more {
-    padding-left: var(--space-4);
-    padding-right: var(--space-4);
+  .breaks-table tr > :is(th, td):first-child {
+    padding-left: 0;
+  }
+
+  .breaks-table tr > :is(th, td):last-child {
+    padding-right: 0;
   }
   .breaks-table .breaks-cut td {
     padding: var(--space-1) var(--space-4);
