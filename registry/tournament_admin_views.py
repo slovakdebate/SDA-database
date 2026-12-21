@@ -195,12 +195,12 @@ def _save_tournaments(request, *, can_assign, can_publish):
     assigned, published, stale = [], [], set()
     skipped = {"league": [], "region": []}
     with transaction.atomic():
+        # Lock first: a joined locking read can pair a new FK id with a NULL object on PostgreSQL.
+        list(Tournament.objects.select_for_update().filter(pk__in=ids).values_list("pk"))
         tournaments = list(
-            Tournament.objects.select_for_update(of=("self",))
-            .select_related(
+            Tournament.objects.select_related(
                 "season_ref", "league_season__league", "league_season__season", "region"
-            )
-            .filter(pk__in=ids)
+            ).filter(pk__in=ids)
         )
         if can_assign:
             rows, stale_rows = _changed_rows(

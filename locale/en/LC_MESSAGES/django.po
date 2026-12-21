@@ -5661,6 +5661,10 @@ msgid "Odobrať %(name)s"
 msgstr "Remove %(name)s"
 
 #, python-format
+msgid "Odobrať %(name)s, %(season)s"
+msgstr "Remove %(name)s, %(season)s"
+
+#, python-format
 msgid "Názov sezóny %(name)s"
 msgstr "Name of season %(name)s"
 

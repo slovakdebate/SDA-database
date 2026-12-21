@@ -138,7 +138,7 @@
                         {% csrf_token %}
                         <input type="hidden" name="action" value="delete_region">
                         <input type="hidden" name="region_id" value="{{ region.pk }}">
-                        <button type="submit" class="record-action" aria-label="{% blocktranslate with name=region.name %}Odobrať {{ name }}{% endblocktranslate %}">{% translate "Odobrať" %}</button>
+                        <button type="submit" class="record-action" aria-label="{% blocktranslate with name=region.name season=season.name %}Odobrať {{ name }}, {{ season }}{% endblocktranslate %}">{% translate "Odobrať" %}</button>
                       </form>
                     </div>
                   </td>
