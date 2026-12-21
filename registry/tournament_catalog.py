@@ -21,7 +21,13 @@ def suggest_assignment(
     is_fsdl=None,
     created=False,
 ):
-    """Fill the tournament's empty assignment fields; return the changed ones."""
+    """Fill the tournament's empty assignment fields; return the changed ones.
+
+    Needs a transaction. The row is locked and reloaded, so unsaved changes on
+    ``tournament`` are lost.
+    """
+    # Staff may have saved the row since the importer loaded it.
+    tournament.refresh_from_db(from_queryset=Tournament.objects.select_for_update())
     changed = []
 
     if tournament.league_season_id is None and season_name and (league_name or league_slug):

@@ -77,6 +77,29 @@ class SuggestAssignmentTests(TestCase):
         t.refresh_from_db()
         self.assertEqual(t.season_ref.name, "2024/2025")
 
+    def test_keeps_what_staff_saved_after_the_importer_loaded_the_row(self):
+        staff_league_season = self.league_season("2024/2025")
+        self.league_season("2025/2026")
+        loaded_by_importer = self.make()
+        staff_copy = Tournament.objects.get(pk=loaded_by_importer.pk)
+        staff_copy.league_season = staff_league_season
+        staff_copy.is_fsdl = True
+        staff_copy.save()
+
+        changed = suggest_assignment(
+            loaded_by_importer,
+            season_name="2025/2026",
+            league_slug="sdl",
+            is_fsdl=False,
+        )
+
+        self.assertEqual(changed, [])
+        self.assertEqual(loaded_by_importer.season, "2024/2025")
+        stored = Tournament.objects.get()
+        self.assertEqual(stored.league_season, staff_league_season)
+        self.assertEqual((stored.season_ref.name, stored.season), ("2024/2025", "2024/2025"))
+        self.assertTrue(stored.is_fsdl)
+
     def test_adds_league_when_season_matches(self):
         ls = self.league_season()
         t = self.make(season_ref=ls.season)
