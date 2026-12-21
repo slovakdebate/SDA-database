@@ -1243,14 +1243,6 @@ select:not([multiple]):not([size]):focus {
   min-width: 220px;
 }
 
-.activity-season-table input {
-  min-width: 150px;
-}
-
-.activity-season-toolbar {
-  grid-template-columns: minmax(260px, 1fr) auto;
-}
-
 .activity-catalog-grid {
   margin-bottom: var(--space-6);
 }
@@ -1353,7 +1345,7 @@ select:not([multiple]):not([size]):focus {
 }
 
 .activity-season-table select {
-  min-width: 205px;
+  min-width: 140px;
 }
 
 .assessor-page-header {

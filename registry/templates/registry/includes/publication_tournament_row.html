@@ -2,9 +2,6 @@
 <tr>
   <td data-label="{% translate 'Turnaj' %}"><strong>{{ tournament.name }}</strong>{% if tournament.short_name %} <span class="muted">{{ tournament.short_name }}</span>{% endif %}</td>
   <td data-label="{% translate 'Sezóna' %}">{{ tournament.season|default:"–" }}</td>
-  {% if show_results %}
-    <td data-label="{% translate 'Výsledky' %}">{% if tournament.has_results %}{% translate "importované" %}{% else %}<span class="muted">{% translate "iba spätná väzba" %}</span>{% endif %}</td>
-  {% endif %}
   <td data-label="{% translate 'Zverejnenie' %}">
     <select name="tournament_{{ tournament.pk }}" aria-label="{% blocktranslate with name=tournament.name %}Zverejnenie turnaja {{ name }}{% endblocktranslate %}">
       {% for value, label in publication_choices %}

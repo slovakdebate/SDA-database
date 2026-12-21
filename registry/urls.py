@@ -1,6 +1,20 @@
 from django.urls import include, path
+from django.views.generic import RedirectView
 
-from . import public_motions, public_people, public_tournaments, public_views, self_profile, views
+from . import (
+    public_motions,
+    public_people,
+    public_tournaments,
+    public_views,
+    self_profile,
+    tournament_admin_views,
+    views,
+)
+
+# The two pages Správa → Turnaje replaced; old bookmarks keep their filters.
+to_tournaments_admin = RedirectView.as_view(
+    pattern_name="tournaments_admin", permanent=True, query_string=True
+)
 
 urlpatterns = [
     path("", public_views.public_home, name="public_home"),
@@ -102,13 +116,23 @@ urlpatterns = [
     path("judges/new/", views.judge_profile_create, name="judge_profile_create"),
     path("administration/", views.management_hub, name="management_hub"),
     path(
+        "administration/tournaments/",
+        tournament_admin_views.tournament_list_admin,
+        name="tournaments_admin",
+    ),
+    path(
+        "administration/leagues/",
+        tournament_admin_views.league_catalog,
+        name="league_catalog",
+    ),
+    path(
         "administration/publication/",
         views.publication_settings,
         name="publication_settings",
     ),
     path(
         "administration/publication/tournaments/",
-        views.publication_tournaments,
+        to_tournaments_admin,
         name="publication_tournaments",
     ),
     path(
@@ -133,7 +157,7 @@ urlpatterns = [
     ),
     path(
         "administration/activity-tournaments/",
-        views.judge_activity_tournament_management,
+        to_tournaments_admin,
         name="judge_activity_tournament_management",
     ),
     path(

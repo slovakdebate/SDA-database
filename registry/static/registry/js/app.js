@@ -108,48 +108,47 @@
     setupDisclosures: setupMobileDisclosures,
   };
 
-  function setupActivityRegionSelects() {
-    const regionData = document.querySelector("#activity-region-options");
-    if (!regionData) {
+  // Turnaje: the season narrows the leagues, the league narrows the regions.
+  function setupAssignmentSelects() {
+    const optionData = document.querySelector("#assignment-options");
+    if (!optionData) {
       return;
     }
+    const {leagues, regions} = JSON.parse(optionData.textContent);
 
-    let regionOptions = [];
-    try {
-      regionOptions = JSON.parse(regionData.textContent || "[]");
-    } catch (_error) {
-      return;
-    }
+    const refill = (select, options) => {
+      const previous = select.value;
+      select.replaceChildren(select.options[0], ...options.map((option) => new Option(option.label, option.id)));
+      select.value = options.some((option) => option.id === previous) ? previous : "";
+    };
+    const savedValue = (select) => {
+      const saved = [...select.options].find((option) => option.defaultSelected);
+      return saved ? saved.value : "";
+    };
 
-    const regionsBySeason = new Map();
-    regionOptions.forEach((region) => {
-      const regions = regionsBySeason.get(region.seasonId) || [];
-      regions.push(region);
-      regionsBySeason.set(region.seasonId, regions);
-    });
-
-    document.querySelectorAll("[data-activity-season-select]").forEach((seasonSelect) => {
+    document.querySelectorAll("[data-assignment-season]").forEach((seasonSelect) => {
       const row = seasonSelect.closest("tr");
-      const regionSelect = row && row.querySelector("[data-activity-region-select]");
-      if (!(seasonSelect instanceof HTMLSelectElement) || !(regionSelect instanceof HTMLSelectElement)) {
-        return;
-      }
+      const leagueSelect = row.querySelector("[data-assignment-league]");
+      const regionSelect = row.querySelector("[data-assignment-region]");
+      const savedSeason = savedValue(seasonSelect);
+      const savedLeague = savedValue(leagueSelect);
 
       const updateRegions = () => {
-        const selectedRegion = regionSelect.value || regionSelect.dataset.selectedRegion || "";
-        const nextRegions = regionsBySeason.get(seasonSelect.value) || [];
-        regionSelect.replaceChildren(new Option(gettext("Bez regiónu"), ""));
-        nextRegions.forEach((region) => {
-          regionSelect.add(new Option(region.label, region.id));
-        });
-        if (nextRegions.some((region) => region.id === selectedRegion)) {
-          regionSelect.value = selectedRegion;
-        }
-        regionSelect.dataset.selectedRegion = regionSelect.value;
+        refill(regionSelect, regions.filter((region) => region.parentId === leagueSelect.value));
+      };
+      const updateLeagues = () => {
+        const season = seasonSelect.value;
+        // A saved league without a season of its own stays on offer.
+        refill(leagueSelect, leagues.filter((league) => (
+          league.parentId === season || (league.id === savedLeague && season === savedSeason)
+        )));
+        updateRegions();
       };
 
-      updateRegions();
-      seasonSelect.addEventListener("change", updateRegions);
+      seasonSelect.addEventListener("change", updateLeagues);
+      leagueSelect.addEventListener("change", updateRegions);
+      // Back and Forward can restore a season without its leagues.
+      window.addEventListener("pageshow", updateLeagues);
     });
   }
 
@@ -368,7 +367,7 @@
 
   setupMobileNav();
   setupMobileDisclosures();
-  setupActivityRegionSelects();
+  setupAssignmentSelects();
   setupActivityFilterSelects();
 
   mobileQuery.addEventListener("change", () => {

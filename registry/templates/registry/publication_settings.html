@@ -87,7 +87,7 @@
   <section class="panel">
     <div class="panel-title">
       <h2>{% translate "Výnimky pre turnaje" %}</h2>
-      <a class="record-action" href="{% url 'publication_tournaments' %}">{% blocktranslate count counter=tournament_total trimmed %}Všetky turnaje ({{ counter }}){% plural %}Všetky turnaje ({{ counter }}){% endblocktranslate %}</a>
+      <a class="record-action" href="{% url 'tournaments_admin' %}">{% blocktranslate count counter=tournament_total trimmed %}Všetky turnaje ({{ counter }}){% plural %}Všetky turnaje ({{ counter }}){% endblocktranslate %}</a>
     </div>
     <p class="muted">{% translate "Turnaje sa riadia kategóriou Turnaje vyššie. Turnaj s výnimkou vidia tí, ktorých pri ňom nastavíš (Len správcovia, Len prihlásení alebo Verejnosť); jeho taby a tézy sa aj tak riadia svojimi kategóriami. Výnimku nastavíš v zozname všetkých turnajov." %}</p>
     {% if tournaments %}
@@ -102,7 +102,7 @@
         </thead>
         <tbody>
           {% for tournament in tournaments %}
-            {% include "registry/includes/publication_tournament_row.html" with show_results=False %}
+            {% include "registry/includes/publication_tournament_row.html" %}
           {% endfor %}
         </tbody>
       </table>

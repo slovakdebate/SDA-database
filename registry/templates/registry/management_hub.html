@@ -40,10 +40,28 @@
             <span>{% translate "Uprav aktívnosť profilov a automatickú deaktiváciu." %}</span>
             {% include "registry/includes/icon.html" with name="chevron-right" %}
           </a>
-          <a class="management-tool" href="{% url 'judge_activity_tournament_management' %}">
+        {% endif %}
+      </div>
+    </section>
+  {% endif %}
+
+  {% if perms.registry.manage_accreditation or perms.registry.manage_publication %}
+    <section class="management-group">
+      <div class="panel-title">
+        <h2>{% translate "Turnaje a ligy" %}</h2>
+      </div>
+      <div class="management-tools">
+        <a class="management-tool" href="{% url 'tournaments_admin' %}">
+          {% include "registry/includes/icon.html" with name="trophy" %}
+          <strong>{% translate "Turnaje" %}</strong>
+          <span>{% translate "Nastav turnajom sezónu, ligu, región a zverejnenie." %}</span>
+          {% include "registry/includes/icon.html" with name="chevron-right" %}
+        </a>
+        {% if perms.registry.manage_accreditation %}
+          <a class="management-tool" href="{% url 'league_catalog' %}">
             {% include "registry/includes/icon.html" with name="calendar-days" %}
-            <strong>{% translate "Ligy, sezóny a turnaje" %}</strong>
-            <span>{% translate "Spravuj ligové sezóny, regióny a zaradenie activity turnajov." %}</span>
+            <strong>{% translate "Ligy a sezóny" %}</strong>
+            <span>{% translate "Spravuj ligy, ich sezóny a regióny." %}</span>
             {% include "registry/includes/icon.html" with name="chevron-right" %}
           </a>
         {% endif %}

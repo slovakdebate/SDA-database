@@ -13,25 +13,25 @@ from django.contrib.auth.decorators import login_not_required, permission_requir
 from django.contrib.auth.views import LoginView, PasswordResetView
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
-from django.db import IntegrityError, transaction
+from django.db import transaction
 from django.db.models import (
     CharField,
     Count,
+    Exists,
     F,
+    OuterRef,
     Q,
     Sum,
     UUIDField,
     Value,
 )
 from django.db.models.functions import Coalesce
-from django.db.models.deletion import ProtectedError
 from django.http import Http404, JsonResponse, QueryDict
 from django.urls.exceptions import Resolver404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import resolve, reverse
 from django.utils import timezone, translation
 from django.utils.http import url_has_allowed_host_and_scheme
-from django.utils.text import slugify
 from django.utils.translation import gettext as _, gettext_lazy
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
@@ -720,9 +720,15 @@ def user_can_follow_next_url(user, next_url):
         "assessor_authorization_list",
         "judge_activity_management",
         "judge_activity_deactivation",
-        "judge_activity_tournament_management",
+        "league_catalog",
     }:
         return user.has_perm("registry.manage_accreditation")
+    if url_name in {
+        "tournaments_admin",
+        "judge_activity_tournament_management",
+        "publication_tournaments",
+    }:
+        return user_can_manage_tournaments(user)
     if url_name == "judge_duplicate_profiles":
         return user.has_perm("registry.merge_judgeprofile")
     if url_name and url_name.startswith("admin:"):
@@ -743,6 +749,12 @@ def safe_next_url(request):
     ) and user_can_follow_next_url(request.user, next_url):
         return next_url
     return default_authenticated_landing(request.user)
+
+
+def user_can_manage_tournaments(user):
+    return user.has_perm("registry.manage_accreditation") or user.has_perm(
+        publication.MANAGE_PERMISSION
+    )
 
 
 def user_can_access_management_hub(user):
@@ -2398,12 +2410,12 @@ def bulk_accreditation_actions(request):
     return render(request, "registry/bulk_accreditation.html", context)
 
 
-def _publication_tournaments():
-    """Tournaments worth deciding about: with imported results or feedback."""
-    return (
-        Tournament.objects.annotate(feedback_count=Count("feedbacks"))
-        .filter(Q(results_imported_at__isnull=False) | Q(feedback_count__gt=0))
-        .order_by("-season", "name")
+def managed_tournaments():
+    """Tournaments listed in Správa: with results, feedback or an activity record."""
+    return Tournament.objects.filter(
+        Q(results_imported_at__isnull=False)
+        | Exists(Feedback.objects.filter(tournament=OuterRef("pk")))
+        | Exists(JudgeActivityTournament.objects.filter(tournament=OuterRef("pk")))
     )
 
 
@@ -2433,65 +2445,11 @@ def _mark_public(tournaments, settings_row):
 
 
 @permission_required(publication.MANAGE_PERMISSION, raise_exception=True)
-def publication_tournaments(request):
-    """All tournaments, searchable and paged, to set per-tournament publication."""
-    settings_row = PublicationSettings.load()
-    queryset = _publication_tournaments()
-    query = request.GET.get("q", "").strip()
-    season = request.GET.get("season", "").strip()
-    mode = request.GET.get("publication", "").strip()
-    if query:
-        queryset = queryset.filter(
-            Q(name__icontains=query) | Q(short_name__icontains=query) | Q(slug__icontains=query)
-        )
-    if season:
-        queryset = queryset.filter(season=season)
-    if mode in {value for value, _label in Tournament.PUBLICATION_CHOICES}:
-        queryset = queryset.filter(publication=mode)
-    page_obj = paginate(request, queryset, 30)
-
-    if request.method == "POST":
-        with transaction.atomic():
-            changed = _apply_tournament_publication(request, list(page_obj.object_list))
-            if changed:
-                audit.record(
-                    request.user,
-                    "publication.changed",
-                    summary="turnaje: " + "; ".join(changed),
-                )
-        if changed:
-            messages.success(
-                request,
-                _("Zverejnenie turnajov bolo uložené (%(count)s).") % {"count": len(changed)},
-            )
-        else:
-            messages.info(request, _("Žiadna zmena."))
-        return redirect(request.get_full_path())
-
-    seasons = (
-        _publication_tournaments().exclude(season="").values_list("season", flat=True).distinct()
-    )
-    return render(
-        request,
-        "registry/publication_tournaments.html",
-        {
-            "page_obj": page_obj,
-            "tournaments": _mark_public(list(page_obj.object_list), settings_row),
-            "query": query,
-            "season": season,
-            "mode": mode,
-            "seasons": sorted(set(seasons), reverse=True),
-            "publication_choices": Tournament.PUBLICATION_CHOICES,
-        },
-    )
-
-
-@permission_required(publication.MANAGE_PERMISSION, raise_exception=True)
 def publication_settings(request):
     """Zverejňovanie: what the public part of the site may show."""
     settings_row = PublicationSettings.load()
     # Only the exceptions are listed here; the full, searchable list of
-    # tournaments is on its own page (publication_tournaments).
+    # tournaments is on its own page (tournaments_admin).
     tournaments = list(
         Tournament.objects.exclude(publication=Tournament.PUBLICATION_INHERIT).order_by(
             "-season", "name"
@@ -2614,7 +2572,7 @@ def publication_settings(request):
             "public_count": effective_audiences.count(publication.AUDIENCE_PUBLIC),
             "signed_in_count": effective_audiences.count(publication.AUDIENCE_SIGNED_IN),
             "tournaments": tournaments,
-            "tournament_total": _publication_tournaments().count(),
+            "tournament_total": managed_tournaments().count(),
             "publication_choices": Tournament.PUBLICATION_CHOICES,
             "hidden_people": hidden_people,
         },
@@ -2853,360 +2811,6 @@ def judge_activity_deactivation(request):
         "candidate_count": len(candidates),
     }
     return render(request, "registry/judge_activity_deactivation.html", context)
-
-
-@permission_required("registry.manage_accreditation", raise_exception=True)
-def judge_activity_tournament_management(request):
-    active_tab = request.GET.get("tab", "catalog").strip()
-    if active_tab not in {"catalog", "tournaments"}:
-        active_tab = "catalog"
-    query = request.GET.get("q", "").strip()
-    requested_league = request.GET.get("league", "").strip()
-    requested_season = request.GET.get("season", "").strip()
-    requested_region = request.GET.get("region", "").strip()
-    unassigned = request.GET.get("unassigned", "") == "1"
-    filter_league = _catalog_object(ActivityLeague.objects.all(), requested_league)
-    filter_seasons = (
-        ActivityLeagueSeason.objects.filter(league=filter_league)
-        if filter_league
-        else ActivityLeagueSeason.objects.none()
-    )
-    filter_season = _catalog_object(filter_seasons, requested_season)
-    filter_regions = (
-        ActivitySeasonRegion.objects.filter(season=filter_season)
-        if filter_season
-        else ActivitySeasonRegion.objects.none()
-    )
-    filter_region = _catalog_object(filter_regions, requested_region)
-
-    if request.method == "POST":
-        return _handle_activity_catalog_post(request)
-
-    queryset = JudgeActivityTournament.objects.annotate(
-        judge_count=Count("stats__judge_profile", distinct=True),
-        chair_count=Coalesce(Sum("stats__chair_count"), 0),
-        panellist_count=Coalesce(Sum("stats__panellist_count"), 0),
-        unknown_count=Coalesce(Sum("stats__unknown_count"), 0),
-        fsdl_count=Coalesce(Sum("stats__fsdl_count"), 0),
-        trainee_count=Coalesce(Sum("stats__trainee_count"), 0),
-        total_count=Coalesce(Sum("stats__total_count"), 0),
-    ).select_related(
-        "tournament__league_season__league",
-        "tournament__region",
-    ).order_by(
-        "tournament__league_season__league__name",
-        "-tournament__league_season__name",
-        "tournament__region__name",
-        "-frozen_at",
-        "tournament_name",
-    )
-
-    if query:
-        queryset = queryset.filter(
-            Q(tournament_name__icontains=query)
-            | Q(tournament_short_name__icontains=query)
-            | Q(tournament_slug__icontains=query)
-            | Q(season_name__icontains=query)
-            | Q(tournament__season__icontains=query)
-            | Q(league__icontains=query)
-            | Q(tournament__league_season__league__name__icontains=query)
-            | Q(tournament__league_season__name__icontains=query)
-            | Q(tournament__region__name__icontains=query)
-        )
-    if filter_league:
-        queryset = queryset.filter(tournament__league_season__league=filter_league)
-    if filter_season:
-        queryset = queryset.filter(tournament__league_season=filter_season)
-    if filter_region:
-        queryset = queryset.filter(tournament__region=filter_region)
-    if unassigned:
-        queryset = queryset.filter(Q(tournament__league_season__isnull=True) | Q(tournament__region__isnull=True))
-
-    page_obj = paginate(request, queryset, 50)
-    tournaments = list(page_obj)
-    for tournament in tournaments:
-        judged_count = tournament.total_count + tournament.fsdl_count
-        tournament.display_accredited_count = 0 if tournament.tournament.is_fsdl else judged_count
-        tournament.display_fsdl_count = judged_count if tournament.tournament.is_fsdl else 0
-        tournament.display_shadow_count = tournament.trainee_count
-        tournament.display_total_count = (
-            tournament.display_accredited_count
-            + tournament.display_fsdl_count
-            + tournament.display_shadow_count
-        )
-
-    activity_region_choices = list(
-        ActivitySeasonRegion.objects.select_related("season__league").order_by(
-            "season__league__name",
-            "-season__name",
-            "name",
-        )
-    )
-    context = {
-        "tournaments": tournaments,
-        "page_obj": page_obj,
-        "query": query,
-        "activity_leagues": ActivityLeague.objects.prefetch_related("seasons__regions"),
-        "catalog_league": filter_league
-        or ActivityLeague.objects.filter(slug="sdl").first()
-        or ActivityLeague.objects.order_by("name").first(),
-        "filter_league": filter_league,
-        "filter_season": filter_season,
-        "filter_region": filter_region,
-        "unassigned": unassigned,
-        "filter_seasons": filter_seasons.order_by("-name"),
-        "filter_regions": filter_regions.order_by("name"),
-        "activity_season_choices": ActivityLeagueSeason.objects.select_related("league").order_by(
-            "league__name",
-            "-name",
-        ),
-        "activity_region_choices": activity_region_choices,
-        "active_activity_catalog_tab": active_tab,
-        "activity_region_options": [
-            {
-                "id": str(region.pk),
-                "seasonId": str(region.season_id),
-                "label": region.name,
-            }
-            for region in activity_region_choices
-        ],
-    }
-    return render(request, "registry/judge_activity_tournament_management.html", context)
-
-
-def _handle_activity_catalog_post(request):
-    action = request.POST.get("action", "")
-    if action == "save_tournaments":
-        return _save_activity_tournament_catalog(request)
-    model_actions = {
-        "add_league": _add_activity_league,
-        "rename_league": _rename_activity_league,
-        "delete_league": _delete_activity_league,
-        "add_season": _add_activity_season,
-        "rename_season": _rename_activity_season,
-        "delete_season": _delete_activity_season,
-        "add_region": _add_activity_region,
-        "rename_region": _rename_activity_region,
-        "delete_region": _delete_activity_region,
-    }
-    handler = model_actions.get(action)
-    if handler is None:
-        messages.error(request, _("Neznáma akcia správy ligových dát."))
-    else:
-        handler(request)
-    return redirect(request.get_full_path())
-
-
-def _available_catalog_slug(queryset, name, fallback):
-    base = (slugify(name) or fallback)[:72]
-    candidate = base
-    suffix = 2
-    while queryset.filter(slug=candidate).exists():
-        candidate = f"{base}-{suffix}"[:80]
-        suffix += 1
-    return candidate
-
-
-def _add_activity_league(request):
-    name = request.POST.get("name", "").strip()[:80]
-    if not name:
-        messages.error(request, _("Liga potrebuje názov."))
-        return
-    try:
-        league = ActivityLeague.objects.create(
-            name=name,
-            slug=_available_catalog_slug(ActivityLeague.objects.all(), name, "liga"),
-        )
-    except IntegrityError:
-        messages.error(request, _("Liga s týmto názvom už existuje."))
-        return
-    messages.success(request, _("Liga %(name)s bola pridaná.") % {"name": league.name})
-
-
-def _rename_activity_league(request):
-    league = get_object_or_404(ActivityLeague, pk=request.POST.get("league_id"))
-    name = request.POST.get("name", "").strip()[:80]
-    if not name:
-        messages.error(request, _("Liga potrebuje názov."))
-        return
-    league.name = name
-    try:
-        league.save(update_fields=["name", "updated_at"])
-    except IntegrityError:
-        messages.error(request, _("Liga s týmto názvom už existuje."))
-        return
-    messages.success(request, _("Názov ligy bol uložený."))
-
-
-def _delete_activity_league(request):
-    league = get_object_or_404(ActivityLeague, pk=request.POST.get("league_id"))
-    label = league.name
-    try:
-        league.delete()
-    except ProtectedError:
-        messages.error(request, _("Ligu najprv vyprázdni: stále má sezóny alebo turnaje."))
-        return
-    messages.success(request, _("Liga %(name)s bola odstránená.") % {"name": label})
-
-
-def _add_activity_season(request):
-    league = get_object_or_404(ActivityLeague, pk=request.POST.get("league_id"))
-    name = request.POST.get("name", "").strip()[:40]
-    if not name:
-        messages.error(request, _("Sezóna potrebuje názov."))
-        return
-    try:
-        season = ActivityLeagueSeason.objects.create(
-            league=league,
-            name=name,
-            slug=_available_catalog_slug(league.seasons.all(), name, "sezona"),
-        )
-    except IntegrityError:
-        messages.error(request, _("Táto liga už má sezónu s rovnakým názvom."))
-        return
-    messages.success(
-        request,
-        _("Sezóna %(season)s bola pridaná do ligy %(league)s.")
-        % {"season": season.name, "league": league.name},
-    )
-
-
-def _rename_activity_season(request):
-    season = get_object_or_404(ActivityLeagueSeason, pk=request.POST.get("season_id"))
-    name = request.POST.get("name", "").strip()[:40]
-    if not name:
-        messages.error(request, _("Sezóna potrebuje názov."))
-        return
-    season.name = name
-    try:
-        season.save(update_fields=["name", "updated_at"])
-    except IntegrityError:
-        messages.error(request, _("Liga už má sezónu s rovnakým názvom."))
-        return
-    messages.success(request, _("Názov sezóny bol uložený."))
-
-
-def _delete_activity_season(request):
-    season = get_object_or_404(ActivityLeagueSeason, pk=request.POST.get("season_id"))
-    label = str(season)
-    try:
-        season.delete()
-    except ProtectedError:
-        messages.error(request, _("Sezónu najprv vyprázdni: stále má regióny alebo turnaje."))
-        return
-    messages.success(request, _("Sezóna %(name)s bola odstránená.") % {"name": label})
-
-
-def _add_activity_region(request):
-    season = get_object_or_404(ActivityLeagueSeason, pk=request.POST.get("season_id"))
-    name = request.POST.get("name", "").strip()[:80]
-    if not name:
-        messages.error(request, _("Región potrebuje názov."))
-        return
-    try:
-        region = ActivitySeasonRegion.objects.create(
-            season=season,
-            name=name,
-            slug=_available_catalog_slug(season.regions.all(), name, "region"),
-        )
-    except IntegrityError:
-        messages.error(request, _("Táto sezóna už má región s rovnakým názvom."))
-        return
-    messages.success(request, _("Región %(name)s bol pridaný.") % {"name": region.name})
-
-
-def _rename_activity_region(request):
-    region = get_object_or_404(ActivitySeasonRegion, pk=request.POST.get("region_id"))
-    name = request.POST.get("name", "").strip()[:80]
-    if not name:
-        messages.error(request, _("Región potrebuje názov."))
-        return
-    region.name = name
-    try:
-        region.save(update_fields=["name", "updated_at"])
-    except IntegrityError:
-        messages.error(request, _("Sezóna už má región s rovnakým názvom."))
-        return
-    messages.success(request, _("Názov regiónu bol uložený."))
-
-
-def _delete_activity_region(request):
-    region = get_object_or_404(ActivitySeasonRegion, pk=request.POST.get("region_id"))
-    label = str(region)
-    try:
-        region.delete()
-    except ProtectedError:
-        messages.error(request, _("Región najprv vyprázdni: stále má priradené turnaje."))
-        return
-    messages.success(request, _("Región %(name)s bol odstránený.") % {"name": label})
-
-
-def _save_activity_tournament_catalog(request):
-    tournament_ids = request.POST.getlist("tournament_ids")
-    fsdl_tournament_ids = set(request.POST.getlist("fsdl_tournament_ids"))
-    posted_season_ids = [
-        value
-        for tournament_id in tournament_ids
-        if (value := request.POST.get(f"activity_season_{tournament_id}", "")).isdigit()
-    ]
-    posted_region_ids = [
-        value
-        for tournament_id in tournament_ids
-        if (value := request.POST.get(f"activity_region_{tournament_id}", "")).isdigit()
-    ]
-    seasons = {
-        str(season.pk): season
-        for season in ActivityLeagueSeason.objects.filter(pk__in=posted_season_ids)
-    }
-    regions = {
-        str(region.pk): region
-        for region in ActivitySeasonRegion.objects.select_related("season").filter(
-            pk__in=posted_region_ids
-        )
-    }
-    changed_count = 0
-    invalid_count = 0
-    with transaction.atomic():
-        activity_tournaments = (
-            JudgeActivityTournament.objects.select_related("tournament")
-            .select_for_update()
-            .filter(pk__in=tournament_ids)
-        )
-        for activity_tournament in activity_tournaments:
-            row_id = activity_tournament.pk
-            tournament = activity_tournament.tournament
-            season = seasons.get(request.POST.get(f"activity_season_{row_id}", ""))
-            region = regions.get(request.POST.get(f"activity_region_{row_id}", ""))
-            if region and (season is None or region.season_id != season.pk):
-                invalid_count += 1
-                continue
-            update_fields = []
-            next_is_fsdl = str(row_id) in fsdl_tournament_ids
-            for field_name, value in (
-                ("league_season", season),
-                ("region", region if season else None),
-            ):
-                if getattr(tournament, f"{field_name}_id", None) != getattr(value, "pk", None):
-                    setattr(tournament, field_name, value)
-                    update_fields.append(field_name)
-            if tournament.is_fsdl != next_is_fsdl:
-                tournament.is_fsdl = next_is_fsdl
-                update_fields.append("is_fsdl")
-            if update_fields:
-                tournament.save(update_fields=[*update_fields, "updated_at"])
-                changed_count += 1
-    if invalid_count:
-        messages.error(
-            request,
-            _("Preskočené turnaje s regiónom mimo vybranej sezóny: %(count)s.")
-            % {"count": invalid_count},
-        )
-    messages.success(
-        request,
-        _("Zaradenie turnajov bolo uložené. Zmenené turnaje: %(count)s.")
-        % {"count": changed_count},
-    )
-    return redirect(request.get_full_path())
 
 
 def filter_duplicate_suggestions(request, suggestions):

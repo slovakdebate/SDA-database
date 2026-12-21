@@ -1,0 +1,150 @@
+{% extends "registry/base.html" %}
+{% load i18n %}
+
+{% block title %}{% translate "Turnaje" %} | {% translate "Databáza SDA" %}{% endblock %}
+
+{% block content %}
+<section class="page-header">
+  <div>
+    <h1>{% translate "Turnaje" %}</h1>
+  </div>
+  {% if can_assign %}
+    <div class="header-actions">
+      <a class="secondary-button" href="{% url 'league_catalog' %}">{% translate "Ligy a sezóny" %}</a>
+    </div>
+  {% endif %}
+</section>
+
+<details class="mobile-disclosure filters-disclosure" data-mobile-disclosure open>
+  <summary>
+    <span class="filter-label">{% include "registry/includes/icon.html" with name="sliders-horizontal" %}{% translate "Filtre" %}</span>
+    <span class="mobile-disclosure-meta" data-filter-count>{% translate "0 aktívne" %}</span>
+  </summary>
+  <form method="get" class="filters">
+    <label>
+      {% translate "Hľadať" %}
+      <span class="search-field">{% include "registry/includes/icon.html" with name="search" %}<input type="search" name="q" value="{{ query }}" placeholder="{% translate 'Názov, skratka alebo importovaná sezóna' %}"></span>
+    </label>
+    <label>
+      {% translate "Sezóna" %}
+      <select name="season">
+        <option value="">{% translate "Všetky" %}</option>
+        {% for option in seasons %}
+          <option value="{{ option.slug }}" {% if filter_season == option %}selected{% endif %}>{{ option.name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>
+      {% translate "Liga" %}
+      <select name="league">
+        <option value="">{% translate "Všetky ligy" %}</option>
+        {% for option in leagues %}
+          <option value="{{ option.slug }}" {% if filter_league == option %}selected{% endif %}>{{ option.name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label class="inline-checkbox">
+      <input type="checkbox" name="unassigned" value="1" {% if unassigned %}checked{% endif %}>
+      {% translate "Iba nezaradené" %}
+    </label>
+    <button type="submit" class="btn">{% include "registry/includes/icon.html" with name="sliders-horizontal" %}{% translate "Filtrovať" %}</button>
+    {% if query or filter_season or filter_league or unassigned %}{% include "registry/ui/clear_filters.html" with reset_url=request.path %}{% endif %}
+  </form>
+</details>
+
+<form method="post" {% if can_publish %}data-confirm="{% translate 'Uložiť turnaje na tejto strane? Zmena zverejnenia sa na verejnom webe prejaví okamžite.' %}"{% endif %}>
+  {% csrf_token %}
+  <section class="panel">
+    <div class="panel-title">
+      <h2>{% translate "Zoznam turnajov" %}</h2>
+      <span class="muted">{% blocktranslate count counter=page_obj.paginator.count trimmed %}{{ counter }} turnaj{% plural %}{{ counter }} turnajov{% endblocktranslate %}</span>
+    </div>
+    {% if tournaments %}
+      <table class="activity-season-table">
+        <thead>
+          <tr>
+            <th scope="col">{% translate "Turnaj" %}</th>
+            <th scope="col">{% translate "Sezóna" %}</th>
+            <th scope="col">{% translate "Liga" %}</th>
+            <th scope="col">{% translate "Región" %}</th>
+            <th scope="col">FSDL</th>
+            <th scope="col">{% translate "Zverejnenie" %}</th>
+            <th scope="col">Tabbycat</th>
+            <th scope="col">{% translate "Rozhodcovia" %}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for tournament in tournaments %}
+            <tr>
+              <td data-label="{% translate 'Turnaj' %}">
+                <input type="hidden" name="tournament_ids" value="{{ tournament.pk }}">
+                <strong>{{ tournament.name }}</strong>{% if tournament.short_name %} <span class="muted">{{ tournament.short_name }}</span>{% endif %}
+              </td>
+              {% if can_assign %}
+                <td data-label="{% translate 'Sezóna' %}">
+                  <select name="season_{{ tournament.pk }}" data-assignment-season aria-label="{% blocktranslate with tournament=tournament.name %}Sezóna pre {{ tournament }}{% endblocktranslate %}">
+                    <option value="">{% translate "Nezaradené" %}</option>
+                    {% for option in seasons %}
+                      <option value="{{ option.pk }}" {% if tournament.season_ref_id == option.pk %}selected{% endif %}>{{ option.name }}</option>
+                    {% endfor %}
+                  </select>
+                </td>
+                <td data-label="{% translate 'Liga' %}">
+                  <select name="league_{{ tournament.pk }}" data-assignment-league aria-label="{% blocktranslate with tournament=tournament.name %}Liga pre {{ tournament }}{% endblocktranslate %}">
+                    <option value="">{% translate "Bez ligy" %}</option>
+                    {% for option in tournament.league_options %}
+                      <option value="{{ option.pk }}"{% if tournament.league_season_id == option.pk %} selected{% endif %}>{{ option.label }}</option>
+                    {% endfor %}
+                  </select>
+                </td>
+                <td data-label="{% translate 'Región' %}">
+                  <select name="region_{{ tournament.pk }}" data-assignment-region aria-label="{% blocktranslate with tournament=tournament.name %}Región pre {{ tournament }}{% endblocktranslate %}">
+                    <option value="">{% translate "Bez regiónu" %}</option>
+                    {% for option in tournament.region_options %}
+                      <option value="{{ option.pk }}" {% if tournament.region_id == option.pk %}selected{% endif %}>{{ option.name }}</option>
+                    {% endfor %}
+                  </select>
+                </td>
+                <td data-label="FSDL">
+                  <label class="inline-checkbox"><input type="checkbox" name="fsdl_tournament_ids" value="{{ tournament.pk }}" aria-label="{% blocktranslate with tournament=tournament.name %}FSDL pre {{ tournament }}{% endblocktranslate %}" {% if tournament.is_fsdl %}checked{% endif %}> FSDL</label>
+                </td>
+              {% else %}
+                <td data-label="{% translate 'Sezóna' %}">{% if tournament.season_ref %}{{ tournament.season_ref.name }}{% else %}{% translate "Nezaradené" %}{% endif %}</td>
+                <td data-label="{% translate 'Liga' %}">{{ tournament.league_season.league.name|default:"–" }}</td>
+                <td data-label="{% translate 'Región' %}">{{ tournament.region.name|default:"–" }}</td>
+                <td data-label="FSDL">{% if tournament.is_fsdl %}FSDL{% else %}–{% endif %}</td>
+              {% endif %}
+              <td data-label="{% translate 'Zverejnenie' %}">
+                {% if can_publish %}
+                  <select name="tournament_{{ tournament.pk }}" aria-label="{% blocktranslate with name=tournament.name %}Zverejnenie turnaja {{ name }}{% endblocktranslate %}">
+                    {% for value, label in publication_choices %}
+                      <option value="{{ value }}" {% if tournament.publication == value %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                  </select>
+                {% else %}
+                  {{ tournament.get_publication_display }}
+                {% endif %}
+                <span class="muted block">{% translate "Kto vidí" %}: {{ tournament.audience_label }}</span>
+              </td>
+              <td data-label="Tabbycat">{% if tournament.source_season and tournament.source_season != tournament.season %}<span class="muted">Tabbycat: {{ tournament.source_season }}</span>{% else %}{{ tournament.source_season|default:"–" }}{% endif %}</td>
+              <td data-label="{% translate 'Rozhodcovia' %}">{{ tournament.judge_count }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="publication-empty">{% translate "Žiadny turnaj nezodpovedá filtru." %}</p>
+    {% endif %}
+  </section>
+
+  {% include "registry/ui/pager.html" %}
+
+  {% if tournaments %}
+    <div class="form-actions publication-actions">
+      <button type="submit" class="primary-button">{% translate "Uložiť túto stranu" %}</button>
+    </div>
+  {% endif %}
+</form>
+
+{% if can_assign %}{{ assignment_options|json_script:"assignment-options" }}{% endif %}
+{% endblock %}

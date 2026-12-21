@@ -5606,3 +5606,34 @@ msgstr "No results yet."
 
 msgid "Zobraziť heslo"
 msgstr "Show password"
+
+msgid "Turnaje a ligy"
+msgstr "Tournaments and leagues"
+
+msgid "Nastav turnajom sezónu, ligu, región a zverejnenie."
+msgstr "Set each tournament's season, league, region and publication."
+
+msgid "Spravuj ligy, ich sezóny a regióny."
+msgstr "Manage leagues, their seasons and regions."
+
+msgid "Bez ligy"
+msgstr "No league"
+
+#, python-format
+msgid "Sezóna pre %(tournament)s"
+msgstr "Season for %(tournament)s"
+
+#, python-format
+msgid "Liga pre %(tournament)s"
+msgstr "League for %(tournament)s"
+
+#, python-format
+msgid "FSDL pre %(tournament)s"
+msgstr "FSDL for %(tournament)s"
+
+msgid "Uložiť turnaje na tejto strane? Zmena zverejnenia sa na verejnom webe prejaví okamžite."
+msgstr "Save the tournaments on this page? A publication change takes effect on the public site immediately."
+
+#, python-format
+msgid "Preskočené turnaje s ligou mimo vybranej sezóny: %(count)s."
+msgstr "Skipped tournaments with a league outside the selected season: %(count)s."

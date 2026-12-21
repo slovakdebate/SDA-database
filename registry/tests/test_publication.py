@@ -239,7 +239,7 @@ class SettingsPageTests(TestCase):
 
         self.assertContains(response, "Výnimka Open")
         self.assertNotContains(response, f'name="tournament_{self.tournament.pk}"')
-        self.assertContains(response, reverse("publication_tournaments"))
+        self.assertContains(response, reverse("tournaments_admin"))
 
     def test_main_page_can_change_an_existing_exception(self):
         self.tournament.publication = Tournament.PUBLICATION_HIDDEN
@@ -257,55 +257,3 @@ class SettingsPageTests(TestCase):
     def test_management_hub_links_to_the_page(self):
         self.client.force_login(self.admin)
         self.assertContains(self.client.get(reverse("management_hub")), reverse("publication_settings"))
-
-
-class TournamentPublicationPageTests(TestCase):
-    def setUp(self):
-        self.admin = get_user_model().objects.create_user("superadmin-user", password="pw-123456789")
-        self.admin.groups.add(Group.objects.get(name="superadmin"))
-        self.client.force_login(self.admin)
-        for index in range(35):
-            tournament = Tournament.objects.create(
-                source_system="tabbycat-sda", tabbycat_id=100 + index, slug=f"t{index}",
-                name=f"Turnaj {index:02d}", season="2026/2027" if index % 2 else "2025/2026",
-            )
-            tournament.results_imported_at = tournament.created_at
-            tournament.save()
-
-    def test_list_is_paged_and_filterable(self):
-        url = reverse("publication_tournaments")
-        first = self.client.get(url)
-        self.assertEqual(len(first.context["tournaments"]), 30)
-        self.assertEqual(first.context["page_obj"].paginator.count, 35)
-
-        filtered = self.client.get(url, {"q": "Turnaj 07"})
-        self.assertEqual([t.name for t in filtered.context["tournaments"]], ["Turnaj 07"])
-
-        by_season = self.client.get(url, {"season": "2025/2026"})
-        self.assertEqual(by_season.context["page_obj"].paginator.count, 18)
-
-    def test_saving_changes_only_the_listed_tournaments_and_audits(self):
-        target = Tournament.objects.get(name="Turnaj 07")
-        other = Tournament.objects.get(name="Turnaj 08")
-        url = reverse("publication_tournaments") + "?q=Turnaj+07"
-
-        response = self.client.post(
-            url,
-            {
-                f"tournament_{target.pk}": Tournament.PUBLICATION_VISIBLE,
-                f"tournament_{other.pk}": Tournament.PUBLICATION_HIDDEN,
-            },
-        )
-
-        self.assertRedirects(response, url, fetch_redirect_response=False)
-        target.refresh_from_db()
-        other.refresh_from_db()
-        self.assertEqual(target.publication, Tournament.PUBLICATION_VISIBLE)
-        self.assertEqual(other.publication, Tournament.PUBLICATION_INHERIT)
-        self.assertIn("Turnaj 07", AuditLog.objects.get(action="publication.changed").summary)
-
-    def test_needs_the_permission(self):
-        user = get_user_model().objects.create_user("viewer-user", password="pw-123456789")
-        self.client.force_login(user)
-        self.assertEqual(self.client.get(reverse("publication_tournaments")).status_code, 403)
-

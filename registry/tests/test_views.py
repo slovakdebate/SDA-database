@@ -171,7 +171,8 @@ class DataViewAccessTests(TestCase):
             reverse("assessor_authorization_list"),
             reverse("judge_activity_management"),
             reverse("judge_activity_deactivation"),
-            reverse("judge_activity_tournament_management"),
+            reverse("tournaments_admin"),
+            reverse("league_catalog"),
             reverse("judge_duplicate_profiles"),
             reverse("judge_detail", args=[self.feedback.judge_profile.public_id]),
             reverse("judge_activity_detail", args=[self.feedback.judge_profile.public_id]),
@@ -520,7 +521,7 @@ class DataViewAccessTests(TestCase):
                 [
                     "Profily",
                     "Aktivita profilov",
-                    "Ligy, sezóny a turnaje",
+                    "Ligy a sezóny",
                     "Akreditácie",
                     "Hromadné akreditačné akcie",
                     "Oprávnenia posudzovania",
@@ -1832,7 +1833,11 @@ class DataViewAccessTests(TestCase):
             403,
         )
         self.assertEqual(
-            self.client.get(reverse("judge_activity_tournament_management")).status_code,
+            self.client.get(reverse("tournaments_admin")).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.get(reverse("league_catalog")).status_code,
             403,
         )
 
@@ -2030,7 +2035,7 @@ class DataViewAccessTests(TestCase):
         self.assertContains(response, "Aktivita profilov")
         self.assertContains(response, reverse("judge_activity_management"))
         self.assertContains(response, reverse("judge_activity_deactivation"))
-        self.assertNotContains(response, reverse("judge_activity_tournament_management"))
+        self.assertNotContains(response, reverse("tournaments_admin"))
         self.assertContains(
             response,
             f'<a href="{reverse("management_hub")}" aria-current="page">Nástroje</a>',
@@ -2146,150 +2151,6 @@ class DataViewAccessTests(TestCase):
         )
         self.assertNotContains(response, active_judge.name)
         self.assertContains(response, inactive_judge.name)
-
-    def test_judge_activity_tournament_management_page_is_available_to_accreditation_admin(self):
-        user = get_user_model().objects.create_user("activity-tournament-admin", password="secret")
-        permission = Permission.objects.get(
-            content_type__app_label="registry",
-            codename="manage_accreditation",
-        )
-        user.user_permissions.add(permission)
-        self.client.login(username="activity-tournament-admin", password="secret")
-        create_activity_tournament(1, name="Season Managed Open", short_name="SMO")
-
-        response = self.client.get(reverse("judge_activity_tournament_management"))
-
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Ligy, sezóny a turnaje")
-        self.assertContains(response, "Ligy a sezóny")
-        self.assertContains(response, "Turnaje")
-        self.assertNotContains(response, "Season Managed Open")
-        self.assertContains(response, "JDL 1. kat")
-        self.assertContains(response, "JDL 2. kat")
-        self.assertContains(response, "SDL")
-
-        response = self.client.get(reverse("judge_activity_tournament_management") + "?tab=tournaments")
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Season Managed Open")
-
-    def test_judge_activity_tournament_management_updates_visible_tournaments_only(self):
-        user = get_user_model().objects.create_user("activity-season-editor", password="secret")
-        permission = Permission.objects.get(
-            content_type__app_label="registry",
-            codename="manage_accreditation",
-        )
-        user.user_permissions.add(permission)
-        self.client.login(username="activity-season-editor", password="secret")
-        first = create_activity_tournament(1, name="First Season Open", season="2025/2026")
-        second = create_activity_tournament(2, name="Second Season Open", season="2025/2026")
-        untouched = create_activity_tournament(3, name="Untouched Season Open", season="2024/2025")
-        old_season, old_region = attach_activity_catalog(
-            first,
-            season_slug="sdl-2025-2026",
-            region_name="Stred",
-            region_slug="stred",
-        )
-        attach_activity_catalog(
-            second,
-            season_slug="sdl-2025-2026",
-            region_name="Stred",
-            region_slug="stred",
-        )
-        new_season, new_region = attach_activity_catalog(
-            untouched,
-            season_slug="sdl-2026-2027",
-            season_name="2026/2027",
-            region_name="Západ",
-            region_slug="zapad",
-        )
-
-        response = self.client.post(
-            reverse("judge_activity_tournament_management")
-            + f"?league=sdl&season={old_season.slug}",
-            {
-                "action": "save_tournaments",
-                "tournament_ids": [first.pk, second.pk],
-                "fsdl_tournament_ids": [second.pk],
-                f"activity_season_{first.pk}": new_season.pk,
-                f"activity_region_{first.pk}": new_region.pk,
-                f"activity_season_{second.pk}": old_season.pk,
-                f"activity_region_{second.pk}": old_region.pk,
-            },
-        )
-
-        self.assertEqual(response.status_code, 302)
-        self.assertEqual(
-            response["Location"],
-            reverse("judge_activity_tournament_management")
-            + f"?league=sdl&season={old_season.slug}",
-        )
-        first.refresh_from_db()
-        second.refresh_from_db()
-        untouched.refresh_from_db()
-        self.assertEqual(first.tournament.league_season, new_season)
-        self.assertEqual(first.tournament.region, new_region)
-        self.assertEqual(second.tournament.league_season, old_season)
-        self.assertEqual(second.tournament.region, old_region)
-        self.assertFalse(first.tournament.is_fsdl)
-        self.assertTrue(second.tournament.is_fsdl)
-        self.assertEqual(untouched.tournament.league_season, new_season)
-        self.assertFalse(untouched.tournament.is_fsdl)
-
-    def test_judge_activity_tournament_management_filters_tournaments(self):
-        user = get_user_model().objects.create_user("activity-season-filter", password="secret")
-        permission = Permission.objects.get(
-            content_type__app_label="registry",
-            codename="manage_accreditation",
-        )
-        user.user_permissions.add(permission)
-        self.client.login(username="activity-season-filter", password="secret")
-        current = create_activity_tournament(
-            1,
-            name="Current League Open",
-            short_name="CLO",
-            season="2026/2027",
-            league="SDL",
-        )
-        old = create_activity_tournament(
-            2,
-            name="Old League Open",
-            short_name="OLO",
-            season="2025/2026",
-            league="KSD",
-        )
-
-        current_season, current_region = attach_activity_catalog(
-            current,
-            season_slug="sdl-2026-2027",
-            region_name="Stred",
-            region_slug="stred",
-        )
-        old_season, _ = attach_activity_catalog(
-            old,
-            league_name="JDL 1. kat",
-            league_slug="jdl-1-kat",
-            season_slug="jdl-2025-2026",
-            region_name="Global",
-            region_slug="global",
-        )
-
-        response = self.client.get(
-            reverse("judge_activity_tournament_management")
-            + f"?tab=tournaments&league=sdl&season={current_season.slug}&region={current_region.slug}"
-        )
-        self.assertContains(response, current.tournament_name)
-        self.assertNotContains(response, "Old League Open")
-
-        response = self.client.get(
-            reverse("judge_activity_tournament_management")
-            + f"?tab=tournaments&league=jdl-1-kat&season={old_season.slug}"
-        )
-        self.assertNotContains(response, "Current League Open")
-        self.assertContains(response, old.tournament_name)
-
-        response = self.client.get(reverse("judge_activity_tournament_management") + "?tab=tournaments&q=CLO")
-        self.assertContains(response, "Current League Open")
-        self.assertNotContains(response, "Old League Open")
 
     def test_automatic_deactivation_candidates_respect_thresholds_and_baseline(self):
         now = timezone.now()
