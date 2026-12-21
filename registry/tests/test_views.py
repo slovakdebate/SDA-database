@@ -13,6 +13,8 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
+from registry.seasons import season_name_for_date
+
 from registry.models import (
     AccreditationCycle,
     AccreditationEvent,
@@ -3117,12 +3119,15 @@ class DataViewAccessTests(TestCase):
         self.login_judge_list_viewer()
         judge = JudgeProfile.objects.create(name="Activity Join Judge")
         idle = JudgeProfile.objects.create(name="Idle Judge")
-        current = create_activity_tournament(21, name="Current Open", season="2026/2027")
-        old = create_activity_tournament(22, name="Old Open", season="2025/2026", league="ZDL")
+        this_season = season_name_for_date(timezone.localdate())
+        start = int(this_season.split("/")[0])
+        last_season = f"{start - 1}/{start}"
+        current = create_activity_tournament(21, name="Current Open", season=this_season)
+        old = create_activity_tournament(22, name="Old Open", season=last_season, league="ZDL")
         JudgeActivityStat.objects.create(activity_tournament=current, judge_profile=judge, total_count=5)
         JudgeActivityStat.objects.create(activity_tournament=old, judge_profile=judge, total_count=3)
 
-        response = self.client.get(reverse("judge_list"), {"season": "2025/2026", "liga": "ZDL"})
+        response = self.client.get(reverse("judge_list"), {"season": last_season, "liga": "ZDL"})
         rows = {j.name: j for j in response.context["page_obj"]}
         self.assertEqual(rows["Activity Join Judge"].season_debates, 5)
         self.assertIn(idle.name, rows)
