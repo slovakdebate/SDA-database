@@ -2,7 +2,9 @@
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from registry.models import (
@@ -80,9 +82,18 @@ class TournamentsAdminTestCase(TestCase):
             tournament_name=tournament.name,
         )
 
+    def original(self, tournament):
+        """The hidden field with the values a row was rendered with."""
+        page = self.client.get(self.url, {"q": tournament.name})
+        value = next(t for t in page.context["tournaments"] if t == tournament).original
+        self.assertContains(
+            page, f'<input type="hidden" name="original_{tournament.pk}" value="{value}">'
+        )
+        return {f"original_{tournament.pk}": value}
+
     def row(self, tournament, *, season=None, league=None, region=None, publication=None):
-        """The fields one table row posts."""
-        data = {
+        """The fields one table row posts when the form was opened just now."""
+        data = self.original(tournament) | {
             "tournament_ids": [tournament.pk],
             f"season_{tournament.pk}": season.pk if season else "",
             f"league_{tournament.pk}": league.pk if league else "",
@@ -206,6 +217,91 @@ class AssignmentTests(TournamentsAdminTestCase):
                 self.assertEqual(tournament.region, self.stred)
 
 
+class StaleFormTests(TournamentsAdminTestCase):
+    STALE = "Preskočené turnaje, ktoré medzitým zmenil niekto iný: 1."
+
+    def setUp(self):
+        super().setUp()
+        self.tournament = self.make_tournament(1)
+
+    def assign_elsewhere(self):
+        """Someone else assigns the tournament after the form was opened."""
+        self.tournament.league_season = self.sdl_last
+        self.tournament.region = self.stred
+        self.tournament.save()
+
+    def test_untouched_row_of_an_old_form_is_ignored(self):
+        data = self.row(self.tournament, publication=Tournament.PUBLICATION_INHERIT)
+        self.assign_elsewhere()
+
+        response = self.client.post(self.url, data, follow=True)
+
+        self.assertNotContains(response, self.STALE)
+        self.tournament.refresh_from_db()
+        self.assertEqual(self.tournament.league_season, self.sdl_last)
+        self.assertEqual(self.tournament.region, self.stred)
+
+    def test_changed_row_of_an_old_form_is_skipped(self):
+        data = self.row(self.tournament, season=self.this_season)
+        self.assign_elsewhere()
+
+        response = self.client.post(self.url, data, follow=True)
+
+        self.assertContains(response, self.STALE)
+        self.tournament.refresh_from_db()
+        self.assertEqual(self.tournament.league_season, self.sdl_last)
+        self.assertFalse(AuditLog.objects.exists())
+
+    def test_fsdl_changed_elsewhere_is_kept(self):
+        data = self.row(self.tournament)
+        Tournament.objects.update(is_fsdl=True)
+        self.client.post(self.url, data)
+        self.tournament.refresh_from_db()
+        self.assertTrue(self.tournament.is_fsdl)
+
+    def test_stale_publication_does_not_block_the_season(self):
+        data = self.row(
+            self.tournament, season=self.last_season, publication=Tournament.PUBLICATION_VISIBLE
+        )
+        Tournament.objects.update(publication=Tournament.PUBLICATION_HIDDEN)
+
+        response = self.client.post(self.url, data, follow=True)
+
+        self.assertContains(response, self.STALE)
+        self.tournament.refresh_from_db()
+        self.assertEqual(self.tournament.season_ref, self.last_season)
+        self.assertEqual(self.tournament.publication, Tournament.PUBLICATION_HIDDEN)
+
+    def test_stale_season_does_not_block_the_publication(self):
+        data = self.row(
+            self.tournament, season=self.this_season, publication=Tournament.PUBLICATION_VISIBLE
+        )
+        self.assign_elsewhere()
+
+        response = self.client.post(self.url, data, follow=True)
+
+        self.assertContains(response, self.STALE)
+        self.tournament.refresh_from_db()
+        self.assertEqual(self.tournament.league_season, self.sdl_last)
+        self.assertEqual(self.tournament.publication, Tournament.PUBLICATION_VISIBLE)
+
+    def test_missing_or_malformed_original_skips_the_row(self):
+        data = self.row(
+            self.tournament, season=self.this_season, publication=Tournament.PUBLICATION_VISIBLE
+        )
+        key = f"original_{self.tournament.pk}"
+        for value in (None, "", "x", "|||", "a|b|c|d|e", "|||0|inherit|"):
+            with self.subTest(value=value):
+                posted = {k: v for k, v in data.items() if k != key}
+                if value is not None:
+                    posted[key] = value
+                response = self.client.post(self.url, posted, follow=True)
+                self.assertContains(response, self.STALE)
+                self.tournament.refresh_from_db()
+                self.assertIsNone(self.tournament.season_ref)
+                self.assertEqual(self.tournament.publication, Tournament.PUBLICATION_INHERIT)
+
+
 class PublicationColumnTests(TournamentsAdminTestCase):
     def test_saving_changes_only_the_listed_tournaments_and_audits(self):
         target = self.make_tournament(7)
@@ -213,7 +309,9 @@ class PublicationColumnTests(TournamentsAdminTestCase):
 
         self.client.post(
             self.url,
-            {
+            self.original(target)
+            | self.original(other)
+            | {
                 "tournament_ids": [target.pk],
                 f"tournament_{target.pk}": Tournament.PUBLICATION_VISIBLE,
                 f"tournament_{other.pk}": Tournament.PUBLICATION_HIDDEN,
@@ -326,6 +424,35 @@ class ListTests(TournamentsAdminTestCase):
         self.assertEqual(len(response.context["tournaments"]), 50)
         self.assertEqual(response.context["page_obj"].paginator.count, 51)
 
+    def query_count(self, method, *args):
+        with CaptureQueriesContext(connection) as queries:
+            method(self.url, *args)
+        return len(queries)
+
+    def test_query_count_does_not_grow_with_the_rows(self):
+        first = self.make_tournament(1, league_season=self.sdl_last, region=self.stred)
+        self.client.get(self.url)  # creates the settings row
+        one_row = self.query_count(self.client.get)
+        one_save = self.query_count(self.client.post, self.row(first, season=self.this_season))
+        data = {"tournament_ids": []}
+        for number in range(2, 12):
+            tournament = self.make_tournament(
+                number, league_season=self.sdl_last, region=self.stred
+            )
+            data = {**self.row(tournament, season=self.this_season),
+                    **data, "tournament_ids": [*data["tournament_ids"], tournament.pk]}
+
+        self.assertEqual(self.query_count(self.client.get), one_row)
+        # Only the UPDATE itself is per row.
+        self.assertEqual(self.query_count(self.client.post, data), one_save + 9)
+
+    def test_who_sees_it_shows_only_when_the_choice_does_not_say_it(self):
+        tournament = self.make_tournament(1)
+        self.assertContains(self.client.get(self.url), "Kto vidí: Správcovia")
+        tournament.publication = Tournament.PUBLICATION_HIDDEN
+        tournament.save()
+        self.assertNotContains(self.client.get(self.url), "Kto vidí")
+
     def test_filters(self):
         self.make_tournament(1, "Prvý", short_name="PRV", league_season=self.sdl_this)
         self.make_tournament(2, "Druhý", league_season=self.jdl_last)
@@ -335,6 +462,9 @@ class ListTests(TournamentsAdminTestCase):
         self.assertEqual(self.names(season=self.last_season.slug), ["Druhý", "Tretí"])
         self.assertEqual(self.names(season="2026/2027"), ["Prvý"])
         self.assertEqual(self.names(league="jdl-1-kat"), ["Druhý"])
+        Tournament.objects.filter(name="Tretí").update(publication="hidden")
+        self.assertEqual(self.names(publication="hidden"), ["Tretí"])
+        self.assertEqual(len(self.names(publication="nonsense")), 3)
 
     def test_unassigned_filter(self):
         self.make_tournament(1, "Zaradený", season_ref=self.last_season)
@@ -359,6 +489,12 @@ class LeagueCatalogTests(TournamentsAdminTestCase):
         self.assertContains(response, "JDL 1. kat")
         self.assertContains(response, "Stred")
         self.assertNotContains(response, "Season Managed Open")
+
+    def test_marks_the_selected_league_and_names_every_field(self):
+        response = self.client.get(reverse("league_catalog") + "?league=jdl-1-kat")
+        self.assertContains(response, 'class="is-selected"', count=1)
+        self.assertContains(response, 'aria-label="Názov ligy JDL 1. kat"')
+        self.assertNotContains(response, "Stred")  # a region of another league
 
     def test_add_and_delete_keep_the_selected_league(self):
         url = reverse("league_catalog") + "?league=jdl-1-kat"

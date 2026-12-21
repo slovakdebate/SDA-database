@@ -138,8 +138,10 @@
       };
       const updateLeagues = () => {
         const season = seasonSelect.value;
-        // A saved league without a season of its own stays on offer.
-        refill(leagueSelect, leagues.filter((league) => (
+        // Moving a tournament to Nezaradené always clears its league. Otherwise a
+        // saved league without a season of its own stays on offer.
+        const cleared = !season && savedSeason;
+        refill(leagueSelect, cleared ? [] : leagues.filter((league) => (
           league.parentId === season || (league.id === savedLeague && season === savedSeason)
         )));
         updateRegions();

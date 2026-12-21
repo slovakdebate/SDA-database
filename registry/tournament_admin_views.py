@@ -34,6 +34,14 @@ from .views import (
 )
 
 
+# Who sees a tournament when nothing else limits the choice; "inherit" says nothing itself.
+AUDIENCE_OF_CHOICE = {
+    Tournament.PUBLICATION_HIDDEN: publication.AUDIENCE_ADMIN,
+    Tournament.PUBLICATION_SIGNED_IN: publication.AUDIENCE_SIGNED_IN,
+    Tournament.PUBLICATION_VISIBLE: publication.AUDIENCE_PUBLIC,
+}
+
+
 def tournament_list_admin(request):
     if not user_can_manage_tournaments(request.user):
         raise PermissionDenied
@@ -47,6 +55,9 @@ def tournament_list_admin(request):
     season = _catalog_object(Season.objects.all(), request.GET.get("season"))
     league = _catalog_object(ActivityLeague.objects.all(), request.GET.get("league"))
     unassigned = request.GET.get("unassigned") == "1"
+    mode = request.GET.get("publication", "").strip()
+    if mode not in dict(Tournament.PUBLICATION_CHOICES):
+        mode = ""
     queryset = (
         managed_tournaments()
         .select_related("season_ref", "league_season__league", "region")
@@ -66,6 +77,8 @@ def tournament_list_admin(request):
         queryset = queryset.filter(league_season__league=league)
     if unassigned:
         queryset = queryset.filter(season_ref__isnull=True)
+    if mode:
+        queryset = queryset.filter(publication=mode)
 
     page_obj = paginate(request, queryset, 50)
     tournaments = _mark_public(list(page_obj), PublicationSettings.load())
@@ -78,6 +91,12 @@ def tournament_list_admin(request):
         league_season.label = _league_label(league_season)
     regions = list(ActivitySeasonRegion.objects.order_by("name"))
     for tournament in tournaments:
+        tournament.original = "|".join(
+            (*_assignment_values(tournament), tournament.publication)
+        )
+        tournament.show_audience = tournament.audience != AUDIENCE_OF_CHOICE.get(
+            tournament.publication
+        )
         # The current league stays on offer even if it is in no (or another) season.
         tournament.league_options = [
             option
@@ -101,6 +120,7 @@ def tournament_list_admin(request):
             "filter_season": season,
             "filter_league": league,
             "unassigned": unassigned,
+            "filter_publication": mode,
             "seasons": Season.objects.all(),
             "leagues": ActivityLeague.objects.all(),
             "publication_choices": Tournament.PUBLICATION_CHOICES,
@@ -133,14 +153,65 @@ def _league_label(league_season):
     return f"{league_season.league.name}, {league_season.name}"
 
 
+def _assignment_values(tournament):
+    """Season, league, region and FSDL as the form posts them."""
+    return (
+        str(tournament.season_ref_id or ""),
+        str(tournament.league_season_id or ""),
+        str(tournament.region_id or ""),
+        "1" if tournament.is_fsdl else "0",
+    )
+
+
+def _posted_assignment(request, tournament):
+    pk = str(tournament.pk)
+    return (
+        request.POST.get(f"season_{pk}"),
+        request.POST.get(f"league_{pk}", ""),
+        request.POST.get(f"region_{pk}", ""),
+        "1" if pk in request.POST.getlist("fsdl_tournament_ids") else "0",
+    )
+
+
+def _changed_rows(request, tournaments, *, posted, current, part):
+    """Rows the user changed, split into (safe to save, changed by someone else since).
+
+    ``original_<pk>`` holds the values the row was rendered with. It is only
+    compared, never saved: a missing or malformed one matches nothing.
+    """
+    fresh, stale = [], []
+    for tournament in tournaments:
+        original = tuple(request.POST.get(f"original_{tournament.pk}", "").split("|"))
+        original = original[part] if len(original) == 5 else None
+        value = posted(tournament)
+        if value == original:
+            continue
+        (fresh if current(tournament) == original else stale).append(tournament)
+    return fresh, stale
+
+
 def _save_tournaments(request, *, can_assign, can_publish):
     ids = [value for value in request.POST.getlist("tournament_ids") if value.isdecimal()]
-    assigned, published = [], []
+    assigned, published, stale = [], [], set()
     skipped = {"league": [], "region": []}
     with transaction.atomic():
-        tournaments = list(Tournament.objects.select_for_update().filter(pk__in=ids))
+        tournaments = list(
+            Tournament.objects.select_for_update(of=("self",))
+            .select_related(
+                "season_ref", "league_season__league", "league_season__season", "region"
+            )
+            .filter(pk__in=ids)
+        )
         if can_assign:
-            assigned, skipped = _apply_assignments(request, tournaments)
+            rows, stale_rows = _changed_rows(
+                request,
+                [row for row in tournaments if f"season_{row.pk}" in request.POST],
+                posted=lambda row: _posted_assignment(request, row),
+                current=_assignment_values,
+                part=slice(0, 4),
+            )
+            stale.update(stale_rows)
+            assigned, skipped = _apply_assignments(request, rows)
             if assigned:
                 audit.record(
                     request.user,
@@ -149,16 +220,32 @@ def _save_tournaments(request, *, can_assign, can_publish):
                     data={"tournaments": assigned},  # the summary is cut at 2000 characters
                 )
         if can_publish:
-            left_alone = skipped["league"] + skipped["region"]
-            published = _apply_tournament_publication(
-                request, [row for row in tournaments if row not in left_alone]
+            invalid = skipped["league"] + skipped["region"]
+            rows, stale_rows = _changed_rows(
+                request,
+                [
+                    row
+                    for row in tournaments
+                    if f"tournament_{row.pk}" in request.POST and row not in invalid
+                ],
+                posted=lambda row: request.POST[f"tournament_{row.pk}"],
+                current=lambda row: row.publication,
+                part=4,
             )
+            stale.update(stale_rows)
+            published = _apply_tournament_publication(request, rows)
             if published:
                 audit.record(
                     request.user,
                     "publication.changed",
                     summary="turnaje: " + "; ".join(published),
                 )
+    if stale:
+        messages.error(
+            request,
+            _("Preskočené turnaje, ktoré medzitým zmenil niekto iný: %(count)s.")
+            % {"count": len(stale)},
+        )
     if skipped["league"]:
         messages.error(
             request,
@@ -182,27 +269,24 @@ def _save_tournaments(request, *, can_assign, can_publish):
             request,
             _("Zverejnenie turnajov bolo uložené (%(count)s).") % {"count": len(published)},
         )
-    if not (assigned or published or any(skipped.values())):
+    if not (assigned or published or stale or any(skipped.values())):
         messages.info(request, _("Žiadna zmena."))
 
 
 def _apply_assignments(request, tournaments):
-    """Save the posted season, league, region and FSDL; return the changes and the skipped rows."""
+    """Save the posted assignment of changed rows; return the changes and the skipped rows."""
     seasons = {str(row.pk): row for row in Season.objects.all()}
     league_seasons = {
         str(row.pk): row
         for row in ActivityLeagueSeason.objects.select_related("league", "season")
     }
     regions = {str(row.pk): row for row in ActivitySeasonRegion.objects.all()}
-    fsdl_ids = set(request.POST.getlist("fsdl_tournament_ids"))
     changed = []
     skipped = {"league": [], "region": []}
     for tournament in tournaments:
-        season_value = request.POST.get(f"season_{tournament.pk}")
-        if season_value is None:
-            continue
-        league_value = request.POST.get(f"league_{tournament.pk}", "")
-        region_value = request.POST.get(f"region_{tournament.pk}", "")
+        season_value, league_value, region_value, fsdl_value = _posted_assignment(
+            request, tournament
+        )
         season = seasons.get(season_value)
         if not season_value and tournament.season_ref_id:
             league_value = region_value = ""  # moved to Nezaradené
@@ -227,18 +311,11 @@ def _apply_assignments(request, tournaments):
             skipped["region"].append(tournament)
             continue
 
-        is_fsdl = str(tournament.pk) in fsdl_ids
-        if (
-            same_league
-            and tournament.region_id == (region.pk if region else None)
-            and tournament.is_fsdl == is_fsdl
-        ):
-            continue
         before = _assignment_label(tournament)
         tournament.season_ref = season
         tournament.league_season = league_season
         tournament.region = region
-        tournament.is_fsdl = is_fsdl
+        tournament.is_fsdl = fsdl_value == "1"
         tournament.save(
             update_fields=["season_ref", "league_season", "region", "is_fsdl", "updated_at"]
         )

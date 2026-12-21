@@ -5637,3 +5637,37 @@ msgstr "Save the tournaments on this page? A publication change takes effect on 
 #, python-format
 msgid "Preskočené turnaje s ligou mimo vybranej sezóny: %(count)s."
 msgstr "Skipped tournaments with a league outside the selected season: %(count)s."
+
+#, python-format
+msgid "Preskočené turnaje, ktoré medzitým zmenil niekto iný: %(count)s."
+msgstr "Skipped tournaments that someone else has changed in the meantime: %(count)s."
+
+msgid "Vybraná"
+msgstr "Selected"
+
+msgid "Premenovať"
+msgstr "Rename"
+
+#, python-format
+msgid "Názov ligy %(name)s"
+msgstr "Name of league %(name)s"
+
+#, python-format
+msgid "Sezóny ligy %(name)s"
+msgstr "Seasons of league %(name)s"
+
+#, python-format
+msgid "Odobrať %(name)s"
+msgstr "Remove %(name)s"
+
+#, python-format
+msgid "Názov sezóny %(name)s"
+msgstr "Name of season %(name)s"
+
+#, python-format
+msgid "Názov regiónu %(name)s, %(season)s"
+msgstr "Name of region %(name)s, %(season)s"
+
+#, python-format
+msgid "Nový región, %(name)s"
+msgstr "New region, %(name)s"
