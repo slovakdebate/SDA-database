@@ -1645,6 +1645,7 @@ body.ui .menu-items .is-danger {
 body.ui .judge-layout {
   display: grid;
   gap: 16px;
+  margin-top: 32px;
 }
 
 @media (min-width: 821px) {
