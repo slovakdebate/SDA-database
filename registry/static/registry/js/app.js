@@ -320,6 +320,22 @@
     }
   }
 
+  // Use the server-rendered URLs so changing view keeps filters and sorting.
+  // Without JS the links simply wrap on narrow screens.
+  document.querySelectorAll(".view-links").forEach((nav) => {
+    const links = nav.querySelectorAll("a");
+    if (links.length < 4) return;
+    const select = document.createElement("select");
+    select.className = "view-picker";
+    select.setAttribute("aria-label", nav.getAttribute("aria-label"));
+    links.forEach((link) => {
+      const current = link.hasAttribute("aria-current");
+      select.add(new Option(link.textContent.trim(), link.href, current, current));
+    });
+    select.addEventListener("change", () => window.location.assign(select.value));
+    nav.before(select);
+  });
+
   setupMobileNav();
   setupMobileDisclosures();
   setupActivityRegionSelects();

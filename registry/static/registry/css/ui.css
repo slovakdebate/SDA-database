@@ -568,6 +568,7 @@ body.ui .facts {
   display: flex;
   flex-wrap: wrap;
   margin: 0 0 20px;
+  row-gap: 6px;
   padding: 0;
   list-style: none;
   color: var(--muted);
@@ -575,7 +576,8 @@ body.ui .facts {
 }
 
 body.ui .facts > * {
-  padding: 0 18px;
+  overflow-wrap: anywhere;
+  padding: 0 16px;
   border-left: 1px solid var(--line-strong);
 }
 
@@ -678,6 +680,8 @@ body.ui .toolbar select {
   font: inherit;
   font-size: 14.5px;
 }
+
+.view-picker { display: none; }
 
 body.ui .view-links {
   display: flex;
@@ -928,6 +932,8 @@ body.ui .bricks.suspended .b.on {
 
 /* Rozhodcovia list. */
 body.ui .toolbar-search {
+  width: min(100%, 320px);
+  min-width: 0;
   position: relative;
   display: flex;
   align-items: center;
@@ -943,8 +949,8 @@ body.ui .toolbar-search .icon {
 }
 
 body.ui .toolbar-search input {
-  width: 280px;
-  padding-left: 34px;
+  width: 100%;
+  padding-left: 36px;
 }
 
 body.ui .toolbar-count {
@@ -1182,19 +1188,9 @@ body.ui .table-scroll {
     min-width: 0;
   }
 
-  body.ui .view-links {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  body.ui .view-links::-webkit-scrollbar {
-    display: none;
-  }
-
-  body.ui .view-links a {
-    white-space: nowrap;
-  }
+  body.ui .view-links { gap: 4px 16px; }
+  body.ui .view-picker { display: block; width: 100%; margin-bottom: 12px; }
+  body.ui .view-picker + .view-links { display: none; }
 
   /* The name is the row's title: full width, no label. */
   body.ui .judge-table td:first-child {
@@ -1206,10 +1202,21 @@ body.ui .table-scroll {
     content: none;
   }
 
-  body.ui .pager {
-    flex-direction: column;
-    align-items: flex-start;
-  }
+  body.ui .judge-table .attention-cell:empty { display: none; }
+  body.ui .judge-table td::before { flex: 0 1 auto; }
+  body.ui .judge-table td > div { min-width: 0; }
+  body.ui .judge-table .ratio { flex-wrap: wrap; justify-content: flex-end; }
+  body.ui .judge-table td:first-child a { min-height: 44px; font-size: 16px; }
+  body.ui .judge-table td:first-child .sub { margin-top: 0; }
+  body.ui .page-head-actions .btn { flex: 1 1 auto; padding: 0 8px; gap: 6px; }
+  body.ui .action-row { gap: 8px; }
+  body.ui .action-row > .btn { flex: 1 1 auto; }
+  body.ui .action-row > .propose-action { flex-basis: 100%; }
+  body.ui .action-row .menu { position: static; }
+  body.ui .action-row { position: relative; }
+  body.ui .action-row .menu-items { width: 100%; }
+  body.ui .section-head { flex-wrap: wrap; gap: 6px; }
+  body.ui .section-head .muted { font-size: 14px; }
 }
 
 /* Aktivita (debate activity tabs and Poradie posudzovateľov). */
@@ -1405,26 +1412,82 @@ body.ui .sort-links {
 
 /* shared */
 body.ui .checklist .tick {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  margin-right: 8px;
-  border: 1px solid var(--line-strong);
-  border-radius: 50%;
-  vertical-align: baseline;
+  display: inline-flex;
+  width: 18px;
+  margin-right: 6px;
+  vertical-align: middle;
+  color: var(--muted);
 }
 
-body.ui .checklist .tick.is-met {
-  width: auto;
-  height: auto;
-  border: 0;
-  border-radius: 0;
-  color: var(--text-strong);
-  font-weight: 700;
+body.ui .tick .icon { width: 15px; height: 15px; }
+body.ui .tick.is-met .icon { color: var(--text-strong); stroke-width: 3; }
+body.ui .checklist thead th { position: static; }
+body.ui .checklist .num { width: 15%; white-space: nowrap; }
+body.ui .checklist tbody td:nth-child(2) { font-weight: 600; }
+body.ui .judge-records { min-width: 0; }
+body.ui .judge-records > .section-head { margin-top: 0; }
+body.ui .judge-records > .section-head h2 { margin: 0; }
+body.ui .record-line > span { overflow-wrap: anywhere; }
+body.ui .breadcrumbs .icon { width: 14px; height: 14px; }
+body.ui .clear-filters {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  color: var(--text-soft);
+  font-size: 14px;
+  font-weight: 550;
+}
+body.ui .clear-filters .icon { width: 16px; height: 16px; }
+body.ui .clear-filters:hover { color: var(--text-strong); }
+body.ui .judge-table td:first-child { overflow-wrap: anywhere; }
+body.ui .judge-table td:first-child a:hover { text-decoration: underline; }
+body.ui .judge-table thead th { white-space: normal; }
+body.ui .judge-table th a { text-align: inherit; }
+body.ui .data-table .is-sorted .icon { stroke-width: 2.25; }
+
+@media (min-width: 641px) and (max-width: 1150px) {
+  body.ui .directory-scroll { overflow-x: auto; }
+  body.ui .judge-table { min-width: 1060px; }
+  body.ui .judge-table thead th { position: static; }
 }
 
-body.ui .checklist .tick.is-met::before {
-  content: "\2713";
+@media (max-width: 820px) {
+  body.ui .facts { gap: 6px 16px; font-size: 14px; }
+  body.ui .facts > * { padding: 0; border: 0; }
+  body.ui .clear-filters { min-height: 44px; }
+  body.ui .page-head > .facts { margin: 0 0 4px; }
+  body.ui .action-row > .btn { padding-inline: 10px; }
+  body.ui .judge-records .category-select { margin-bottom: 20px; }
+
+  /* Keep the comparison together. Generic stacked rows lose the column labels. */
+  body.ui .data-table.checklist { display: table; }
+  body.ui .data-table.checklist thead {
+    display: table-header-group;
+    position: static;
+    width: auto;
+    height: auto;
+    clip: auto;
+    overflow: visible;
+  }
+  body.ui .data-table.checklist tbody { display: table-row-group; }
+  body.ui .data-table.checklist tr {
+    display: table-row;
+    background: transparent;
+    border: 0;
+  }
+  body.ui .data-table.checklist :is(td, th) {
+    display: table-cell;
+    width: auto;
+    padding: 12px 5px;
+    vertical-align: middle;
+    border-bottom: 1px solid var(--line);
+    font-size: 14px;
+  }
+  body.ui .data-table.checklist :is(td, th):first-child { text-align: left; }
+  body.ui .data-table.checklist td::before { content: none; }
+  body.ui .data-table.checklist .num { width: 18%; text-align: right; }
+  body.ui .checklist .tick { margin-right: 3px; }
 }
 
 body.ui .record-list {
@@ -1579,7 +1642,7 @@ body.ui .season-group > summary .muted {
   font-size: 13.5px;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 740px), (min-width: 821px) and (max-width: 1100px) {
   body.ui .record-list > .record-head {
     display: none;
   }
@@ -1720,9 +1783,10 @@ body.ui .category-card .num {
 }
 
 body.ui .category-card[aria-current] {
-  border-color: var(--text-strong);
+  border-color: var(--control-line);
+  box-shadow: inset 3px 0 var(--text-strong);
   color: var(--text-strong);
-  font-weight: 600;
+  font-weight: 650;
 }
 
 body.ui .category-select {
@@ -1749,10 +1813,6 @@ body.ui .category-select {
   body.ui .category-select select {
     flex: 1;
   }
-}
-
-body.ui .judge-records > .section-head h2 {
-  margin: 0 0 16px;
 }
 
 body.ui .judge-records .list-panel > :is(h3, p, .profile-milestone-list) {
@@ -1798,4 +1858,8 @@ body.ui .history-head {
   body.ui .page-header { margin-bottom: 18px; }
   body.ui .page-head-actions { width: 100%; }
   body.ui .btn { white-space: normal; text-align: center; }
+}
+
+@media (min-width: 641px) {
+  body.ui .judge-table td:first-child { min-width: 178px; }
 }

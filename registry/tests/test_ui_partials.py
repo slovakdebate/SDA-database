@@ -14,6 +14,15 @@ class UiPartialsTests(SimpleTestCase):
         self.assertIn('class="is-due"', html)
         self.assertIn(">212<", html)
 
+    def test_directory_and_checklist_show_the_same_ratio(self):
+        from django.template import Context, Template
+        from registry.judge_profile_parts import accreditation_percent
+
+        template = Template("{% load registry_extras %}{{ ratio|accreditation_percent }}")
+        for ratio, expected in [(2 / 3, "66 %"), (0.595, "59 %"), (0.6, "60 %")]:
+            self.assertEqual(template.render(Context({"ratio": ratio})), expected)
+            self.assertEqual(accreditation_percent(ratio), expected)
+
     def test_pager_keeps_query_and_hides_single_page(self):
         request = RequestFactory().get("/judges/", {"view": "review", "page": "2", "q": "ana"})
         page_obj = Paginator(range(120), 50).get_page(2)

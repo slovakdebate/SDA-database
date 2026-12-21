@@ -3,7 +3,10 @@ import json
 from django import template
 from django.utils.translation import gettext as _
 
+from registry.judge_profile_parts import accreditation_percent
+
 register = template.Library()
+register.filter(accreditation_percent)
 
 
 @register.filter

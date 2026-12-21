@@ -15,7 +15,7 @@ JUDGE_POSITIVE_TARGET = 4
 EXPIRY_SOON_DAYS = 30
 
 
-def _percent(ratio):
+def accreditation_percent(ratio):
     # Floor, so 59.5 % never shows as "60 %" beside an unmet 60 % row; the epsilon undoes float noise (0.58 * 100).
     return f"{math.floor(ratio * 100 + 1e-9)} %"
 
@@ -32,8 +32,8 @@ def accreditation_checklist(judge, summary, *, positive_target=policy.CAN_RECOMM
          "needed": str(positive_target), "met": positive >= positive_target},
         {"key": "assessors", "label": _("Rôzni hodnotitelia"), "value": str(assessors),
          "needed": str(rule.assessor_count), "met": assessors >= rule.assessor_count},
-        {"key": "ratio", "label": _("Podiel pozitívnych"), "value": _percent(ratio),
-         "needed": _percent(rule.ratio), "met": ratio >= rule.ratio},
+        {"key": "ratio", "label": _("Podiel pozitívnych"), "value": accreditation_percent(ratio),
+         "needed": accreditation_percent(rule.ratio), "met": ratio >= rule.ratio},
     ]
     return {
         "next_level": next_level,
