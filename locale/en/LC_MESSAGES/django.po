@@ -1565,7 +1565,7 @@ msgstr "Reached level %(level)s"
 #: registry/templates/registry/includes/judge_section.html:146
 #: registry/templates/registry/profile_accreditation_milestones.html:22
 msgid "Neznáme dáta"
-msgstr "Unknown data"
+msgstr "Unknown date"
 
 #: registry/templates/registration/account_profile_judge.html:52
 msgid "Zatiaľ bez stupňa."
@@ -3449,7 +3449,7 @@ msgstr "Accreditation milestones"
 
 #: registry/templates/registry/includes/judge_section.html:126
 msgid "Neznáme dáta pre:"
-msgstr "Unknown data for:"
+msgstr "Unknown dates for:"
 
 #: registry/templates/registry/includes/judge_section.html:137
 msgid "Trvalo debát"
