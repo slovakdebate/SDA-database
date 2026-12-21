@@ -1743,11 +1743,6 @@ body.ui .category-select {
   }
 }
 
-/* app.css still has the old rail grid on .judge-records (removed in C3). */
-body.ui .judge-records {
-  display: block;
-}
-
 body.ui .judge-records > .section-head h2 {
   margin: 0 0 16px;
 }
