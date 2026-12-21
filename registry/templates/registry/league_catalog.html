@@ -13,57 +13,72 @@
   </div>
 </section>
 
-<section class="grid-two management-grid activity-catalog-grid">
-  <section class="panel">
+<div class="grid-two">
+  <section>
     <div class="panel-title">
       <h2>{% translate "Ligy" %}</h2>
       <span class="muted">{% blocktranslate with n=leagues|length %}{{ n }} líg{% endblocktranslate %}</span>
     </div>
-    <form method="post" class="inline-form">
+    <form method="post" class="catalog-form">
       {% csrf_token %}
       <input type="hidden" name="action" value="add_league">
       <label>
         {% translate "Nová liga" %}
         <input type="text" name="name" maxlength="80" placeholder="{% translate 'napr. JDL 1. kat' %}" required>
       </label>
-      <button type="submit">{% translate "Pridať" %}</button>
+      <button type="submit" class="secondary-button">{% translate "Pridať" %}</button>
     </form>
-    <div class="catalog-list">
-      {% for league in leagues %}
-        <div class="catalog-row">
-          <form method="post" class="inline-form">
-            {% csrf_token %}
-            <input type="hidden" name="action" value="rename_league">
-            <input type="hidden" name="league_id" value="{{ league.pk }}">
-            <label>
-              {% translate "Názov" %}
-              <input type="text" name="name" value="{{ league.name }}" maxlength="80" required>
-            </label>
-            <button type="submit" class="secondary-button">{% translate "Uložiť" %}</button>
-          </form>
-          <div class="catalog-row-actions">
-            <a class="secondary-button" href="{% query_url league=league.slug %}">{% translate "Sezóny" %}</a>
-            <form method="post">
-              {% csrf_token %}
-              <input type="hidden" name="action" value="delete_league">
-              <input type="hidden" name="league_id" value="{{ league.pk }}">
-              <button type="submit" class="secondary-button">{% translate "Odobrať" %}</button>
-            </form>
-          </div>
-        </div>
-      {% empty %}
-        <p class="muted">{% translate "Zatiaľ nie sú založené žiadne ligy." %}</p>
-      {% endfor %}
-    </div>
+    {% if leagues %}
+      <table class="data-table catalog-table">
+        <thead>
+          <tr>
+            <th scope="col">{% translate "Názov" %}</th>
+            <th scope="col"><span class="sr-only">{% translate "Akcie" %}</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for league in leagues %}
+            <tr{% if league == selected_league %} class="is-selected"{% endif %}>
+              <td>
+                <form method="post" class="catalog-form">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="rename_league">
+                  <input type="hidden" name="league_id" value="{{ league.pk }}">
+                  <input type="text" name="name" value="{{ league.name }}" maxlength="80" required aria-label="{% blocktranslate with name=league.name %}Názov ligy {{ name }}{% endblocktranslate %}">
+                  <button type="submit" class="secondary-button">{% translate "Uložiť" %}</button>
+                </form>
+              </td>
+              <td>
+                <div class="catalog-actions">
+                  {% if league == selected_league %}
+                    <strong>{% translate "Vybraná" %}</strong>
+                  {% else %}
+                    <a class="record-action" href="{% query_url league=league.slug %}" aria-label="{% blocktranslate with name=league.name %}Sezóny ligy {{ name }}{% endblocktranslate %}">{% translate "Sezóny" %}</a>
+                  {% endif %}
+                  <form method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="delete_league">
+                    <input type="hidden" name="league_id" value="{{ league.pk }}">
+                    <button type="submit" class="record-action" aria-label="{% blocktranslate with name=league.name %}Odobrať {{ name }}{% endblocktranslate %}">{% translate "Odobrať" %}</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="muted">{% translate "Zatiaľ nie sú založené žiadne ligy." %}</p>
+    {% endif %}
   </section>
 
-  <section class="panel">
+  <section>
     <div class="panel-title">
       <h2>{% translate "Sezóny a regióny" %}</h2>
       {% if selected_league %}<span class="muted">{{ selected_league.name }}</span>{% endif %}
     </div>
     {% if selected_league %}
-      <form method="post" class="inline-form">
+      <form method="post" class="catalog-form">
         {% csrf_token %}
         <input type="hidden" name="action" value="add_season">
         <input type="hidden" name="league_id" value="{{ selected_league.pk }}">
@@ -71,75 +86,84 @@
           {% translate "Nová sezóna" %}
           <input type="text" name="name" maxlength="40" placeholder="{% translate 'napr. 2026/2027' %}" required>
         </label>
-        <button type="submit">{% translate "Pridať" %}</button>
+        <button type="submit" class="secondary-button">{% translate "Pridať" %}</button>
       </form>
-      <div class="season-catalog">
-        {% for season in selected_league.seasons.all %}
-          <details class="catalog-season" {% if forloop.first %}open{% endif %}>
-            <summary class="catalog-season-summary">
-              <strong>{{ season.name }}</strong>
-              <span>{% blocktranslate with n=season.regions.all|length %}{{ n }} regiónov{% endblocktranslate %}</span>
-            </summary>
-            <div class="catalog-season-header">
-              <form method="post" class="inline-form">
-                {% csrf_token %}
-                <input type="hidden" name="action" value="rename_season">
-                <input type="hidden" name="season_id" value="{{ season.pk }}">
-                <label>
-                  {% translate "Sezóna" %}
-                  <input type="text" name="name" value="{{ season.name }}" maxlength="40" required>
-                </label>
-                <button type="submit" class="secondary-button">{% translate "Uložiť" %}</button>
-              </form>
-              <form method="post">
-                {% csrf_token %}
-                <input type="hidden" name="action" value="delete_season">
-                <input type="hidden" name="season_id" value="{{ season.pk }}">
-                <button type="submit" class="secondary-button">{% translate "Odobrať" %}</button>
-              </form>
-            </div>
-            <div class="catalog-regions">
+      {% if selected_league.seasons.all %}
+        <table class="data-table catalog-table">
+          <thead>
+            <tr>
+              <th scope="col">{% translate "Región" %}</th>
+              <th scope="col"><span class="sr-only">{% translate "Akcie" %}</span></th>
+            </tr>
+          </thead>
+          {% for season in selected_league.seasons.all %}
+            <tbody>
+              <tr class="group-row">
+                <th colspan="2" scope="rowgroup">
+                  <div class="catalog-season">
+                    <h3>{{ season.name }}</h3>
+                    <form method="post">
+                      {% csrf_token %}
+                      <input type="hidden" name="action" value="delete_season">
+                      <input type="hidden" name="season_id" value="{{ season.pk }}">
+                      <button type="submit" class="record-action" aria-label="{% blocktranslate with name=season.name %}Odobrať {{ name }}{% endblocktranslate %}">{% translate "Odobrať" %}</button>
+                    </form>
+                    <details>
+                      <summary class="record-action">{% translate "Premenovať" %}</summary>
+                      <form method="post" class="catalog-form">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="rename_season">
+                        <input type="hidden" name="season_id" value="{{ season.pk }}">
+                        <input type="text" name="name" value="{{ season.name }}" maxlength="40" required aria-label="{% blocktranslate with name=season.name %}Názov sezóny {{ name }}{% endblocktranslate %}">
+                        <button type="submit" class="secondary-button">{% translate "Uložiť" %}</button>
+                      </form>
+                    </details>
+                  </div>
+                </th>
+              </tr>
               {% for region in season.regions.all %}
-                <div class="catalog-row">
-                  <form method="post" class="inline-form">
-                    {% csrf_token %}
-                    <input type="hidden" name="action" value="rename_region">
-                    <input type="hidden" name="region_id" value="{{ region.pk }}">
-                    <label>
-                      {% translate "Región" %}
-                      <input type="text" name="name" value="{{ region.name }}" maxlength="80" required>
-                    </label>
-                    <button type="submit" class="secondary-button">{% translate "Uložiť" %}</button>
-                  </form>
-                  <form method="post">
-                    {% csrf_token %}
-                    <input type="hidden" name="action" value="delete_region">
-                    <input type="hidden" name="region_id" value="{{ region.pk }}">
-                    <button type="submit" class="secondary-button">{% translate "Odobrať" %}</button>
-                  </form>
-                </div>
-              {% empty %}
-                <p class="muted">{% translate "Sezóna ešte nemá regióny." %}</p>
+                <tr>
+                  <td>
+                    <form method="post" class="catalog-form">
+                      {% csrf_token %}
+                      <input type="hidden" name="action" value="rename_region">
+                      <input type="hidden" name="region_id" value="{{ region.pk }}">
+                      <input type="text" name="name" value="{{ region.name }}" maxlength="80" required aria-label="{% blocktranslate with name=region.name season=season.name %}Názov regiónu {{ name }}, {{ season }}{% endblocktranslate %}">
+                      <button type="submit" class="secondary-button">{% translate "Uložiť" %}</button>
+                    </form>
+                  </td>
+                  <td>
+                    <div class="catalog-actions">
+                      <form method="post">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="delete_region">
+                        <input type="hidden" name="region_id" value="{{ region.pk }}">
+                        <button type="submit" class="record-action" aria-label="{% blocktranslate with name=region.name %}Odobrať {{ name }}{% endblocktranslate %}">{% translate "Odobrať" %}</button>
+                      </form>
+                    </div>
+                  </td>
+                </tr>
               {% endfor %}
-              <form method="post" class="inline-form">
-                {% csrf_token %}
-                <input type="hidden" name="action" value="add_region">
-                <input type="hidden" name="season_id" value="{{ season.pk }}">
-                <label>
-                  {% translate "Nový región" %}
-                  <input type="text" name="name" maxlength="80" placeholder="{% translate 'napr. Global' %}" required>
-                </label>
-                <button type="submit" class="secondary-button">{% translate "Pridať región" %}</button>
-              </form>
-            </div>
-          </details>
-        {% empty %}
-          <p class="muted">{% translate "Táto liga ešte nemá sezóny." %}</p>
-        {% endfor %}
-      </div>
+              <tr>
+                <td colspan="2">
+                  <form method="post" class="catalog-form">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="add_region">
+                    <input type="hidden" name="season_id" value="{{ season.pk }}">
+                    <input type="text" name="name" maxlength="80" placeholder="{% translate 'Nový región' %}" required aria-label="{% blocktranslate with name=season.name %}Nový región, {{ name }}{% endblocktranslate %}">
+                    <button type="submit" class="secondary-button">{% translate "Pridať región" %}</button>
+                  </form>
+                </td>
+              </tr>
+            </tbody>
+          {% endfor %}
+        </table>
+      {% else %}
+        <p class="muted">{% translate "Táto liga ešte nemá sezóny." %}</p>
+      {% endif %}
     {% else %}
       <p class="muted">{% translate "Najprv pridaj ligu." %}</p>
     {% endif %}
   </section>
-</section>
+</div>
 {% endblock %}

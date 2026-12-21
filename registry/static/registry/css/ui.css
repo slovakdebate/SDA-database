@@ -1911,3 +1911,40 @@ body.ui .history-head {
 @media (min-width: 641px) {
   body.ui .judge-table td:first-child { min-width: 178px; }
 }
+
+/* A checkbox among the filters keeps its own size, on the line of the fields. */
+body.ui .filters > .inline-checkbox { flex: 0 0 auto; gap: 8px; min-height: 40px; }
+body.ui .filters > .inline-checkbox input { width: 18px; min-height: 0; }
+
+/* Správa → Turnaje: every select is at least as wide as its longest option. */
+@media (min-width: 821px) {
+  body.ui .assignment-table :is(td, th) { padding-inline: 8px; }
+  body.ui .assignment-table select { min-width: max-content; }
+}
+@media (max-width: 820px) {
+  body.ui .filters > .inline-checkbox { min-height: 44px; }
+  body.ui .assignment-table td { grid-template-columns: 80px minmax(0, 1fr); gap: 8px; }
+  body.ui .assignment-table .checkbox-cell input { min-height: 0; }
+}
+body.ui .assignment-table select { padding-left: 8px; }
+.assignment-table small { font-size: 12.5px; }
+
+/* Správa → Ligy a sezóny: one line per league, season and region. */
+.catalog-form { display: flex; align-items: flex-end; flex: 1; gap: 8px; margin: 0; }
+.catalog-form > :is(label, input) { flex: 1; min-width: 0; }
+.catalog-form :is(input, button) { min-height: 40px; }
+.catalog-form button { flex: none; }
+.catalog-table { background: var(--surface); }
+.catalog-form + .catalog-table { margin-top: 16px; }
+.catalog-table td:first-child { width: 100%; }
+.catalog-actions, .catalog-season { display: flex; align-items: center; gap: 4px 16px; }
+.catalog-actions { justify-content: flex-end; white-space: nowrap; }
+.catalog-season { flex-wrap: wrap; }
+.catalog-season h3 { flex: 1; font-size: 16px; }
+.catalog-season summary { cursor: pointer; }
+.catalog-season details[open] { flex-basis: 100%; }
+.catalog-season details[open] summary { margin-bottom: 8px; }
+@media (max-width: 820px) {
+  .catalog-form :is(input, button), .catalog-table .record-action { min-height: 44px; }
+  .catalog-season summary.record-action { line-height: 44px; }
+}
