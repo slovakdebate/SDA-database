@@ -34,20 +34,21 @@ body.ui,
 
 :root[data-theme="dark"] body.ui,
 :root[data-theme="dark"] .topbar {
-  --bg: #15171A;
-  --panel: #1D2024;
-  --surface: #1D2024;
-  --text: #E6E8EB;
-  --text-strong: #E6E8EB;
-  --text-soft: #A7AFB9;
-  --muted: #868F99;
-  --text-muted: #868F99;
-  --line: #2B2F35;
-  --line-strong: #3A3F46;
+  /* Neutral greys like the old dark theme (owner: no blue tint). Muted #919191 is 4.7:1 on the hover row. */
+  --bg: #181818;
+  --panel: #202020;
+  --surface: #202020;
+  --text: #E6E6E6;
+  --text-strong: #E6E6E6;
+  --text-soft: #ADADAD;
+  --muted: #919191;
+  --text-muted: #919191;
+  --line: #303030;
+  --line-strong: #444444;
   --warn: #F0B35A;
   --bad: #FF7B7B;
   --danger: #FF7B7B;
-  --hover: #23272C;
+  --hover: #282828;
 }
 
 .topbar {
