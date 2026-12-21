@@ -46,7 +46,7 @@
     </select>
   {% endif %}
   <button type="submit" class="btn">{% translate "Filtrovať" %}</button>
-  <span class="toolbar-count">{% blocktranslate count counter=page_obj.paginator.count %}{{ counter }} rozhodca{% plural %}{{ counter }} rozhodcov{% endblocktranslate %}</span>
+  <span class="toolbar-count">{% blocktranslate with counter=page_obj.paginator.count %}Spolu: {{ counter }}{% endblocktranslate %}</span>
 </form>
 
 <table class="data-table judge-table">
@@ -67,8 +67,8 @@
           {% if judge.primary_email %}<div class="muted sub">{{ judge.primary_email }}</div>{% endif %}</div>
         </td>
         <td data-label="{% translate 'Stupeň' %}">{% accreditation_level_badge judge.accreditation_level judge.accreditation_status %}</td>
-        <td data-label="{% translate 'Na riešenie' %}">{% if judge.attention.label %}{% if judge.attention.tone %}<span class="dot dot--{{ judge.attention.tone }}"></span> {% endif %}{{ judge.attention.label }}{% endif %}</td>
-        <td data-label="{% translate 'Posudky' %}" class="num"><span class="count-pos">{{ judge.valid_positive }}</span> <span class="muted">{{ judge.valid_neutral }}</span> <span class="count-neg">{{ judge.valid_negative }}</span></td>
+        <td data-label="{% translate 'Na riešenie' %}">{% if judge.attention.label %}<span class="attention">{% if judge.attention.tone %}<span class="dot dot--{{ judge.attention.tone }}"></span>{% endif %}{{ judge.attention.label }}</span>{% endif %}</td>
+        <td data-label="{% translate 'Posudky' %}" class="num"><span>{% if judge.valid_positive %}<span class="count-pos">{{ judge.valid_positive }}</span>{% else %}<span class="muted">0</span>{% endif %} <span class="muted">{{ judge.valid_neutral }}</span> {% if judge.valid_negative %}<span class="count-neg">{{ judge.valid_negative }}</span>{% else %}<span class="muted">0</span>{% endif %}</span></td>
         <td data-label="{% translate 'Najbližšie vypršanie' %}">{% if judge.nearest_expiry %}<span class="{% if judge.nearest_expiry <= expiry_soon %}is-soon{% else %}muted{% endif %}">{{ judge.nearest_expiry|date:"j. n. Y" }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
         <td data-label="{% translate 'Debaty v sezóne' %}" class="num">{{ judge.season_debates }}</td>
         <td data-label="{% translate 'Spätné väzby' %}" class="num">{{ judge.team_feedback_count }}</td>

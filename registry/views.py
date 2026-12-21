@@ -1967,11 +1967,13 @@ def judge_list(request):
     seasons = sorted(
         set(tournaments.exclude(season="").values_list("season", flat=True)), reverse=True
     )
-    leagues = sorted(set(tournaments.exclude(league="").values_list("league", flat=True)))
     season = params.get("season", "")
     if season not in seasons:
         current = season_name_for_date(timezone.localdate())
         season = current if current in seasons else (seasons[0] if seasons else "")
+    leagues = sorted(set(
+        tournaments.filter(season=season).exclude(league="").values_list("league", flat=True)
+    ))
     liga = params.get("liga", "")
     if liga not in leagues:
         liga = ""

@@ -20,7 +20,6 @@
   --dot-off: #C9D1CB;
   --due: #A96B00;
   --hover: #EFF2EE;
-  --count-pos: #14803F;
   --count-neg: #C4111F;
 }
 
@@ -37,7 +36,6 @@
   --dot-off: #5A5A5A;
   --due: #F2A922;
   --hover: #262626;
-  --count-pos: #4ADE80;
   --count-neg: #FF7885;
 }
 
@@ -925,8 +923,31 @@ body.ui .data-table thead th a.is-sorted {
 }
 
 body.ui .data-table thead th .icon {
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
+}
+
+/* app.css underlines classless links in .page and on hover; these parts never underline. */
+body.ui .page .data-table a,
+body.ui .page .view-links a,
+body.ui .page .data-table a:hover,
+body.ui .page .view-links a:hover {
+  text-decoration: none;
+}
+
+/* app.css makes every field full width; toolbar fields size to their content. */
+body.ui .toolbar select {
+  width: auto;
+}
+
+body.ui .toolbar .btn {
+  min-height: 36px;
+}
+
+body.ui .attention {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 body.ui .data-table .sub {
@@ -934,7 +955,7 @@ body.ui .data-table .sub {
 }
 
 body.ui .count-pos {
-  color: var(--count-pos);
+  color: var(--text-strong);
   font-weight: 600;
 }
 
@@ -946,10 +967,6 @@ body.ui .count-neg {
 body.ui .is-soon {
   color: var(--due);
   font-weight: 600;
-}
-
-body.ui .data-table .dot {
-  margin-right: 4px;
 }
 
 /* Phones: 44px targets, 16px fields, tables become labelled rows. */
@@ -1036,6 +1053,30 @@ body.ui .data-table .dot {
   body.ui .toolbar-search,
   body.ui .toolbar-search input {
     width: 100%;
+  }
+
+  body.ui .view-links {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  body.ui .view-links::-webkit-scrollbar {
+    display: none;
+  }
+
+  body.ui .view-links a {
+    white-space: nowrap;
+  }
+
+  /* The name is the row's title: full width, no label. */
+  body.ui .judge-table td:first-child {
+    display: block;
+    text-align: left;
+  }
+
+  body.ui .judge-table td:first-child::before {
+    content: none;
   }
 
   body.ui .pager {

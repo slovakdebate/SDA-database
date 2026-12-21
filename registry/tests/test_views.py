@@ -3019,7 +3019,12 @@ class DataViewAccessTests(TestCase):
         self.assertEqual(rows["Activity Join Judge"].season_debates, 3)
         self.assertIn(idle.name, rows)
         self.assertEqual(response.context["seasons"], ["2026/2027", "2025/2026"])
-        self.assertEqual(response.context["leagues"], ["SDL", "ZDL"])
+        self.assertEqual(response.context["leagues"], ["ZDL"])
+        # Leagues come from the selected season; one from another season falls back.
+        response = self.client.get(reverse("judge_list"), {"liga": "ZDL"})
+        self.assertEqual(response.context["leagues"], ["SDL"])
+        self.assertEqual(response.context["liga"], "")
+        self.assertContains(response, "Spolu: 3")  # with the setUp judge
 
         response = self.client.get(reverse("judge_list"), {"season": "2025/2026", "liga": "ZDL"})
         self.assertEqual([j.name for j in response.context["page_obj"]], ["Activity Join Judge"])
