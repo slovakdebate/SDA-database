@@ -1,42 +1,53 @@
 /* ui.css: tokens, header, and the shared page parts of the record-book look.
    Loads after app.css. Everything below the header is scoped under body.ui;
-   a template opts in with {% block body_class %}ui{% endblock %}. */
+   a template opts in with {% block body_class %}ui{% endblock %}.
+   Scheme (owner, 2026-12-21): grey ground, white panels, neutral text, SDA green
+   only on the primary button, active nav/view underlines and the ratio fill.
+   State is coloured text (warn, bad), never a dot. */
 
 :root {
   --ui-green: #21D46E;
-  --ui-on-green: #101411;
-  --dot-ok: #21D46E;
-  --dot-wait: #F2A922;
-  --dot-bad: #E81525;
-  --dot-info: #1480C2;
-  --dot-suspended: #FF1FA9;
-  --dot-off: #C9D1CB;
-  --due: #8F5B00;
-  --hover: #EFF2EE;
-  --count-neg: #C4111F;
+  --ui-on-green: #07160D;
 }
 
-/* Dark mode: theme.js sets data-theme on <html>, same as app.css. */
-:root[data-theme="dark"] {
-  --dot-off: #5A5A5A;
-  --due: #F2A922;
-  --hover: #262626;
-  --count-neg: #FF7885;
+/* Tokens change only on opted-in pages and in the shared header, so the other
+   pages look as before. Muted is a touch darker/lighter than the mockup's
+   #8A929C/#7C858F so it passes 4.5:1 on both panel and ground.
+   The dark rule has the specificity to beat the light one. */
+body.ui,
+.topbar {
+  --bg: #F3F4F6;
+  --panel: #FFFFFF;
+  --surface: #FFFFFF;
+  --text: #1D2228;
+  --text-strong: #1D2228;
+  --text-soft: #5B6470;
+  --muted: #68707A;
+  --text-muted: #68707A;
+  --line: #E5E7EB;
+  --line-strong: #D1D5DB;
+  --warn: #A15C00;
+  --bad: #C62828;
+  --danger: #C62828;
+  --hover: #F7F8FA;
 }
 
-/* Shared tokens change only on pages that opt in, so the others look as before.
-   Muted text stays app.css's #647068: the spec's #6B776F fails 4.5:1 on this bg.
-   The dark rule has the specificity to beat the light one on body.ui. */
-body.ui {
-  --bg: #F7F8F6;
-  --line: #E3E8E4;
-  --line-strong: #CDD5CF;
-}
-
-:root[data-theme="dark"] body.ui {
-  --bg: #181818;
-  --line: #3B3B3B;
-  --line-strong: #707070;
+:root[data-theme="dark"] body.ui,
+:root[data-theme="dark"] .topbar {
+  --bg: #15171A;
+  --panel: #1D2024;
+  --surface: #1D2024;
+  --text: #E6E8EB;
+  --text-strong: #E6E8EB;
+  --text-soft: #A7AFB9;
+  --muted: #7F8892;
+  --text-muted: #7F8892;
+  --line: #2B2F35;
+  --line-strong: #3A3F46;
+  --warn: #F0B35A;
+  --bad: #FF7B7B;
+  --danger: #FF7B7B;
+  --hover: #23272C;
 }
 
 .topbar {
@@ -599,9 +610,9 @@ body.ui .data-table thead th {
   position: sticky;
   top: 60px;
   z-index: 1;
-  background: var(--bg);
+  background: var(--panel);
   border-bottom: 1px solid var(--line-strong);
-  color: var(--muted);
+  color: var(--text-soft);
   font-size: 13px;
   font-weight: 500;
   white-space: nowrap;
@@ -614,7 +625,7 @@ body.ui .data-table tbody tr:hover td {
 body.ui .data-table .group-row th,
 body.ui .data-table .group-row td {
   padding-top: 18px;
-  background: var(--bg);
+  background: var(--panel);
   border-bottom: 1px solid var(--line-strong);
   color: var(--text-strong);
   font-size: 14.5px;
@@ -651,7 +662,7 @@ body.ui .toolbar select {
   padding: 0 10px;
   border: 1px solid var(--line-strong);
   border-radius: 4px;
-  background-color: var(--bg);
+  background-color: var(--panel);
   color: var(--text);
   font: inherit;
   font-size: 14.5px;
@@ -698,7 +709,7 @@ body.ui .view-links .count {
 
 body.ui .view-links .count.is-due,
 body.ui .view-links a.is-due .count {
-  color: var(--due);
+  color: var(--warn);
   font-weight: 650;
 }
 
@@ -736,7 +747,7 @@ body.ui .pager a:hover {
 }
 
 body.ui .pager span[aria-disabled] {
-  color: var(--dot-off);
+  color: var(--muted);
 }
 
 body.ui .btn {
@@ -777,18 +788,13 @@ body.ui .btn--primary:hover {
 }
 
 body.ui .btn--danger {
-  border-color: var(--dot-bad);
-  color: var(--dot-bad);
-}
-
-:root[data-theme="dark"] body.ui .btn--danger {
   border-color: var(--danger);
   color: var(--danger);
 }
 
 body.ui .btn--danger:hover {
-  background: var(--dot-bad);
-  border-color: var(--dot-bad);
+  background: var(--danger);
+  border-color: var(--danger);
   color: #FFFFFF;
 }
 
@@ -864,25 +870,42 @@ body.ui .notice {
 }
 
 body.ui .notice.is-warn {
-  border-left-color: var(--dot-wait);
+  border-left-color: var(--warn);
 }
 
-body.ui .dot {
-  display: inline-block;
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--dot-off);
-  vertical-align: middle;
+/* A list's toolbar and table sit together on a panel; titles stay on the ground. */
+body.ui .list-panel {
+  margin: 0 0 16px;
+  padding: 8px 4px 0;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
 }
 
-body.ui .dot--ok { background: var(--dot-ok); }
-body.ui .dot--wait { background: var(--dot-wait); }
-body.ui .dot--bad { background: var(--dot-bad); }
-body.ui .dot--info { background: var(--dot-info); }
-body.ui .dot--suspended { background: var(--dot-suspended); }
-body.ui .dot--off { background: var(--dot-off); }
+body.ui .list-panel > .toolbar {
+  margin: 0 0 8px;
+  padding: 0 8px;
+}
+
+body.ui .list-panel .data-table > :last-child > tr:last-child td {
+  border-bottom: 0;
+}
+
+/* State is coloured text; the words carry the meaning. */
+body.ui .state--wait { color: var(--warn); }
+body.ui .state--bad { color: var(--bad); }
+body.ui .state--strong { font-weight: 600; }
+body.ui .state--muted { color: var(--muted); }
+
+body.ui .data-table .state a {
+  color: inherit;
+}
+
+/* Stupeň glyph: filled bars soft, empty bars strong rule, never green. */
+body.ui .bricks .b.on,
+body.ui .bricks.suspended .b.on {
+  background: var(--text-soft);
+}
 
 /* Rozhodcovia list. */
 body.ui .toolbar-search {
@@ -946,12 +969,6 @@ body.ui .toolbar .btn {
   min-height: 36px;
 }
 
-body.ui .attention {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
 body.ui .data-table .sub {
   font-size: 12.5px;
 }
@@ -962,12 +979,12 @@ body.ui .count-pos {
 }
 
 body.ui .count-neg {
-  color: var(--count-neg);
+  color: var(--bad);
   font-weight: 600;
 }
 
 body.ui .is-soon {
-  color: var(--due);
+  color: var(--warn);
   font-weight: 600;
 }
 
@@ -1116,6 +1133,18 @@ body.ui .table-scroll {
     background: transparent;
   }
 
+  body.ui .list-panel {
+    padding: 8px 12px 0;
+  }
+
+  body.ui .list-panel > .toolbar {
+    padding: 0;
+  }
+
+  body.ui .list-panel .data-table > :last-child > tr:last-child {
+    border-bottom: 0;
+  }
+
   body.ui .data-table .group-row td,
   body.ui .data-table .group-row th {
     display: block;
@@ -1192,7 +1221,7 @@ body.ui .toolbar .toolbar-check input {
   min-height: 0;
   margin: 0;
   padding: 0;
-  accent-color: var(--ui-green);
+  accent-color: var(--text);
 }
 
 body.ui .toolbar select:disabled {
@@ -1254,8 +1283,9 @@ body.ui .ratio-bar {
   background: var(--line);
 }
 
-body.ui .ratio-bar .pos { background: var(--dot-ok); }
-body.ui .ratio-bar .neg { background: var(--dot-bad); }
+/* Track shows the negative share; the fill turns red under the 60 % threshold. */
+body.ui .ratio-bar .pos { background: var(--ui-green); }
+body.ui .ratio.is-low .ratio-bar .pos { background: var(--bad); }
 
 body.ui .stats-pair .ratio-bar {
   width: 64px;

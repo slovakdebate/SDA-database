@@ -46,6 +46,7 @@
     <h2>{{ selected_season_label }}</h2>
     <span class="muted">{% translate "vrátane expirovaných a archivovaných" %}</span>
   </div>
+  <div class="list-panel">
   <table class="data-table rank-table">
     <thead>
       <tr>
@@ -76,6 +77,7 @@
       {% endfor %}
     </tbody>
   </table>
+  </div>
   {% if unlinked_count %}
     <p class="notice">{% blocktranslate %}Posudky bez priradeného profilu posudzovateľa v tejto sezóne: {{ unlinked_count }}. Nie sú zahrnuté v poradí.{% endblocktranslate %}</p>
   {% endif %}

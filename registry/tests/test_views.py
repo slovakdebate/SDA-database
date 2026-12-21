@@ -2911,6 +2911,13 @@ class DataViewAccessTests(TestCase):
         self.assertNotContains(response, "Spätné väzby")
         self.assertEqual(response.context["page_obj"].paginator.per_page, 50)
 
+    def test_judge_list_state_is_coloured_text_without_dot(self):
+        self.login_judge_list_viewer("decide_accreditationproposal")
+        self.make_pending("Čakajúca Rozhodkyňa")
+        response = self.client.get(reverse("judge_list"))
+        self.assertContains(response, '<span class="state state--wait">Čaká na rozhodnutie</span>', html=True)
+        self.assertNotContains(response, 'class="dot')
+
     def test_junk_parameters_fall_back(self):
         self.login_judge_list_viewer()
         response = self.client.get(reverse("judge_list"), {

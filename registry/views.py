@@ -104,7 +104,6 @@ from .models import (
 from .navigation import admin_home_url
 from .judge_worklist import (
     DECIDER_VIEWS,
-    EXPIRY_WINDOW,
     VIEW_KEYS,
     in_view,
     view_counts,
@@ -2049,7 +2048,8 @@ def judge_list(request):
         "level": level,
         "sort": sort,
         "sort_direction": direction,
-        "expiry_soon": now + EXPIRY_WINDOW,
+        # The expiring view spans 60 days; only the nearest 30 are coloured.
+        "expiry_soon": now + timedelta(days=30),
         # The export dialog starts from the judges the list shows.
         "active": "inactive" if view == "inactive" else "active",
         "failed_import_count": (

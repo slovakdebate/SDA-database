@@ -22,6 +22,7 @@
 {% translate "Pohľady" as views_label %}
 {% include "registry/ui/view_links.html" with views=views label=views_label %}
 
+<div class="list-panel">
 <form method="get" class="toolbar">
   <input type="hidden" name="view" value="{{ view }}">
   <input type="hidden" name="sort" value="{{ sort }}">
@@ -63,12 +64,12 @@
           {% if judge.primary_email %}<div class="muted sub">{{ judge.primary_email }}</div>{% endif %}</div>
         </td>
         <td data-label="{% translate 'Stupeň' %}">{% accreditation_level_badge judge.accreditation_level judge.accreditation_status %}</td>
-        <td data-label="{% translate 'Na riešenie' %}">{% if judge.attention.label %}<span class="attention">{% if judge.attention.tone %}<span class="dot dot--{{ judge.attention.tone }}"></span>{% endif %}{% if judge.record and view == "pending" %}<a href="{% url 'accreditation_proposal_detail' judge.record.id %}">{{ judge.attention.label }}</a>{% elif judge.record and view == "review" %}<a href="{% url 'accreditation_review_detail' judge.record.id %}">{{ judge.attention.label }}</a>{% else %}{{ judge.attention.label }}{% endif %}</span>{% endif %}</td>
+        <td data-label="{% translate 'Na riešenie' %}">{% if judge.attention.label %}<span class="state{% if judge.attention.tone %} state--{{ judge.attention.tone }}{% endif %}">{% if judge.record and view == "pending" %}<a href="{% url 'accreditation_proposal_detail' judge.record.id %}">{{ judge.attention.label }}</a>{% elif judge.record and view == "review" %}<a href="{% url 'accreditation_review_detail' judge.record.id %}">{{ judge.attention.label }}</a>{% else %}{{ judge.attention.label }}{% endif %}</span>{% endif %}</td>
         <td data-label="{% translate 'Pozitívne' %}" class="num">{% if judge.valid_positive %}<span class="count-pos">{{ judge.valid_positive }}</span>{% else %}<span class="muted">0</span>{% endif %}</td>
         <td data-label="{% translate 'Negatívne' %}" class="num">{% if judge.valid_negative %}<span class="count-neg">{{ judge.valid_negative }}</span>{% else %}<span class="muted">0</span>{% endif %}</td>
         <td data-label="{% translate 'Podiel pozitívnych' %}" title="{% blocktranslate with n=judge.valid_neutral %}Neutrálne: {{ n }}{% endblocktranslate %}">
           {% if judge.positive_share is not None %}
-            <span class="ratio">
+            <span class="ratio{% if judge.share_is_low %} is-low{% endif %}">
               <span class="ratio-bar" aria-hidden="true">
                 <span class="pos" style="flex: {{ judge.valid_positive }}"></span>
                 <span class="neg" style="flex: {{ judge.valid_negative }}"></span>
@@ -95,6 +96,7 @@
     {% endfor %}
   </tbody>
 </table>
+</div>
 </div>
 {% if view == "review" %}
   <p><a href="{% url 'accreditation_review_list' %}?status=decided">{% translate "Všetky kontroly vrátane rozhodnutých" %}</a></p>
