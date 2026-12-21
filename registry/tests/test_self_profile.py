@@ -1,7 +1,9 @@
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
@@ -259,3 +261,47 @@ class SelfProfileTests(TestCase):
         self.assertContains(r, "posudky_strana=2")
         self.assertContains(r, "udelene_strana=2")
         self.assertEqual(len(self.client.get(reverse("account_profile"), {"udelene_strana": "2"}).context["udelene_page"]), 1)
+
+    def test_self_posudok_is_not_a_given_row(self):
+        own = self.given(self.judge, "Komentár o sebe")
+        self.assertEqual(own.judge_profile, own.source_judge_profile)
+        r = self.client.get(reverse("account_profile"))
+        self.assertEqual(r.context["udelene_count"], 0)
+        self.assertNotContains(r, "Komentár o sebe")
+
+    def test_query_count_does_not_grow_with_rows(self):
+        target = JudgeProfile.objects.create(name="Target Judge", accreditation_level=1)
+
+        def count():
+            with CaptureQueriesContext(connection) as queries:
+                self.client.get(reverse("account_profile"))
+            return len(queries)
+
+        self.given(target, "Prvý")
+        self.posudok()
+        JudgeActivityStat.objects.create(
+            judge_profile=self.judge, activity_tournament=create_activity_tournament(301, name="QC 1", season="2023/2024"),
+            total_count=1,
+        )
+        count()  # warm-up: first request creates session rows
+        one = count()
+        for i in range(2):
+            self.given(target, "Ďalší")
+            self.posudok()
+            JudgeActivityStat.objects.create(
+                judge_profile=self.judge,
+                activity_tournament=create_activity_tournament(302 + i, name=f"QC {i + 2}", season=f"202{i}/202{i + 1}"),
+                total_count=1,
+            )
+        self.assertEqual(count(), one)
+
+    def test_checklist_and_list_agree_without_cycle_or_expiry(self):
+        no_expiry = self.posudok()
+        Feedback.objects.filter(pk=no_expiry.pk).update(assessment_expires_at=None)
+        no_cycle = self.posudok()
+        Feedback.objects.filter(pk=no_cycle.pk).update(assessment_cycle=None)
+        self.posudok()
+        r = self.client.get(reverse("account_profile"))
+        counted = sum(1 for f in r.context["posudky_page"] if f.counts_now)
+        self.assertEqual(counted, 1)
+        self.assertEqual(r.context["checklist"]["rows"][0]["value"], "1")

@@ -222,7 +222,7 @@
             {% include "registry/ui/record_list.html" with rows=page_obj.object_list who=record_who expandable=True show_expiry=False can_edit=perms.registry.change_feedback link_people=True empty=empty_text %}
           {% else %}
             {% for group in record_groups %}
-              <h3 class="record-group">{{ group.label }} <span class="muted">{{ group.rows|length }}</span></h3>
+              <h3 class="record-group">{{ group.label }}</h3>
               {% include "registry/ui/record_list.html" with rows=group.rows who=record_who expandable=True show_expiry=True can_edit=perms.registry.change_feedback link_people=True empty=empty_text %}
             {% empty %}
               <p class="muted record-empty">{{ empty_text }}</p>

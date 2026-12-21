@@ -643,7 +643,12 @@ def feedback_counting_status(feedback, at=None):
         return False, "Archivovaný cyklus"
     if feedback.assessment_expires_at and feedback.assessment_expires_at <= at:
         return False, "Expirovaný"
-    if not feedback.assessment_counts_toward_accreditation:
+    # Same rule as active_assessment_queryset: a cycle and an expiry are required.
+    if (
+        not feedback.assessment_counts_toward_accreditation
+        or not feedback.assessment_cycle_id
+        or not feedback.assessment_expires_at
+    ):
         return False, feedback.assessment_ineligibility_reason or "Neráta sa"
     return True, "Ráta sa"
 

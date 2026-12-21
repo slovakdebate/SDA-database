@@ -3855,7 +3855,8 @@ JUDGE_CATEGORY_ICONS = ("clipboard-check", "message-square", "settings")
 JUDGE_RECORD_SORTS = {
     "new": ("-confirmed_at", "-created_at"),
     "old": ("confirmed_at", "created_at"),
-    "expiry": ("assessment_expires_at", "-confirmed_at"),
+    # Rows without an expiry sort last on SQLite and Postgres alike.
+    "expiry": (F("assessment_expires_at").asc(nulls_last=True), "-confirmed_at"),
 }
 JUDGE_TAB_JUDGE = "rozhodca"
 JUDGE_TAB_DEBATER = "debater"
@@ -3877,7 +3878,7 @@ def judge_section_url(judge, section=None, params=None):
     return url
 
 
-def judge_record_filters(request):
+def judge_record_filters(request, seasons):
     """The judge page's record toolbar, with unknown values dropped to defaults."""
     season = request.GET.get("season", "")
     assessment = request.GET.get("assessment", "")
@@ -3885,7 +3886,7 @@ def judge_record_filters(request):
     sort = request.GET.get("sort", "new")
     return {
         "query": request.GET.get("q", "").strip(),
-        "season": season if season and season in set(feedback_season_options()) else "",
+        "season": season if season in seasons else "",
         "assessment": assessment if assessment in dict(Feedback.ASSESSMENT_CHOICES) else "",
         "ignored": ignored if ignored in {"included", "ignored", "all"} else "all",
         "sort": sort if sort in JUDGE_RECORD_SORTS else "new",
@@ -3962,7 +3963,8 @@ def build_judge_detail_context(request, judge):
     if section not in JUDGE_SECTION_SLUGS:
         section = JUDGE_DEFAULT_SECTION
 
-    filters = judge_record_filters(request)
+    seasons = list(feedback_season_options())
+    filters = judge_record_filters(request, seasons)
     received = _filter_judge_records(
         judge.feedbacks.filter(source_type=Feedback.SOURCE_ADJUDICATOR), filters
     )
@@ -4103,7 +4105,7 @@ def build_judge_detail_context(request, judge):
         "page_obj": page_obj,
         "record_groups": record_groups,
         "filters": filters,
-        "seasons": list(feedback_season_options()),
+        "seasons": seasons,
         "assessment_choices": Feedback.ASSESSMENT_CHOICES,
         "events": events,
         "complaints": complaints,

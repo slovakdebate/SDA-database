@@ -84,7 +84,7 @@
       {% if judge.accreditation_level < 3 %}
         <tr><th scope="row">{% translate "Aktuálny cyklus" %}</th><td>{{ cycle.start_level|accreditation_level_label }} → {{ cycle.target_level|accreditation_level_label }}</td></tr>
       {% endif %}
-      <tr><th scope="row">{% translate "Negatívne posudky" %}</th><td class="num">{{ summary.negative_count }}</td></tr>
+      <tr><th scope="row">{% translate "Negatívne posudky" %}</th><td>{{ summary.negative_count }}</td></tr>
       <tr><th scope="row">{% translate "Sťažnosti za posledný rok" %}</th><td>{% if summary.complaint_count %}{{ summary.complaint_count }}{% else %}{% translate "žiadne za posledný rok" %}{% endif %}</td></tr>
       <tr><th scope="row">{% translate "Stav profilu" %}</th><td>{% if judge.active %}{% translate "Aktívny" %}{% else %}{% translate "Neaktívny" %}{% endif %}</td></tr>
     </tbody>

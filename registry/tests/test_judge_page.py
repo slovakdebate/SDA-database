@@ -215,6 +215,15 @@ class StaffJudgePageTests(TestCase):
         self.assertEqual(len(response.context["page_obj"]), 1)
         self.assertContains(response, 'class="toolbar-count"')
 
+    def test_expiry_sort_puts_rows_without_expiry_last(self):
+        self.login("view_judgeprofile")
+        self.add_posudok(1, days=10)
+        self.add_posudok(2, days=300)
+        no_expiry = self.add_posudok(3, days=50)
+        Feedback.objects.filter(pk=no_expiry.pk).update(assessment_expires_at=None)
+        response = self.client.get(self.url, {"sort": "expiry", "section": "received-all"})
+        self.assertEqual([f.source_feedback_id for f in response.context["page_obj"]], ["p-1", "p-2", "p-3"])
+
     def test_junk_params_fall_back_to_defaults(self):
         self.login("view_judgeprofile")
         for params in ({"section": "nope"}, {"page": "999"}, {"sort": "bad"}, {"ignored": "bad"},

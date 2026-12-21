@@ -32,6 +32,7 @@ def given_posudky(judge, now):
     # The judge's own posudky on others: the only comments Môj profil may show.
     rows = list(
         judge.feedbacks_given.filter(source_type=Feedback.SOURCE_ADJUDICATOR, ignored=False)
+        .exclude(judge_profile=judge)
         .select_related("judge_profile", "tournament", "assessment_cycle")
         .prefetch_related("answers")
         .order_by(Coalesce("source_created_at", "confirmed_at").desc(nulls_last=True), "-pk")
@@ -70,8 +71,9 @@ def debate_seasons(judge, today):
         group["tournaments"].append(row)
         for key in COUNT_KEYS:
             group[key] += row[key]
-    # Unparseable or empty seasons go last.
-    return sorted(groups.values(), key=lambda g: season_start_year(g["season"]) or -1, reverse=True)
+    # Sort on the raw key, not the translated label; unparseable or empty seasons go last.
+    ordered = sorted(groups, key=lambda season: season_start_year(season) or -1, reverse=True)
+    return [groups[season] for season in ordered]
 
 
 def judge_profile_context(request, judge):
