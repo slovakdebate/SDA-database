@@ -5591,3 +5591,9 @@ msgstr "Judge activity"
 #: registry/views.py:4426
 msgid "Výsledky turnajov"
 msgstr "Tournament results"
+
+msgid "Zavrieť menu"
+msgstr "Close menu"
+
+msgid "Vymazať filtre"
+msgstr "Clear filters"

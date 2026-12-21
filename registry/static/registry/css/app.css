@@ -77,7 +77,7 @@
   --space-10: 40px;
   --space-12: 48px;
 
-  --radius-sm: 4px;
+  --radius-sm: 7px;
   --radius-md: 8px;
   --radius-lg: 8px;
   --radius-pill: 999px;
@@ -87,7 +87,7 @@
   --font-md: 16px;
   --font-lg: 18px;
   --font-xl: 24px;
-  --font-2xl: 32px;
+  --font-2xl: 29px;
 
   --weight-regular: 450;
   --weight-semibold: 620;
@@ -256,19 +256,16 @@ a:hover {
   stroke-linejoin: round;
 }
 
-.home-search button {
-  gap: var(--space-2);
-}
-
 button,
 .primary-button,
 .secondary-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 38px;
+  gap: var(--space-2);
+  min-height: 40px;
   padding: var(--space-2) var(--space-4);
-  border: 1px solid var(--keyline);
+  border: 1px solid transparent;
   border-radius: var(--radius-sm);
   background: var(--accent);
   color: var(--sda-black);
@@ -345,6 +342,7 @@ button.is-submitting::after,
 }
 
 .secondary-button {
+  border-color: var(--line-strong);
   background: var(--surface);
   color: var(--text);
 }
@@ -387,7 +385,7 @@ h1 {
 }
 
 h2 {
-  font-size: 22px;
+  font-size: 20px;
 }
 
 h3 {
@@ -1109,8 +1107,6 @@ input:focus,
 select:focus,
 textarea:focus {
   border-color: var(--text-strong);
-  border-width: 2px;
-  padding: 7px 11px;
   box-shadow: 0 0 0 3px var(--accent-muted);
   outline: 0;
 }

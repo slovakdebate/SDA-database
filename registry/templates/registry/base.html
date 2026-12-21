@@ -14,7 +14,7 @@
   <link rel="stylesheet" href="{% static 'registry/css/app.css' %}">
   <link rel="stylesheet" href="{% static 'registry/css/ui.css' %}">
 </head>
-<body class="{% block body_class %}{% endblock %}">
+<body class="ui">
   <a class="skip-link" href="#obsah">{% translate "Preskočiť na obsah" %}</a>
   <header class="topbar{% if nav.in_admin %} topbar--admin{% endif %}">
     <a class="brand" href="{% if nav.in_admin and nav.admin_menu %}{{ nav.admin_menu.0.url }}{% else %}{% url 'public_home' %}?vysledky{% endif %}">
@@ -53,10 +53,9 @@
         {% endif %}
       {% endif %}
     </div>
-    <button class="mobile-nav-toggle" type="button" aria-label="{% translate 'Otvoriť menu' %}" aria-expanded="false" aria-controls="topbar-panel">
-      <span aria-hidden="true"></span>
-      <span aria-hidden="true"></span>
-      <span aria-hidden="true"></span>
+    <button class="mobile-nav-toggle" type="button" aria-label="{% translate 'Otvoriť menu' %}" data-open-label="{% translate 'Otvoriť menu' %}" data-close-label="{% translate 'Zavrieť menu' %}" aria-expanded="false" aria-controls="topbar-panel">
+      {% include "registry/includes/icon.html" with name="menu" %}
+      {% include "registry/includes/icon.html" with name="x" %}
     </button>
     <div class="topbar-panel" id="topbar-panel">
       <nav class="nav" aria-label="{% translate 'Hlavná navigácia' %}">
