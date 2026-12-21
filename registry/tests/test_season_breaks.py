@@ -152,7 +152,7 @@ class SeasonBreaksApiTests(TestCase):
         admin = get_user_model().objects.create_user("admin", password="pw-123456789")
         admin.groups.add(Group.objects.get(name="superadmin"))
         self.client.force_login(admin)
-        self.assertEqual(self.client.get(reverse("dashboard")).context["failed_import_count"], 1)
+        self.assertEqual(self.client.get(reverse("judge_list")).context["failed_import_count"], 1)
         log = self.client.get(reverse("import_log_list"), {"kind": "season_breaks"})
         self.assertContains(log, "breaks-key-1")
 

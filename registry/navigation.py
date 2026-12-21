@@ -47,7 +47,20 @@ def _public_category(key):
 
 ADMIN_MENU = (
     MenuItem(
-        "overview", _("Prehľad"), "dashboard", frozenset({"dashboard"}), _perm("registry.view_dashboard")
+        "people",
+        _("Rozhodcovia"),
+        "judge_list",
+        frozenset({
+            "judge_list",
+            "judge_detail",
+            "judge_detail_section",
+            "judge_profile_edit",
+            "judge_profile_create",
+            "judge_merge",
+            "judge_feedback_create",
+            "judge_activity_detail",
+        }),
+        _perm("registry.view_judgeprofile"),
     ),
     MenuItem(
         "accreditation",
@@ -62,22 +75,6 @@ ADMIN_MENU = (
             "accreditation_assessor_ranking",
         }),
         _perm("registry.decide_accreditationproposal"),
-    ),
-    MenuItem(
-        "people",
-        _("Ľudia"),
-        "judge_list",
-        frozenset({
-            "judge_list",
-            "judge_detail",
-            "judge_detail_section",
-            "judge_profile_edit",
-            "judge_profile_create",
-            "judge_merge",
-            "judge_feedback_create",
-            "judge_activity_detail",
-        }),
-        _perm("registry.view_judgeprofile"),
     ),
     MenuItem(
         "activity",

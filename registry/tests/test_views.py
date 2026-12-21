@@ -236,7 +236,9 @@ class DataViewAccessTests(TestCase):
         )
         self.client.login(username="viewer", password="secret")
 
-        self.assertEqual(self.client.get(reverse("dashboard")).status_code, 200)
+        self.assertRedirects(
+            self.client.get(reverse("dashboard")), reverse("judge_list"), fetch_redirect_response=False
+        )
         self.assertEqual(self.client.get(reverse("judge_list")).status_code, 200)
         self.assertEqual(self.client.get(reverse("debate_activity_list")).status_code, 200)
         response = self.client.get(reverse("statistics_dashboard"))
@@ -275,9 +277,11 @@ class DataViewAccessTests(TestCase):
         self.assertEqual(self.client.get(reverse("feedback_list")).status_code, 200)
         response = self.client.get(reverse("account_profile"))
         self.assertContains(response, 'class="area-switch"')
-        self.assertContains(response, f'href="{reverse("dashboard")}"')
+        self.assertContains(response, f'href="{reverse("judge_list")}"')
         response = self.client.get(reverse("dashboard"))
-        self.assertContains(response, ">Prehľad</a>")
+        self.assertRedirects(response, reverse("judge_list"), fetch_redirect_response=False)
+        response = self.client.get(reverse("judge_list"))
+        self.assertContains(response, ">Rozhodcovia</a>")
         self.assertContains(response, reverse("judge_list"))
         self.assertContains(response, reverse("debate_activity_list"))
         self.assertContains(response, reverse("feedback_list"))
@@ -547,9 +551,9 @@ class DataViewAccessTests(TestCase):
                     self.assertNotContains(response, label)
                 self.client.logout()
 
-    def test_dashboard_season_ratio_includes_archived_expired_assessments(self):
+    def test_statistics_season_ratio_includes_archived_expired_assessments(self):
         user = get_user_model().objects.create_user("season-ratio", password="secret")
-        self.grant_registry_permissions(user, "view_dashboard")
+        self.grant_registry_permissions(user, "view_judgeprofile")
         self.client.login(username="season-ratio", password="secret")
         judge = JudgeProfile.objects.create(name="Legacy Ratio Judge")
         assessor = JudgeProfile.objects.create(name="Legacy Assessor", accreditation_level=3)
@@ -591,7 +595,7 @@ class DataViewAccessTests(TestCase):
                 raw_payload_hash=f"legacy-dashboard-hash-{index}",
             )
 
-        response = self.client.get(reverse("dashboard"))
+        response = self.client.get(reverse("statistics_dashboard"), follow=True)
 
         self.assertContains(response, "2024/2025")
         self.assertContains(response, "67 %")
@@ -600,51 +604,9 @@ class DataViewAccessTests(TestCase):
         self.assertEqual(summary["positive_count"], 0)
         self.assertEqual(summary["negative_count"], 0)
 
-    def test_dashboard_shows_real_accreditation_action_queue_for_deciders(self):
-        user = get_user_model().objects.create_user("dashboard-decider", password="secret")
-        self.grant_registry_permissions(
-            user,
-            "view_dashboard",
-            "decide_accreditationproposal",
-        )
-        self.client.login(username="dashboard-decider", password="secret")
-        proposer = get_user_model().objects.create_user("dashboard-proposer", password="secret")
-        pending_judge = JudgeProfile.objects.create(name="Pending Dashboard Judge")
-        AccreditationProposal.objects.create(
-            judge_profile=pending_judge,
-            target_level=1,
-            proposed_by=proposer,
-        )
-        review_judge = JudgeProfile.objects.create(name="Review Dashboard Judge")
-        AccreditationReviewCase.objects.create(
-            judge_profile=review_judge,
-            kind=AccreditationReviewCase.KIND_REJECTED_INCREASE,
-            target_level=1,
-        )
-        candidate = JudgeProfile.objects.create(
-            name="Candidate Dashboard Judge",
-            accreditation_level=0,
-        )
-        assessors = [
-            JudgeProfile.objects.create(name=f"Dashboard Assessor {index}", accreditation_level=3)
-            for index in range(1, 3)
-        ]
-        for index, assessor in enumerate([assessors[0], assessors[1], assessors[0]], start=1):
-            self.create_counting_assessment(candidate, assessor, index)
-
-        response = self.client.get(reverse("dashboard"))
-
-        self.assertContains(response, "Vyžaduje pozornosť")
-        self.assertContains(response, "Návrhy čakajú na rozhodnutie")
-        self.assertContains(response, "Odporúčania na zvýšenie")
-        self.assertContains(response, "Otvorené kontroly")
-        self.assertEqual(response.context["pending_proposal_count"], 1)
-        self.assertEqual(response.context["candidate_count"], 1)
-        self.assertEqual(response.context["open_review_count"], 1)
-
-    def test_dashboard_shows_debate_activity_by_season(self):
+    def test_statistics_shows_debate_activity_by_season(self):
         user = get_user_model().objects.create_user("activity-dashboard", password="secret")
-        self.grant_registry_permissions(user, "view_dashboard")
+        self.grant_registry_permissions(user, "view_judgeprofile")
         self.client.login(username="activity-dashboard", password="secret")
         judge = JudgeProfile.objects.create(name="Dashboard Activity Judge")
         other_judge = JudgeProfile.objects.create(name="Dashboard Other Judge")
@@ -671,7 +633,7 @@ class DataViewAccessTests(TestCase):
             total_count=1,
         )
 
-        response = self.client.get(reverse("dashboard"))
+        response = self.client.get(reverse("statistics_dashboard"), follow=True)
 
         self.assertContains(response, "Debaty podľa sezóny")
         self.assertContains(response, "2026/2027")
@@ -1310,12 +1272,12 @@ class DataViewAccessTests(TestCase):
 
     def test_enabled_2fa_requires_code_after_login(self):
         user = get_user_model().objects.create_user("twofactor", password="secret")
-        self.grant_registry_permissions(user, "view_dashboard")
+        self.grant_registry_permissions(user, "view_judgeprofile")
         secret = generate_totp_secret()
         UserTwoFactorConfig.objects.create(user=user, secret=secret, enabled=True)
         self.client.login(username="twofactor", password="secret")
 
-        response = self.client.get(reverse("dashboard"))
+        response = self.client.get(reverse("judge_list"))
 
         self.assertEqual(response.status_code, 302)
         self.assertIn(reverse("two_factor_verify"), response["Location"])
@@ -1323,12 +1285,12 @@ class DataViewAccessTests(TestCase):
         code = totp_code(secret, counter_for_time())
         response = self.client.post(
             reverse("two_factor_verify"),
-            {"code": code, "next": reverse("dashboard")},
+            {"code": code, "next": reverse("judge_list")},
         )
 
         self.assertEqual(response.status_code, 302)
-        self.assertEqual(response["Location"], reverse("dashboard"))
-        self.assertEqual(self.client.get(reverse("dashboard")).status_code, 200)
+        self.assertEqual(response["Location"], reverse("judge_list"))
+        self.assertEqual(self.client.get(reverse("judge_list")).status_code, 200)
 
     def test_2fa_verification_locks_after_repeated_wrong_codes(self):
         user = get_user_model().objects.create_user("twofactor-lockout", password="secret")
@@ -1897,7 +1859,7 @@ class DataViewAccessTests(TestCase):
 
     def test_user_can_change_own_password_from_account_settings(self):
         user = get_user_model().objects.create_user("password-user", password="secret")
-        self.grant_registry_permissions(user, "view_dashboard")
+        self.grant_registry_permissions(user, "view_judgeprofile")
         self.client.login(username="password-user", password="secret")
 
         response = self.client.post(
@@ -1913,11 +1875,11 @@ class DataViewAccessTests(TestCase):
         self.assertEqual(response.status_code, 302)
         user.refresh_from_db()
         self.assertTrue(user.check_password("NewStrongPass12345"))
-        self.assertEqual(self.client.get(reverse("dashboard")).status_code, 200)
+        self.assertEqual(self.client.get(reverse("judge_list")).status_code, 200)
 
     def test_user_can_enable_2fa_from_account_settings(self):
         user = get_user_model().objects.create_user("setup-2fa", password="secret")
-        self.grant_registry_permissions(user, "view_dashboard")
+        self.grant_registry_permissions(user, "view_judgeprofile")
         self.client.login(username="setup-2fa", password="secret")
 
         response = self.client.get(reverse("account_settings"))
@@ -1933,7 +1895,7 @@ class DataViewAccessTests(TestCase):
         self.assertEqual(response.status_code, 302)
         config.refresh_from_db()
         self.assertTrue(config.enabled)
-        self.assertEqual(self.client.get(reverse("dashboard")).status_code, 200)
+        self.assertEqual(self.client.get(reverse("judge_list")).status_code, 200)
 
     def test_two_factor_verify_ignores_forbidden_next_for_self_service_user(self):
         user = get_user_model().objects.create_user(

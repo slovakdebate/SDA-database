@@ -52,22 +52,26 @@ class HeaderTests(TestCase):
 
     def test_staff_land_in_sprava(self):
         self.client.force_login(self.admin)
-        self.assertRedirects(self.client.get("/"), "/sprava/")
+        self.assertRedirects(self.client.get("/"), "/judges/", fetch_redirect_response=False)
+        self.assertRedirects(
+            self.client.get("/sprava/"), reverse("judge_list"), fetch_redirect_response=False
+        )
 
     def test_staff_can_switch_areas(self):
         self.client.force_login(self.admin)
         home = self.client.get("/?vysledky")
-        self.assertContains(home, 'class="area-switch" href="/sprava/"')
+        self.assertContains(home, 'class="area-switch" href="/judges/"')
         self.assertContains(home, 'href="/?vysledky"')
         self.assertNotContains(home, "topbar--admin")
         self.assertEqual(home.context["nav"].area, navigation.AREA_RESULTS)
 
-        dashboard = self.client.get("/sprava/")
+        dashboard = self.client.get("/sprava/", follow=True)
         self.assertEqual(dashboard.status_code, 200)
         self.assertContains(dashboard, "topbar--admin")
         self.assertContains(dashboard, 'class="area-switch" href="/?vysledky"')
         labels = [str(item["label"]) for item in dashboard.context["nav"].menu]
-        self.assertIn("Prehľad", labels)
+        self.assertEqual(labels[0], "Rozhodcovia")
+        self.assertNotIn("Prehľad", labels)
         self.assertIn("Nástroje", labels)
 
     def test_signed_in_member_without_permissions_has_no_switch(self):
@@ -80,9 +84,36 @@ class HeaderTests(TestCase):
     def test_viewer_menu_respects_permissions(self):
         viewer = get_user_model().objects.create_user("viewer", password="pw-123456789")
         viewer.user_permissions.add(
-            Permission.objects.get(content_type__app_label="registry", codename="view_dashboard")
+            Permission.objects.get(content_type__app_label="registry", codename="view_judgeprofile")
         )
         self.client.force_login(viewer)
-        response = self.client.get("/sprava/")
+        response = self.client.get(reverse("judge_list"))
         labels = [str(item["label"]) for item in response.context["nav"].menu]
-        self.assertEqual(labels, ["Prehľad"])
+        self.assertEqual(labels, ["Rozhodcovia", "Aktivita"])
+        self.assertNotContains(response, ">Prehľad<")
+
+    def test_dashboard_sends_user_without_judge_list_to_their_home(self):
+        # Only the review queue is visible, so that is the home; no 403 loop.
+        decider = get_user_model().objects.create_user("decider", password="pw-123456789")
+        decider.user_permissions.add(
+            Permission.objects.get(
+                content_type__app_label="registry", codename="decide_accreditationproposal"
+            )
+        )
+        self.client.force_login(decider)
+        self.assertRedirects(
+            self.client.get(reverse("dashboard")),
+            reverse("accreditation_proposal_list"),
+            fetch_redirect_response=False,
+        )
+
+    def test_dashboard_without_any_menu_is_forbidden(self):
+        nobody = get_user_model().objects.create_user("nobody", password="pw-123456789")
+        self.client.force_login(nobody)
+        self.assertEqual(self.client.get(reverse("dashboard")).status_code, 403)
+
+    def test_statistics_shows_season_tables(self):
+        self.client.force_login(self.admin)
+        response = self.client.get(reverse("statistics_dashboard"), follow=True)
+        self.assertContains(response, "Debaty podľa sezóny")
+        self.assertContains(response, "<h2>Sezóny</h2>", html=True)

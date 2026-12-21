@@ -172,19 +172,19 @@ class TwoFactorRequirementTests(TestCase):
         self.assertContains(setup, "dvojfaktorové overenie povinné")
 
     def test_viewer_is_not_forced(self):
-        user = make_user("viewer", "view_dashboard")
+        user = make_user("viewer", "view_judgeprofile")
         self.client.force_login(user)
-        self.assertEqual(self.client.get(reverse("dashboard")).status_code, 200)
+        self.assertEqual(self.client.get(reverse("judge_list")).status_code, 200)
 
     def test_committee_with_2fa_passes_after_verification(self):
-        user = make_user("committee", "manage_accreditation", "view_dashboard")
+        user = make_user("committee", "manage_accreditation", "view_judgeprofile")
         UserTwoFactorConfig.objects.create(user=user, secret="JBSWY3DPEHPK3PXP", enabled=True)
         self.client.force_login(user)
         session = self.client.session
         session["two_factor_verified_user_id"] = user.pk
         session.save()
 
-        self.assertEqual(self.client.get(reverse("dashboard")).status_code, 200)
+        self.assertEqual(self.client.get(reverse("judge_list")).status_code, 200)
 
     def test_required_2fa_cannot_be_disabled(self):
         user = make_user("committee", "manage_accreditation")

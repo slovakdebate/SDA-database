@@ -102,6 +102,7 @@ from .models import (
     Tournament,
     UserTwoFactorConfig,
 )
+from .navigation import admin_home_url
 from .judge_worklist import (
     DECIDER_VIEWS,
     EXPIRY_WINDOW,
@@ -749,9 +750,7 @@ def proposal_assessment_context(proposal):
 
 
 def default_authenticated_landing(user):
-    if user.has_perm("registry.view_dashboard"):
-        return reverse("dashboard")
-    return reverse("account_profile")
+    return admin_home_url(user) or reverse("account_profile")
 
 
 # Public Výsledky pages a signed-in user may always return to after login.
@@ -783,7 +782,7 @@ def user_can_follow_next_url(user, next_url):
     if url_name in account_url_names or url_name in PUBLIC_URL_NAMES:
         return True
     if url_name == "dashboard":
-        return user.has_perm("registry.view_dashboard")
+        return admin_home_url(user) is not None
     if url_name in {
         "judge_list",
         "judge_detail",
@@ -1326,121 +1325,14 @@ def healthcheck(request):
     return JsonResponse({"status": "ok"})
 
 
-@permission_required("registry.view_dashboard", raise_exception=True)
 def dashboard(request):
-    now = timezone.now()
-    active_judges = JudgeProfile.objects.filter(active=True)
-    active_feedback = Feedback.objects.filter(ignored=False)
-    can_decide_accreditation = request.user.has_perm(
-        "registry.decide_accreditationproposal"
-    )
-    adjudicator_feedback = active_feedback.filter(
-        source_type=Feedback.SOURCE_ADJUDICATOR
-    )
-    current_assessments = adjudicator_feedback.filter(
-        assessment_cycle__ended_at__isnull=True,
-        assessment_expires_at__gt=now,
-    )
-    counting_assessments = current_assessments.filter(
-        assessment_counts_toward_accreditation=True
-    )
-    team_feedback = active_feedback.filter(source_type=Feedback.SOURCE_TEAM)
-    activity_by_season = [
-        normalize_activity_row(row)
-        for row in JudgeActivityStat.objects.values(
-            "activity_tournament__season",
-            "activity_tournament__activity_season__name",
-            "activity_tournament__activity_season__slug",
-            "activity_tournament__activity_season__league__name",
-            "activity_tournament__activity_season__league__slug",
-        )
-        .annotate(
-            tournament_count=Count("activity_tournament", distinct=True),
-            judge_count=Count("judge_profile", distinct=True),
-            accredited_count=Coalesce(Sum(accredited_activity_count_expr()), 0),
-            separate_fsdl_count=Coalesce(Sum(fsdl_activity_count_expr()), 0),
-            separate_trainee_count=Coalesce(Sum("trainee_count"), 0),
-            overall_total_count=Coalesce(Sum(overall_activity_count_expr()), 0),
-        )
-        .order_by("-activity_tournament__season")
-    ]
-    context = {
-        "judge_count": active_judges.count(),
-        "level_one_judge_count": active_judges.filter(accreditation_level=1).count(),
-        "level_two_judge_count": active_judges.filter(accreditation_level=2).count(),
-        "level_three_judge_count": active_judges.filter(accreditation_level=3).count(),
-        "tournament_count": Tournament.objects.count(),
-        "feedback_count": Feedback.objects.count(),
-        "included_feedback_count": active_feedback.count(),
-        "adjudicator_feedback_count": adjudicator_feedback.count(),
-        "team_feedback_count": team_feedback.count(),
-        "ignored_feedback_count": Feedback.objects.filter(ignored=True).count(),
-        "positive_assessment_count": counting_assessments.filter(
-            adjudicator_assessment=Feedback.ASSESSMENT_POSITIVE
-        ).count(),
-        "negative_assessment_count": counting_assessments.filter(
-            adjudicator_assessment=Feedback.ASSESSMENT_NEGATIVE
-        ).count(),
-        "recent_feedback": Feedback.objects.select_related(
-            "judge_profile", "source_judge_profile", "tournament"
-        )[:8],
-        "recent_imports": (
-            list(import_log_queryset("")[:8])
-            if request.user.has_perm("registry.view_importevent")
-            else []
-        ),
-        "can_view_imports": request.user.has_perm("registry.view_importevent"),
-        "failed_import_count": (
-            failed_import_count() if request.user.has_perm("registry.view_importevent") else 0
-        ),
-        "by_season": (
-            active_feedback.values("tournament__season")
-            .annotate(
-                adjudicator_count=Count(
-                    "id",
-                    filter=Q(
-                        source_type=Feedback.SOURCE_ADJUDICATOR,
-                    ),
-                ),
-                team_count=Count("id", filter=Q(source_type=Feedback.SOURCE_TEAM)),
-                positive_count=Count(
-                    "id",
-                    filter=Q(
-                        source_type=Feedback.SOURCE_ADJUDICATOR,
-                        adjudicator_assessment=Feedback.ASSESSMENT_POSITIVE,
-                    ),
-                ),
-                negative_count=Count(
-                    "id",
-                    filter=Q(
-                        source_type=Feedback.SOURCE_ADJUDICATOR,
-                        adjudicator_assessment=Feedback.ASSESSMENT_NEGATIVE,
-                    ),
-                ),
-            )
-            .order_by("-tournament__season")
-        ),
-        "activity_by_season": activity_by_season,
-        "can_decide_accreditation": can_decide_accreditation,
-        "pending_proposal_count": (
-            AccreditationProposal.objects.filter(
-                status=AccreditationProposal.STATUS_PENDING
-            ).count()
-            if can_decide_accreditation
-            else 0
-        ),
-        "candidate_count": (
-            accreditation_candidate_count() if can_decide_accreditation else 0
-        ),
-        "open_review_count": (
-            AccreditationReviewCase.objects.filter(
-                status=AccreditationReviewCase.STATUS_OPEN
-            ).count()
-            if can_decide_accreditation
-            else 0
-        ),
-    }
-    return render(request, "registry/dashboard.html", context)
+    """Prehľad is gone; the old URL lands on the user's first Správa page."""
+    target = reverse("judge_list")
+    if not request.user.has_perm("registry.view_judgeprofile"):
+        target = admin_home_url(request.user)
+        if target is None:
+            raise PermissionDenied
+    return redirect(target)
 
 
 @permission_required("registry.view_judgeprofile", raise_exception=True)
@@ -1629,6 +1521,8 @@ def debate_activity_list(request):
     accreditation_seasons = []
     selected_accreditation_season = None
     missing_milestone_profiles = []
+    by_season = []
+    activity_by_season = []
     if view_mode == "stats":
         accreditation_seasons = list(Season.objects.all())
         selected_accreditation_season = resolve_accreditation_season(
@@ -1665,6 +1559,54 @@ def debate_activity_list(request):
         milestone_page = paginate(request, milestone_list, 50, page_param="mpage")
         milestone_rows = list(milestone_page.object_list)
         missing_milestone_profiles = missing_historical_milestone_profiles(query)
+        # Feedback and debates per season (Prehľad's old season tables).
+        by_season = (
+            Feedback.objects.filter(ignored=False)
+            .values("tournament__season")
+            .annotate(
+                adjudicator_count=Count(
+                    "id",
+                    filter=Q(
+                        source_type=Feedback.SOURCE_ADJUDICATOR,
+                    ),
+                ),
+                team_count=Count("id", filter=Q(source_type=Feedback.SOURCE_TEAM)),
+                positive_count=Count(
+                    "id",
+                    filter=Q(
+                        source_type=Feedback.SOURCE_ADJUDICATOR,
+                        adjudicator_assessment=Feedback.ASSESSMENT_POSITIVE,
+                    ),
+                ),
+                negative_count=Count(
+                    "id",
+                    filter=Q(
+                        source_type=Feedback.SOURCE_ADJUDICATOR,
+                        adjudicator_assessment=Feedback.ASSESSMENT_NEGATIVE,
+                    ),
+                ),
+            )
+            .order_by("-tournament__season")
+        )
+        activity_by_season = [
+            normalize_activity_row(row)
+            for row in JudgeActivityStat.objects.values(
+                "activity_tournament__season",
+                "activity_tournament__activity_season__name",
+                "activity_tournament__activity_season__slug",
+                "activity_tournament__activity_season__league__name",
+                "activity_tournament__activity_season__league__slug",
+            )
+            .annotate(
+                tournament_count=Count("activity_tournament", distinct=True),
+                judge_count=Count("judge_profile", distinct=True),
+                accredited_count=Coalesce(Sum(accredited_activity_count_expr()), 0),
+                separate_fsdl_count=Coalesce(Sum(fsdl_activity_count_expr()), 0),
+                separate_trainee_count=Coalesce(Sum("trainee_count"), 0),
+                overall_total_count=Coalesce(Sum(overall_activity_count_expr()), 0),
+            )
+            .order_by("-activity_tournament__season")
+        ]
 
     page_size = 50 if view_mode == "stats" else 30
     page_obj = paginate(request, rows, page_size)
@@ -1710,6 +1652,8 @@ def debate_activity_list(request):
         "accreditation_seasons": accreditation_seasons,
         "selected_accreditation_season": selected_accreditation_season,
         "missing_milestone_profiles": missing_milestone_profiles,
+        "by_season": by_season,
+        "activity_by_season": activity_by_season,
         "selected_season_label": (
             selected_accreditation_season.name
             if view_mode == "stats" and selected_accreditation_season

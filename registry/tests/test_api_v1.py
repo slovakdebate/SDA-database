@@ -343,7 +343,7 @@ class ImportLogTests(ApiTestCase):
         self.staff = get_user_model().objects.create_user("viewer", "v@example.com", "pw-123456789")
         self.staff.user_permissions.add(
             Permission.objects.get(codename="view_importevent"),
-            Permission.objects.get(codename="view_dashboard"),
+            Permission.objects.get(codename="view_judgeprofile"),
         )
         self.client.force_login(self.staff)
 
@@ -361,11 +361,11 @@ class ImportLogTests(ApiTestCase):
         only_activity = self.client.get(reverse("import_log_list"), {"kind": "activity"})
         self.assertEqual(only_activity.context["page_obj"].paginator.count, 1)
 
-    def test_dashboard_counts_failed_imports(self):
+    def test_judge_list_counts_failed_imports(self):
         self.post(body="{broken", key="k-1")
         self.post(sample_activity_payload() | {"version": 1}, url_name="api_v1_activity")
 
-        response = self.client.get(reverse("dashboard"))
+        response = self.client.get(reverse("judge_list"))
 
         self.assertEqual(response.context["failed_import_count"], 2)
         self.assertContains(response, "?status=failed")

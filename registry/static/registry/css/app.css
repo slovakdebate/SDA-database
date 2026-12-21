@@ -765,52 +765,11 @@ button.record-action {
   margin-bottom: var(--space-6);
 }
 
-.dashboard-grid {
-  align-items: start;
-  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
-}
-
 .management-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
   gap: var(--space-6);
   align-items: start;
-}
-
-/* Prehľad's worklist: a name and a count; counts that need work are bold. */
-.worklist-section {
-  margin-bottom: var(--space-10);
-}
-
-.worklist-section h2 {
-  margin-bottom: var(--space-3);
-}
-
-.worklist {
-  width: auto;
-  min-width: min(480px, 100%);
-  font-size: var(--font-md);
-  font-variant-numeric: tabular-nums;
-}
-
-.page .worklist th {
-  color: inherit;
-  font-size: inherit;
-  font-weight: 400;
-}
-
-.worklist td {
-  color: var(--muted);
-}
-
-.worklist tr:last-child > * {
-  border-bottom: 0;
-}
-
-.worklist .is-due th a,
-.worklist .is-due td {
-  color: var(--text-strong);
-  font-weight: 650;
 }
 
 .management-group .panel-title {
@@ -2661,7 +2620,6 @@ pre {
   }
 
   .grid-two,
-  .dashboard-grid,
   .profile-grid,
   .profile-workspace,
   .bulk-controls,
@@ -3063,7 +3021,6 @@ pre {
   }
 
   .grid-two,
-  .dashboard-grid,
   .account-settings-grid,
   .account-self-grid,
   .profile-grid,
@@ -4782,16 +4739,7 @@ pre {
   /* Rankings stay a table on phones (the global card layout would make a
      40-row standing unreadable); secondary columns fold under the team. */
   table.breaks-table { display: table; }
-  table.person-summary,
-  table.worklist { display: table; width: 100%; }
-  .worklist tbody { display: table-row-group; }
-  .worklist tr { display: table-row; padding: 0; border: 0; background: none; }
-  .worklist tr th,
-  .worklist tr td { display: table-cell; border-bottom: 1px solid var(--line); }
-  .worklist td::before { content: none; }
-  .worklist tr th { width: 100%; }
-  .worklist tr td { width: auto; }
-  .worklist tr:last-child > * { border-bottom: 0; }
+  table.person-summary { display: table; width: 100%; }
   .person-summary tbody { display: table-row-group; }
   .person-summary tr { display: table-row; padding: 0; border: 0; background: none; }
   .person-summary tr th,
