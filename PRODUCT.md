@@ -70,7 +70,7 @@ A neighboring product could copy a feedback archive. What it could not truthfull
 
 **Technical constraints:**
 
-- Django server-rendered templates with a single hand-written stylesheet (`registry/static/registry/css/app.css`) and vanilla JS (`app.js`). No JS framework, no build step, no CSS pipeline — design work ships as templates and CSS.
+- Django renders the pages on the server. All pages using `registry/base.html` share `app.css`, `ui.css`, inline Lucide icons and vanilla JavaScript. See [the development guide](docs/development.md#interface) for the shared components.
 - Judge detail is addressed by UUID `public_id`, never a sequential database ID.
 - Today only the login page, `/healthz/`, static assets and the token-authenticated API are public. The planned public Výsledky pages are visible only where the **Zverejňovanie** settings allow it, and the whole site can be switched to login-only. Assessments (posudky), team feedback, complaints and accreditation decisions are **never** public. Web forms use CSRF.
 - Debater career pages are private to the person and to staff by default (minors, GDPR). Public per-tournament tabs mirror what Tabbycat already publishes.

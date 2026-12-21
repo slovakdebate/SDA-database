@@ -10,13 +10,13 @@
   </div>
 </section>
 {% if marker %}
-  <p class="hidden-marker">{% blocktranslate with who=marker|lower %}Skryté verejne: archív téz vidia {{ who }}.{% endblocktranslate %}</p>
+  <p class="hidden-marker">{% include "registry/includes/icon.html" with name="lock-keyhole" %}{% blocktranslate with who=marker|lower %}Skryté verejne: archív téz vidia {{ who }}.{% endblocktranslate %}</p>
 {% endif %}
 
 <form class="filters public-filters" method="get" role="search">
   <label>
     <span>{% translate "Hľadať v tézach" %}</span>
-    <input type="search" name="q" value="{{ query }}">
+    <span class="search-field">{% include "registry/includes/icon.html" with name="search" %}<input type="search" name="q" value="{{ query }}"></span>
   </label>
   {% if seasons|length > 1 %}
     <label>
@@ -43,7 +43,10 @@
       {% for value, label in stages %}<option value="{{ value }}"{% if value == stage %} selected{% endif %}>{{ label }}</option>{% endfor %}
     </select>
   </label>
-  <button type="submit" class="secondary-button">{% translate "Filtrovať" %}</button>
+  <button type="submit" class="btn">{% include "registry/includes/icon.html" with name="sliders-horizontal" %}{% translate "Filtrovať" %}</button>
+  {% if request.GET.q or request.GET.sezona or request.GET.liga or request.GET.tim or request.GET.rola or request.GET.kolo %}
+    {% include "registry/ui/clear_filters.html" with reset_url=request.path %}
+  {% endif %}
 </form>
 
 {% if season_lines %}
@@ -104,11 +107,5 @@
   {% endif %}
 </section>
 
-{% if page.has_other_pages %}
-  <nav class="pagination" aria-label="{% translate 'Stránkovanie' %}">
-    {% if page.has_previous %}<a href="?{% if page_query %}{{ page_query }}&amp;{% endif %}strana={{ page.previous_page_number }}">← {% translate "Predchádzajúca" %}</a>{% endif %}
-    <span>{% blocktranslate with number=page.number total=page.paginator.num_pages %}Strana {{ number }} z {{ total }}{% endblocktranslate %}</span>
-    {% if page.has_next %}<a href="?{% if page_query %}{{ page_query }}&amp;{% endif %}strana={{ page.next_page_number }}">{% translate "Ďalšia" %} →</a>{% endif %}
-  </nav>
-{% endif %}
+{% include "registry/ui/pager.html" with page_obj=page page_param="strana" %}
 {% endblock %}

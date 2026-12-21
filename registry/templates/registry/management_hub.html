@@ -1,42 +1,50 @@
 {% extends "registry/base.html" %}
 {% load i18n %}
 
-{% block title %}{% translate "Správa" %} | {% translate "Databáza SDA" %}{% endblock %}
+{% block title %}{% translate "Nástroje" %} | {% translate "Databáza SDA" %}{% endblock %}
 
 {% block content %}
 <section class="page-header">
   <div>
-    <h1>{% translate "Správa" %}</h1>
+    <h1>{% translate "Nástroje" %}</h1>
   </div>
 </section>
 
-<section class="management-grid">
+<section class="tools-directory">
   {% if perms.registry.add_judgeprofile or perms.registry.merge_judgeprofile or perms.registry.manage_accreditation %}
-    <section class="panel management-group">
+    <section class="management-group">
       <div class="panel-title">
         <h2>{% translate "Profily" %}</h2>
       </div>
       <div class="management-tools">
         {% if perms.registry.add_judgeprofile %}
           <a class="management-tool" href="{% url 'judge_profile_create' %}">
+            {% include "registry/includes/icon.html" with name="user-plus" %}
             <strong>{% translate "Nový profil" %}</strong>
             <span>{% translate "Vytvor rozhodcovský profil ručne, mimo importov." %}</span>
+            {% include "registry/includes/icon.html" with name="chevron-right" %}
           </a>
         {% endif %}
         {% if perms.registry.merge_judgeprofile %}
           <a class="management-tool" href="{% url 'judge_duplicate_profiles' %}">
+            {% include "registry/includes/icon.html" with name="users" %}
             <strong>{% translate "Duplicitné profily" %}</strong>
             <span>{% translate "Prejdi možné duplicity a profily, ktoré ostali po spájaní." %}</span>
+            {% include "registry/includes/icon.html" with name="chevron-right" %}
           </a>
         {% endif %}
         {% if perms.registry.manage_accreditation %}
           <a class="management-tool" href="{% url 'judge_activity_management' %}">
+            {% include "registry/includes/icon.html" with name="activity" %}
             <strong>{% translate "Aktivita profilov" %}</strong>
             <span>{% translate "Uprav aktívnosť profilov a automatickú deaktiváciu." %}</span>
+            {% include "registry/includes/icon.html" with name="chevron-right" %}
           </a>
           <a class="management-tool" href="{% url 'judge_activity_tournament_management' %}">
+            {% include "registry/includes/icon.html" with name="calendar-days" %}
             <strong>{% translate "Ligy, sezóny a turnaje" %}</strong>
             <span>{% translate "Spravuj ligové sezóny, regióny a zaradenie activity turnajov." %}</span>
+            {% include "registry/includes/icon.html" with name="chevron-right" %}
           </a>
         {% endif %}
       </div>
@@ -44,53 +52,63 @@
   {% endif %}
 
   {% if perms.registry.manage_accreditation %}
-    <section class="panel management-group">
+    <section class="management-group">
       <div class="panel-title">
         <h2>{% translate "Akreditácie" %}</h2>
       </div>
       <div class="management-tools">
         <a class="management-tool" href="{% url 'bulk_accreditation_actions' %}">
+          {% include "registry/includes/icon.html" with name="clipboard-check" %}
           <strong>{% translate "Hromadné akreditačné akcie" %}</strong>
           <span>{% translate "Zmeň akreditáciu naraz pri viacerých profiloch." %}</span>
+          {% include "registry/includes/icon.html" with name="chevron-right" %}
         </a>
         <a class="management-tool" href="{% url 'assessor_authorization_list' %}">
+          {% include "registry/includes/icon.html" with name="shield-check" %}
           <strong>{% translate "Oprávnenia posudzovania" %}</strong>
           <span>{% translate "Vyber, kto môže posudzovať na jednotlivé stupne." %}</span>
+          {% include "registry/includes/icon.html" with name="chevron-right" %}
         </a>
       </div>
     </section>
   {% endif %}
 
   {% if perms.registry.manage_publication %}
-    <section class="panel management-group">
+    <section class="management-group">
       <div class="panel-title">
         <h2>{% translate "Verejný web" %}</h2>
       </div>
       <div class="management-tools">
         <a class="management-tool" href="{% url 'publication_settings' %}">
+          {% include "registry/includes/icon.html" with name="globe" %}
           <strong>{% translate "Zverejňovanie" %}</strong>
           <span>{% translate "Rozhodni, čo z databázy uvidí verejnosť: turnaje, taby, tézy, ligy, štatistiky a ľudia." %}</span>
+          {% include "registry/includes/icon.html" with name="chevron-right" %}
         </a>
       </div>
     </section>
   {% endif %}
 
   {% if perms.registry.view_importevent or request.user.is_staff %}
-    <section class="panel management-group">
+    <section class="management-group">
       <div class="panel-title">
         <h2>{% translate "Prevádzka" %}</h2>
       </div>
       <div class="management-tools">
         {% if perms.registry.view_importevent %}
           <a class="management-tool" href="{% url 'import_log_list' %}">
+            {% include "registry/includes/icon.html" with name="history" %}
             <strong>{% translate "Záznam importov" %}</strong>
             <span>{% translate "Pozri prijaté importy a prípadné chyby." %}</span>
+            {% include "registry/includes/icon.html" with name="chevron-right" %}
           </a>
         {% endif %}
         {% if request.user.is_staff %}
           <a class="management-tool" href="{% url 'admin:index' %}">
+            {% include "registry/includes/icon.html" with name="settings" %}
             <strong>{% translate "Django administrácia" %}</strong>
             <span>{% translate "Otvor klasickú Django administráciu." %}</span>
+            {% include "registry/includes/icon.html" with name="chevron-right" %}
           </a>
         {% endif %}
       </div>

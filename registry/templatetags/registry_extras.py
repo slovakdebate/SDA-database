@@ -3,7 +3,10 @@ import json
 from django import template
 from django.utils.translation import gettext as _
 
+from registry.judge_profile_parts import accreditation_percent
+
 register = template.Library()
+register.filter(accreditation_percent)
 
 
 @register.filter
@@ -66,14 +69,6 @@ def accreditation_status_label(value):
         "suspended": _("Akreditácia pozastavená"),
     }
     return labels.get(value, value)
-
-
-@register.filter
-def querystring_without_page(request):
-    params = request.GET.copy()
-    params.pop("page", None)
-    encoded = params.urlencode()
-    return f"&{encoded}" if encoded else ""
 
 
 @register.simple_tag(takes_context=True)

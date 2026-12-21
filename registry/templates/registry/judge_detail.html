@@ -3,12 +3,11 @@
 
 {% block title %}{{ judge.name }} | {% translate "Databáza SDA" %}{% endblock %}
 
-{% block body_class %}ui{% endblock %}
 
 {% block content %}
 <nav class="breadcrumbs" aria-label="{% translate 'Omrvinky' %}">
   <a href="{% url 'judge_list' %}">{% translate "Rozhodcovia" %}</a>
-  <span aria-hidden="true">›</span>
+  {% include "registry/includes/icon.html" with name="chevron-right" %}
   <span aria-current="page">{{ judge.name }}</span>
 </nav>
 
@@ -36,7 +35,7 @@
       <a class="btn btn--primary" href="{% url 'judge_feedback_create' judge.public_id 'adjudicator' %}">{% include "registry/includes/icon.html" with name="plus" %}{% translate "Pridať posudok" %}</a>
     {% endif %}
     {% if can_propose %}
-      <a class="btn" href="#akcia-navrh">{% include "registry/includes/icon.html" with name="trending-up" %}{% blocktranslate with level=judge.next_accreditation_level %}Navrhnúť zvýšenie na {{ level }}. stupeň{% endblocktranslate %}</a>
+      <a class="btn propose-action" href="#akcia-navrh">{% include "registry/includes/icon.html" with name="trending-up" %}{% blocktranslate with level=judge.next_accreditation_level %}Navrhnúť zvýšenie na {{ level }}. stupeň{% endblocktranslate %}</a>
     {% endif %}
     {% if perms.registry.manage_accreditation %}
       <a class="btn" href="{% url 'judge_profile_edit' judge.public_id %}">{% include "registry/includes/icon.html" with name="pencil" %}{% translate "Upraviť profil" %}</a>
@@ -60,7 +59,7 @@
             <a href="#akcia-znizit">{% include "registry/includes/icon.html" with name="arrow-down" %}{% blocktranslate with level=judge.accreditation_level|add:"-1" %}Znížiť na {{ level }}. stupeň{% endblocktranslate %}</a>
           {% endif %}
           {% if judge.accreditation_status == "suspended" %}
-            <a href="#akcia-obnovit">{% include "registry/includes/icon.html" with name="pause" %}{% translate "Obnoviť akreditáciu" %}</a>
+            <a href="#akcia-obnovit">{% include "registry/includes/icon.html" with name="play" %}{% translate "Obnoviť akreditáciu" %}</a>
           {% else %}
             <a href="#akcia-pozastavit">{% include "registry/includes/icon.html" with name="pause" %}{% translate "Pozastaviť akreditáciu" %}</a>
           {% endif %}
@@ -151,7 +150,7 @@
     {% if checklist %}<span class="muted">{% blocktranslate with met=checklist.met_count total=checklist.total %}Splnené {{ met }} z {{ total }}{% endblocktranslate %}</span>{% endif %}
   </div>
   {% if checklist %}
-    {% include "registry/ui/checklist.html" with checklist=checklist you=False %}
+    <div class="list-panel">{% include "registry/ui/checklist.html" with checklist=checklist you=False %}</div>
   {% else %}
     <p class="muted">{% translate "Najvyšší stupeň." %}</p>
   {% endif %}
@@ -214,7 +213,8 @@
               <option value="old"{% if filters.sort == "old" %} selected{% endif %}>{% translate "Zoradiť" %}: {% translate "najstaršie" %}</option>
               <option value="expiry"{% if filters.sort == "expiry" %} selected{% endif %}>{% translate "Zoradiť" %}: {% translate "platnosť" %}</option>
             </select>
-            <button type="submit" class="btn">{% translate "Filtrovať" %}</button>
+            <button type="submit" class="btn">{% include "registry/includes/icon.html" with name="sliders-horizontal" %}{% translate "Filtrovať" %}</button>
+            {% if filters.query or filters.season or filters.assessment or filters.ignored != "all" %}{% query_url q='' season='' assessment='' ignored='' as reset_url %}{% include "registry/ui/clear_filters.html" %}{% endif %}
             <span class="toolbar-count">{% blocktranslate with counter=page_obj.paginator.count %}Spolu: {{ counter }}{% endblocktranslate %}</span>
           </form>
           {% translate "V tejto kategórii nie sú žiadne záznamy." as empty_text %}

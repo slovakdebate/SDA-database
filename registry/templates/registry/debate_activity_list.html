@@ -2,7 +2,6 @@
 {% load i18n registry_extras %}
 
 {% block title %}{% translate "Debaty" %} | {% translate "Databáza SDA" %}{% endblock %}
-{% block body_class %}ui{% endblock %}
 
 {% block content %}
 <header class="page-head">
@@ -76,7 +75,8 @@
     <input type="checkbox" name="no_shadow" value="1" {% if not include_shadow %}checked{% endif %}>
     {% translate "Vyradiť shadow" %}
   </label>
-  <button type="submit" class="btn">{% translate "Filtrovať" %}</button>
+  <button type="submit" class="btn">{% include "registry/includes/icon.html" with name="sliders-horizontal" %}{% translate "Filtrovať" %}</button>
+  {% if query or selected_league or request.GET.season or selected_tournament or not include_shadow %}{% query_url q='' league='' season='' region='' tournament='' no_shadow='' as reset_url %}{% include "registry/ui/clear_filters.html" %}{% endif %}
 </form>
 
 {{ activity_filter_catalog|json_script:"activity-filter-catalog" }}

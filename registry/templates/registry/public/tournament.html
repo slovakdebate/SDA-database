@@ -6,7 +6,7 @@
 {% block content %}
 <nav class="breadcrumbs" aria-label="{% translate 'Omrvinky' %}">
   <a href="{% url 'tournament_list' %}">{% translate "Turnaje" %}</a>
-  <span aria-hidden="true">›</span>
+  {% include "registry/includes/icon.html" with name="chevron-right" %}
   <span aria-current="page">{{ tournament.name }}</span>
 </nav>
 
@@ -21,7 +21,7 @@
     </p>
   </div>
 </section>
-{% if marker %}<p class="hidden-marker">{% blocktranslate with who=marker|lower %}Skryté verejne: turnaj vidia {{ who }}.{% endblocktranslate %}</p>{% endif %}
+{% if marker %}<p class="hidden-marker">{% include "registry/includes/icon.html" with name="lock-keyhole" %}{% blocktranslate with who=marker|lower %}Skryté verejne: turnaj vidia {{ who }}.{% endblocktranslate %}</p>{% endif %}
 
 {% if tabs %}
   <nav class="page-tabs" aria-label="{% translate 'Časti turnaja' %}">

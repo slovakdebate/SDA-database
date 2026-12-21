@@ -603,7 +603,7 @@ def feedback_counting_status(feedback, at=None):
         return False, "Archivovaný cyklus"
     if feedback.assessment_expires_at and feedback.assessment_expires_at <= at:
         return False, "Expirovaný"
-    # Same rule as active_assessment_queryset: a cycle and an expiry are required.
+    # Counts only with the flag set, a cycle assigned and an expiry date set.
     if (
         not feedback.assessment_counts_toward_accreditation
         or not feedback.assessment_cycle_id

@@ -268,6 +268,22 @@ class PublicHomeTests(TestCase):
         self.assertContains(response, reverse("season_overview"))
         self.assertNotContains(response, "Sezóna")  # the banner lives on the overview only
 
+    def test_home_previews_only_published_rankings_and_preserves_league_choice(self):
+        snapshot = store()
+        configure(site_public=True, tournaments=True)
+        hidden = self.client.get("/?liga=sdl")
+        self.assertNotContains(hidden, "Tretí hlas")
+        self.assertNotContains(hidden, "Sokratovci")
+        configure(site_public=True, league_standings=True)
+        store(example_payload(season_id=8, league="JDL", league_slug="jdl"), key="breaks-2")
+        home = self.client.get("/?liga=sdl")
+        self.assertEqual(home.context["standings"], snapshot)
+        self.assertContains(home, "Tretí hlas")
+        self.assertContains(home, "Sokratovci")
+        self.assertNotContains(home, "Polemika")
+        self.assertContains(home, reverse("season_region", args=[snapshot.pk, 1]))
+        self.assertContains(home, "?vysledky&amp;liga=jdl")
+
     def test_staff_see_hidden_sections_marked(self):
         store()
         admin = get_user_model().objects.create_user("admin", password="pw-123456789")

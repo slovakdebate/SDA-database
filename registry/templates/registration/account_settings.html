@@ -68,23 +68,11 @@
       {% if password_form.non_field_errors %}
         <div class="form-error">{{ password_form.non_field_errors }}</div>
       {% endif %}
-      <label>
-        {{ password_form.old_password.label }}
-        {{ password_form.old_password }}
-        {{ password_form.old_password.errors }}
-      </label>
-      <label>
-        {{ password_form.new_password1.label }}
-        {{ password_form.new_password1 }}
-        {{ password_form.new_password1.errors }}
-      </label>
-      <label>
-        {{ password_form.new_password2.label }}
-        {{ password_form.new_password2 }}
-        {{ password_form.new_password2.errors }}
-      </label>
+      {% include "registry/ui/password_field.html" with field=password_form.old_password only %}
+      {% include "registry/ui/password_field.html" with field=password_form.new_password1 only %}
+      {% include "registry/ui/password_field.html" with field=password_form.new_password2 only %}
       <div class="form-actions">
-        <button type="submit" class="primary-button">{% translate "Zmeniť heslo" %}</button>
+        <button type="submit" class="primary-button">{% include "registry/includes/icon.html" with name="key-round" %}{% translate "Zmeniť heslo" %}</button>
       </div>
     </form>
   </section>
@@ -114,12 +102,7 @@
       {{ email_change_form.email }}
       {{ email_change_form.email.errors }}
     </label>
-    <label>
-      {{ email_change_form.current_password.label }}
-      {{ email_change_form.current_password }}
-      <span class="muted">{{ email_change_form.current_password.help_text }}</span>
-      {{ email_change_form.current_password.errors }}
-    </label>
+    {% include "registry/ui/password_field.html" with field=email_change_form.current_password help=True only %}
     <div class="form-actions">
       <button type="submit" class="secondary-button">{% translate "Overiť nový email" %}</button>
     </div>
@@ -173,7 +156,7 @@
         {{ two_factor_form.code.errors }}
       </label>
       <div class="form-actions">
-        <button type="submit" class="primary-button">{% translate "Zapnúť 2FA" %}</button>
+        <button type="submit" class="primary-button">{% include "registry/includes/icon.html" with name="shield-check" %}{% translate "Zapnúť 2FA" %}</button>
       </div>
     </form>
   {% endif %}

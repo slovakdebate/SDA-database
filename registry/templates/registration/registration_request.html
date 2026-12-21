@@ -5,9 +5,6 @@
 
 {% block content %}
 <section class="auth-panel">
-  <div class="auth-brand">
-    {% include "registry/includes/brand_logo.html" with logo_class="auth-logo" %}
-  </div>
   <h1>{% translate "Registrácia" %}</h1>
   {% if request_sent %}
     <p class="{% if registration_message_level == 'error' %}form-error{% endif %}">{{ registration_message }}</p>
@@ -26,7 +23,7 @@
         {{ form.email }}
         {{ form.email.errors }}
       </label>
-      <button type="submit" class="primary-button">{% translate "Poslať odkaz" %}</button>
+      <button type="submit" class="primary-button">{% include "registry/includes/icon.html" with name="arrow-right" %}{% translate "Poslať odkaz" %}</button>
     </form>
     <div class="auth-actions">
       <a href="{% url 'login' %}">{% translate "Už mám účet" %}</a>

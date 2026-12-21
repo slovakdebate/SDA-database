@@ -5,26 +5,15 @@
 
 {% block content %}
 <section class="auth-panel">
-  <div class="auth-brand">
-    {% include "registry/includes/brand_logo.html" with logo_class="auth-logo" %}
-  </div>
   <h1>{% translate "Nastavenie hesla" %}</h1>
   <form method="post" class="form-stack">
     {% csrf_token %}
     {% if form.non_field_errors %}
       <div class="form-error">{{ form.non_field_errors }}</div>
     {% endif %}
-    <label>
-      {{ form.password1.label }}
-      {{ form.password1 }}
-      {{ form.password1.errors }}
-    </label>
-    <label>
-      {{ form.password2.label }}
-      {{ form.password2 }}
-      {{ form.password2.errors }}
-    </label>
-    <button type="submit" class="primary-button">{% translate "Dokončiť registráciu" %}</button>
+    {% include "registry/ui/password_field.html" with field=form.password1 only %}
+    {% include "registry/ui/password_field.html" with field=form.password2 only %}
+    <button type="submit" class="primary-button">{% include "registry/includes/icon.html" with name="user-plus" %}{% translate "Dokončiť registráciu" %}</button>
   </form>
 </section>
 {% endblock %}

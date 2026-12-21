@@ -6,9 +6,9 @@
 {% block content %}
 <nav class="breadcrumbs" aria-label="{% translate 'Omrvinky' %}">
   <a href="{% url 'season_overview' %}?sezona={{ season_param }}&amp;liga={{ snapshot.league_slug|urlencode }}">{% blocktranslate with season=snapshot.season %}Prehľad sezóny {{ season }}{% endblocktranslate %}</a>
-  <span aria-hidden="true">›</span>
+  {% include "registry/includes/icon.html" with name="chevron-right" %}
   <span>{{ snapshot.league_name }}</span>
-  <span aria-hidden="true">›</span>
+  {% include "registry/includes/icon.html" with name="chevron-right" %}
   <span aria-current="page">{% if region %}{{ region.name }}{% else %}{% translate "Celkové poradie" %}{% endif %}</span>
 </nav>
 
@@ -24,10 +24,10 @@
   </div>
 </section>
 {% if hidden_from_public %}
-  <p class="hidden-marker">{% translate "Skryté verejne: postupy sezóny nie sú zverejnené." %}</p>
+  <p class="hidden-marker">{% include "registry/includes/icon.html" with name="lock-keyhole" %}{% translate "Skryté verejne: postupy sezóny nie sú zverejnené." %}</p>
 {% endif %}
 {% if not region and global_hidden %}
-  <p class="hidden-marker">{% translate "Skryté verejne: Tabbycat celkové poradie nezverejňuje, vidíš ho len ako správca." %}</p>
+  <p class="hidden-marker">{% include "registry/includes/icon.html" with name="lock-keyhole" %}{% translate "Skryté verejne: Tabbycat celkové poradie nezverejňuje, vidíš ho len ako správca." %}</p>
 {% endif %}
 
 <nav class="page-tabs" aria-label="{% translate 'Regióny' %}">

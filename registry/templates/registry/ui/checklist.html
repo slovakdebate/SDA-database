@@ -10,7 +10,7 @@
   <tbody>
     {% for row in checklist.rows %}
       <tr>
-        <td><span class="tick{% if row.met %} is-met{% endif %}" aria-hidden="true"></span><span class="sr-only">{% if row.met %}{% translate "splnené" %}{% else %}{% translate "nesplnené" %}{% endif %}</span> {{ row.label }}</td>
+        <td><span class="tick{% if row.met %} is-met{% endif %}" aria-hidden="true">{% if row.met %}{% include "registry/includes/icon.html" with name="check" %}{% else %}{% include "registry/includes/icon.html" with name="circle" %}{% endif %}</span><span class="sr-only">{% if row.met %}{% translate "splnené" %}{% else %}{% translate "nesplnené" %}{% endif %}</span> {{ row.label }}</td>
         <td class="num">{{ row.value }}</td>
         <td class="num">{{ row.needed }}</td>
       </tr>

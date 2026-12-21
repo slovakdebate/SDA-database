@@ -2,15 +2,14 @@
 {% load i18n registry_extras static %}
 
 {% block title %}{% translate "Rozhodcovia" %} | {% translate "Databáza SDA" %}{% endblock %}
-{% block body_class %}ui{% endblock %}
 
 {% block content %}
 <header class="page-head">
   <h1>{% translate "Rozhodcovia" %}</h1>
   <div class="page-head-actions">
-    <button type="button" class="btn" data-email-export-open aria-haspopup="dialog" aria-controls="email-export-dialog" hidden>{% translate "Exportovať emaily" %}</button>
+    <button type="button" class="btn" data-email-export-open aria-haspopup="dialog" aria-controls="email-export-dialog" hidden>{% include "registry/includes/icon.html" with name="download" %}{% translate "Exportovať emaily" %}</button>
     {% if perms.registry.add_judgeprofile %}
-      <a class="btn btn--primary" href="{% url 'judge_profile_create' %}">{% include "registry/includes/icon.html" with name="plus" %}{% translate "Nový profil" %}</a>
+      <a class="btn btn--primary" href="{% url 'judge_profile_create' %}">{% include "registry/includes/icon.html" with name="user-plus" %}{% translate "Nový profil" %}</a>
     {% endif %}
   </div>
 </header>
@@ -35,11 +34,12 @@
     <option value="">{% translate "Stupeň" %}: {% translate "všetky" %}</option>
     {% for n in "0123" %}<option value="{{ n }}"{% if level == n %} selected{% endif %}>{% translate "Stupeň" %}: {{ n }}</option>{% endfor %}
   </select>
-  <button type="submit" class="btn">{% translate "Filtrovať" %}</button>
+  <button type="submit" class="btn">{% include "registry/includes/icon.html" with name="sliders-horizontal" %}{% translate "Filtrovať" %}</button>
+  {% if query or level %}{% query_url q='' level='' as reset_url %}{% include "registry/ui/clear_filters.html" %}{% endif %}
   <span class="toolbar-count">{% blocktranslate with counter=page_obj.paginator.count %}Spolu: {{ counter }}{% endblocktranslate %}</span>
 </form>
 
-<div class="table-scroll">
+<div class="table-scroll directory-scroll">
 <table class="data-table judge-table">
   <thead>
     <tr>
@@ -64,7 +64,7 @@
           {% if judge.primary_email %}<div class="muted sub">{{ judge.primary_email }}</div>{% endif %}</div>
         </td>
         <td data-label="{% translate 'Stupeň' %}">{% accreditation_level_badge judge.accreditation_level judge.accreditation_status %}</td>
-        <td data-label="{% translate 'Na riešenie' %}">{% if judge.record and view == "review" %}<span class="state state--{{ judge.attention.tone|default:'wait' }}"><a href="{% url 'accreditation_review_detail' judge.record.id %}">{% translate "Kontrola otvorená" %}</a></span>{% elif judge.attention.list_label %}<span class="state{% if judge.attention.tone %} state--{{ judge.attention.tone }}{% endif %}">{% if judge.record and view == "pending" %}<a href="{% url 'accreditation_proposal_detail' judge.record.id %}">{{ judge.attention.list_label }}</a>{% else %}{{ judge.attention.list_label }}{% endif %}</span>{% endif %}</td>
+        <td class="attention-cell" data-label="{% translate 'Na riešenie' %}">{% if judge.record and view == "review" %}<span class="state state--{{ judge.attention.tone|default:'wait' }}"><a href="{% url 'accreditation_review_detail' judge.record.id %}">{% translate "Kontrola otvorená" %}</a></span>{% elif judge.attention.list_label %}<span class="state{% if judge.attention.tone %} state--{{ judge.attention.tone }}{% endif %}">{% if judge.record and view == "pending" %}<a href="{% url 'accreditation_proposal_detail' judge.record.id %}">{{ judge.attention.list_label }}</a>{% else %}{{ judge.attention.list_label }}{% endif %}</span>{% endif %}</td>
         <td data-label="{% translate 'Pozitívne' %}" class="num">{% if judge.valid_positive %}<span class="count-pos">{{ judge.valid_positive }}</span>{% else %}<span class="muted">0</span>{% endif %}</td>
         <td data-label="{% translate 'Negatívne' %}" class="num">{% if judge.valid_negative %}<span class="count-neg">{{ judge.valid_negative }}</span>{% else %}<span class="muted">0</span>{% endif %}</td>
         <td data-label="{% translate 'Podiel pozitívnych' %}" title="{% blocktranslate with n=judge.valid_neutral %}Neutrálne: {{ n }}{% endblocktranslate %}">
@@ -74,7 +74,7 @@
                 <span class="pos" style="flex: {{ judge.valid_positive }}"></span>
                 <span class="neg" style="flex: {{ judge.valid_negative }}"></span>
               </span>
-              <span class="num{% if judge.share_is_low %} count-neg{% endif %}">{% positive_ratio_percent judge.valid_positive judge.valid_negative %}</span>
+              <span class="num{% if judge.share_is_low %} count-neg{% endif %}">{{ judge.positive_share|accreditation_percent }}</span>
             </span>
           {% else %}<span class="muted">—</span>{% endif %}
         </td>

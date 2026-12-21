@@ -19,7 +19,7 @@
   </div>
 </section>
 {% if hidden_from_public %}
-  <p class="hidden-marker">{% translate "Skryté verejne: postupy sezóny nie sú zverejnené." %}</p>
+  <p class="hidden-marker">{% include "registry/includes/icon.html" with name="lock-keyhole" %}{% translate "Skryté verejne: postupy sezóny nie sú zverejnené." %}</p>
 {% endif %}
 
 <div class="season-toolbar">

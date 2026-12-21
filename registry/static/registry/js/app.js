@@ -12,7 +12,9 @@
     }
 
     const setOpen = (open) => {
+      if (open) topbar.querySelector(".account-menu")?.removeAttribute("open");
       toggle.setAttribute("aria-expanded", open ? "true" : "false");
+      toggle.setAttribute("aria-label", open ? toggle.dataset.closeLabel : toggle.dataset.openLabel);
       panel.classList.toggle("is-open", open);
     };
 
@@ -37,14 +39,15 @@
       if (!mobileQuery.matches || !panel.classList.contains("is-open")) {
         return;
       }
-      if (!topbar.contains(event.target)) {
+      if (!topbar.contains(event.target) || event.target.closest(".account-menu")) {
         setOpen(false);
       }
     });
 
     document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && panel.classList.contains("is-open")) {
         setOpen(false);
+        toggle.focus();
       }
     });
 
@@ -317,6 +320,51 @@
       region.focus();
     }
   }
+
+  // Use the server-rendered URLs so changing view keeps filters and sorting.
+  // Without JS the original navigation stays available.
+  document.querySelectorAll(".view-links, .page-tabs").forEach((nav) => {
+    const links = nav.querySelectorAll("a");
+    if (links.length < 4) return;
+    const select = document.createElement("select");
+    select.className = "view-picker";
+    select.setAttribute("aria-label", nav.getAttribute("aria-label"));
+    links.forEach((link) => {
+      const current = link.hasAttribute("aria-current");
+      select.add(new Option(link.textContent.trim().replace(/\s+/g, " "), link.href, current, current));
+    });
+    // Back and Forward can restore the option used to leave this page.
+    const currentIndex = select.selectedIndex;
+    window.addEventListener("pageshow", () => { select.selectedIndex = currentIndex; });
+    select.addEventListener("change", () => window.location.assign(select.value));
+    nav.before(select);
+  });
+
+  const scope = document.querySelector("[data-search-scope]");
+  if (scope) {
+    const field = scope.form.querySelector('input[type="search"]');
+    const syncSearch = () => {
+      const option = scope.selectedOptions[0];
+      scope.form.action = option.value;
+      field.placeholder = option.dataset.label;
+      field.labels[0].textContent = option.dataset.label;
+    };
+    scope.hidden = false;
+    scope.addEventListener("change", syncSearch);
+    window.addEventListener("pageshow", syncSearch);
+    syncSearch();
+  }
+
+  document.querySelectorAll("[data-password-toggle]").forEach((toggle) => {
+    const field = document.getElementById(toggle.getAttribute("aria-controls"));
+    if (!field) return;
+    toggle.hidden = false;
+    toggle.addEventListener("click", () => {
+      const reveal = field.type === "password";
+      field.type = reveal ? "text" : "password";
+      toggle.setAttribute("aria-pressed", String(reveal));
+    });
+  });
 
   setupMobileNav();
   setupMobileDisclosures();
