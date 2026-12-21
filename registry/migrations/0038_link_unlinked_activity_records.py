@@ -1,7 +1,6 @@
 import importlib
 
-import django.db.models.deletion
-from django.db import migrations, models
+from django.db import migrations
 
 season_for_name = importlib.import_module(
     "registry.migrations.0037_backfill_tournament_assignment"
@@ -52,27 +51,11 @@ def link_unlinked(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
-    # PostgreSQL refuses ALTER TABLE on rows updated earlier in the same
-    # transaction (pending FK trigger events), so the backfill commits first.
-    atomic = False
 
     dependencies = [
         ("registry", "0037_backfill_tournament_assignment"),
     ]
 
     operations = [
-        migrations.RunPython(link_unlinked, migrations.RunPython.noop, atomic=True),
-        migrations.AlterField(
-            model_name="judgeactivitytournament",
-            name="tournament",
-            field=models.ForeignKey(
-                on_delete=django.db.models.deletion.PROTECT,
-                related_name="activity_records",
-                to="registry.tournament",
-            ),
-        ),
-        migrations.RemoveField(model_name="judgeactivitytournament", name="activity_season"),
-        migrations.RemoveField(model_name="judgeactivitytournament", name="activity_region"),
-        migrations.RemoveField(model_name="judgeactivitytournament", name="season"),
-        migrations.RemoveField(model_name="judgeactivitytournament", name="is_fsdl"),
+        migrations.RunPython(link_unlinked, migrations.RunPython.noop),
     ]

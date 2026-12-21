@@ -182,10 +182,9 @@ class TournamentBackfillMigrationTests(TransactionTestCase):
 
 
 class DropActivityAssignmentMigrationTests(TransactionTestCase):
-    """0038 links rows old code wrote after 0037, before dropping their fields."""
+    """0038 links rows old code wrote after 0037; 0039 then drops their fields."""
 
     BEFORE = [("registry", "0037_backfill_tournament_assignment")]
-    AFTER = [("registry", "0038_drop_activity_assignment")]
 
     def setUp(self):
         executor = MigrationExecutor(connection)
@@ -208,10 +207,17 @@ class DropActivityAssignmentMigrationTests(TransactionTestCase):
             activity_season=league_season, activity_region=region, is_fsdl=True,
         )
 
-        MigrationExecutor(connection).migrate(self.AFTER)
+        executor = MigrationExecutor(connection)
+        latest = executor.loader.graph.leaf_nodes()
+        executor.migrate(latest)
 
-        apps = MigrationExecutor(connection).loader.project_state(self.AFTER).apps
-        row = apps.get_model("registry", "JudgeActivityTournament").objects.get(pk=unlinked.pk)
+        JudgeActivityTournament = executor.loader.project_state(latest).apps.get_model(
+            "registry", "JudgeActivityTournament"
+        )
+        field_names = {field.name for field in JudgeActivityTournament._meta.get_fields()}
+        self.assertFalse({"activity_season", "activity_region", "season", "is_fsdl"} & field_names)
+        self.assertFalse(JudgeActivityTournament._meta.get_field("tournament").null)
+        row = JudgeActivityTournament.objects.get(pk=unlinked.pk)
         tournament = row.tournament
         self.assertEqual((tournament.source_system, tournament.tabbycat_id, tournament.slug), ("tabbycat-sda", 31, "t-31"))
         self.assertEqual((tournament.league_season_id, tournament.region_id), (league_season.pk, region.pk))
