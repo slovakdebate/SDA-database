@@ -983,6 +983,10 @@ body.ui .table-scroll {
     overflow-x: auto;
   }
 
+  body.ui .table-scroll .data-table thead th {
+    position: static;
+  }
+
   body.ui .data-table {
     display: table;
   }
