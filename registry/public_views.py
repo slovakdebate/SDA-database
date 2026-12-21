@@ -32,13 +32,6 @@ LATEST_TOURNAMENTS = 8
 def _sections(user):
     """Domov's section list: only sections that exist and may be shown."""
     sections = []
-    if publication.can_show(user, "league_standings") and SeasonBreakSnapshot.objects.exists():
-        latest = SeasonBreakSnapshot.objects.order_by("-season").values_list("season", flat=True).first()
-        sections.append({
-            "title": _("Prehľad sezóny %(season)s") % {"season": latest},
-            "url": reverse("season_overview"),
-            "hidden": publication.hidden_from_public("league_standings"),
-        })
     if publication.any_tournament_visible(user):
         sections.append({
             "title": _("Turnaje"),
@@ -71,6 +64,18 @@ def public_home(request):
     if admin_url:
         return redirect(admin_url)
     sections = _sections(user)
+    leagues = []
+    standings = None
+    if publication.can_show(user, "league_standings", settings=settings):
+        snapshots = SeasonBreakSnapshot.objects
+        latest_season = snapshots.order_by("-season").values_list("season", flat=True).first()
+        if latest_season:
+            current = snapshots.filter(season=latest_season).order_by("league_name")
+            leagues = list(current.only("league_slug", "league_name", "season"))
+            slug = request.GET.get("liga")
+            standings = next((item for item in leagues if item.league_slug == slug), None)
+            if not standings and leagues:
+                standings = leagues[0]
     staff = publication.is_staff_viewer(user)
     latest = []
     if publication.any_tournament_visible(user):
@@ -80,7 +85,7 @@ def public_home(request):
             for tournament in latest:
                 tournament.staff_marker = publication.staff_marker("tournaments", tournament, settings)
     if publication.can_show(user, "person_pages"):
-        search = {"url": reverse("person_list"), "label": _("Hľadať osobu")}
+        search = {"url": reverse("person_list"), "label": _("Hľadať osobu"), "can_switch": bool(latest)}
     elif latest:
         search = {"url": reverse("tournament_list"), "label": _("Hľadať turnaj")}
     else:
@@ -90,6 +95,9 @@ def public_home(request):
         "registry/public/home.html",
         {
             "sections": sections,
+            "standings": standings,
+            "leagues": leagues,
+            "standings_hidden": standings and publication.hidden_from_public("league_standings", settings=settings),
             "latest": latest,
             "search": search,
             "site_public": settings.site_public,

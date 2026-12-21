@@ -9,16 +9,16 @@
     <h1>{% translate "Ľudia" %}</h1>
   </div>
 </section>
-{% if marker %}<p class="hidden-marker">{% blocktranslate with who=marker|lower %}Skryté verejne: stránky osôb vidia {{ who }}.{% endblocktranslate %}</p>{% endif %}
+{% if marker %}<p class="hidden-marker">{% include "registry/includes/icon.html" with name="lock-keyhole" %}{% blocktranslate with who=marker|lower %}Skryté verejne: stránky osôb vidia {{ who }}.{% endblocktranslate %}</p>{% endif %}
 
 <form class="filters public-filters" method="get" role="search">
   <label>
     <span>{% translate "Hľadať meno" %}</span>
-    <input type="search" name="q" value="{{ query }}">
+    <span class="search-field">{% include "registry/includes/icon.html" with name="search" %}<input type="search" name="q" value="{{ query }}"></span>
   </label>
   <label>
     <span>{% translate "Hľadať tím" %}</span>
-    <input type="search" name="tim" value="{{ team_query }}">
+    <span class="search-field">{% include "registry/includes/icon.html" with name="search" %}<input type="search" name="tim" value="{{ team_query }}"></span>
   </label>
   <label>
     <span>{% translate "Rola" %}</span>
@@ -45,7 +45,10 @@
       </select>
     </label>
   {% endif %}
-  <button type="submit" class="secondary-button">{% translate "Filtrovať" %}</button>
+  <button type="submit" class="btn">{% include "registry/includes/icon.html" with name="sliders-horizontal" %}{% translate "Filtrovať" %}</button>
+  {% if request.GET.q or request.GET.sezona or request.GET.liga or request.GET.tim or request.GET.rola or request.GET.kolo %}
+    {% include "registry/ui/clear_filters.html" with reset_url=request.path %}
+  {% endif %}
 </form>
 
 <section class="panel breaks-region" aria-label="{% translate 'Zoznam ľudí' %}">
@@ -86,13 +89,7 @@
   {% endif %}
 </section>
 
-{% if page.has_other_pages %}
-  <nav class="pagination" aria-label="{% translate 'Stránkovanie' %}">
-    {% if page.has_previous %}<a href="?{{ page_query }}&amp;strana={{ page.previous_page_number }}">← {% translate "Predchádzajúca" %}</a>{% endif %}
-    <span>{% blocktranslate with number=page.number total=page.paginator.num_pages %}Strana {{ number }} z {{ total }}{% endblocktranslate %}</span>
-    {% if page.has_next %}<a href="?{{ page_query }}&amp;strana={{ page.next_page_number }}">{% translate "Ďalšia" %} →</a>{% endif %}
-  </nav>
-{% endif %}
+{% include "registry/ui/pager.html" with page_obj=page page_param="strana" %}
 
 <p class="muted people-note">{% translate "Ľudia, ktorí požiadali o skrytie mena, sa v zozname nezobrazujú; vo výsledkoch sú uvedení ako „Anonymný rečník“." %}</p>
 {% endblock %}

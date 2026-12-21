@@ -13,6 +13,13 @@ class UiFoundationTests(TestCase):
         html = self.client.get(reverse("login")).content.decode()
         self.assertIn('<body class="ui">', html)
 
+    def test_password_visibility_is_optional_and_starts_masked(self):
+        html = self.client.get(reverse("login")).content.decode()
+        self.assertIn('type="password"', html)
+        self.assertIn('for="id_password"', html)
+        self.assertIn('aria-controls="id_password"', html)
+        self.assertIn('data-password-toggle hidden aria-pressed="false"', html)
+
     def test_every_new_icon_renders_paths(self):
         for name in ["plus", "pencil", "trending-up", "ellipsis", "chevron-right", "chevron-down",
                      "chevron-left", "arrow-up", "arrow-down", "message-square", "flag",

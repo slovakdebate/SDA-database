@@ -10,31 +10,74 @@
   </div>
 </section>
 {% if is_staff_viewer and not site_public %}
-  <p class="hidden-marker">{% translate "Skryté verejne: web je dostupný iba po prihlásení." %}</p>
+  <p class="hidden-marker">{% include "registry/includes/icon.html" with name="lock-keyhole" %}{% translate "Skryté verejne: web je dostupný iba po prihlásení." %}</p>
 {% endif %}
 
-{% if sections %}
+{% if sections or standings %}
   {% if search %}
     <form class="home-search" method="get" action="{{ search.url }}" role="search">
       <label class="sr-only" for="home-search-q">{{ search.label }}</label>
-      <input id="home-search-q" type="search" name="q" placeholder="{{ search.label }}">
-      <button type="submit" class="secondary-button">{% include "registry/includes/icon.html" with name="search" %}{% translate "Hľadať" %}</button>
+      <span class="search-field">{% include "registry/includes/icon.html" with name="search" %}<input id="home-search-q" type="search" name="q" placeholder="{{ search.label }}"></span>
+      {% if search.can_switch %}
+        <select hidden aria-label="{% translate 'Hľadať v' %}" data-search-scope>
+          <option value="{{ search.url }}" data-label="{{ search.label }}">{% translate "Ľudia" %}</option>
+          <option value="{% url 'tournament_list' %}" data-label="{% translate 'Hľadať turnaj' %}">{% translate "Turnaje" %}</option>
+        </select>
+      {% endif %}
+      <button type="submit" class="btn btn--primary">{% translate "Hľadať" %}</button>
     </form>
   {% endif %}
 
-  <nav class="home-links" aria-label="{% translate 'Sekcie' %}">
-    {% for section in sections %}
-      <a href="{{ section.url }}">{{ section.title }}</a>{% if section.hidden %} <span class="hidden-chip">{% translate "skryté verejne" %}</span>{% endif %}
-    {% endfor %}
-  </nav>
+  {% if sections %}
+    <nav class="home-links" aria-label="{% translate 'Sekcie' %}">
+      {% for section in sections %}
+        <a href="{{ section.url }}">{{ section.title }}{% if section.hidden %}<span class="hidden-chip">{% include "registry/includes/icon.html" with name="lock-keyhole" %}{% translate "skryté verejne" %}</span>{% endif %}</a>
+      {% endfor %}
+    </nav>
+  {% endif %}
+
+  {% if standings %}
+    <section aria-labelledby="standings-heading">
+      <div class="section-head">
+        <h2 id="standings-heading"><a href="{% url 'season_overview' %}?liga={{ standings.league_slug|urlencode }}">{% blocktranslate with season=standings.season %}Prehľad sezóny {{ season }}{% endblocktranslate %}{% include "registry/includes/icon.html" with name="arrow-up-right" %}</a></h2>
+        {% if standings_hidden %}<span class="hidden-chip">{% include "registry/includes/icon.html" with name="lock-keyhole" %}{% translate "skryté verejne" %}</span>{% endif %}
+      </div>
+      {% if leagues|length > 1 %}
+        <nav class="view-links" aria-label="{% translate 'Liga' %}">
+          {% for item in leagues %}<a href="?vysledky&amp;liga={{ item.league_slug|urlencode }}"{% if item.league_slug == standings.league_slug %} aria-current="page"{% endif %}>{{ item.league_name }}</a>{% endfor %}
+        </nav>
+      {% else %}
+        <p class="home-league">{{ standings.league_name }}</p>
+      {% endif %}
+      <div class="home-standings">
+        {% for region in standings.regions %}
+          <section>
+            <h3><a href="{% url 'season_region' standings.pk region.id %}">{{ region.name }}{% include "registry/includes/icon.html" with name="chevron-right" %}</a></h3>
+            <table class="breaks-table" aria-label="{{ region.name }}">
+              <thead><tr><th scope="col">#</th><th scope="col">{% translate "Tím" %}</th><th class="num" scope="col">{% translate "Výhry" %}</th></tr></thead>
+              <tbody>
+                {% for row in region.ranking|slice:":3" %}
+                  <tr><td class="breaks-rank">{{ row.rank }}</td><td>{{ row.team }}</td><td class="num">{{ row.wins|floatformat:"-1" }}</td></tr>
+                {% empty %}
+                  <tr><td colspan="3" class="muted">{% translate "Zatiaľ bez výsledkov." %}</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </section>
+        {% endfor %}
+      </div>
+    </section>
+  {% endif %}
 
   {% if latest %}
     <section class="home-latest" aria-labelledby="latest-heading">
-      <h2 id="latest-heading">{% translate "Najnovšie turnaje" %}</h2>
+      <div class="section-head">
+        <h2 id="latest-heading">{% translate "Najnovšie turnaje" %}</h2>
+        <a href="{% url 'tournament_list' %}">{% translate "Všetky turnaje" %}{% include "registry/includes/icon.html" with name="arrow-right" %}</a>
+      </div>
       <div class="table-scroll">
         {% include "registry/public/includes/tournament_table.html" with tournaments=latest %}
       </div>
-      <p><a href="{% url 'tournament_list' %}">{% translate "Všetky turnaje" %}</a></p>
     </section>
   {% endif %}
 {% else %}

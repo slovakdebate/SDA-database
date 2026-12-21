@@ -49,7 +49,7 @@
         {{ form.code }}
         {{ form.code.errors }}
       </label>
-      <button type="submit" class="primary-button">{% translate "Zapnúť 2FA" %}</button>
+      <button type="submit" class="primary-button">{% include "registry/includes/icon.html" with name="shield-check" %}{% translate "Zapnúť 2FA" %}</button>
     </form>
   {% endif %}
 </section>

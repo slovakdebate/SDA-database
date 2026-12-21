@@ -5,11 +5,7 @@
 
 {% block content %}
 <section class="auth-panel">
-  <div class="auth-brand">
-    {% include "registry/includes/brand_logo.html" with logo_class="auth-logo" %}
-  </div>
   <h1>{% translate "Prihlásenie" %}</h1>
-  <p class="muted auth-subtitle">{% translate "Databáza SDA" %}</p>
   <form method="post" class="form-stack">
     {% csrf_token %}
     {% if rate_limited %}
@@ -21,11 +17,8 @@
       {% translate "Email alebo prihlasovacie meno" %}
       {{ form.username }}
     </label>
-    <label>
-      {% translate "Heslo" %}
-      {{ form.password }}
-    </label>
-    <button type="submit" class="primary-button">{% translate "Prihlásiť" %}</button>
+    {% include "registry/ui/password_field.html" with field=form.password label=_("Heslo") only %}
+    <button type="submit" class="primary-button">{% include "registry/includes/icon.html" with name="log-in" %}{% translate "Prihlásiť" %}</button>
   </form>
   <div class="auth-actions">
     <a href="{% url 'password_reset' %}">{% translate "Zabudnuté heslo" %}</a>

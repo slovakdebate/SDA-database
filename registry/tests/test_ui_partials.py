@@ -23,6 +23,13 @@ class UiPartialsTests(SimpleTestCase):
             self.assertEqual(template.render(Context({"ratio": ratio})), expected)
             self.assertEqual(accreditation_percent(ratio), expected)
 
+    def test_clear_filters_keeps_view_and_sort_but_resets_paging(self):
+        request = RequestFactory().get("/judges/?view=pending&sort=name&q=Eva&level=1&page=3")
+        html = render_to_string("registry/judge_list.html", {
+            "request": request, "query": "Eva", "level": "1", "view": "pending",
+        })
+        self.assertIn('class="clear-filters" href="?view=pending&amp;sort=name"', html)
+
     def test_pager_keeps_query_and_hides_single_page(self):
         request = RequestFactory().get("/judges/", {"view": "review", "page": "2", "q": "ana"})
         page_obj = Paginator(range(120), 50).get_page(2)

@@ -7,7 +7,7 @@
 {% if not account_page %}
   <nav class="breadcrumbs" aria-label="{% translate 'Omrvinky' %}">
     <a href="{% url 'person_list' %}">{% translate "Ľudia" %}</a>
-    <span aria-hidden="true">›</span>
+    {% include "registry/includes/icon.html" with name="chevron-right" %}
     <span aria-current="page">{{ person.name }}</span>
   </nav>
 {% endif %}
@@ -31,10 +31,10 @@
     {% endif %}
   </div>
 </section>
-{% if marker %}<p class="hidden-marker">{% blocktranslate with who=marker|lower %}Skryté verejne: stránky osôb vidia {{ who }}.{% endblocktranslate %}</p>{% endif %}
-{% if anonymous_only %}<p class="hidden-marker">{% translate "Skryté verejne: Tabbycat túto osobu označil ako anonymnú." %}</p>{% endif %}
-{% if staff and person.hide_name_publicly %}<p class="hidden-marker">{% translate "Skryté verejne: táto osoba požiadala o skrytie mena." %}</p>{% endif %}
-{% if judging.accreditation.marker %}<p class="hidden-marker">{% blocktranslate with who=judging.accreditation.marker|lower %}Akreditáciu vidia {{ who }}.{% endblocktranslate %}</p>{% endif %}
+{% if marker %}<p class="hidden-marker">{% include "registry/includes/icon.html" with name="lock-keyhole" %}{% blocktranslate with who=marker|lower %}Skryté verejne: stránky osôb vidia {{ who }}.{% endblocktranslate %}</p>{% endif %}
+{% if anonymous_only %}<p class="hidden-marker">{% include "registry/includes/icon.html" with name="lock-keyhole" %}{% translate "Skryté verejne: Tabbycat túto osobu označil ako anonymnú." %}</p>{% endif %}
+{% if staff and person.hide_name_publicly %}<p class="hidden-marker">{% include "registry/includes/icon.html" with name="lock-keyhole" %}{% translate "Skryté verejne: táto osoba požiadala o skrytie mena." %}</p>{% endif %}
+{% if judging.accreditation.marker %}<p class="hidden-marker">{% include "registry/includes/icon.html" with name="lock-keyhole" %}{% blocktranslate with who=judging.accreditation.marker|lower %}Akreditáciu vidia {{ who }}.{% endblocktranslate %}</p>{% endif %}
 
 {% if tabs %}
   <nav class="page-tabs" aria-label="{% translate 'Roly' %}">

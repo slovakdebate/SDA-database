@@ -5597,3 +5597,12 @@ msgstr "Close menu"
 
 msgid "Vymazať filtre"
 msgstr "Clear filters"
+
+msgid "Hľadať v"
+msgstr "Search in"
+
+msgid "Zatiaľ bez výsledkov."
+msgstr "No results yet."
+
+msgid "Zobraziť heslo"
+msgstr "Show password"
