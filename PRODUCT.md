@@ -47,7 +47,7 @@ A neighboring product could copy a feedback archive. What it could not truthfull
 - Judge feedback originates in **Tabbycat** at tournaments and arrives via the authenticated v1 API (`POST /api/v1/feedback/` and `POST /api/v1/activity/`, see `docs/tabbycat-api.md`), idempotent by `Idempotency-Key` and by `source_system + feedback_id` or tournament. The registry is not part of Tabbycat.
 - Historical and offline data arrives through management commands from XLSX and legacy sources: `import_referee_activity_xlsx`, `import_referee_officials_xlsx`, `import_legacy_posudky`, `import_2025_2026_accreditation_dates`.
 - Committee work happens across distinct surfaces: **Prehľad** (dashboard), **Profily** (judge list and detail), **Debaty** (debate activity and statistics), **Akreditácie** (proposals, candidates, review cases), **Záznamy** (feedback records), **Správa** (management hub: import log, bulk accreditation, assessors, activity management, activity tournaments, duplicates).
-- Seasons follow the debate calendar: `tournament.season` when supplied, otherwise derived from `created_at` — September–December as `YYYY/YYYY+1`, January–August as `YYYY-1/YYYY`.
+- Seasons follow the debate calendar: September–December as `YYYY/YYYY+1`, January–August as `YYYY-1/YYYY`. Staff own a tournament's season in Správa → Turnaje; imports only fill an empty one, from `tournament.season` when supplied, otherwise from the date.
 - Accounts may carry TOTP two-factor authentication (`/accounts/2fa/`), locked temporarily after five wrong codes.
 - Deployment is a conventional Django + PostgreSQL app (Render blueprint, Heroku Procfile, or VPS with gunicorn behind an HTTPS reverse proxy).
 

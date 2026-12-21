@@ -20,7 +20,7 @@ assessments are shown but do not count toward the positive ratio.
 
 The Tabbycat `score` is not used by the application: it is not stored in a model field, not displayed, not filterable and not part of any calculation. If it arrives in the payload, it remains only in the sanitized import log.
 
-A tournament's season is taken from `tournament.season` when the payload includes it. Otherwise the application derives it from `created_at`: September to December as `YYYY/YYYY+1`, January to August as `YYYY-1/YYYY`.
+A tournament's season is set by staff in `Správa → Turnaje` (Administration → Tournaments). Imports only fill it while it is empty: from `tournament.season` in the payload, otherwise, for feedback and results, from the date (`created_at` for feedback): September to December as `YYYY/YYYY+1`, January to August as `YYYY-1/YYYY`. A `tournament.season` that is not in the `YYYY/YYYY` form is only kept as the imported value.
 
 ## Seasons and accreditation
 
@@ -48,6 +48,7 @@ python manage.py sync_accreditation_seasons          # dry-run
 python manage.py sync_accreditation_seasons --commit
 ```
 
-The same rule is used by `derive_season` for Tabbycat tournaments and by both
-XLSX imports. They all call `registry.seasons.season_name_for_date`, so the
-season boundary is defined in one place.
+The same rule gives a season to Tabbycat tournaments that arrive without one
+(`Season.objects.for_date`) and to both XLSX imports. They all call
+`registry.seasons.season_name_for_date`, so the season boundary is defined in
+one place.

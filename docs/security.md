@@ -99,8 +99,9 @@ group) can open it.
   statistics, club statistics, person pages, debater careers and the judge
   list. A category that depends on another (e.g. *Tab tímov* on *Turnaje*)
   stays hidden until both are on.
-- **Per tournament.** A tournament can be *Vždy skrytý* or *Vždy zverejnený*.
-  A published tournament still shows only the sections whose categories are on.
+- **Per tournament.** Set in **Správa → Turnaje**: *Podľa kategórie Turnaje*
+  (the default), *Len správcovia*, *Len prihlásení* or *Verejnosť*. A
+  published tournament still shows only the sections whose categories are on.
 - **Per person.** *Skryť meno verejne* on a Person shows "Anonymný rečník"
   publicly, as does Tabbycat's anonymous flag.
 - **Retention.** Optionally, only the last *N* seasons stay public.

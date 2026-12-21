@@ -120,7 +120,7 @@ database keeps take part in the comparison.
 | `confirmed`, `ignored` | bool | no | |
 | `tournament.id` | int | yes | Tabbycat tournament ID |
 | `tournament.slug`, `.name`, `.short_name` | string | no | |
-| `tournament.season` | string ≤ 20 | no | derived from `created_at` when missing |
+| `tournament.season` | string ≤ 20 | no | fills only an empty season, see *Tournament season*; derived from `created_at` when missing |
 | `tournament.league` (or `.format`, `.league_format`) | string ≤ 120 | no | |
 | `round.seq`, `.name`, `.abbreviation` | int / string | no | |
 | `debate.id` | int | no | |
@@ -137,6 +137,13 @@ equivalents) is read only from the answer whose `question_reference` is in
 `ASSESSMENT_QUESTION_REFERENCES` (`assessment`, `posudok`). The Tabbycat fork
 normalizes the assessment question to `assessment`.
 
+### Tournament season
+
+Staff own a tournament's season, league and region in **Správa → Turnaje**.
+Imports only fill what is still empty and never change a value staff set. A
+`tournament.season` that is not in the `YYYY/YYYY` form is only kept as the
+imported value.
+
 ## Activity payload
 
 One request = the full snapshot of one Tabbycat tournament; it replaces the
@@ -148,7 +155,7 @@ previous snapshot of that tournament.
 | `version` | int | no | must be 2 (default); version 1 is rejected |
 | `tournament.id` | int | yes | the snapshot key (`tournament:<id>`) |
 | `tournament.slug`, `.name`, `.short_name`, `.season`, `.league`, `.league_slug` | | no | |
-| `season.slug`, `.name`, `.league`, `.league_slug` | | no | used to attach the managed league/season |
+| `season.slug`, `.name`, `.league`, `.league_slug` | | no | used to attach the managed league/season while the tournament has none, see *Tournament season* |
 | `break_tournament.counts_for_break` | bool | no | default true |
 | `break_tournament.frozen_at` | ISO 8601 | no | becomes the judges' last-activity time |
 | `break_tournament.region` `{name, slug}` (or `region_name`, `region_slug`) | | no | |
