@@ -28,6 +28,7 @@ body.ui,
   --line-strong: #D1D5DB;
   --warn: #A15C00;
   --bad: #C62828;
+  --good: #137A3E;
   --danger: #C62828;
   --hover: #F7F8FA;
 }
@@ -47,6 +48,7 @@ body.ui,
   --line-strong: #444444;
   --warn: #F0B35A;
   --bad: #FF7B7B;
+  --good: #21D46E;
   --danger: #FF7B7B;
   --hover: #282828;
 }
@@ -902,6 +904,7 @@ body.ui .list-panel .data-table > :last-child > tr:last-child td {
 /* State is coloured text; the words carry the meaning. */
 body.ui .state--wait { color: var(--warn); }
 body.ui .state--bad { color: var(--bad); }
+body.ui .state--good { color: var(--good); }
 body.ui .state--strong { font-weight: 600; }
 body.ui .state--muted { color: var(--muted); }
 

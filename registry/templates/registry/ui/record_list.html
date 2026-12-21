@@ -33,7 +33,7 @@ the expandable branches only.
           {% endif %}
         </span>
         <span>
-          {% if row.adjudicator_assessment %}<span{% if row.adjudicator_assessment == "negative" %} class="state--bad"{% endif %}>{{ row.get_adjudicator_assessment_display }}</span>{% else %}<span class="muted">—</span>{% endif %}
+          {% if row.adjudicator_assessment %}<span{% if row.adjudicator_assessment == "negative" %} class="state--bad"{% elif row.adjudicator_assessment == "positive" %} class="state--good"{% endif %}>{{ row.get_adjudicator_assessment_display }}</span>{% else %}<span class="muted">—</span>{% endif %}
           {% if row.ignored %}<span class="muted sub">{% translate "ignorované" %}</span>{% elif not row.is_past and not row.counts_now and row.source_type == "adjudicator" %}<span class="muted sub">{% translate "neráta sa" %}</span>{% endif %}
         </span>
         {% if show_expiry %}
