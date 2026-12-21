@@ -7,7 +7,7 @@ class LanguageSwitchTests(TestCase):
     def test_slovak_is_default_even_with_english_browser(self):
         response = self.client.get(reverse("login"), HTTP_ACCEPT_LANGUAGE="en")
 
-        self.assertContains(response, '<html lang="sk">')
+        self.assertContains(response, '<html lang="sk" data-theme="dark">')
         self.assertContains(response, "Prihlásenie")
         self.assertEqual(response["Content-Language"], "sk")
 
@@ -21,7 +21,7 @@ class LanguageSwitchTests(TestCase):
         self.assertEqual(response.cookies[settings.LANGUAGE_COOKIE_NAME].value, "en")
 
         response = self.client.get(reverse("login"))
-        self.assertContains(response, '<html lang="en">')
+        self.assertContains(response, '<html lang="en" data-theme="dark">')
         self.assertContains(response, "Sign in")
         self.assertNotContains(response, "Prihlásenie")
         self.assertEqual(response["Content-Language"], "en")
@@ -31,7 +31,7 @@ class LanguageSwitchTests(TestCase):
 
         response = self.client.get(reverse("login"))
 
-        self.assertContains(response, '<html lang="sk">')
+        self.assertContains(response, '<html lang="sk" data-theme="dark">')
 
     def test_javascript_catalog_is_public(self):
         self.client.cookies[settings.LANGUAGE_COOKIE_NAME] = "en"
