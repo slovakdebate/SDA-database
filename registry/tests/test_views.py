@@ -1267,10 +1267,7 @@ class DataViewAccessTests(TestCase):
         response = self.client.get(reverse("judge_detail", args=[judge.public_id]))
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Získanie akreditácie")
         self.assertContains(response, 'id="sekcia-statistics" data-judge-section="statistics">')
-        self.assertContains(response, "Trvalo 2 debát")
-        self.assertContains(response, "Trvalo 5 debát")
         self.assertContains(response, "Neznáme dáta")
         self.assertContains(response, "3. stupeň")
 
@@ -2689,8 +2686,8 @@ class DataViewAccessTests(TestCase):
 
         response = self.client.get(reverse("judge_detail", args=[judge.public_id]))
 
-        self.assertContains(response, "Negatívne posudky")
-        self.assertContains(response, "50 %")
+        self.assertContains(response, "Podiel pozitívnych")
+        self.assertContains(response, '<td class="num">50 %</td>', html=False)
         self.assertNotContains(response, "Sťažnosti za rok")
 
     def test_level_three_judge_profile_hides_current_cycle(self):
@@ -2702,6 +2699,7 @@ class DataViewAccessTests(TestCase):
         response = self.client.get(reverse("judge_detail", args=[judge.public_id]))
 
         self.assertNotContains(response, "Aktuálny cyklus")
+        self.assertNotContains(response, "Splnené")
 
     def test_judge_profile_mobile_shows_debate_activity_stats(self):
         user = get_user_model().objects.create_user("mobile-activity", password="secret")
@@ -2724,7 +2722,6 @@ class DataViewAccessTests(TestCase):
 
         response = self.client.get(reverse("judge_detail", args=[judge.public_id]))
 
-        self.assertContains(response, "Odrozhodované debaty")
         self.assertContains(response, reverse("judge_activity_detail", args=[judge.public_id]))
         self.assertContains(response, "Odrozhodované turnaje")
         self.assertNotContains(response, "SDA Open")
@@ -3168,8 +3165,8 @@ class DataViewAccessTests(TestCase):
         )
 
         content = response.content.decode()
-        self.assertContains(response, "Stav akreditácie")
-        self.assertLess(content.index("Stav akreditácie"), content.index('id="sekcia-'))
+        self.assertContains(response, "Splnené 0 z 3")
+        self.assertLess(content.index("Splnené 0 z 3"), content.index('id="sekcia-'))
         self.assertNotIn(" open>", content[content.index('id="sekcia-'):].split("</summary>")[0])
         self.assertNotContains(response, "data-section-url")
 

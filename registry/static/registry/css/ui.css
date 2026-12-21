@@ -1623,8 +1623,14 @@ body.ui .action-panel:not(:target) {
   display: none;
 }
 
+body.ui .page-head > .facts {
+  flex-basis: 100%;
+  margin: 0;
+}
+
 body.ui .menu-divider {
   height: 1px;
+  border: 0;
   margin: 4px 0;
   background: var(--line);
 }

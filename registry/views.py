@@ -102,9 +102,11 @@ from .models import (
     UserTwoFactorConfig,
 )
 from .navigation import admin_home_url
+from .judge_profile_parts import accreditation_checklist, judge_since_season
 from .judge_worklist import (
     DECIDER_VIEWS,
     VIEW_KEYS,
+    attention_state,
     in_view,
     view_counts,
     with_attention,
@@ -4245,9 +4247,55 @@ def build_judge_detail_context(request, judge):
 
     user = request.user
     can_manage = user.has_perm("registry.manage_accreditation")
+    can_decide = user.has_perm("registry.decide_accreditationproposal")
+    open_review = (
+        judge.accreditation_review_cases.filter(status=AccreditationReviewCase.STATUS_OPEN)
+        .order_by("-created_at")
+        .first()
+    )
+    attention = attention_state(
+        active=judge.active,
+        level=judge.accreditation_level,
+        suspended=judge.accreditation_status == JudgeProfile.ACCREDITATION_SUSPENDED,
+        pending_proposal=pending_proposal is not None,
+        open_review=open_review is not None,
+        positive=summary["positive_count"],
+        negative=summary["negative_count"],
+        assessors=summary["assessor_count"],
+    )
+    notices = []
+    if can_decide and pending_proposal:
+        notices.append({
+            "text": _("Návrh na %(level)s. stupeň čaká na rozhodnutie") % {"level": pending_proposal.target_level},
+            "url": reverse("accreditation_proposal_detail", args=[pending_proposal.id]),
+        })
+    if can_decide and open_review:
+        notices.append({
+            "text": _("Kontrola otvorená"),
+            "url": reverse("accreditation_review_detail", args=[open_review.id]),
+        })
+    if summary["complaint_must_review"] or summary["complaint_should_review"]:
+        notices.append({
+            "text": _("Sťažnosti: povinné posúdenie") if summary["complaint_must_review"]
+            else _("Sťažnosti: možné posúdenie"),
+            "url": judge_section_url(judge, "complaints"),
+            "warn": True,
+        })
     return {
         "judge": judge,
         "summary": summary,
+        "attention": attention,
+        "status_label": ACCREDITATION_STATUS_LABELS.get(
+            judge.accreditation_status, judge.get_accreditation_status_display()
+        ),
+        "judge_since": judge_since_season(judge),
+        "checklist": accreditation_checklist(judge, summary),
+        "open_review": open_review,
+        "can_decide": can_decide,
+        "notices": notices,
+        "can_propose": can_manage
+        and judge.accreditation_level < policy.MAX_ACCREDITATION_LEVEL
+        and pending_proposal is None,
         "cycle": cycle,
         "tabs": tabs if len(tabs) > 1 else [],
         "current_tab": current_tab,

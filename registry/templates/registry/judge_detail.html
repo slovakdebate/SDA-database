@@ -3,6 +3,8 @@
 
 {% block title %}{{ judge.name }} | {% translate "Databáza SDA" %}{% endblock %}
 
+{% block body_class %}ui{% endblock %}
+
 {% block content %}
 <nav class="breadcrumbs" aria-label="{% translate 'Omrvinky' %}">
   <a href="{% url 'judge_list' %}">{% translate "Rozhodcovia" %}</a>
@@ -10,14 +12,16 @@
   <span aria-current="page">{{ judge.name }}</span>
 </nav>
 
-<section class="page-header person-header" aria-labelledby="person-heading">
-  <div>
-    <h1 id="person-heading">{{ judge.name }}</h1>
-    <p class="person-facts">{{ judge.primary_email|default:_("Bez primárneho emailu") }}</p>
-    {% if person_url %}<p class="person-links"><a href="{{ person_url }}">{% translate "Stránka osoby v Ľuďoch" %}</a></p>{% endif %}
-  </div>
-</section>
-{% if not judge.active %}<p class="hidden-marker">{% translate "Neaktívny profil" %}</p>{% endif %}
+<header class="page-head">
+  <h1>{{ judge.name }}</h1>
+  <p class="facts">
+    <span>{% accreditation_level_badge judge.accreditation_level judge.accreditation_status %}</span>
+    <span>{% if attention.label %}<span class="state{% if attention.tone %} state--{{ attention.tone }}{% endif %}">{{ attention.label }}</span>{% else %}{{ status_label }}{% endif %}</span>
+    {% if judge.primary_email %}<span>{{ judge.primary_email }}</span>{% endif %}
+    {% if judge_since %}<span>{% blocktranslate with season=judge_since %}Rozhodca od {{ season }}{% endblocktranslate %}</span>{% endif %}
+    {% if person_url %}<span><a href="{{ person_url }}">{% translate "Stránka osoby v Ľuďoch" %}</a></span>{% endif %}
+  </p>
+</header>
 
 {% if tabs %}
   <nav class="page-tabs" aria-label="{% translate 'Roly' %}">
@@ -30,110 +34,129 @@
 {% if current_tab == "debater" %}
   {% include "registry/public/includes/debater_career.html" %}
 {% else %}
-  <div class="judge-page">
-    <aside class="judge-actions" id="akcie" aria-labelledby="judge-actions-heading">
-      <details class="judge-actions-disclosure" data-judge-actions>
-        <summary class="judge-actions-toggle">{% translate "Akcie" %}</summary>
-        <div class="panel judge-actions-panel">
-          <h2 id="judge-actions-heading">{% translate "Akcie" %}</h2>
-          <ul class="judge-action-links">
-            {% if perms.registry.manage_accreditation %}
-              <li><a href="{% url 'judge_profile_edit' judge.public_id %}">{% translate "Upraviť profil" %}</a></li>
-            {% endif %}
-            {% if perms.registry.add_feedback %}
-              <li><a href="{% url 'judge_feedback_create' judge.public_id 'adjudicator' %}">{% translate "Pridať posudok" %}</a></li>
-              <li><a href="{% url 'judge_feedback_create' judge.public_id 'team' %}">{% translate "Pridať spätnú väzbu" %}</a></li>
-            {% endif %}
-            <li><a href="{% url 'judge_activity_detail' judge.public_id %}">{% translate "Odrozhodované turnaje" %}</a></li>
-            {% if perms.registry.merge_judgeprofile %}
-              <li><a href="{% url 'judge_merge' judge.public_id %}">{% translate "Spojiť profil" %}</a></li>
-            {% endif %}
-          </ul>
-
-          {% if perms.registry.manage_accreditation %}
-            {% if judge.accreditation_level < 3 %}
-              <details class="round-details judge-action">
-                <summary><h3>{% blocktranslate with level=judge.next_accreditation_level|accreditation_level_label %}Navrhnúť zvýšenie na {{ level }}{% endblocktranslate %}</h3></summary>
-                <form method="post" action="{% url 'judge_propose_accreditation' judge.public_id %}" class="form-stack">
-                  {% csrf_token %}
-                  <input type="hidden" name="section" value="{{ active_section }}" data-section-input>
-                  {{ proposal_form.proposal_note }}
-                  {% if pending_proposal %}
-                    <button type="submit" class="primary-button" disabled>{% translate "Čaká na rozhodnutie" %}</button>
-                  {% else %}
-                    <button type="submit" class="primary-button">{% translate "Odoslať návrh" %}</button>
-                  {% endif %}
-                </form>
-              </details>
-            {% endif %}
-            {% if judge.accreditation_level > 0 %}
-              <details class="round-details judge-action">
-                <summary><h3>{% blocktranslate with level=judge.accreditation_level|add:"-1"|accreditation_level_label %}Znížiť na {{ level }}{% endblocktranslate %}</h3></summary>
-                <form method="post" action="{% url 'judge_decrease_accreditation' judge.public_id %}" class="form-stack">
-                  {% csrf_token %}
-                  <input type="hidden" name="section" value="{{ active_section }}" data-section-input>
-                  {{ action_form.note }}
-                  <button type="submit" class="secondary-button danger-action">{% translate "Znížiť stupeň" %}</button>
-                </form>
-              </details>
-            {% endif %}
-            {% if judge.accreditation_status == "suspended" %}
-              <details class="round-details judge-action">
-                <summary><h3>{% translate "Obnoviť akreditáciu" %}</h3></summary>
-                <form method="post" action="{% url 'judge_restore_accreditation' judge.public_id %}" class="form-stack">
-                  {% csrf_token %}
-                  <input type="hidden" name="section" value="{{ active_section }}" data-section-input>
-                  {{ action_form.note }}
-                  <button type="submit" class="secondary-button">{% translate "Obnoviť" %}</button>
-                </form>
-              </details>
+  <div class="action-row">
+    {% if perms.registry.add_feedback %}
+      <a class="btn btn--primary" href="{% url 'judge_feedback_create' judge.public_id 'adjudicator' %}">{% include "registry/includes/icon.html" with name="plus" %}{% translate "Pridať posudok" %}</a>
+    {% endif %}
+    {% if can_propose %}
+      <a class="btn" href="#akcia-navrh">{% include "registry/includes/icon.html" with name="trending-up" %}{% blocktranslate with level=judge.next_accreditation_level %}Navrhnúť zvýšenie na {{ level }}. stupeň{% endblocktranslate %}</a>
+    {% endif %}
+    {% if perms.registry.manage_accreditation %}
+      <a class="btn" href="{% url 'judge_profile_edit' judge.public_id %}">{% include "registry/includes/icon.html" with name="pencil" %}{% translate "Upraviť profil" %}</a>
+    {% endif %}
+    <details class="menu">
+      <summary class="btn">{% include "registry/includes/icon.html" with name="ellipsis" %}{% translate "Ďalšie" %}</summary>
+      <div class="menu-items">
+        {% if perms.registry.add_feedback %}
+          <a href="{% url 'judge_feedback_create' judge.public_id 'team' %}">{% include "registry/includes/icon.html" with name="message-square" %}{% translate "Pridať spätnú väzbu" %}</a>
+        {% endif %}
+        {% if perms.registry.add_complaint %}
+          <a href="#akcia-staznost">{% include "registry/includes/icon.html" with name="flag" %}{% translate "Pridať sťažnosť" %}</a>
+        {% endif %}
+        <a href="{% url 'judge_activity_detail' judge.public_id %}">{% include "registry/includes/icon.html" with name="clipboard-check" %}{% translate "Odrozhodované turnaje" %}</a>
+        {% if perms.registry.merge_judgeprofile %}
+          <a href="{% url 'judge_merge' judge.public_id %}">{% include "registry/includes/icon.html" with name="git-merge" %}{% translate "Spojiť profil" %}</a>
+        {% endif %}
+        {% if perms.registry.manage_accreditation %}
+          <hr class="menu-divider">
+          {% if judge.accreditation_level > 0 %}
+            <a href="#akcia-znizit">{% include "registry/includes/icon.html" with name="arrow-down" %}{% blocktranslate with level=judge.accreditation_level|add:"-1" %}Znížiť na {{ level }}. stupeň{% endblocktranslate %}</a>
+          {% endif %}
+          {% if judge.accreditation_status == "suspended" %}
+            <a href="#akcia-obnovit">{% include "registry/includes/icon.html" with name="pause" %}{% translate "Obnoviť akreditáciu" %}</a>
+          {% else %}
+            <a href="#akcia-pozastavit">{% include "registry/includes/icon.html" with name="pause" %}{% translate "Pozastaviť akreditáciu" %}</a>
+          {% endif %}
+          <form method="post" action="{% url 'judge_toggle_profile_activity' judge.public_id %}">
+            {% csrf_token %}
+            <input type="hidden" name="section" value="{{ active_section }}">
+            {% if judge.active %}
+              <button type="submit" class="is-danger">{% include "registry/includes/icon.html" with name="user-x" %}{% translate "Deaktivovať profil" %}</button>
             {% else %}
-              <details class="round-details judge-action">
-                <summary><h3>{% translate "Pozastaviť akreditáciu" %}</h3></summary>
-                <form method="post" action="{% url 'judge_suspend_accreditation' judge.public_id %}" class="form-stack">
-                  {% csrf_token %}
-                  <input type="hidden" name="section" value="{{ active_section }}" data-section-input>
-                  {{ action_form.note }}
-                  <p class="muted">{% translate "Otvorí kontrolu pozastavenia; o pozastavení rozhodne komisia." %}</p>
-                  <button type="submit" class="secondary-button danger-action">{% translate "Otvoriť kontrolu" %}</button>
-                </form>
-              </details>
+              <button type="submit">{% include "registry/includes/icon.html" with name="user-x" %}{% translate "Aktivovať profil" %}</button>
             {% endif %}
-          {% endif %}
+          </form>
+        {% endif %}
+      </div>
+    </details>
+  </div>
 
-          {% if perms.registry.add_complaint %}
-            <details class="round-details judge-action">
-              <summary><h3>{% translate "Pridať sťažnosť" %}</h3></summary>
-              <form method="post" action="{% url 'judge_add_complaint' judge.public_id %}" class="form-stack">
-                {% csrf_token %}
-                <input type="hidden" name="section" value="{{ active_section }}" data-section-input>
-                {{ complaint_form.club }}
-                {{ complaint_form.complaint_date }}
-                {{ complaint_form.status }}
-                {{ complaint_form.description }}
-                <button type="submit" class="secondary-button">{% translate "Uložiť sťažnosť" %}</button>
-              </form>
-            </details>
-          {% endif %}
+  {% if can_propose %}
+    <section class="action-panel" id="akcia-navrh" aria-labelledby="akcia-navrh-heading">
+      <h2 id="akcia-navrh-heading">{% blocktranslate with level=judge.next_accreditation_level %}Navrhnúť zvýšenie na {{ level }}. stupeň{% endblocktranslate %}</h2>
+      <form method="post" action="{% url 'judge_propose_accreditation' judge.public_id %}" class="form-stack">
+        {% csrf_token %}
+        <input type="hidden" name="section" value="{{ active_section }}">
+        {{ proposal_form.proposal_note }}
+        <button type="submit" class="btn btn--primary">{% translate "Odoslať návrh" %}</button>
+      </form>
+    </section>
+  {% endif %}
+  {% if perms.registry.add_complaint %}
+    <section class="action-panel" id="akcia-staznost" aria-labelledby="akcia-staznost-heading">
+      <h2 id="akcia-staznost-heading">{% translate "Pridať sťažnosť" %}</h2>
+      <form method="post" action="{% url 'judge_add_complaint' judge.public_id %}" class="form-stack">
+        {% csrf_token %}
+        <input type="hidden" name="section" value="{{ active_section }}">
+        {{ complaint_form.club }}
+        {{ complaint_form.complaint_date }}
+        {{ complaint_form.status }}
+        {{ complaint_form.description }}
+        <button type="submit" class="btn">{% translate "Uložiť sťažnosť" %}</button>
+      </form>
+    </section>
+  {% endif %}
+  {% if perms.registry.manage_accreditation %}
+    {% if judge.accreditation_level > 0 %}
+      <section class="action-panel" id="akcia-znizit" aria-labelledby="akcia-znizit-heading">
+        <h2 id="akcia-znizit-heading">{% blocktranslate with level=judge.accreditation_level|add:"-1" %}Znížiť na {{ level }}. stupeň{% endblocktranslate %}</h2>
+        <form method="post" action="{% url 'judge_decrease_accreditation' judge.public_id %}" class="form-stack">
+          {% csrf_token %}
+          <input type="hidden" name="section" value="{{ active_section }}">
+          {{ action_form.note }}
+          <button type="submit" class="btn btn--danger">{% translate "Znížiť stupeň" %}</button>
+        </form>
+      </section>
+    {% endif %}
+    {% if judge.accreditation_status == "suspended" %}
+      <section class="action-panel" id="akcia-obnovit" aria-labelledby="akcia-obnovit-heading">
+        <h2 id="akcia-obnovit-heading">{% translate "Obnoviť akreditáciu" %}</h2>
+        <form method="post" action="{% url 'judge_restore_accreditation' judge.public_id %}" class="form-stack">
+          {% csrf_token %}
+          <input type="hidden" name="section" value="{{ active_section }}">
+          {{ action_form.note }}
+          <button type="submit" class="btn">{% translate "Obnoviť" %}</button>
+        </form>
+      </section>
+    {% else %}
+      <section class="action-panel" id="akcia-pozastavit" aria-labelledby="akcia-pozastavit-heading">
+        <h2 id="akcia-pozastavit-heading">{% translate "Pozastaviť akreditáciu" %}</h2>
+        <form method="post" action="{% url 'judge_suspend_accreditation' judge.public_id %}" class="form-stack">
+          {% csrf_token %}
+          <input type="hidden" name="section" value="{{ active_section }}">
+          {{ action_form.note }}
+          <button type="submit" class="btn btn--danger">{% translate "Otvoriť kontrolu" %}</button>
+        </form>
+      </section>
+    {% endif %}
+  {% endif %}
 
-          {% if perms.registry.manage_accreditation %}
-            <form method="post" action="{% url 'judge_toggle_profile_activity' judge.public_id %}" class="judge-action-toggle">
-              {% csrf_token %}
-              <input type="hidden" name="section" value="{{ active_section }}" data-section-input>
-              {% if judge.active %}
-                <button type="submit" class="secondary-button danger-action">{% translate "Deaktivovať profil" %}</button>
-              {% else %}
-                <button type="submit" class="secondary-button">{% translate "Aktivovať profil" %}</button>
-              {% endif %}
-            </form>
-          {% endif %}
-        </div>
-      </details>
-    </aside>
+  {% for notice in notices %}
+    <p class="notice{% if notice.warn %} is-warn{% endif %}"><a href="{{ notice.url }}">{{ notice.text }}</a></p>
+  {% endfor %}
 
+  <div class="section-head">
+    <h2>{% translate "Akreditácia" %}</h2>
+    {% if checklist %}<span class="muted">{% blocktranslate with met=checklist.met_count total=checklist.total %}Splnené {{ met }} z {{ total }}{% endblocktranslate %}</span>{% endif %}
+  </div>
+  {% if checklist %}
+    {% include "registry/ui/checklist.html" with checklist=checklist you=False %}
+  {% else %}
+    <p class="muted">{% translate "Najvyšší stupeň." %}</p>
+  {% endif %}
+
+  <div class="judge-page">
     <div class="judge-main">
-      {% include "registration/includes/self_judge_status.html" with staff_view=True %}
-
       <div class="judge-records-head">
         <h2>{% translate "Záznamy" %}</h2>
         {% include "registry/feedback_filters.html" with filters_collapsed=filters_active|yesno:",1" %}
