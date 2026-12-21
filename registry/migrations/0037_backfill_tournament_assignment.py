@@ -1,0 +1,83 @@
+from django.db import migrations
+
+from registry.seasons import normalize_season_name, season_bounds, season_slug_for_name
+
+
+def season_for_name(Season, name):
+    """Historical-model copy of SeasonManager.for_name."""
+    canonical = normalize_season_name(name)
+    if not canonical:
+        return None
+    starts_on, ends_on = season_bounds(canonical)
+    season, _created = Season.objects.get_or_create(
+        name=canonical,
+        defaults={"slug": season_slug_for_name(canonical), "starts_on": starts_on, "ends_on": ends_on},
+    )
+    return season
+
+
+def backfill(apps, schema_editor):
+    Season = apps.get_model("registry", "Season")
+    Tournament = apps.get_model("registry", "Tournament")
+    JudgeActivityTournament = apps.get_model("registry", "JudgeActivityTournament")
+
+    # Steps 2-3: link every activity row; copy the newest row's assignment.
+    groups = {}
+    for row in JudgeActivityTournament.objects.order_by("updated_at", "pk"):
+        groups.setdefault((row.source_system, row.source_tournament_id), []).append(row)
+    for (source_system, tabbycat_id), rows in groups.items():
+        newest = rows[-1]
+        tournament, _created = Tournament.objects.get_or_create(
+            source_system=source_system,
+            tabbycat_id=tabbycat_id,
+            defaults={
+                "slug": newest.tournament_slug,
+                "name": newest.tournament_name,
+                "short_name": newest.tournament_short_name,
+                # Readers move to tournament__season, so a new row keeps the activity's season text.
+                "season": newest.season[:20],
+            },
+        )
+        JudgeActivityTournament.objects.filter(pk__in=[row.pk for row in rows]).update(tournament=tournament)
+        if len({(row.activity_season_id, row.activity_region_id, row.is_fsdl) for row in rows}) > 1:
+            pks = ", ".join(str(row.pk) for row in rows)
+            print(f"conflict: {tournament.pk} activity rows {pks} disagree, kept {newest.pk}")
+        tournament.league_season_id = newest.activity_season_id
+        tournament.region_id = newest.activity_region_id
+        tournament.is_fsdl = newest.is_fsdl
+        tournament.save(update_fields=["league_season", "region", "is_fsdl"])
+
+    # Steps 4-5: season_ref, then season text only where season_ref is set.
+    reported_league_seasons = set()
+    for tournament in Tournament.objects.select_related("league_season__season").order_by("pk"):
+        old_season = tournament.season
+        league_season = tournament.league_season
+        if league_season is not None:
+            if league_season.season is None:
+                league_season.season = season_for_name(Season, league_season.name)
+                if league_season.season is not None:
+                    league_season.save(update_fields=["season"])
+                elif league_season.pk not in reported_league_seasons:
+                    reported_league_seasons.add(league_season.pk)
+                    print(f"no Season for league season: {league_season.pk} {league_season.name}")
+            tournament.season_ref = league_season.season
+        else:
+            tournament.season_ref = season_for_name(Season, old_season)
+        if tournament.season_ref is not None:
+            tournament.season = tournament.season_ref.name
+            if tournament.season != old_season:
+                print(f'season changed: {tournament.pk} {tournament.name}: "{old_season}" -> "{tournament.season}"')
+        if old_season and not tournament.source_season:
+            tournament.source_season = old_season
+        tournament.save(update_fields=["season_ref", "season", "source_season"])
+
+
+class Migration(migrations.Migration):
+
+    dependencies = [
+        ("registry", "0036_tournament_assignment"),
+    ]
+
+    operations = [
+        migrations.RunPython(backfill, migrations.RunPython.noop),
+    ]
