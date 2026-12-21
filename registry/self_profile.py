@@ -109,5 +109,5 @@ def account_profile(request):
         )
     person = person_for_user(request.user)
     if person is None:
-        return render(request, "registration/account_profile.html", {"self_profile": None})
-    return own_person_page(request, person, {"self_profile": None})
+        return render(request, "registration/account_profile.html", {})
+    return own_person_page(request, person, {})
