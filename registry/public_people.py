@@ -16,7 +16,6 @@ Rules shared with the rest of the public part (registry/domain/publication.py):
 
 from collections import defaultdict
 from dataclasses import dataclass, field
-from urllib.parse import urlencode
 
 from django.contrib.auth.decorators import login_not_required
 from django.core.paginator import Paginator
@@ -232,13 +231,6 @@ def person_list(request):
             "hidden": staff and (person.hide_name_publicly or (item.anonymous_only and item.tournaments)),
         })
 
-    params = {
-        "q": query,
-        "tim": team_query,
-        "sezona": ALL_SEASONS if season is None else _season_param(season),
-        "liga": league,
-        "rola": role_param if role else "",
-    }
     return render(
         request,
         "registry/public/person_list.html",
@@ -248,15 +240,14 @@ def person_list(request):
             "total": len(people),
             "query": query,
             "team_query": team_query,
-            "season": params["sezona"],
+            "season": ALL_SEASONS if season is None else _season_param(season),
             "season_label": season,
             "seasons": [{"value": _season_param(s), "label": s} for s in seasons],
             "all_seasons": ALL_SEASONS,
             "leagues": leagues,
             "league": league,
             "roles": [{"value": param, "label": label} for param, _key, label in ROLE_FILTERS],
-            "role": params["rola"],
-            "page_query": urlencode({key: value for key, value in params.items() if value}),
+            "role": role_param if role else "",
             "marker": publication.staff_marker("person_pages", settings=settings) if staff else None,
         },
     )

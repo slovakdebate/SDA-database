@@ -71,14 +71,6 @@ def accreditation_status_label(value):
     return labels.get(value, value)
 
 
-@register.filter
-def querystring_without_page(request):
-    params = request.GET.copy()
-    params.pop("page", None)
-    encoded = params.urlencode()
-    return f"&{encoded}" if encoded else ""
-
-
 @register.simple_tag(takes_context=True)
 def paged_url(context, page_param, page_number):
     """Build a URL that moves one paginator without disturbing the others."""

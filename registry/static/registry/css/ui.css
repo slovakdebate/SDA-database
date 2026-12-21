@@ -1,48 +1,48 @@
 /* Shared theme and components. app.css supplies the base elements and page layouts. */
 :root {
-  --ui-green: #21D46E;
+  --ui-green: var(--sda-green);
   --ui-on-green: #07160D;
-}
-
-:root {
   --bg: #F5F6F8;
   --surface-raised: #FAFBFC;
   --surface-muted: #ECEFF2;
+  --faint: var(--muted);
   --control-line: #B2BAC4;
   --focus-ring: rgb(29 34 40 / 13%);
-  --panel: #FFFFFF;
+  --panel: var(--surface);
   --surface: #FFFFFF;
   --text: #1D2228;
   --text-strong: #1D2228;
   --text-soft: #5B6470;
   --muted: #606974;
-  --text-muted: #606974;
+  --text-muted: var(--muted);
   --line: #E5E7EB;
   --line-strong: #D1D5DB;
   --warn: #A15C00;
   --bad: #C62828;
   --good: #137A3E;
-  --danger: #C62828;
+  --danger: var(--bad);
   --hover: #F7F8FA;
 }
 
 :root[data-theme="dark"] {
   --bg: #171717;
+  --surface-raised: #262626;
+  --surface-muted: #2C2C2C;
   --control-line: #595959;
   --focus-ring: rgb(255 255 255 / 16%);
-  --panel: #202020;
+  --panel: var(--surface);
   --surface: #202020;
   --text: #E6E6E6;
   --text-strong: #E6E6E6;
   --text-soft: #ADADAD;
   --muted: #A3A3A3;
-  --text-muted: #A3A3A3;
+  --text-muted: var(--muted);
   --line: #303030;
   --line-strong: #444444;
   --warn: #F0B35A;
   --bad: #FF7B7B;
   --good: #21D46E;
-  --danger: #FF7B7B;
+  --danger: var(--bad);
   --hover: #282828;
 }
 
@@ -200,8 +200,7 @@
   min-width: 0;
 }
 
-.nav a,
-.nav-menu-trigger {
+.nav a {
   display: inline-flex;
   align-items: center;
   min-height: 40px;
@@ -217,9 +216,7 @@
 }
 
 .nav a:hover,
-.nav a[aria-current="page"],
-.nav-menu-trigger:hover,
-.nav-menu[open] .nav-menu-trigger {
+.nav a[aria-current="page"] {
   color: var(--text-strong);
   text-decoration: none;
 }
@@ -227,24 +224,6 @@
 .nav a[aria-current="page"] {
   font-weight: 650;
   box-shadow: inset 0 -2px 0 var(--accent);
-}
-
-.nav-menu {
-  position: relative;
-  align-self: center;
-}
-
-.nav-menu:not([open]) .menu-list {
-  display: none;
-}
-
-.nav-menu-trigger {
-  background: transparent;
-  list-style: none;
-}
-
-.nav-menu-trigger::-webkit-details-marker {
-  display: none;
 }
 
 .account-menu {
@@ -310,12 +289,6 @@
   font-weight: var(--weight-semibold);
 }
 
-.menu-trigger {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
 .menu-list {
   position: absolute;
   top: calc(100% + 8px);
@@ -328,15 +301,6 @@
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-menu);
-}
-
-.nav-menu .menu-list {
-  right: auto;
-  left: 0;
-}
-
-.menu-list[hidden] {
-  display: none;
 }
 
 .menu-list a {
@@ -403,11 +367,6 @@
     flex-wrap: wrap;
   }
 
-  .menu-list {
-    left: 0;
-    right: auto;
-  }
-
 }
 
 @media (max-width: 820px) {
@@ -431,9 +390,7 @@
     width: 88px;
   }
 
-  .account-name {
-    display: none;
-  }
+  .account-name { display: none; }
 
   .area-switch {
     margin-right: 0;
@@ -484,8 +441,7 @@
     gap: var(--space-2);
   }
 
-  .nav a,
-  .nav-menu-trigger {
+  .nav a {
     justify-content: space-between;
     width: 100%;
     min-height: 44px;
@@ -498,22 +454,7 @@
     box-shadow: inset 4px 0 0 var(--accent);
   }
 
-  .nav-menu {
-    width: 100%;
-  }
-
-  .nav-menu .menu-list {
-    position: static;
-    min-width: 0;
-    margin-top: var(--space-2);
-    box-shadow: none;
-  }
-
-  .menu-list {
-    left: 0;
-    right: 0;
-    min-width: 0;
-  }
+  .account-menu .menu-list { min-width: min(240px, calc(100vw - 76px)); }
 
 }
 
@@ -988,11 +929,8 @@ body.ui .page .view-links a:hover {
 /* app.css makes every field full width; toolbar fields size to their content. */
 body.ui .toolbar select {
   width: auto;
+  max-width: 100%;
   padding-right: 30px;
-}
-
-body.ui .toolbar .btn {
-  min-height: 40px;
 }
 
 body.ui .data-table .sub {
@@ -1210,11 +1148,10 @@ body.ui .table-scroll:has(.data-table) {
   body.ui .judge-table td:first-child a { min-height: 44px; font-size: 16px; }
   body.ui .judge-table td:first-child .sub { margin-top: 0; }
   body.ui .page-head-actions .btn { flex: 1 1 auto; padding: 0 8px; gap: 6px; }
-  body.ui .action-row { gap: 8px; }
+  body.ui .page .action-row { gap: 8px; position: relative; }
   body.ui .action-row > .btn { flex: 1 1 auto; }
   body.ui .action-row > .propose-action { flex-basis: 100%; }
   body.ui .action-row .menu { position: static; }
-  body.ui .action-row { position: relative; }
   body.ui .action-row .menu-items { width: 100%; }
   body.ui .section-head { flex-wrap: wrap; gap: 6px; }
   body.ui .section-head .muted { font-size: 14px; }
@@ -1413,6 +1350,10 @@ body.ui .page-tabs a { text-decoration: none; }
 body.ui .page-tabs a[aria-current] { font-weight: 650; }
 body.ui .section-head { flex-wrap: wrap; }
 body.ui .page .form-stack [aria-invalid="true"] { border-color: var(--danger); }
+.account-settings-grid > .panel + .panel { margin-top: 0; }
+body.ui .menu-items { max-height: min(65vh, 500px); overflow-y: auto; }
+body.ui .toolbar .toolbar-check input[type="checkbox"] { min-height: 16px; }
+body.ui .panel .record-flags .record-action { white-space: nowrap; }
 body.ui .record-flags { align-items: center; }
 body.ui .feedback-record > :last-child { margin-bottom: 0; }
 body.ui .page .home-standings h3 a:not(:hover) { text-decoration: none; }
@@ -1505,6 +1446,9 @@ body.ui .panel > .table-scroll > table:not(.breaks-table, .data-table) {
   body.ui .filters-disclosure .filters { border: 0; margin: 0; }
   body.ui .filters :is(select, input) { min-height: 44px; font-size: 16px; }
   body.ui .filters > label, body.ui .filters > label:has(input[type="search"]) { flex-basis: 100%; }
+  body.ui .filters .btn { width: auto; }
+  body.ui .filters .clear-filters { margin-left: auto; }
+  body.ui .view-links a { min-height: 44px; align-items: center; }
   .tools-directory { gap: 24px; }
   .management-tool { gap: 4px 8px; padding: 14px 12px; }
   .management-tool span { line-height: 1.45; }
@@ -1512,7 +1456,7 @@ body.ui .panel > .table-scroll > table:not(.breaks-table, .data-table) {
 }
 
 /* ---- Judge profiles ---- */
-/* Shared by the committee judge page and Môj profil. Each track edits only its own sub-block. */
+/* Shared by the committee judge page and Môj profil. */
 
 /* shared */
 body.ui .checklist .tick {
@@ -1955,8 +1899,8 @@ body.ui .history-head {
   body.ui .data-table thead th { position: static; }
 }
 @media (max-width: 820px) {
-  body.ui .toolbar :is(select, input), body.ui .toolbar .btn,
-  body.ui .btn, body.ui .pager a, body.ui .menu-items :is(a, button) { min-height: 44px; }
+  body.ui .toolbar :is(select, input:not([type="checkbox"])), body.ui .btn, body.ui .pager a,
+  body.ui .menu-items :is(a, button), .menu-list :is(a, button) { min-height: 44px; }
   body.ui .toolbar :is(select, input) { font-size: 16px; }
   body.ui .toolbar { gap: 8px; }
   body.ui .page-header { margin-bottom: 18px; align-items: flex-start; gap: 12px; }

@@ -40,28 +40,15 @@
 
   color-scheme: light;
   --keyline: var(--sda-black);
-  --text-strong: var(--sda-black);
   --topbar-bg: rgba(255, 255, 255, 0.96);
   --mobile-switcher-bg: rgba(246, 248, 246, 0.96);
   --inactive-bg: rgba(238, 244, 240, 0.58);
 
-  --bg: #F4F6F3;
-  --surface: var(--sda-white);
-  --surface-raised: #FBFCFB;
-  --surface-muted: #EEF4F0;
   --surface-ink: #0B0F0C;
-  --text: #101411;
-  --text-soft: #3E4B43;
-  --muted: #647068;
-  --text-muted: var(--muted);
-  --faint: #8A958C;
-  --line: #D7DED9;
-  --line-strong: #AEB9B2;
   --accent: var(--sda-green);
   --accent-strong: var(--sda-dark-green);
   --link: var(--text-strong);
   --accent-muted: rgba(33, 212, 110, 0.14);
-  --danger: var(--sda-red);
   --warning: var(--sda-gold);
   --info: var(--sda-dark-blue);
   --urgent: var(--sda-magenta);
@@ -106,21 +93,9 @@
 /* Brand colors stay fixed; interface colors adapt to the reading surface. */
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #181818;
-  --surface: #202020;
-  --surface-raised: #262626;
-  --surface-muted: #2C2C2C;
   --surface-ink: #181818;
-  --text: #C6C6C6;
-  --text-strong: #DEDEDE;
-  --text-soft: #ACACAC;
-  --muted: #989898;
-  --faint: #989898;
-  --line: #3B3B3B;
-  --line-strong: #707070;
   --keyline: #777777;
   --accent-strong: #8BDBAB;
-  --danger: #FF7885;
   --info: #70BCED;
   --topbar-bg: var(--surface);
   --mobile-switcher-bg: rgba(24, 24, 24, 0.96);
@@ -234,8 +209,6 @@ a:hover {
   text-decoration-color: currentColor;
 }
 
-/* Staff always see the way to the other part of the site. */
-/* Account, language and theme live in one dropdown. */
 /* Lucide icons, drawn in the text colour. */
 .icon {
   flex: none;
@@ -999,14 +972,6 @@ tbody tr:hover {
   gap: var(--space-2);
 }
 
-.filters {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-  gap: var(--space-4);
-  align-items: end;
-  margin-bottom: var(--space-6);
-}
-
 .mobile-disclosure > summary {
   display: none;
 }
@@ -1030,6 +995,7 @@ textarea {
   background: var(--surface);
   color: var(--text);
   font: inherit;
+  font-weight: var(--weight-regular);
   transition:
     border-color var(--duration-fast) var(--ease-standard),
     box-shadow var(--duration-fast) var(--ease-standard);
@@ -1925,7 +1891,6 @@ details summary {
 [hidden] { display: none !important; }
 .password-toggle:hover { color: var(--text-strong); }
 .form-stack :is(input, select, textarea) { font-weight: var(--weight-regular); }
-.form-stack [aria-invalid="true"] { border-color: var(--danger); }
 .form-stack .form-error { padding: 10px 12px; border-left: 3px solid currentColor; background: var(--surface-muted); }
 .form-stack .errorlist { font-size: 14px; padding-left: 18px; }
 
@@ -2327,23 +2292,12 @@ pre {
     font-weight: var(--weight-bold);
   }
 
-  .filters-disclosure .filters {
-    grid-template-columns: 1fr;
-    gap: var(--space-3);
-    margin: 0;
-    padding: var(--space-4);
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-  }
-
   .header-actions .secondary-button,
   .header-actions .primary-button {
     min-height: 44px;
   }
 
-  .filters button,
-  .form-stack button,
+  .form-stack button:not(.password-toggle),
   .compact-form button,
   .bulk-controls button {
     width: 100%;
@@ -2528,7 +2482,7 @@ pre {
     background: var(--surface-raised);
   }
 
-  /* An empty-table message is a sentence, not a card. */
+  /* Keep the empty-table message on one plain row. */
   tbody tr:has(> td[colspan]:only-child) {
     padding: 0;
     background: none;
@@ -3595,10 +3549,6 @@ body.ui .section-head h2 a { font: inherit; white-space: normal; }
 }
 
 /* Tournament pages */
-.public-filters {
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-}
-
 .public-empty-inline {
   margin: 0;
   padding: var(--space-6);

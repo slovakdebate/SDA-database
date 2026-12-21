@@ -322,7 +322,7 @@
   }
 
   // Use the server-rendered URLs so changing view keeps filters and sorting.
-  // Without JS the links simply wrap on narrow screens.
+  // Without JS the original navigation stays available.
   document.querySelectorAll(".view-links, .page-tabs").forEach((nav) => {
     const links = nav.querySelectorAll("a");
     if (links.length < 4) return;
@@ -333,6 +333,9 @@
       const current = link.hasAttribute("aria-current");
       select.add(new Option(link.textContent.trim().replace(/\s+/g, " "), link.href, current, current));
     });
+    // Back and Forward can restore the option used to leave this page.
+    const currentIndex = select.selectedIndex;
+    window.addEventListener("pageshow", () => { select.selectedIndex = currentIndex; });
     select.addEventListener("change", () => window.location.assign(select.value));
     nav.before(select);
   });

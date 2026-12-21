@@ -14,7 +14,6 @@ The page lists what happened, it does not rank anyone.
 """
 
 from collections import Counter, defaultdict
-from urllib.parse import urlencode
 
 from django.core.paginator import Paginator
 from django.db.models import F, Q
@@ -163,7 +162,6 @@ def motion_archive(request):
             "marker": marker,
         })
 
-    filters = {"q": query, "sezona": season.replace("/", "-"), "liga": league, "kolo": stage_param}
     return render(
         request,
         "registry/public/motions.html",
@@ -175,10 +173,9 @@ def motion_archive(request):
             "leagues": leagues,
             "stages": [(param, label) for param, _stage, label in STAGE_FILTERS],
             "query": query,
-            "season": filters["sezona"],
+            "season": season.replace("/", "-"),
             "league": league,
             "stage": stage_param,
-            "page_query": urlencode({k: v for k, v in filters.items() if v}),
             "marker": publication.staff_marker("motion_statistics", settings=settings) if staff else None,
         },
     )
