@@ -12,8 +12,9 @@
   <script src="{% url 'javascript_catalog' %}"></script>
   <script src="{% static 'registry/js/theme.js' %}"></script>
   <link rel="stylesheet" href="{% static 'registry/css/app.css' %}">
+  <link rel="stylesheet" href="{% static 'registry/css/ui.css' %}">
 </head>
-<body>
+<body class="{% block body_class %}{% endblock %}">
   <a class="skip-link" href="#obsah">{% translate "Preskočiť na obsah" %}</a>
   <header class="topbar{% if nav.in_admin %} topbar--admin{% endif %}">
     <a class="brand" href="{% if nav.in_admin %}{% url 'dashboard' %}{% else %}{% url 'public_home' %}?vysledky{% endif %}">
