@@ -35,9 +35,20 @@ class AttentionStateTests(SimpleTestCase):
 
     def test_labels(self):
         with translation.override("sk"):
-            self.assertEqual(state(positive=5, assessors=3).label, "Treba navrhnúť na 2. stupeň")
+            self.assertEqual(state(positive=5, assessors=3).label, "Treba zvýšiť")
+            self.assertEqual(state(positive=3, assessors=2).label, "Možno zvýšiť")
             self.assertEqual(state(positive=2).label, "Chýba 1 posudok")
             self.assertEqual(state(active=False).label, "Neaktívny")
+
+    def test_list_label_only_for_actionable_states(self):
+        # Owner: the list shows only Možno/Treba zvýšiť, Čaká na rozhodnutie, Pozastavená.
+        with translation.override("sk"):
+            self.assertEqual(state(positive=2).list_label, "")
+            self.assertEqual(state(active=False).list_label, "")
+            self.assertEqual(state(open_review=True).list_label, "")
+            self.assertEqual(state(suspended=True).list_label, "Pozastavená")
+            self.assertEqual(state(pending_proposal=True).list_label, "Čaká na rozhodnutie")
+            self.assertEqual(state(positive=3, assessors=2).list_label, "Možno zvýšiť")
             self.assertEqual(state(level=3).label, "")
 
 

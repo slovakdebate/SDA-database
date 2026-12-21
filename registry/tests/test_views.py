@@ -2928,7 +2928,16 @@ class DataViewAccessTests(TestCase):
         response = self.client.get(reverse("judge_list"))
         self.assertContains(response, '<span class="state state--bad">Pozastavená</span>', html=True)
         response = self.client.get(reverse("judge_list"), {"view": "inactive"})
-        self.assertContains(response, '<span class="state state--muted">Neaktívny</span>', html=True)
+        self.assertContains(response, "Neaktívny Rozhodca")
+        self.assertNotContains(response, '<span class="state state--muted">Neaktívny</span>', html=True)
+
+    def test_judge_list_leaves_missing_posudky_blank(self):
+        self.login_judge_list_viewer()
+        JudgeProfile.objects.create(name="Nový Rozhodca", accreditation_level=1)
+        response = self.client.get(reverse("judge_list"))
+        self.assertContains(response, "Nový Rozhodca")
+        self.assertNotContains(response, "Chýbajú")
+        self.assertNotContains(response, "Chýba ")
 
     def test_junk_parameters_fall_back(self):
         self.login_judge_list_viewer()

@@ -33,7 +33,6 @@ class AttentionState:
 
     @property
     def label(self):
-        n = self.target_level
         if self.key == "suspended":
             return gettext("Pozastavená")
         if self.key == "pending":
@@ -41,9 +40,9 @@ class AttentionState:
         if self.key == "review":
             return gettext("Kontrola otvorená")
         if self.key == "must":
-            return gettext("Treba navrhnúť na %(n)s. stupeň") % {"n": n}
+            return gettext("Treba zvýšiť")
         if self.key == "can":
-            return gettext("Spĺňa na %(n)s. stupeň") % {"n": n}
+            return gettext("Možno zvýšiť")
         if self.key == "missing":
             # Slovak's third form ("posudkov") comes with the translations.
             return ngettext(
@@ -52,6 +51,14 @@ class AttentionState:
         if self.key == "inactive":
             return gettext("Neaktívny")
         return ""
+
+    @property
+    def list_label(self):
+        """What the judges list shows: only states the committee acts on (owner's call)."""
+        return self.label if self.key in LIST_STATE_KEYS else ""
+
+
+LIST_STATE_KEYS = frozenset({"suspended", "pending", "must", "can"})
 
 
 def attention_state(
