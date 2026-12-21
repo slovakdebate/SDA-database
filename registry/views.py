@@ -1386,6 +1386,39 @@ def season_statistics():
     return by_season, activity_by_season
 
 
+def activity_view_links(request, active):
+    """Aktivita tabs, shared by the debate activity page and the assessor ranking.
+
+    On the debate page the links keep its filters (like query_url); the ranking
+    page has its own params, so from there they start clean.
+    """
+    on_debate_page = active != "assessors"
+    params = request.GET.copy() if on_debate_page else QueryDict(mutable=True)
+    params.pop("page", None)
+    prefix = "" if on_debate_page else reverse("debate_activity_list")
+    links = []
+    for key, label in (
+        ("ranking", _("Rebríček")),
+        ("tournaments", _("Turnaje v sezóne")),
+        ("overview", _("Štatistiky")),
+        ("stats", _("Akreditačný progres")),
+    ):
+        params["view"] = key
+        links.append(
+            {"url": f"{prefix}?{params.urlencode()}", "label": label, "active": key == active, "count": None}
+        )
+    if request.user.has_perm("registry.decide_accreditationproposal"):
+        links.append(
+            {
+                "url": reverse("accreditation_assessor_ranking"),
+                "label": _("Poradie posudzovateľov"),
+                "active": active == "assessors",
+                "count": None,
+            }
+        )
+    return links
+
+
 @permission_required("registry.view_judgeprofile", raise_exception=True)
 def debate_activity_list(request):
     view_mode = request.GET.get("view", "ranking").strip() or "ranking"
@@ -1393,6 +1426,11 @@ def debate_activity_list(request):
         view_mode = "ranking"
     if view_mode == "overview":
         by_season, activity_by_season = season_statistics()
+        by_season = list(by_season)
+        season_totals = {
+            key: sum(row[key] for row in by_season)
+            for key in ("adjudicator_count", "team_count", "positive_count", "negative_count")
+        }
         can_view_imports = request.user.has_perm("registry.view_importevent")
         can_view_feedback = request.user.has_perm("registry.view_feedback")
         return render(
@@ -1400,7 +1438,9 @@ def debate_activity_list(request):
             "registry/debate_activity_list.html",
             {
                 "view_mode": view_mode,
+                "view_links": activity_view_links(request, view_mode),
                 "by_season": by_season,
+                "season_totals": season_totals,
                 "activity_by_season": activity_by_season,
                 "can_view_imports": can_view_imports,
                 "recent_imports": (
@@ -1641,6 +1681,7 @@ def debate_activity_list(request):
         "rows": rows,
         "page_obj": page_obj,
         "view_mode": view_mode,
+        "view_links": activity_view_links(request, view_mode),
         "selected_view_label": {
             "ranking": _("Rebríček"),
             "tournaments": _("Turnaje v sezóne"),
@@ -2112,6 +2153,7 @@ def accreditation_assessor_ranking(request):
         "registry/accreditation_assessor_ranking.html",
         {
             "page_obj": paginate(request, rows, 50),
+            "view_links": activity_view_links(request, "assessors"),
             "query": query,
             "seasons": seasons,
             "selected_season": selected_season,

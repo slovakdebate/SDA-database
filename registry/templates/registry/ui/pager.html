@@ -1,7 +1,7 @@
 {% load i18n registry_extras %}{% if page_obj.has_other_pages %}
 <nav class="pager" aria-label="{% translate 'Stránkovanie' %}">
-  {% if page_obj.has_previous %}<a href="{% paged_url 'page' page_obj.previous_page_number %}" rel="prev" aria-label="{% translate 'Predchádzajúca strana' %}">{% include "registry/includes/icon.html" with name="chevron-left" %}</a>{% endif %}
+  {% if page_obj.has_previous %}<a href="{% paged_url page_param|default:'page' page_obj.previous_page_number %}" rel="prev" aria-label="{% translate 'Predchádzajúca strana' %}">{% include "registry/includes/icon.html" with name="chevron-left" %}</a>{% endif %}
   <span>{% blocktranslate with number=page_obj.number total=page_obj.paginator.num_pages %}Strana {{ number }} z {{ total }}{% endblocktranslate %}</span>
-  {% if page_obj.has_next %}<a href="{% paged_url 'page' page_obj.next_page_number %}" rel="next" aria-label="{% translate 'Nasledujúca strana' %}">{% include "registry/includes/icon.html" with name="chevron-right" %}</a>{% endif %}
+  {% if page_obj.has_next %}<a href="{% paged_url page_param|default:'page' page_obj.next_page_number %}" rel="next" aria-label="{% translate 'Nasledujúca strana' %}">{% include "registry/includes/icon.html" with name="chevron-right" %}</a>{% endif %}
 </nav>
 {% endif %}

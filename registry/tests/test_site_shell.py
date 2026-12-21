@@ -130,7 +130,7 @@ class HeaderTests(TestCase):
         response = self.client.get(reverse("statistics_dashboard"), follow=True)
         self.assertEqual(response.context["view_mode"], "overview")
         self.assertContains(
-            response, '<a href="?view=overview" class="active" aria-current="page">'
+            response, '<a href="?view=overview" aria-current="page">'
         )
         progress = self.client.get(reverse("debate_activity_list") + "?view=stats")
         self.assertNotContains(progress, "Debaty podľa sezóny")
@@ -205,3 +205,38 @@ class HeaderTests(TestCase):
         response = self.client.get(reverse("statistics_dashboard"), follow=True)
         self.assertContains(response, "Debaty podľa sezóny")
         self.assertContains(response, "<h2>Sezóny</h2>", html=True)
+        for header in ("Posudky", "Pozitívne", "Negatívne", "Podiel pozitívnych", "Spätné väzby"):
+            self.assertContains(response, f">{header}</th>")
+        self.assertNotContains(response, ">Pomer</th>")
+
+    def test_statistics_season_totals_row_and_facts(self):
+        from registry.models import Feedback, JudgeProfile, Tournament
+
+        judge = JudgeProfile.objects.create(name="Judge")
+        rows = [
+            ("2025/2026", Feedback.SOURCE_ADJUDICATOR, Feedback.ASSESSMENT_POSITIVE),
+            ("2025/2026", Feedback.SOURCE_ADJUDICATOR, Feedback.ASSESSMENT_NEGATIVE),
+            ("2025/2026", Feedback.SOURCE_TEAM, ""),
+            ("2026/2027", Feedback.SOURCE_ADJUDICATOR, Feedback.ASSESSMENT_POSITIVE),
+            ("2026/2027", Feedback.SOURCE_ADJUDICATOR, Feedback.ASSESSMENT_POSITIVE),
+        ]
+        for i, (season, source_type, assessment) in enumerate(rows):
+            tournament, _ = Tournament.objects.get_or_create(
+                source_system="test", slug=season.replace("/", "-"),
+                defaults={"tabbycat_id": 8000 + i, "name": season, "season": season},
+            )
+            Feedback.objects.create(
+                source_system="test", source_feedback_id=f"tot-{i}", idempotency_key=f"tot:{i}",
+                judge_profile=judge, tournament=tournament, source_type=source_type,
+                adjudicator_assessment=assessment, raw_payload_hash=f"tot-{i}",
+            )
+        self.client.force_login(self.admin)
+        response = self.client.get(reverse("debate_activity_list") + "?view=overview")
+        self.assertEqual(
+            response.context["season_totals"],
+            {"adjudicator_count": 4, "team_count": 1, "positive_count": 3, "negative_count": 1},
+        )
+        self.assertContains(response, "<tfoot>")
+        self.assertContains(response, "75 %")
+        self.assertContains(response, "<span>4 posudky</span>", html=True)
+        self.assertContains(response, "<span>1 spätná väzba</span>", html=True)

@@ -157,9 +157,26 @@ class AssessorRankingTests(TestCase):
     def test_empty_state_and_navigation(self):
         response = self.client.get(self.url)
         self.assertContains(response, "Pre tieto filtre zatiaľ nie sú evidované žiadne posudky.")
-        self.assertContains(response, f'href="{self.url}" class="active" aria-current="page"')
+        self.assertContains(response, f'href="{self.url}" aria-current="page"')
         self.assertContains(response, 'href="/debates/" aria-current="page"')
         self.assertContains(self.client.get(reverse("debate_activity_list")), f'href="{self.url}"')
+
+    def test_aktivita_pages_use_ui_and_share_tabs(self):
+        keys = ["ranking", "tournaments", "overview", "stats"]
+        labels = ["Rebríček", "Turnaje v sezóne", "Štatistiky", "Akreditačný progres", "Poradie posudzovateľov"]
+        response = self.client.get(self.url)
+        self.assertContains(response, '<body class="ui">')
+        self.assertEqual([link["label"] for link in response.context["view_links"]], labels)
+        self.assertEqual([link["active"] for link in response.context["view_links"]], [False] * 4 + [True])
+        for view in keys:
+            with self.subTest(view=view):
+                response = self.client.get(reverse("debate_activity_list"), {"view": view, "q": "x", "page": 2})
+                self.assertContains(response, '<body class="ui">')
+                links = response.context["view_links"]
+                self.assertEqual([link["label"] for link in links], labels)
+                self.assertEqual([link["active"] for link in links], [key == view for key in keys] + [False])
+                # The debate page's tabs keep its filters but not the page number.
+                self.assertEqual(links[0]["url"], "?view=ranking&q=x")
 
     def test_access_matches_other_accreditation_tabs(self):
         self.client.logout()

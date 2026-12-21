@@ -151,13 +151,9 @@
   font-weight: var(--weight-bold);
 }
 
-:root[data-theme="dark"] :is(label, .label-text, th, .ranking-position,
+:root[data-theme="dark"] :is(label, .label-text, th,
   .criteria .cv, .pos-num, .neg-num, .neu-num) {
   font-weight: var(--weight-semibold);
-}
-
-:root[data-theme="dark"] .debate-ranking-table td:last-child {
-  font-weight: var(--weight-bold);
 }
 
 :root[data-theme="dark"] :is(input, select, textarea) {
@@ -876,31 +872,6 @@ tbody tr:hover {
   background: var(--surface-raised);
 }
 
-.sort-link {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-height: 26px;
-  margin: -2px 0 -2px calc(-1 * var(--space-2));
-  padding: 2px var(--space-2);
-  border-radius: var(--radius-sm);
-  color: inherit;
-}
-
-.sort-link:hover {
-  background: var(--surface-muted);
-  color: inherit;
-  text-decoration: none;
-}
-
-.sort-link span {
-  display: inline-flex;
-  min-width: 12px;
-  color: var(--text-strong);
-  font-size: var(--font-xs);
-  line-height: 1;
-}
-
 .status,
 .assessment {
   --indicator-color: var(--line-strong);
@@ -1046,42 +1017,6 @@ tbody tr:hover {
   font-weight: var(--weight-bold);
   line-height: 1.2;
   white-space: nowrap;
-}
-
-.ratio,
-.cell-ratio {
-  display: inline-grid;
-  gap: 5px;
-  min-width: 0;
-}
-
-.ratio {
-  grid-template-columns: minmax(74px, 96px) auto;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-.ratio-bar {
-  display: flex;
-  width: 100%;
-  min-width: 74px;
-  height: 7px;
-  overflow: hidden;
-  background: var(--surface-muted);
-  border-radius: var(--radius-pill);
-}
-
-.ratio-bar .pos {
-  background: var(--accent);
-}
-
-.ratio-bar .neg {
-  background: var(--danger);
-}
-
-.ratio b,
-.cell-ratio strong {
-  font-variant-numeric: tabular-nums;
 }
 
 .signed-counts {
@@ -1269,12 +1204,6 @@ textarea:focus {
   align-items: center;
   gap: var(--space-1);
   font-weight: var(--weight-semibold);
-}
-
-.filters .filter-toggle {
-  align-self: end;
-  gap: var(--space-2);
-  padding-bottom: var(--space-2);
 }
 
 .checkbox-row input,
@@ -1576,69 +1505,6 @@ textarea:focus {
   line-height: 1.2;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.debate-season-filter {
-  grid-template-columns: minmax(220px, 320px) repeat(2, minmax(160px, 220px)) auto;
-}
-
-.debate-subtle-summary {
-  margin: calc(var(--space-3) * -1) 0 var(--space-4);
-  color: var(--muted);
-  font-size: var(--font-sm);
-  font-weight: var(--weight-bold);
-}
-
-.debate-ranking-panel {
-  padding-inline: var(--space-5);
-  overflow-x: auto;
-}
-
-.debate-ranking-table {
-  font-size: var(--font-md);
-}
-
-.debate-ranking-table th:first-child,
-.debate-ranking-table td:first-child {
-  min-width: 260px;
-}
-
-.debate-ranking-table th:not(:first-child),
-.debate-ranking-table td:not(:first-child) {
-  text-align: center;
-}
-
-.debate-ranking-table td:not(:first-child) {
-  font-size: var(--font-lg);
-  font-weight: var(--weight-semibold);
-}
-
-.debate-ranking-table td:last-child {
-  font-weight: var(--weight-heavy);
-}
-
-.debate-ranking-name {
-  color: var(--text);
-  font-weight: var(--weight-bold);
-}
-
-.ranking-position {
-  display: inline-flex;
-  min-width: 3ch;
-  margin-right: var(--space-2);
-  color: var(--text-muted);
-  font-weight: var(--weight-heavy);
-  font-variant-numeric: tabular-nums;
-}
-
-.season-pivot-table {
-  min-width: 100%;
-  font-size: var(--font-sm);
-}
-
-.season-pivot-table th:not(:first-child),
-.season-pivot-table td:not(:first-child) {
-  min-width: 58px;
 }
 
 .assessor-page-header {
@@ -2243,8 +2109,7 @@ td,
 
 .mobile-profile-dashboard,
 .mobile-section-switcher,
-.mobile-section-action,
-.mobile-sort-disclosure {
+.mobile-section-action {
   display: none;
 }
 
@@ -2637,7 +2502,6 @@ pre {
     background: var(--bg);
   }
 
-
   .page {
     width: min(calc(100% - 24px), 1320px);
     margin-top: var(--space-6);
@@ -2944,43 +2808,6 @@ pre {
     background: transparent;
   }
 
-  .mobile-sort-disclosure {
-    display: block;
-  }
-
-  .mobile-sort-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-2);
-    padding: var(--space-3);
-  }
-
-  .mobile-sort-link {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-2);
-    min-height: 44px;
-    padding: var(--space-2) var(--space-3);
-    color: var(--text);
-    font-size: var(--font-sm);
-    font-weight: var(--weight-bold);
-    text-decoration: none;
-    background: var(--surface-raised);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-sm);
-  }
-
-  .mobile-sort-link.active {
-    border-color: var(--text-strong);
-  }
-
-  .mobile-sort-link strong {
-    color: var(--link);
-    font-size: var(--font-md);
-    line-height: 1;
-  }
-
   .header-actions .secondary-button,
   .header-actions .primary-button {
     min-height: 44px;
@@ -3105,7 +2932,6 @@ pre {
 
   .bulk-controls,
   .compact-form,
-  .debate-season-filter,
   .activity-toolbar,
   .two-factor-grid {
     grid-template-columns: 1fr;
@@ -3448,55 +3274,6 @@ pre {
 
   tr:last-child td:last-child {
     border-bottom: 0;
-  }
-
-  .debate-ranking-panel {
-    padding: var(--space-3);
-  }
-
-  .debate-ranking-table tbody {
-    gap: var(--space-2);
-  }
-
-  .debate-ranking-table tbody tr {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: var(--space-2);
-    padding: var(--space-3);
-  }
-
-  .debate-ranking-table td {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 2px;
-    padding: var(--space-2);
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-sm);
-    text-align: left;
-  }
-
-  .debate-ranking-table td:first-child {
-    grid-column: 1 / -1;
-    min-width: 0;
-    padding: 0 0 var(--space-2);
-    background: transparent;
-    border: 0;
-    border-bottom: 1px solid var(--line);
-    border-radius: 0;
-  }
-
-  .debate-ranking-table td:first-child::before {
-    content: none;
-  }
-
-  .debate-ranking-table td:not(:first-child) {
-    font-size: var(--font-lg);
-    text-align: left;
-  }
-
-  .debate-ranking-table td::before {
-    font-size: 10px;
-    line-height: 1.1;
   }
 
   .checkbox-cell {
@@ -5099,25 +4876,3 @@ pre {
   }
 }
 
-.season-stats {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-10);
-  align-items: start;
-  margin-bottom: var(--space-10);
-}
-
-.season-stats > .panel + .panel {
-  margin-top: 0;
-}
-
-@media (max-width: 980px) {
-  .season-stats {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
-  }
-
-  .season-stats > .panel + .panel {
-    margin-top: var(--space-10);
-  }
-}

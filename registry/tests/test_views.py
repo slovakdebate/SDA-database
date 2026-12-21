@@ -3021,7 +3021,7 @@ class DataViewAccessTests(TestCase):
         self.assertContains(response, f'href="{ranking}"')
         page = self.client.get(ranking)
         self.assertContains(page, "Rebríček")
-        self.assertContains(page, f'href="{ranking}" class="active" aria-current="page"')
+        self.assertContains(page, f'href="{ranking}" aria-current="page"')
         self.assertContains(page, f'href="{reverse("debate_activity_list")}?view=tournaments"')
 
     def test_accreditation_is_not_in_the_menu(self):

@@ -2,98 +2,73 @@
 {% load i18n registry_extras %}
 
 {% block title %}{% translate "Poradie posudzovateľov" %} | {% translate "Databáza SDA" %}{% endblock %}
+{% block body_class %}ui{% endblock %}
 
 {% block content %}
-<section class="page-header">
-  <div>
-    <h1>{% translate "Debaty" %}</h1>
-  </div>
-</section>
+<header class="page-head">
+  <h1>{% translate "Debaty" %}</h1>
+</header>
+<p class="facts">
+  <span>{% slovak_count page_obj.paginator.count _("posudzovateľ") _("posudzovatelia") _("posudzovateľov") %}</span>
+  <span>{% slovak_count total_count _("posudok") _("posudky") _("posudkov") %}</span>
+</p>
 
-<nav class="view-switcher" aria-label="{% translate 'Zobrazenie debát' %}">
-  <a href="{% url 'debate_activity_list' %}?view=ranking"><strong>{% translate "Rebríček" %}</strong></a>
-  <a href="{% url 'debate_activity_list' %}?view=tournaments"><strong>{% translate "Turnaje v sezóne" %}</strong></a>
-  <a href="{% url 'debate_activity_list' %}?view=overview"><strong>{% translate "Štatistiky" %}</strong></a>
-  <a href="{% url 'debate_activity_list' %}?view=stats"><strong>{% translate "Akreditačný progres" %}</strong></a>
-  <a href="{% url 'accreditation_assessor_ranking' %}" class="active" aria-current="page"><strong>{% translate "Poradie posudzovateľov" %}</strong></a>
+{% translate "Zobrazenie debát" as views_label %}
+{% include "registry/ui/view_links.html" with views=view_links label=views_label %}
+
+<form method="get" class="toolbar">
+  <input type="hidden" name="sort" value="{{ sort }}">
+  <input type="hidden" name="dir" value="{{ sort_direction }}">
+  <label class="toolbar-search">
+    {% include "registry/includes/icon.html" with name="search" %}
+    <input type="search" name="q" value="{{ query }}" placeholder="{% translate 'Meno, email, externé ID' %}" aria-label="{% translate 'Hľadať' %}">
+  </label>
+  <select name="season" aria-label="{% translate 'Sezóna' %}">
+    <option value="all">{% translate "Všetky sezóny" %}</option>
+    {% for season in seasons %}
+      <option value="{{ season }}" {% if selected_season == season %}selected{% endif %}>{{ season }}</option>
+    {% endfor %}
+  </select>
+  <button type="submit" class="btn">{% translate "Filtrovať" %}</button>
+</form>
+
+<nav class="sort-links" aria-label="{% translate 'Zoradenie' %}">
+  <span class="muted">{% translate "Zoradenie" %}</span>
+  {% include "registry/ui/sort_link.html" with key="total" label=_("Počet posudkov") %}
+  {% include "registry/ui/sort_link.html" with key="level_one" label=_("1. akreditácia") %}
+  {% include "registry/ui/sort_link.html" with key="level_two" label=_("2. akreditácia") %}
+  {% include "registry/ui/sort_link.html" with key="level_three" label=_("3. akreditácia") %}
+  {% include "registry/ui/sort_link.html" with key="name" label=_("Meno") %}
 </nav>
 
-<details class="mobile-disclosure filters-disclosure" data-mobile-disclosure open>
-  <summary>
-    <span>{% translate "Filtre" %}</span>
-    <span class="mobile-disclosure-meta">{{ selected_season_label }}{% if query %}, {{ query }}{% endif %}</span>
-  </summary>
-  <form method="get" class="filters">
-    <input type="hidden" name="sort" value="{{ sort }}">
-    <input type="hidden" name="dir" value="{{ sort_direction }}">
-    <label>
-      {% translate "Hľadať" %}
-      <input type="search" name="q" value="{{ query }}" placeholder="{% translate 'Meno, email, externé ID' %}">
-    </label>
-    <label>
-      {% translate "Sezóna" %}
-      <select name="season">
-        <option value="all">{% translate "Všetky sezóny" %}</option>
-        {% for season in seasons %}
-          <option value="{{ season }}" {% if selected_season == season %}selected{% endif %}>{{ season }}</option>
-        {% endfor %}
-      </select>
-    </label>
-    <button type="submit">{% translate "Zobraziť" %}</button>
-  </form>
-</details>
-
-<p class="muted">{% slovak_count page_obj.paginator.count _("posudzovateľ") _("posudzovatelia") _("posudzovateľov") %}, {% slovak_count total_count _("posudok") _("posudky") _("posudkov") %}</p>
-
-<section class="panel debate-ranking-panel">
-  <div class="panel-title">
+<section>
+  <div class="section-head">
     <h2>{{ selected_season_label }}</h2>
+    <span class="muted">{% translate "vrátane expirovaných a archivovaných" %}</span>
   </div>
-  <p class="muted">{% translate "Počítajú sa aj expirované a archivované posudky. Ignorované posudky sa nezapočítavajú. Sezóna sa určuje podľa turnaja." %}</p>
-  <table class="debate-ranking-table">
+  <table class="data-table rank-table">
     <thead>
       <tr>
-        <th aria-sort="{% if sort == 'name' %}{% if sort_direction == 'asc' %}ascending{% else %}descending{% endif %}{% else %}none{% endif %}">
-          <a class="sort-link" href="{% debate_sort_url 'name' %}" aria-label="{% debate_sort_aria_label 'name' _('meno') %}">
-            {% translate "Posudzovateľ/posudzovateľka" %} <span>{% debate_sort_indicator 'name' %}</span>
-          </a>
-        </th>
-        <th aria-sort="{% if sort == 'level_one' %}{% if sort_direction == 'asc' %}ascending{% else %}descending{% endif %}{% else %}none{% endif %}">
-          <a class="sort-link" href="{% debate_sort_url 'level_one' %}" aria-label="{% debate_sort_aria_label 'level_one' _('posudky na 1. akreditáciu') %}">
-            {% translate "1. akreditácia" %} <span>{% debate_sort_indicator 'level_one' %}</span>
-          </a>
-        </th>
-        <th aria-sort="{% if sort == 'level_two' %}{% if sort_direction == 'asc' %}ascending{% else %}descending{% endif %}{% else %}none{% endif %}">
-          <a class="sort-link" href="{% debate_sort_url 'level_two' %}" aria-label="{% debate_sort_aria_label 'level_two' _('posudky na 2. akreditáciu') %}">
-            {% translate "2. akreditácia" %} <span>{% debate_sort_indicator 'level_two' %}</span>
-          </a>
-        </th>
-        <th aria-sort="{% if sort == 'level_three' %}{% if sort_direction == 'asc' %}ascending{% else %}descending{% endif %}{% else %}none{% endif %}">
-          <a class="sort-link" href="{% debate_sort_url 'level_three' %}" aria-label="{% debate_sort_aria_label 'level_three' _('posudky na 3. akreditáciu') %}">
-            {% translate "3. akreditácia" %} <span>{% debate_sort_indicator 'level_three' %}</span>
-          </a>
-        </th>
-        <th aria-sort="{% if sort == 'total' %}{% if sort_direction == 'asc' %}ascending{% else %}descending{% endif %}{% else %}none{% endif %}">
-          <a class="sort-link" href="{% debate_sort_url 'total' %}" aria-label="{% debate_sort_aria_label 'total' _('počet posudkov') %}">
-            {% translate "Počet posudkov" %} <span>{% debate_sort_indicator 'total' %}</span>
-          </a>
-        </th>
+        {% include "registry/ui/sort_th.html" with key="name" label=_("Posudzovateľ/posudzovateľka") aria=_("meno") %}
+        {% include "registry/ui/sort_th.html" with key="level_one" label=_("1. akreditácia") aria=_("posudky na 1. akreditáciu") num=True %}
+        {% include "registry/ui/sort_th.html" with key="level_two" label=_("2. akreditácia") aria=_("posudky na 2. akreditáciu") num=True %}
+        {% include "registry/ui/sort_th.html" with key="level_three" label=_("3. akreditácia") aria=_("posudky na 3. akreditáciu") num=True %}
+        {% include "registry/ui/sort_th.html" with key="total" label=_("Počet posudkov") aria=_("počet posudkov") num=True %}
       </tr>
     </thead>
     <tbody>
       {% for row in page_obj %}
         <tr>
           <td data-label="{% translate 'Posudzovateľ/posudzovateľka' %}">
-            <span class="ranking-position">{{ page_obj.start_index|add:forloop.counter0 }}.</span>
-            <a class="debate-ranking-name" href="{% url 'judge_detail' row.judge_public_id %}">{{ row.judge_name }}</a>
-            {% if row.judge_email %}<span class="muted block">{{ row.judge_email }}</span>{% endif %}
+            <div><span class="ranking-position">{{ page_obj.start_index|add:forloop.counter0 }}.</span><a href="{% url 'judge_detail' row.judge_public_id %}">{{ row.judge_name }}</a>
+            {% if row.judge_email %}<div class="muted sub">{{ row.judge_email }}</div>{% endif %}</div>
           </td>
-          <td data-label="{% translate '1. akreditácia' %}">{{ row.level_one_count }}</td>
-          <td data-label="{% translate '2. akreditácia' %}">{{ row.level_two_count }}</td>
-          <td data-label="{% translate '3. akreditácia' %}">{{ row.level_three_count }}</td>
-          <td data-label="{% translate 'Počet posudkov' %}">
-            <strong>{{ row.total_count }}</strong>
-            {% if row.unspecified_count %}<small class="muted block">{% blocktranslate with count_value=row.unspecified_count %}Bez určeného stupňa: {{ count_value }}{% endblocktranslate %}</small>{% endif %}
+          <td data-label="{% translate '1. akreditácia' %}" class="num">{{ row.level_one_count }}</td>
+          <td data-label="{% translate '2. akreditácia' %}" class="num">{{ row.level_two_count }}</td>
+          <td data-label="{% translate '3. akreditácia' %}" class="num">{{ row.level_three_count }}</td>
+          <td data-label="{% translate 'Počet posudkov' %}" class="num">
+            <div><strong>{{ row.total_count }}</strong>
+            {% if row.unspecified_count %}<div class="muted sub">{% blocktranslate with count_value=row.unspecified_count %}Bez určeného stupňa: {{ count_value }}{% endblocktranslate %}</div>{% endif %}</div>
           </td>
         </tr>
       {% empty %}
@@ -102,9 +77,9 @@
     </tbody>
   </table>
   {% if unlinked_count %}
-    <p class="muted">{% blocktranslate %}Posudky bez priradeného profilu posudzovateľa v tejto sezóne: {{ unlinked_count }}. Nie sú zahrnuté v poradí.{% endblocktranslate %}</p>
+    <p class="notice">{% blocktranslate %}Posudky bez priradeného profilu posudzovateľa v tejto sezóne: {{ unlinked_count }}. Nie sú zahrnuté v poradí.{% endblocktranslate %}</p>
   {% endif %}
 </section>
 
-{% include "registry/pagination.html" %}
+{% include "registry/ui/pager.html" with page_obj=page_obj %}
 {% endblock %}
