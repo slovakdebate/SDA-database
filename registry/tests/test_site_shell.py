@@ -104,17 +104,17 @@ class HeaderTests(TestCase):
         self.assertNotContains(response, ">Prehľad<")
 
     def test_dashboard_sends_user_without_judge_list_to_their_home(self):
-        # Only the review queue is visible, so that is the home; no 403 loop.
+        # Only the records page is visible, so that is the home; no 403 loop.
         decider = get_user_model().objects.create_user("decider", password="pw-123456789")
         decider.user_permissions.add(
             Permission.objects.get(
-                content_type__app_label="registry", codename="decide_accreditationproposal"
+                content_type__app_label="registry", codename="view_feedback"
             )
         )
         self.client.force_login(decider)
         self.assertRedirects(
             self.client.get(reverse("dashboard")),
-            reverse("accreditation_proposal_list"),
+            reverse("feedback_list"),
             fetch_redirect_response=False,
         )
 

@@ -58,6 +58,12 @@
           <a href="{{ column.url }}"{% if column.dir %} class="is-sorted"{% endif %}>{{ column.label }}{% if column.dir == "asc" %}{% include "registry/includes/icon.html" with name="arrow-up" %}{% elif column.dir == "desc" %}{% include "registry/includes/icon.html" with name="arrow-down" %}{% endif %}</a>
         </th>
       {% endfor %}
+      {% if view == "pending" %}
+        <th scope="col">{% translate "Návrh od" %}</th>
+        <th scope="col">{% translate "Dátum návrhu" %}</th>
+      {% elif view == "review" %}
+        <th scope="col">{% translate "Otvorená" %}</th>
+      {% endif %}
     </tr>
   </thead>
   <tbody>
@@ -68,7 +74,7 @@
           {% if judge.primary_email %}<div class="muted sub">{{ judge.primary_email }}</div>{% endif %}</div>
         </td>
         <td data-label="{% translate 'Stupeň' %}">{% accreditation_level_badge judge.accreditation_level judge.accreditation_status %}</td>
-        <td data-label="{% translate 'Na riešenie' %}">{% if judge.attention.label %}<span class="attention">{% if judge.attention.tone %}<span class="dot dot--{{ judge.attention.tone }}"></span>{% endif %}{{ judge.attention.label }}</span>{% endif %}</td>
+        <td data-label="{% translate 'Na riešenie' %}">{% if judge.attention.label %}<span class="attention">{% if judge.attention.tone %}<span class="dot dot--{{ judge.attention.tone }}"></span>{% endif %}{% if judge.record and view == "pending" %}<a href="{% url 'accreditation_proposal_detail' judge.record.id %}">{{ judge.attention.label }}</a>{% elif judge.record and view == "review" %}<a href="{% url 'accreditation_review_detail' judge.record.id %}">{{ judge.attention.label }}</a>{% else %}{{ judge.attention.label }}{% endif %}</span>{% endif %}</td>
         {% blocktranslate asvar posudky_label with pos=judge.valid_positive neu=judge.valid_neutral neg=judge.valid_negative %}pozitívne {{ pos }}, neutrálne {{ neu }}, negatívne {{ neg }}{% endblocktranslate %}
         <td data-label="{% translate 'Posudky' %}" class="num" title="{{ posudky_label }}"><span class="sr-only">{{ posudky_label }}</span><span aria-hidden="true">{% if judge.valid_positive %}<span class="count-pos">{{ judge.valid_positive }}</span>{% else %}<span class="muted">0</span>{% endif %} <span class="muted">{{ judge.valid_neutral }}</span> {% if judge.valid_negative %}<span class="count-neg">{{ judge.valid_negative }}</span>{% else %}<span class="muted">0</span>{% endif %}</span></td>
         <td data-label="{% translate 'Najbližšie vypršanie' %}">{% if judge.nearest_expiry %}<span class="{% if judge.nearest_expiry <= expiry_soon %}is-soon{% else %}muted{% endif %}">{{ judge.nearest_expiry|date:"j. n. Y" }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
@@ -78,13 +84,22 @@
           <div>{{ judge.last_tournament_name|default:"—" }}
           {% if judge.last_activity_at %}<div class="muted sub">{{ judge.last_activity_at|date:"j. n. Y" }}</div>{% endif %}</div>
         </td>
+        {% if view == "pending" %}
+          <td data-label="{% translate 'Návrh od' %}">{% if judge.record.proposed_by %}{{ judge.record.proposed_by.get_full_name|default:judge.record.proposed_by.get_username }}{% else %}<span class="muted">—</span>{% endif %}</td>
+          <td data-label="{% translate 'Dátum návrhu' %}">{% if judge.record %}{{ judge.record.created_at|date:"j. n. Y" }}{% else %}<span class="muted">—</span>{% endif %}</td>
+        {% elif view == "review" %}
+          <td data-label="{% translate 'Otvorená' %}">{% if judge.record %}{{ judge.record.opened_at|date:"j. n. Y" }}{% else %}<span class="muted">—</span>{% endif %}</td>
+        {% endif %}
       </tr>
     {% empty %}
-      <tr><td colspan="{{ columns|length }}" class="muted">{% translate "Nenašli sa žiadne profily." %}</td></tr>
+      <tr><td colspan="{{ columns|length|add:3 }}" class="muted">{% translate "Nenašli sa žiadne profily." %}</td></tr>
     {% endfor %}
   </tbody>
 </table>
 </div>
+{% if view == "review" %}
+  <p><a href="{% url 'accreditation_review_list' %}?status=decided">{% translate "Všetky kontroly vrátane rozhodnutých" %}</a></p>
+{% endif %}
 
 {% include "registry/ui/pager.html" with page_obj=page_obj %}
 {% include "registry/includes/judge_email_export.html" %}

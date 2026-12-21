@@ -14,7 +14,8 @@ class AssessorRankingTests(TestCase):
     def setUpTestData(cls):
         cls.user = get_user_model().objects.create_user(username="committee-ranking")
         cls.user.user_permissions.add(
-            Permission.objects.get(codename="decide_accreditationproposal")
+            Permission.objects.get(codename="decide_accreditationproposal"),
+            Permission.objects.get(codename="view_judgeprofile"),
         )
         cls.anna = JudgeProfile.objects.create(name="Anna", primary_email="anna@example.com")
         cls.boris = JudgeProfile.objects.create(name="Boris", active=False)
@@ -157,11 +158,8 @@ class AssessorRankingTests(TestCase):
         response = self.client.get(self.url)
         self.assertContains(response, "Pre tieto filtre zatiaľ nie sú evidované žiadne posudky.")
         self.assertContains(response, f'href="{self.url}" class="active" aria-current="page"')
-        self.assertContains(response, 'href="/accreditation/" aria-current="page"')
-        for name in ["accreditation_proposal_list", "accreditation_candidate_list", "accreditation_review_list"]:
-            with self.subTest(name=name):
-                response = self.client.get(reverse(name))
-                self.assertContains(response, f'href="{self.url}"')
+        self.assertContains(response, 'href="/debates/" aria-current="page"')
+        self.assertContains(self.client.get(reverse("debate_activity_list")), f'href="{self.url}"')
 
     def test_access_matches_other_accreditation_tabs(self):
         self.client.logout()

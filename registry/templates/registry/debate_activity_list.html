@@ -20,6 +20,11 @@
   <a href="{% query_url view='stats' %}" class="{% if view_mode == 'stats' %}active{% endif %}" {% if view_mode == "stats" %}aria-current="page"{% endif %}>
     <strong>{% translate "Akreditačný progres" %}</strong>
   </a>
+  {% if perms.registry.decide_accreditationproposal %}
+  <a href="{% url 'accreditation_assessor_ranking' %}">
+    <strong>{% translate "Poradie posudzovateľov" %}</strong>
+  </a>
+  {% endif %}
 </nav>
 
 <details class="mobile-disclosure filters-disclosure" data-mobile-disclosure open>

@@ -7,6 +7,8 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.core.management import call_command
 from django.core import mail
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -2925,6 +2927,108 @@ class DataViewAccessTests(TestCase):
         self.assertNotContains(response, "Otvorené kontroly")
         self.assertNotContains(response, "Na návrh zvýšenia")
 
+    def make_pending(self, name, proposer=None):
+        judge = JudgeProfile.objects.create(name=name)
+        return AccreditationProposal.objects.create(
+            judge_profile=judge, target_level=1, proposed_by=proposer
+        )
+
+    def make_open_review(self, name):
+        judge = JudgeProfile.objects.create(name=name)
+        return AccreditationReviewCase.objects.create(
+            judge_profile=judge,
+            kind=AccreditationReviewCase.KIND_REJECTED_INCREASE,
+            target_level=1,
+        )
+
+    def test_old_accreditation_lists_redirect_into_judge_list(self):
+        self.login_judge_list_viewer("decide_accreditationproposal")
+        for name, view in [("accreditation_proposal_list", "pending"),
+                           ("accreditation_candidate_list", "propose")]:
+            with self.subTest(name=name):
+                response = self.client.get(reverse(name))
+                self.assertRedirects(
+                    response, reverse("judge_list") + f"?view={view}",
+                    fetch_redirect_response=False,
+                )
+
+    def test_old_accreditation_redirects_still_need_permission(self):
+        self.login_judge_list_viewer()
+        for name in ["accreditation_proposal_list", "accreditation_candidate_list"]:
+            self.assertEqual(self.client.get(reverse(name)).status_code, 403)
+
+    def test_pending_view_links_to_proposal_and_adds_columns(self):
+        proposer = get_user_model().objects.create_user("proposer", first_name="Pavol")
+        proposal = self.make_pending("Pending Pat", proposer)
+        self.make_pending("Pending Nobody")
+        self.login_judge_list_viewer("decide_accreditationproposal")
+        response = self.client.get(reverse("judge_list"), {"view": "pending"})
+        self.assertContains(response, f'href="{reverse("accreditation_proposal_detail", args=[proposal.id])}"')
+        self.assertContains(response, "Návrh od")
+        self.assertContains(response, "Dátum návrhu")
+        self.assertContains(response, "Pavol")
+        self.assertNotContains(response, "Otvorená")
+        other = self.client.get(reverse("judge_list"), {"view": "all"})
+        self.assertNotContains(other, "Návrh od")
+        self.assertNotContains(other, "Dátum návrhu")
+
+    def test_review_view_links_to_review_and_adds_column(self):
+        review = self.make_open_review("Review Rita")
+        self.login_judge_list_viewer("decide_accreditationproposal")
+        response = self.client.get(reverse("judge_list"), {"view": "review"})
+        self.assertContains(response, f'href="{reverse("accreditation_review_detail", args=[review.id])}"')
+        self.assertContains(response, "Otvorená")
+        self.assertContains(response, f'{reverse("accreditation_review_list")}?status=decided')
+        self.assertContains(response, "Všetky kontroly")
+        self.assertNotContains(response, "Návrh od")
+        other = self.client.get(reverse("judge_list"), {"view": "all"})
+        self.assertNotContains(other, "Všetky kontroly")
+
+    def test_decider_views_query_count_does_not_grow_with_judges(self):
+        self.login_judge_list_viewer("decide_accreditationproposal")
+
+        def count(view):
+            with CaptureQueriesContext(connection) as ctx:
+                self.client.get(reverse("judge_list"), {"view": view})
+            return len(ctx)
+
+        self.make_pending("P0")
+        self.make_open_review("R0")
+        count("pending")  # warm the first-request session and permission queries
+        before = {view: count(view) for view in ("pending", "review")}
+        for i in range(1, 6):
+            self.make_pending(f"P{i}")
+            self.make_open_review(f"R{i}")
+        self.assertEqual({view: count(view) for view in ("pending", "review")}, before)
+
+    def test_detail_back_links_go_to_judge_list(self):
+        proposal = self.make_pending("Back Bob")
+        review = self.make_open_review("Back Beth")
+        self.login_judge_list_viewer("decide_accreditationproposal")
+        response = self.client.get(reverse("accreditation_proposal_detail", args=[proposal.id]))
+        self.assertContains(response, f'href="{reverse("judge_list")}?view=pending"')
+        self.assertContains(response, "Späť na rozhodcov")
+        response = self.client.get(reverse("accreditation_review_detail", args=[review.id]))
+        self.assertContains(response, f'href="{reverse("judge_list")}?view=review"')
+        self.assertContains(response, "Späť na rozhodcov")
+
+    def test_ranking_tab_in_aktivita_only_for_deciders(self):
+        user = self.login_judge_list_viewer()
+        ranking = reverse("accreditation_assessor_ranking")
+        self.assertNotContains(self.client.get(reverse("debate_activity_list")), ranking)
+        self.grant_registry_permissions(user, "decide_accreditationproposal")
+        response = self.client.get(reverse("debate_activity_list"))
+        self.assertContains(response, f'href="{ranking}"')
+        page = self.client.get(ranking)
+        self.assertContains(page, "Rebríček")
+        self.assertContains(page, f'href="{ranking}" class="active" aria-current="page"')
+        self.assertContains(page, f'href="{reverse("debate_activity_list")}?view=tournaments"')
+
+    def test_accreditation_is_not_in_the_menu(self):
+        self.login_judge_list_viewer("decide_accreditationproposal")
+        response = self.client.get(reverse("judge_list"))
+        self.assertNotContains(response, 'href="/accreditation/"')
+
     def test_failed_imports_notice_for_import_viewers(self):
         ImportEvent.objects.create(
             idempotency_key="failed-one", status=ImportEvent.STATUS_FAILED, payload_hash="x"
@@ -3420,10 +3524,6 @@ class DataViewAccessTests(TestCase):
         )
         self.client.login(username="decider", password="secret")
 
-        response = self.client.get(reverse("accreditation_proposal_list"))
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, self.feedback.judge_profile.name)
-
         response = self.client.get(
             reverse("accreditation_proposal_detail", args=[proposal.id])
         )
@@ -3470,73 +3570,6 @@ class DataViewAccessTests(TestCase):
             source_created_at=created_at,
             raw_payload_hash=f"candidate-hash-{judge.id}-{index}",
         )
-
-    def test_accreditation_candidate_list_shows_can_and_must_candidates(self):
-        decider = get_user_model().objects.create_user("candidate-decider", password="secret")
-        permission = Permission.objects.get(
-            content_type__app_label="registry",
-            codename="decide_accreditationproposal",
-        )
-        decider.user_permissions.add(permission)
-        can_judge = JudgeProfile.objects.create(
-            name="Can Candidate",
-            primary_email="can@example.com",
-            accreditation_level=0,
-        )
-        must_judge = JudgeProfile.objects.create(
-            name="Must Candidate",
-            primary_email="must@example.com",
-            accreditation_level=1,
-        )
-        below_threshold = JudgeProfile.objects.create(name="Below Threshold")
-        assessors = [
-            JudgeProfile.objects.create(
-                name=f"Assessor {index}",
-                accreditation_level=3,
-            )
-            for index in range(1, 4)
-        ]
-        for index, assessor in enumerate([assessors[0], assessors[1], assessors[0]], start=1):
-            self.create_counting_assessment(can_judge, assessor, index)
-        self.create_counting_assessment(
-            can_judge, assessors[1], 4, Feedback.ASSESSMENT_NEGATIVE
-        )
-        for index, assessor in enumerate(
-            [assessors[0], assessors[1], assessors[2], assessors[0], assessors[1]],
-            start=1,
-        ):
-            self.create_counting_assessment(must_judge, assessor, index)
-        self.create_counting_assessment(below_threshold, assessors[0], 1)
-        AccreditationProposal.objects.create(
-            judge_profile=must_judge,
-            target_level=2,
-            proposed_by=decider,
-        )
-        self.client.login(username="candidate-decider", password="secret")
-
-        response = self.client.get(reverse("accreditation_candidate_list"))
-
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Can Candidate")
-        self.assertContains(response, "Možno navrhnúť")
-        self.assertContains(response, "Must Candidate")
-        self.assertContains(response, "Vyžaduje návrh")
-        self.assertContains(response, "Návrh čaká")
-        self.assertContains(response, "min.: 3+, 2 zdroje, 60 %")
-        self.assertContains(response, "povinné: 5+, 3 zdroje, 60 %")
-        self.assertNotContains(response, "Below Threshold")
-        content = response.content.decode()
-        self.assertLess(
-            content.index("Must Candidate"),
-            content.index("Can Candidate"),
-        )
-
-        response = self.client.get(
-            reverse("accreditation_candidate_list"), {"status": "must"}
-        )
-
-        self.assertContains(response, "Must Candidate")
-        self.assertNotContains(response, "Can Candidate")
 
     def test_rejecting_proposal_requires_comment_and_shows_rejection_on_profile(self):
         decider = get_user_model().objects.create_user("reject-decider", password="secret")

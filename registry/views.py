@@ -1972,10 +1972,25 @@ def judge_list(request):
             "url": url(sort=key, dir=next_dir),
             "dir": direction if sorted_here else "",
         })
+    page_obj = paginate(request, judges, 50)
+    # One query for the records the decider views link to.
+    if view == "pending":
+        records = AccreditationProposal.objects.filter(
+            judge_profile__in=list(page_obj), status=AccreditationProposal.STATUS_PENDING
+        ).select_related("proposed_by")
+    elif view == "review":
+        records = AccreditationReviewCase.objects.filter(
+            judge_profile__in=list(page_obj), status=AccreditationReviewCase.STATUS_OPEN
+        )
+    else:
+        records = []
+    record_by_judge = {r.judge_profile_id: r for r in records}
+    for judge in page_obj:
+        judge.record = record_by_judge.get(judge.pk)
     context = {
         "views": views,
         "columns": columns,
-        "page_obj": paginate(request, judges, 50),
+        "page_obj": page_obj,
         "view": view,
         "query": query,
         "level": level,
@@ -2082,183 +2097,18 @@ def accreditation_assessor_ranking(request):
             "unlinked_count": unlinked_count,
             "sort": sort,
             "sort_direction": direction,
-            "proposal_count": AccreditationProposal.objects.filter(
-                status=AccreditationProposal.STATUS_PENDING
-            ).count(),
-            "open_review_count": AccreditationReviewCase.objects.filter(
-                status=AccreditationReviewCase.STATUS_OPEN
-            ).count(),
-            "candidate_count": accreditation_candidate_count(),
         },
     )
 
 
 @permission_required("registry.decide_accreditationproposal", raise_exception=True)
 def accreditation_proposal_list(request):
-    queryset = AccreditationProposal.objects.select_related(
-        "judge_profile", "proposed_by"
-    ).filter(status=AccreditationProposal.STATUS_PENDING)
-    query = request.GET.get("q", "").strip()
-    target_level = request.GET.get("target_level", "")
-
-    if query:
-        queryset = queryset.filter(
-            Q(judge_profile__name__icontains=query)
-            | Q(judge_profile__primary_email__icontains=query)
-            | Q(judge_profile__external_id__icontains=query)
-        )
-    valid_targets = {"1", "2", "3"}
-    if target_level in valid_targets:
-        queryset = queryset.filter(target_level=int(target_level))
-
-    return render(
-        request,
-        "registry/accreditation_proposal_list.html",
-        {
-            "page_obj": paginate(request, queryset, 30),
-            "query": query,
-            "target_level_choices": AssessorAuthorization.TARGET_LEVEL_CHOICES,
-            "open_review_count": AccreditationReviewCase.objects.filter(
-                status=AccreditationReviewCase.STATUS_OPEN
-            ).count(),
-            "candidate_count": accreditation_candidate_count(),
-        },
-    )
-
-
-def accreditation_candidate_queryset(now=None):
-    now = now or timezone.now()
-    active_filter = Q(
-        feedbacks__source_type=Feedback.SOURCE_ADJUDICATOR,
-        feedbacks__ignored=False,
-        feedbacks__assessment_cycle__isnull=False,
-        feedbacks__assessment_cycle__ended_at__isnull=True,
-    )
-    counting_filter = active_filter & Q(
-        feedbacks__assessment_counts_toward_accreditation=True,
-        feedbacks__assessment_expires_at__gt=now,
-    )
-    return (
-        JudgeProfile.objects.filter(
-            active=True,
-            accreditation_status=JudgeProfile.ACCREDITATION_ACTIVE,
-            accreditation_level__lt=3,
-        )
-        .annotate(
-            positive_count=Count(
-                "feedbacks",
-                filter=counting_filter
-                & Q(feedbacks__adjudicator_assessment=Feedback.ASSESSMENT_POSITIVE),
-                distinct=True,
-            ),
-            negative_count=Count(
-                "feedbacks",
-                filter=counting_filter
-                & Q(feedbacks__adjudicator_assessment=Feedback.ASSESSMENT_NEGATIVE),
-                distinct=True,
-            ),
-            neutral_count=Count(
-                "feedbacks",
-                filter=active_filter
-                & Q(feedbacks__adjudicator_assessment=Feedback.ASSESSMENT_NEUTRAL),
-                distinct=True,
-            ),
-            assessor_count=Count(
-                "feedbacks__source_judge_profile",
-                filter=counting_filter
-                & Q(feedbacks__adjudicator_assessment=Feedback.ASSESSMENT_POSITIVE)
-                & Q(feedbacks__source_judge_profile__isnull=False),
-                distinct=True,
-            ),
-        )
-        .filter(positive_count__gte=3)
-    )
-
-
-def accreditation_candidate_rows(queryset, status_filter=""):
-    rows = []
-    pending_proposals = {
-        (proposal.judge_profile_id, proposal.target_level): proposal
-        for proposal in AccreditationProposal.objects.filter(
-            status=AccreditationProposal.STATUS_PENDING
-        ).select_related("judge_profile")
-    }
-    for judge in queryset:
-        ratio = policy.positive_ratio(judge.positive_count, judge.negative_count)
-        recommendation = policy.recommendation(
-            judge.positive_count, judge.assessor_count, ratio
-        )
-        if recommendation == policy.RECOMMENDATION_NONE:
-            continue
-        if status_filter and recommendation != status_filter:
-            continue
-        target_level = judge.next_accreditation_level
-        rows.append(
-            {
-                "judge": judge,
-                "target_level": target_level,
-                "recommendation": recommendation,
-                "positive_count": judge.positive_count,
-                "negative_count": judge.negative_count,
-                "neutral_count": judge.neutral_count,
-                "assessor_count": judge.assessor_count,
-                "ratio": ratio,
-                "pending_proposal": pending_proposals.get((judge.id, target_level)),
-            }
-        )
-    rows.sort(
-        key=lambda row: (
-            0 if row["recommendation"] == "must" else 1,
-            row["judge"].name.casefold(),
-            row["judge"].primary_email.casefold(),
-        )
-    )
-    return rows
-
-
-def accreditation_candidate_count():
-    return len(accreditation_candidate_rows(accreditation_candidate_queryset()))
+    return redirect(reverse("judge_list") + "?view=pending")
 
 
 @permission_required("registry.decide_accreditationproposal", raise_exception=True)
 def accreditation_candidate_list(request):
-    queryset = accreditation_candidate_queryset()
-    query = request.GET.get("q", "").strip()
-    target_level = request.GET.get("target_level", "")
-    status = request.GET.get("status", "")
-
-    if query:
-        queryset = queryset.filter(
-            Q(name__icontains=query)
-            | Q(primary_email__icontains=query)
-            | Q(external_id__icontains=query)
-        )
-    valid_targets = {"1", "2", "3"}
-    if target_level in valid_targets:
-        queryset = queryset.filter(accreditation_level=int(target_level) - 1)
-    if status not in {"can", "must"}:
-        status = ""
-
-    rows = accreditation_candidate_rows(queryset.order_by("name"), status)
-    page_obj = paginate(request, rows, 30)
-
-    return render(
-        request,
-        "registry/accreditation_candidate_list.html",
-        {
-            "page_obj": page_obj,
-            "query": query,
-            "status": status,
-            "target_level_choices": AssessorAuthorization.TARGET_LEVEL_CHOICES,
-            "proposal_count": AccreditationProposal.objects.filter(
-                status=AccreditationProposal.STATUS_PENDING
-            ).count(),
-            "open_review_count": AccreditationReviewCase.objects.filter(
-                status=AccreditationReviewCase.STATUS_OPEN
-            ).count(),
-            "candidate_count": len(rows),
-        },
-    )
+    return redirect(reverse("judge_list") + "?view=propose")
 
 
 def accreditation_review_context(review_case):
@@ -2425,13 +2275,6 @@ def accreditation_review_list(request):
             "page_intro": page_intro,
             "showing_open": showing_open,
             "list_query": _review_list_query(request.GET),
-            "open_review_count": AccreditationReviewCase.objects.filter(
-                status=AccreditationReviewCase.STATUS_OPEN
-            ).count(),
-            "proposal_count": AccreditationProposal.objects.filter(
-                status=AccreditationProposal.STATUS_PENDING
-            ).count(),
-            "candidate_count": accreditation_candidate_count(),
         },
     )
 
