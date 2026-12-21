@@ -651,7 +651,7 @@ body.ui .toolbar select {
   padding: 0 10px;
   border: 1px solid var(--line-strong);
   border-radius: 4px;
-  background: var(--bg);
+  background-color: var(--bg);
   color: var(--text);
   font: inherit;
   font-size: 14.5px;
@@ -939,6 +939,7 @@ body.ui .page .view-links a:hover {
 /* app.css makes every field full width; toolbar fields size to their content. */
 body.ui .toolbar select {
   width: auto;
+  padding-right: 30px;
 }
 
 body.ui .toolbar .btn {

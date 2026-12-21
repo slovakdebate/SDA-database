@@ -18,7 +18,7 @@ from .models import (
     JudgeProfile,
 )
 
-VIEW_KEYS = ("all", "propose", "pending", "review", "expiring", "no_posudok", "inactive")
+VIEW_KEYS = ("all", "propose", "pending", "review", "expiring", "inactive")
 DECIDER_VIEWS = frozenset({"propose", "pending", "review"})
 EXPIRY_WINDOW = timedelta(days=60)
 
@@ -79,7 +79,7 @@ def attention_state(
     return AttentionState("none", 7, "")
 
 
-def worklist_queryset(*, now, season="", league=""):
+def worklist_queryset(*, now, season=""):
     """Judges annotated with everything the list shows; filters mirror
     accreditation_candidate_queryset in views.py."""
     active_filter = Q(
@@ -115,22 +115,12 @@ def worklist_queryset(*, now, season="", league=""):
             ),
             distinct=True,
         ),
-        valid_total=Count(
-            "feedbacks",
-            filter=active_filter & Q(feedbacks__assessment_expires_at__gt=now),
-            distinct=True,
-        ),
         assessor_count=Count(
             "feedbacks__source_judge_profile",
             filter=counting_filter & positive & Q(feedbacks__source_judge_profile__isnull=False),
             distinct=True,
         ),
         nearest_expiry=Min("feedbacks__assessment_expires_at", filter=counting_filter),
-        team_feedback_count=Count(
-            "feedbacks",
-            filter=Q(feedbacks__ignored=False, feedbacks__source_type=Feedback.SOURCE_TEAM),
-            distinct=True,
-        ),
         has_pending_proposal=Exists(
             AccreditationProposal.objects.filter(
                 judge_profile=OuterRef("pk"), status=AccreditationProposal.STATUS_PENDING
@@ -151,12 +141,6 @@ def worklist_queryset(*, now, season="", league=""):
         else Value(0),
         last_tournament_name=Subquery(last_tournament),
     )
-    # The season only picks which debates count; a league keeps judges who judged in it that season.
-    if league:
-        matching = judge_stats.filter(activity_tournament__league=league)
-        if season:
-            matching = matching.filter(activity_tournament__season=season)
-        queryset = queryset.filter(Exists(matching))
     return queryset
 
 
@@ -172,6 +156,12 @@ def with_attention(judges):
             positive=judge.valid_positive,
             negative=judge.valid_negative,
             assessors=judge.assessor_count,
+        )
+        decided = judge.valid_positive + judge.valid_negative
+        judge.positive_share = judge.valid_positive / decided if decided else None
+        judge.share_is_low = (
+            judge.positive_share is not None
+            and judge.positive_share < policy.CAN_RECOMMEND.ratio
         )
     return judges
 
@@ -189,11 +179,6 @@ def in_view(judge, key, now):
         return judge.attention.key in ("must", "can")
     if key == "expiring":
         return judge.nearest_expiry is not None and judge.nearest_expiry <= now + EXPIRY_WINDOW
-    if key == "no_posudok":
-        return (
-            judge.accreditation_level < policy.MAX_ACCREDITATION_LEVEL
-            and judge.valid_total == 0
-        )
     return key == "all"
 
 

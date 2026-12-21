@@ -34,17 +34,6 @@
     <option value="">{% translate "Stupeň" %}: {% translate "všetky" %}</option>
     {% for n in "0123" %}<option value="{{ n }}"{% if level == n %} selected{% endif %}>{% translate "Stupeň" %}: {{ n }}</option>{% endfor %}
   </select>
-  {% if seasons %}
-    <select name="season" aria-label="{% translate 'Sezóna' %}">
-      {% for value in seasons %}<option value="{{ value }}"{% if season == value %} selected{% endif %}>{% translate "Sezóna" %}: {{ value }}</option>{% endfor %}
-    </select>
-  {% endif %}
-  {% if leagues %}
-    <select name="liga" aria-label="{% translate 'Liga' %}">
-      <option value="">{% translate "Liga" %}: {% translate "všetky" %}</option>
-      {% for value in leagues %}<option value="{{ value }}"{% if liga == value %} selected{% endif %}>{% translate "Liga" %}: {{ value }}</option>{% endfor %}
-    </select>
-  {% endif %}
   <button type="submit" class="btn">{% translate "Filtrovať" %}</button>
   <span class="toolbar-count">{% blocktranslate with counter=page_obj.paginator.count %}Spolu: {{ counter }}{% endblocktranslate %}</span>
 </form>
@@ -75,11 +64,21 @@
         </td>
         <td data-label="{% translate 'Stupeň' %}">{% accreditation_level_badge judge.accreditation_level judge.accreditation_status %}</td>
         <td data-label="{% translate 'Na riešenie' %}">{% if judge.attention.label %}<span class="attention">{% if judge.attention.tone %}<span class="dot dot--{{ judge.attention.tone }}"></span>{% endif %}{% if judge.record and view == "pending" %}<a href="{% url 'accreditation_proposal_detail' judge.record.id %}">{{ judge.attention.label }}</a>{% elif judge.record and view == "review" %}<a href="{% url 'accreditation_review_detail' judge.record.id %}">{{ judge.attention.label }}</a>{% else %}{{ judge.attention.label }}{% endif %}</span>{% endif %}</td>
-        {% blocktranslate asvar posudky_label with pos=judge.valid_positive neu=judge.valid_neutral neg=judge.valid_negative %}pozitívne {{ pos }}, neutrálne {{ neu }}, negatívne {{ neg }}{% endblocktranslate %}
-        <td data-label="{% translate 'Posudky' %}" class="num" title="{{ posudky_label }}"><span class="sr-only">{{ posudky_label }}</span><span aria-hidden="true">{% if judge.valid_positive %}<span class="count-pos">{{ judge.valid_positive }}</span>{% else %}<span class="muted">0</span>{% endif %} <span class="muted">{{ judge.valid_neutral }}</span> {% if judge.valid_negative %}<span class="count-neg">{{ judge.valid_negative }}</span>{% else %}<span class="muted">0</span>{% endif %}</span></td>
+        <td data-label="{% translate 'Pozitívne' %}" class="num">{% if judge.valid_positive %}<span class="count-pos">{{ judge.valid_positive }}</span>{% else %}<span class="muted">0</span>{% endif %}</td>
+        <td data-label="{% translate 'Negatívne' %}" class="num">{% if judge.valid_negative %}<span class="count-neg">{{ judge.valid_negative }}</span>{% else %}<span class="muted">0</span>{% endif %}</td>
+        <td data-label="{% translate 'Podiel pozitívnych' %}" title="{% blocktranslate with n=judge.valid_neutral %}Neutrálne: {{ n }}{% endblocktranslate %}">
+          {% if judge.positive_share is not None %}
+            <span class="ratio">
+              <span class="ratio-bar" aria-hidden="true">
+                <span class="pos" style="flex: {{ judge.valid_positive }}"></span>
+                <span class="neg" style="flex: {{ judge.valid_negative }}"></span>
+              </span>
+              <span class="num{% if judge.share_is_low %} count-neg{% endif %}">{% positive_ratio_percent judge.valid_positive judge.valid_negative %}</span>
+            </span>
+          {% else %}<span class="muted">—</span>{% endif %}
+        </td>
         <td data-label="{% translate 'Najbližšie vypršanie' %}">{% if judge.nearest_expiry %}<span class="{% if judge.nearest_expiry <= expiry_soon %}is-soon{% else %}muted{% endif %}">{{ judge.nearest_expiry|date:"j. n. Y" }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
         <td data-label="{% translate 'Debaty v sezóne' %}" class="num">{{ judge.season_debates }}</td>
-        <td data-label="{% translate 'Spätné väzby' %}" class="num">{{ judge.team_feedback_count }}</td>
         <td data-label="{% translate 'Posledný turnaj' %}">
           <div>{{ judge.last_tournament_name|default:"—" }}
           {% if judge.last_activity_at %}<div class="muted sub">{{ judge.last_activity_at|date:"j. n. Y" }}</div>{% endif %}</div>

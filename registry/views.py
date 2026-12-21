@@ -1927,7 +1927,6 @@ JUDGE_LIST_VIEW_LABELS = {
     "pending": gettext_lazy("Čakajú na rozhodnutie"),
     "review": gettext_lazy("Otvorené kontroly"),
     "expiring": gettext_lazy("Posudky vypršia do 60 dní"),
-    "no_posudok": gettext_lazy("Bez posudku"),
     "inactive": gettext_lazy("Neaktívni"),
 }
 JUDGE_LIST_DUE_VIEWS = {"propose", "pending", "review", "expiring"}
@@ -1936,10 +1935,11 @@ JUDGE_LIST_COLUMNS = {
     "name": (gettext_lazy("Meno"), None, "asc", False),
     "level": (gettext_lazy("Stupeň"), lambda j: j.accreditation_level, "desc", False),
     "attention": (gettext_lazy("Na riešenie"), lambda j: j.attention.rank, "asc", False),
-    "posudky": (gettext_lazy("Posudky"), lambda j: j.valid_positive, "desc", True),
+    "positive": (gettext_lazy("Pozitívne"), lambda j: j.valid_positive, "desc", True),
+    "negative": (gettext_lazy("Negatívne"), lambda j: j.valid_negative, "desc", True),
+    "ratio": (gettext_lazy("Podiel pozitívnych"), lambda j: j.positive_share, "desc", False),
     "expiry": (gettext_lazy("Najbližšie vypršanie"), lambda j: j.nearest_expiry, "asc", False),
     "debates": (gettext_lazy("Debaty v sezóne"), lambda j: j.season_debates, "desc", True),
-    "feedback": (gettext_lazy("Spätné väzby"), lambda j: j.team_feedback_count, "desc", True),
     "last": (gettext_lazy("Posledný turnaj"), lambda j: j.last_activity_at, "desc", False),
 }
 
@@ -1972,20 +1972,6 @@ def judge_list(request):
     now = timezone.now()
     params = request.GET
     can_decide = request.user.has_perm("registry.decide_accreditationproposal")
-    tournaments = JudgeActivityTournament.objects.order_by()
-    seasons = sorted(
-        set(tournaments.exclude(season="").values_list("season", flat=True)), reverse=True
-    )
-    season = params.get("season", "")
-    if season not in seasons:
-        current = season_name_for_date(timezone.localdate())
-        season = current if current in seasons else (seasons[0] if seasons else "")
-    leagues = sorted(set(
-        tournaments.filter(season=season).exclude(league="").values_list("league", flat=True)
-    ))
-    liga = params.get("liga", "")
-    if liga not in leagues:
-        liga = ""
     level = params.get("level", "")
     if level not in {"0", "1", "2", "3"}:
         level = ""
@@ -2001,7 +1987,8 @@ def judge_list(request):
     query = params.get("q", "").strip()
 
     queryset = filter_judge_profiles(
-        worklist_queryset(now=now, season=season, league=liga), query=query, active="all"
+        worklist_queryset(now=now, season=season_name_for_date(timezone.localdate())),
+        query=query, active="all"
     )
     if level:
         queryset = queryset.filter(accreditation_level=int(level))
@@ -2060,10 +2047,6 @@ def judge_list(request):
         "view": view,
         "query": query,
         "level": level,
-        "season": season,
-        "seasons": seasons,
-        "liga": liga,
-        "leagues": leagues,
         "sort": sort,
         "sort_direction": direction,
         "expiry_soon": now + EXPIRY_WINDOW,

@@ -146,7 +146,6 @@ class WorklistQuerysetTests(TestCase):
         self.assertEqual((judge.valid_neutral, judge.assessor_count), (1, 1))
         self.assertEqual(judge.nearest_expiry.date(), (self.now + timedelta(days=364)).date())
         self.assertEqual(judge.season_debates, 8)
-        self.assertEqual(judge.team_feedback_count, 1)
         self.assertEqual(judge.last_tournament_name, "Stará sezóna")
         self.stat(j, create_activity_tournament(4, name="Bez sezóny", season=""), 6)
         self.assertEqual(worklist_queryset(now=self.now).get(pk=j.pk).season_debates, 0)
@@ -156,29 +155,27 @@ class WorklistQuerysetTests(TestCase):
         self.posudok(j, self.assessors[0], "neutral", expires_in=-1)
         judge = worklist_queryset(now=self.now).get(pk=j.pk)
         self.assertEqual(judge.valid_neutral, 0)
-        self.assertTrue(in_view(judge, "no_posudok", self.now))
 
-    def test_valid_posudok_that_does_not_count_is_not_bez_posudku(self):
-        j = JudgeProfile.objects.create(name="Len neutrálny platný", accreditation_level=1)
-        self.posudok(j, self.assessors[0], "neutral")
-        judge = worklist_queryset(now=self.now).get(pk=j.pk)
-        self.assertEqual(judge.valid_total, 1)
-        self.assertFalse(in_view(judge, "no_posudok", self.now))
-        # A positive posudok that does not count toward accreditation is still a valid posudok.
-        k = JudgeProfile.objects.create(name="Nezapočítaný", accreditation_level=1)
-        self.posudok(k, self.assessors[0], "positive")
-        Feedback.objects.filter(judge_profile=k).update(
-            assessment_counts_toward_accreditation=False
-        )
-        judge = worklist_queryset(now=self.now).get(pk=k.pk)
-        self.assertEqual(judge.valid_positive, 0)
-        self.assertFalse(in_view(judge, "no_posudok", self.now))
+    def test_positive_share(self):
+        j = JudgeProfile.objects.create(name="Podiel", accreditation_level=1)
+        for assessor in self.assessors:
+            self.posudok(j, assessor)
+        self.posudok(j, self.assessors[0], "negative")
+        none = JudgeProfile.objects.create(name="Bez", accreditation_level=1)
+        low = JudgeProfile.objects.create(name="Nízky", accreditation_level=1)
+        self.posudok(low, self.assessors[0])
+        self.posudok(low, self.assessors[1], "negative")
+        by_name = {x.name: x for x in with_attention(worklist_queryset(now=self.now))}
+        self.assertEqual(by_name["Podiel"].positive_share, 0.75)
+        self.assertFalse(by_name["Podiel"].share_is_low)
+        self.assertIsNone(by_name["Bez"].positive_share)
+        self.assertTrue(by_name["Nízky"].share_is_low)
 
     def test_empty_judge_has_zeros_and_no_expiry(self):
         empty = JudgeProfile.objects.create(name="Prázdny")
         judge = worklist_queryset(now=self.now).get(pk=empty.pk)
         self.assertEqual(
-            (judge.valid_positive, judge.season_debates, judge.team_feedback_count), (0, 0, 0)
+            (judge.valid_positive, judge.season_debates), (0, 0)
         )
         self.assertIsNone(judge.nearest_expiry)
         self.assertIsNone(judge.last_tournament_name)
@@ -187,28 +184,9 @@ class WorklistQuerysetTests(TestCase):
         [judge] = with_attention([judge])
         self.assertEqual(judge.attention.key, "missing")
 
-    def test_season_and_league_restrict_the_list(self):
-        a = JudgeProfile.objects.create(name="Aktívna v SDL")
-        self.stat(a, self.sdl, 1)
-        b = JudgeProfile.objects.create(name="Iná liga")
-        self.stat(b, self.other, 1)
-        c = JudgeProfile.objects.create(name="Stará")
-        self.stat(c, self.old, 1)
-        names = set(
-            worklist_queryset(now=self.now, season="2026/2027", league="SDL").values_list(
-                "name", flat=True
-            )
-        )
-        self.assertEqual(names, {"Aktívna v SDL"})
-        # A season alone only picks the debates; it hides nobody.
-        self.assertIn("Stará", set(
-            worklist_queryset(now=self.now, season="2026/2027").values_list("name", flat=True)
-        ))
-
     def test_views_and_counts(self):
         expiring = JudgeProfile.objects.create(name="Vyprší", accreditation_level=1)
         self.posudok(expiring, self.assessors[0], expires_in=30)
-        JudgeProfile.objects.create(name="Bez posudku", accreditation_level=1)
         JudgeProfile.objects.create(name="Neaktívny", active=False)
         pending = self.full_judge("Návrh")
         AccreditationProposal.objects.create(judge_profile=pending, target_level=2)
@@ -225,7 +203,6 @@ class WorklistQuerysetTests(TestCase):
         counts = view_counts(judges, self.now, can_decide=True)
         self.assertEqual(set(counts), set(VIEW_KEYS))
         self.assertEqual(counts["expiring"], 1)
-        self.assertEqual(counts["no_posudok"], 1)
         self.assertEqual(counts["inactive"], 1)
         self.assertEqual(counts["pending"], 1)
         self.assertEqual(counts["review"], 1)
