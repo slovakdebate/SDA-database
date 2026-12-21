@@ -8,7 +8,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from ...models import JudgeActivityImportEvent, JudgeActivityStat, JudgeActivityTournament
-from ...services import assign_activity_catalog_if_known, update_judge_activity
+from ...services import update_judge_activity
 from ...tournament_catalog import suggest_assignment, tournament_for_activity
 from .. import idempotency
 from ..errors import PayloadValidationError
@@ -107,6 +107,8 @@ def upsert_activity_tournament(payload, source_system):
         ),
     }
     default_season = (defaults["tournament_season"] or defaults["season_name"])[:40]
+    tournament, _ = tournament_for_activity(source_system, defaults)
+    defaults["tournament"] = tournament
 
     # Reuse the newest record for this Tabbycat tournament, including rows
     # created by the retired version-1 payload (keyed by season/break IDs).
@@ -137,21 +139,9 @@ def upsert_activity_tournament(payload, source_system):
                 "updated_at",
             ]
         )
-    if created and default_season:
-        activity_tournament.season = default_season
-        activity_tournament.save(update_fields=["season", "updated_at"])
-    assign_activity_catalog_if_known(
-        activity_tournament,
-        league_name=defaults["league"],
-        league_slug=league_slug,
-        season_name=activity_tournament.season or default_season,
-        region_name=region_name,
-        region_slug=region_slug,
-    )
-    tournament, _ = tournament_for_activity(activity_tournament)
     suggest_assignment(
         tournament,
-        season_name=activity_tournament.season or default_season,
+        season_name=default_season,
         league_name=defaults["league"],
         league_slug=league_slug,
         region_name=region_name,

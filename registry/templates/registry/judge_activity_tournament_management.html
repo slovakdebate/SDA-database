@@ -255,23 +255,23 @@
               <select name="activity_season_{{ tournament.pk }}" data-activity-season-select aria-label="{% blocktranslate with tournament=tournament.tournament_short_name|default:tournament.tournament_name %}Liga a sezóna pre {{ tournament }}{% endblocktranslate %}">
                 <option value="">{% translate "Nezaradené" %}</option>
                 {% for season in activity_season_choices %}
-                  <option value="{{ season.pk }}" {% if tournament.activity_season_id == season.pk %}selected{% endif %}>{{ season.league.name }}, {{ season.name }}</option>
+                  <option value="{{ season.pk }}" {% if tournament.tournament.league_season_id == season.pk %}selected{% endif %}>{{ season.league.name }}, {{ season.name }}</option>
                 {% endfor %}
               </select>
             </td>
             <td data-label="{% translate 'Región' %}">
-              <select name="activity_region_{{ tournament.pk }}" data-activity-region-select data-selected-region="{{ tournament.activity_region_id|default:'' }}" aria-label="{% blocktranslate with tournament=tournament.tournament_short_name|default:tournament.tournament_name %}Región pre {{ tournament }}{% endblocktranslate %}">
+              <select name="activity_region_{{ tournament.pk }}" data-activity-region-select data-selected-region="{{ tournament.tournament.region_id|default:'' }}" aria-label="{% blocktranslate with tournament=tournament.tournament_short_name|default:tournament.tournament_name %}Región pre {{ tournament }}{% endblocktranslate %}">
                 <option value="">{% translate "Bez regiónu" %}</option>
                 {% for region in activity_region_choices %}
-                  {% if tournament.activity_season_id == region.season_id %}
-                    <option value="{{ region.pk }}" {% if tournament.activity_region_id == region.pk %}selected{% endif %}>{{ region.name }}</option>
+                  {% if tournament.tournament.league_season_id == region.season_id %}
+                    <option value="{{ region.pk }}" {% if tournament.tournament.region_id == region.pk %}selected{% endif %}>{{ region.name }}</option>
                   {% endif %}
                 {% endfor %}
               </select>
             </td>
             <td data-label="FSDL">
               <label class="inline-checkbox">
-                <input type="checkbox" name="fsdl_tournament_ids" value="{{ tournament.pk }}" {% if tournament.is_fsdl %}checked{% endif %}>
+                <input type="checkbox" name="fsdl_tournament_ids" value="{{ tournament.pk }}" {% if tournament.tournament.is_fsdl %}checked{% endif %}>
                 FSDL
               </label>
             </td>

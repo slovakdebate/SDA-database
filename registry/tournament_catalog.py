@@ -63,17 +63,14 @@ def suggest_assignment(
     return changed
 
 
-def tournament_for_activity(activity_tournament):
-    """Get or create the Tournament an activity row belongs to, and link it."""
-    tournament, created = Tournament.objects.get_or_create(
-        source_system=activity_tournament.source_system,
-        tabbycat_id=activity_tournament.source_tournament_id,
+def tournament_for_activity(source_system, values):
+    """Get or create the Tournament for an activity row's field values."""
+    return Tournament.objects.get_or_create(
+        source_system=source_system,
+        tabbycat_id=values["source_tournament_id"],
         defaults={
-            "slug": activity_tournament.tournament_slug,
-            "name": activity_tournament.tournament_name,
-            "short_name": activity_tournament.tournament_short_name,
+            "slug": values["tournament_slug"],
+            "name": values["tournament_name"],
+            "short_name": values.get("tournament_short_name", ""),
         },
     )
-    activity_tournament.tournament = tournament
-    activity_tournament.save(update_fields=["tournament", "updated_at"])
-    return tournament, created

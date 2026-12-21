@@ -360,36 +360,34 @@ class JudgeActivityStatInline(admin.TabularInline):
 @admin.register(JudgeActivityTournament)
 class JudgeActivityTournamentAdmin(admin.ModelAdmin):
     list_display = [
-        "activity_season",
-        "activity_region",
-        "season",
+        "tournament",
         "season_name",
         "tournament_short_name",
         "tournament_name",
-        "is_fsdl",
         "source_system",
         "frozen_at",
         "updated_at",
     ]
     list_filter = [
-        "activity_season__league",
-        "activity_season",
-        "activity_region",
-        "season",
+        "tournament__league_season__league",
+        "tournament__league_season",
+        "tournament__region",
+        "tournament__season",
         "season_name",
         "league",
         "source_system",
-        "is_fsdl",
+        "tournament__is_fsdl",
         "counts_for_break",
     ]
     search_fields = [
-        "season",
+        "tournament__season",
         "season_name",
         "tournament_name",
         "tournament_short_name",
         "tournament_slug",
     ]
     readonly_fields = ["created_at", "updated_at"]
+    raw_id_fields = ["tournament"]
     inlines = [JudgeActivityStatInline]
 
 
@@ -428,7 +426,7 @@ class JudgeActivityStatAdmin(admin.ModelAdmin):
         "trainee_count",
         "total_count",
     ]
-    list_filter = ["activity_tournament__season_name", "activity_tournament__league", "activity_tournament__is_fsdl"]
+    list_filter = ["activity_tournament__season_name", "activity_tournament__league", "activity_tournament__tournament__is_fsdl"]
     search_fields = [
         "judge_profile__name",
         "judge_profile__primary_email",
@@ -448,7 +446,7 @@ class JudgeActivityRoundRecordAdmin(admin.ModelAdmin):
         "observed_level",
         "source_column_header",
     ]
-    list_filter = ["raw_value", "observed_level", "activity_tournament__season"]
+    list_filter = ["raw_value", "observed_level", "activity_tournament__tournament__season"]
     search_fields = [
         "judge_profile__name",
         "activity_tournament__tournament_name",

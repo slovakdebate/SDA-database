@@ -12,8 +12,6 @@ from django.utils.translation import gettext, gettext_noop
 from .activity_counts import activity_totals_for_judge_period
 from .models import (
     ActivityLeague,
-    ActivityLeagueSeason,
-    ActivitySeasonRegion,
     AccreditationCycle,
     AccreditationEvent,
     AccreditationProposal,
@@ -530,44 +528,6 @@ def activity_league_from_payload(league_name="", league_slug=""):
         if alias:
             return ActivityLeague.objects.filter(name__iexact=alias).first()
     return None
-
-
-def assign_activity_catalog_if_known(
-    tournament,
-    *,
-    league_name,
-    season_name,
-    league_slug="",
-    region_name="",
-    region_slug="",
-):
-    if tournament.activity_season_id or not season_name or not (league_name or league_slug):
-        return False
-    league = activity_league_from_payload(league_name=league_name, league_slug=league_slug)
-    if league is None:
-        return False
-    season = ActivityLeagueSeason.objects.filter(
-        league=league,
-        name__iexact=season_name,
-    ).first()
-    if season is None:
-        return False
-
-    region = None
-    if region_slug:
-        region = ActivitySeasonRegion.objects.filter(
-            season=season,
-            slug__iexact=region_slug,
-        ).first()
-    if region is None and region_name:
-        region = ActivitySeasonRegion.objects.filter(
-            season=season,
-            name__iexact=region_name,
-        ).first()
-    tournament.activity_season = season
-    tournament.activity_region = region
-    tournament.save(update_fields=["activity_season", "activity_region", "updated_at"])
-    return True
 
 
 def active_assessment_queryset(judge, at=None):

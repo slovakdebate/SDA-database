@@ -46,9 +46,9 @@ def accreditation_checklist(judge, summary, *, positive_target=policy.CAN_RECOMM
 def judge_since_season(judge):
     """The first season the judge has activity in ("Rozhodca od"), or ""."""
     return (
-        judge.activity_stats.exclude(activity_tournament__season="")
-        .order_by("activity_tournament__season")
-        .values_list("activity_tournament__season", flat=True)
+        judge.activity_stats.exclude(activity_tournament__tournament__season="")
+        .order_by("activity_tournament__tournament__season")
+        .values_list("activity_tournament__tournament__season", flat=True)
         .first()
         or ""
     )

@@ -310,13 +310,15 @@ class RefereeActivityImportTests(TestCase):
             source_season_id="2025-2026",
             source_break_tournament_id="1z",
             source_tournament_id=123,
+            tournament=Tournament.objects.create(
+                source_system="legacy-referee-table", tabbycat_id=123, slug="old-1z", name="Old 1Z", season="2025/2026"
+            ),
             season_slug="2025-2026",
             season_name="Old 2025/2026",
             tournament_slug="old-1z",
             tournament_name="Old 1Z",
             tournament_short_name="1Z",
             tournament_season="2025/2026",
-            season="2025/2026",
         )
         workbook = Workbook()
         workbook.remove(workbook.active)
@@ -360,7 +362,7 @@ class RefereeActivityImportTests(TestCase):
         self.assertFalse(JudgeActivityTournament.objects.filter(pk=old_current.pk).exists())
         self.assertEqual(JudgeActivityStat.objects.count(), 4)
         stats = JudgeActivityStat.objects.order_by(
-            "activity_tournament__season", "activity_tournament__tournament_short_name", "judge_profile__name"
+            "activity_tournament__tournament__season", "activity_tournament__tournament_short_name", "judge_profile__name"
         )
         self.assertTrue(all(stat.chair_count == 0 for stat in stats))
         self.assertTrue(all(stat.trainee_count == 0 for stat in stats))
@@ -374,7 +376,7 @@ class RefereeActivityImportTests(TestCase):
         self.assertEqual(current_tournament.source_break_tournament_id, "sz262")
         self.assertEqual(current_tournament.frozen_at.date().isoformat(), "2026-03-07")
         self.assertTrue(
-            JudgeActivityTournament.objects.get(tournament_short_name="FSDL26 · finále").is_fsdl
+            JudgeActivityTournament.objects.get(tournament_short_name="FSDL26 · finále").tournament.is_fsdl
         )
         self.assertTrue(JudgeProfile.objects.get(name="Fresh Current").active)
         self.assertFalse(JudgeProfile.objects.get(name="Old Person").active)
@@ -630,26 +632,30 @@ END:VCALENDAR
             source_season_id="2024-2025",
             source_break_tournament_id="old",
             source_tournament_id=1,
+            tournament=Tournament.objects.create(
+                source_system="legacy-referee-table", tabbycat_id=1, slug="old-2024", name="Old overlap", season="2024/2025"
+            ),
             season_slug="2024-2025",
             season_name="Old 2024/2025",
             tournament_slug="old-2024",
             tournament_name="Old overlap",
             tournament_short_name="OLD",
             tournament_season="2024/2025",
-            season="2024/2025",
         )
         keep_newer = JudgeActivityTournament.objects.create(
             source_system="legacy-referee-table",
             source_season_id="2025-2026",
             source_break_tournament_id="newer",
             source_tournament_id=2,
+            tournament=Tournament.objects.create(
+                source_system="legacy-referee-table", tabbycat_id=2, slug="newer-2025", name="Newer season", season="2025/2026"
+            ),
             season_slug="2025-2026",
             season_name="Kept 2025/2026",
             tournament_slug="newer-2025",
             tournament_name="Newer season",
             tournament_short_name="NEW",
             tournament_season="2025/2026",
-            season="2025/2026",
         )
 
         call_command(
@@ -663,7 +669,7 @@ END:VCALENDAR
 
         self.assertFalse(JudgeActivityTournament.objects.filter(pk=old_overlap.pk).exists())
         self.assertTrue(JudgeActivityTournament.objects.filter(pk=keep_newer.pk).exists())
-        self.assertEqual(JudgeActivityTournament.objects.filter(season="2024/2025").count(), 3)
+        self.assertEqual(JudgeActivityTournament.objects.filter(tournament__season="2024/2025").count(), 3)
         anna = JudgeProfile.objects.get(name="Anna Officials")
         beata = JudgeProfile.objects.get(name="Beata Officials")
         cyril = JudgeProfile.objects.get(name="Cyril Officials")
@@ -680,7 +686,7 @@ END:VCALENDAR
         self.assertEqual(anna_stats["attendance"], 0)
         self.assertEqual(anna_stats["total"], 2)
         fsdl_tournament = JudgeActivityTournament.objects.get(source_break_tournament_id="fsdl25")
-        self.assertTrue(fsdl_tournament.is_fsdl)
+        self.assertTrue(fsdl_tournament.tournament.is_fsdl)
         cyril_stat = JudgeActivityStat.objects.get(judge_profile=cyril)
         self.assertEqual(cyril_stat.attendance_count, 1)
         self.assertEqual(cyril_stat.total_count, 0)

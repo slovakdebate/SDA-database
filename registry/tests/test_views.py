@@ -65,11 +65,21 @@ def create_activity_tournament(
     league="SDL",
     is_fsdl=False,
 ):
+    tournament = Tournament.objects.create(
+        source_system="tabbycat",
+        tabbycat_id=1000 + int(identifier),
+        slug=f"activity-{identifier}",
+        name=name,
+        short_name=short_name,
+        season=season,
+        is_fsdl=is_fsdl,
+    )
     return JudgeActivityTournament.objects.create(
         source_system="tabbycat",
         source_season_id=f"season-{identifier}",
         source_break_tournament_id=f"break-{identifier}",
         source_tournament_id=1000 + int(identifier),
+        tournament=tournament,
         season_slug=f"season-{identifier}",
         season_name=f"Import {season}",
         league=league,
@@ -77,8 +87,6 @@ def create_activity_tournament(
         tournament_name=name,
         tournament_short_name=short_name,
         tournament_season=season,
-        season=season,
-        is_fsdl=is_fsdl,
         frozen_at=timezone.now() - timedelta(days=int(identifier)),
     )
 
@@ -97,7 +105,7 @@ def attach_activity_catalog(
         name=league_name,
         defaults={"slug": league_slug},
     )
-    season_name = season_name or tournament.season
+    season_name = season_name or tournament.tournament.season
     season, _ = ActivityLeagueSeason.objects.get_or_create(
         league=league,
         name=season_name,
@@ -108,9 +116,9 @@ def attach_activity_catalog(
         name=region_name,
         defaults={"slug": region_slug},
     )
-    tournament.activity_season = season
-    tournament.activity_region = region
-    tournament.save(update_fields=["activity_season", "activity_region", "updated_at"])
+    tournament.tournament.league_season = season
+    tournament.tournament.region = region
+    tournament.tournament.save(update_fields=["league_season", "region", "updated_at"])
     return season, region
 
 
@@ -2218,14 +2226,14 @@ class DataViewAccessTests(TestCase):
         first.refresh_from_db()
         second.refresh_from_db()
         untouched.refresh_from_db()
-        self.assertEqual(first.activity_season, new_season)
-        self.assertEqual(first.activity_region, new_region)
-        self.assertEqual(second.activity_season, old_season)
-        self.assertEqual(second.activity_region, old_region)
-        self.assertFalse(first.is_fsdl)
-        self.assertTrue(second.is_fsdl)
-        self.assertEqual(untouched.activity_season, new_season)
-        self.assertFalse(untouched.is_fsdl)
+        self.assertEqual(first.tournament.league_season, new_season)
+        self.assertEqual(first.tournament.region, new_region)
+        self.assertEqual(second.tournament.league_season, old_season)
+        self.assertEqual(second.tournament.region, old_region)
+        self.assertFalse(first.tournament.is_fsdl)
+        self.assertTrue(second.tournament.is_fsdl)
+        self.assertEqual(untouched.tournament.league_season, new_season)
+        self.assertFalse(untouched.tournament.is_fsdl)
 
     def test_judge_activity_tournament_management_filters_tournaments(self):
         user = get_user_model().objects.create_user("activity-season-filter", password="secret")

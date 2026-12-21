@@ -43,8 +43,14 @@ class AccreditationWorkflowTests(TestCase):
             tournament_slug=f"activity-{identifier}",
             tournament_name=f"Activity {identifier}",
             tournament_short_name=f"T{identifier}",
-            season="2025/2026",
-            is_fsdl=is_fsdl,
+            tournament=Tournament.objects.create(
+                source_system="test",
+                tabbycat_id=1000 + int(identifier),
+                slug=f"activity-{identifier}",
+                name=f"Activity {identifier}",
+                season="2025/2026",
+                is_fsdl=is_fsdl,
+            ),
             frozen_at=timezone.now() - timedelta(days=days_ago),
         )
 
@@ -461,6 +467,9 @@ class AccreditationWorkflowTests(TestCase):
             source_season_id="season-1",
             source_break_tournament_id="break-1",
             source_tournament_id=1,
+            tournament=Tournament.objects.create(
+                source_system="tabbycat-sda", tabbycat_id=1, slug="tournament-1", name="Tournament 1"
+            ),
             season_slug="season-1",
             season_name="Season 1",
             tournament_slug="tournament-1",

@@ -136,20 +136,20 @@
             {% endif %}
           </td>
           <td data-label="{% translate 'Liga' %}">
-            {% if stat.activity_tournament.activity_season %}
-              {{ stat.activity_tournament.activity_season.league.name }}
+            {% if stat.activity_tournament.tournament.league_season %}
+              {{ stat.activity_tournament.tournament.league_season.league.name }}
             {% else %}
               {% translate "Nezaradené" %}
             {% endif %}
           </td>
           <td data-label="{% translate 'Sezóna' %}">
-            {% if stat.activity_tournament.activity_season %}
-              {{ stat.activity_tournament.activity_season.name }}
+            {% if stat.activity_tournament.tournament.league_season %}
+              {{ stat.activity_tournament.tournament.league_season.name }}
             {% else %}
-              {{ stat.activity_tournament.season|default:_("Nezaradené") }}
+              {{ stat.activity_tournament.tournament.season|default:_("Nezaradené") }}
             {% endif %}
           </td>
-          <td data-label="{% translate 'Región' %}">{{ stat.activity_tournament.activity_region.name|default:_("Nezaradené") }}</td>
+          <td data-label="{% translate 'Región' %}">{{ stat.activity_tournament.tournament.region.name|default:_("Nezaradené") }}</td>
           <td data-label="{% translate 'Dátum importu' %}">
             {% if stat.activity_tournament.frozen_at %}
               {{ stat.activity_tournament.frozen_at|date:"Y-m-d" }}

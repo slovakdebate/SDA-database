@@ -16,7 +16,6 @@ from .models import JudgeActivityStat, JudgeActivityTournament, JudgeProfile, Ju
 from .seasons import season_name_for_date
 from .tournament_catalog import suggest_assignment, tournament_for_activity
 from .services import (
-    assign_activity_catalog_if_known,
     normalize_person_name,
     resolve_merged_judge_profile,
     update_judge_activity,
@@ -659,7 +658,7 @@ def import_referee_activity_workbook(
         if current_season in summary.seasons:
             JudgeActivityTournament.objects.select_for_update().filter(
                 source_system=LEGACY_ACTIVITY_SOURCE_SYSTEM,
-                season=current_season,
+                tournament_season=current_season,
             ).delete()
 
         for tournament_data in tournaments:
@@ -672,16 +671,19 @@ def import_referee_activity_workbook(
                 "tournament_name": tournament_data.tournament_name,
                 "tournament_short_name": tournament_data.tournament_short_name,
                 "tournament_season": tournament_data.season[:40],
-                "is_fsdl": tournament_data.kind == "final",
                 "counts_for_break": True,
                 "frozen_at": _date_to_datetime(tournament_data.starts_on)
                 or _season_activity_datetime(tournament_data.season),
             }
+            tournament, tournament_created = tournament_for_activity(
+                LEGACY_ACTIVITY_SOURCE_SYSTEM, defaults
+            )
+            defaults["tournament"] = tournament
             activity_tournament, created = JudgeActivityTournament.objects.get_or_create(
                 source_system=LEGACY_ACTIVITY_SOURCE_SYSTEM,
                 source_season_id=_source_season_id(tournament_data.season),
                 source_break_tournament_id=_source_break_tournament_id(tournament_data.code),
-                defaults={**defaults, "season": tournament_data.season[:40]},
+                defaults=defaults,
             )
             if created:
                 summary.created_tournament_count += 1
@@ -691,25 +693,15 @@ def import_referee_activity_workbook(
                     if getattr(activity_tournament, field_name) != value:
                         setattr(activity_tournament, field_name, value)
                         changed_fields.append(field_name)
-                if not activity_tournament.season:
-                    activity_tournament.season = tournament_data.season[:40]
-                    changed_fields.append("season")
                 if changed_fields:
                     activity_tournament.save(update_fields=[*changed_fields, "updated_at"])
                 summary.updated_tournament_count += 1
-            assign_activity_catalog_if_known(
-                activity_tournament,
-                league_name="SDL",
-                season_name=tournament_data.season,
-                region_name=tournament_data.league,
-            )
-            tournament, tournament_created = tournament_for_activity(activity_tournament)
             suggest_assignment(
                 tournament,
                 season_name=tournament_data.season,
                 league_name="SDL",
                 region_name=tournament_data.league,
-                is_fsdl=activity_tournament.is_fsdl,
+                is_fsdl=tournament_data.kind == "final",
                 created=tournament_created,
             )
 

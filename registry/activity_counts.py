@@ -20,7 +20,7 @@ from .models import JudgeActivityStat
 
 def accredited_activity_count_expr(prefix=""):
     return Case(
-        When(**{f"{prefix}activity_tournament__is_fsdl": True}, then=Value(0)),
+        When(**{f"{prefix}activity_tournament__tournament__is_fsdl": True}, then=Value(0)),
         default=F(f"{prefix}total_count") + F(f"{prefix}fsdl_count"),
         output_field=IntegerField(),
     )
@@ -29,7 +29,7 @@ def accredited_activity_count_expr(prefix=""):
 def fsdl_activity_count_expr(prefix=""):
     return Case(
         When(
-            Q(**{f"{prefix}activity_tournament__is_fsdl": True}),
+            Q(**{f"{prefix}activity_tournament__tournament__is_fsdl": True}),
             then=F(f"{prefix}total_count") + F(f"{prefix}fsdl_count"),
         ),
         default=Value(0),

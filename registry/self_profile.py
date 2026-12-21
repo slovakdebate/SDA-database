@@ -55,13 +55,13 @@ def debate_seasons(judge, today):
             fsdl=fsdl_activity_count_expr(),
             total=overall_activity_count_expr(),
         )
-        .select_related("activity_tournament")
+        .select_related("activity_tournament__tournament")
         .order_by("-activity_tournament__frozen_at", "pk")
     )
     groups = {}
     for stat in stats:
         tournament = stat.activity_tournament
-        season = tournament.season
+        season = tournament.tournament.season
         group = groups.setdefault(season, {
             "season": season or _("Nezaradené"), "open": season in open_seasons,
             "accredited": 0, "fsdl": 0, "shadow": 0, "total": 0, "tournaments": [],

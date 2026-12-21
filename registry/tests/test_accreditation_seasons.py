@@ -14,6 +14,7 @@ from registry.models import (
     JudgeActivityTournament,
     JudgeProfile,
     Season,
+    Tournament,
 )
 from registry.seasons import season_bounds, season_name_for_date, season_slug_for_name
 from registry.services import record_live_accreditation_milestone
@@ -115,9 +116,14 @@ class AccreditationSeasonViewTests(TestCase):
             tournament_slug="sz262",
             tournament_name="3. západoslovenský turnaj",
             tournament_short_name="SZ262",
-            season="2025/2026",
-            activity_season=self.league_season,
-            activity_region=self.region,
+            tournament=Tournament.objects.create(
+                source_system="tabbycat",
+                tabbycat_id=1,
+                slug="sz262",
+                name="3. západoslovenský turnaj",
+                league_season=self.league_season,
+                region=self.region,
+            ),
             frozen_at=timezone.now(),
         )
 
@@ -145,8 +151,13 @@ class AccreditationSeasonViewTests(TestCase):
             tournament_slug="sz252",
             tournament_name="Starý turnaj",
             tournament_short_name="SZ252",
-            season="2024/2025",
-            activity_season=old_league_season,
+            tournament=Tournament.objects.create(
+                source_system="tabbycat",
+                tabbycat_id=2,
+                slug="sz252",
+                name="Starý turnaj",
+                league_season=old_league_season,
+            ),
             frozen_at=timezone.now(),
         )
         self.mislinked = JudgeAccreditationMilestone.objects.create(

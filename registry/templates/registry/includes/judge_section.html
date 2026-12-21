@@ -98,7 +98,7 @@
         <tbody>
           {% for row in self_activity_by_season %}
             <tr>
-              <td>{{ row.activity_tournament__season|default:_("Nezaradené") }}</td>
+              <td>{{ row.activity_tournament__tournament__season|default:_("Nezaradené") }}</td>
               <td class="num">{{ row.accredited_count }}</td>
               <td class="num">{{ row.fsdl_count }}</td>
               <td class="num">{{ row.trainee_count }}</td>

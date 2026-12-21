@@ -179,3 +179,42 @@ class TournamentBackfillMigrationTests(TransactionTestCase):
         self.assertEqual(tournament.region_id, kept_region.pk)
         self.assertEqual(tournament.season_ref_id, kept_season.pk)
         self.assertEqual(tournament.season, "2022/2023")
+
+
+class DropActivityAssignmentMigrationTests(TransactionTestCase):
+    """0038 links rows old code wrote after 0037, before dropping their fields."""
+
+    BEFORE = [("registry", "0037_backfill_tournament_assignment")]
+    AFTER = [("registry", "0038_drop_activity_assignment")]
+
+    def setUp(self):
+        executor = MigrationExecutor(connection)
+        executor.migrate(self.BEFORE)
+        self.old_apps = executor.loader.project_state(self.BEFORE).apps
+
+    def tearDown(self):
+        executor = MigrationExecutor(connection)
+        executor.migrate(executor.loader.graph.leaf_nodes())
+
+    def test_links_unlinked_row_and_fills_empty_assignment(self):
+        model = lambda name: self.old_apps.get_model("registry", name)  # noqa: E731
+        league, _ = model("ActivityLeague").objects.get_or_create(slug="sdl", defaults={"name": "SDL"})
+        league_season = model("ActivityLeagueSeason").objects.create(league=league, name="2025/2026", slug="sdl-2025-2026")
+        region = model("ActivitySeasonRegion").objects.create(season=league_season, name="Západ", slug="zapad")
+        unlinked = model("JudgeActivityTournament").objects.create(
+            source_system="tabbycat-sda", source_season_id="s", source_break_tournament_id="b",
+            source_tournament_id=31, season_slug="s", season_name="S", tournament_slug="t-31",
+            tournament_name="Turnaj 31", season="2025/2026",
+            activity_season=league_season, activity_region=region, is_fsdl=True,
+        )
+
+        MigrationExecutor(connection).migrate(self.AFTER)
+
+        apps = MigrationExecutor(connection).loader.project_state(self.AFTER).apps
+        row = apps.get_model("registry", "JudgeActivityTournament").objects.get(pk=unlinked.pk)
+        tournament = row.tournament
+        self.assertEqual((tournament.source_system, tournament.tabbycat_id, tournament.slug), ("tabbycat-sda", 31, "t-31"))
+        self.assertEqual((tournament.league_season_id, tournament.region_id), (league_season.pk, region.pk))
+        self.assertTrue(tournament.is_fsdl)
+        self.assertEqual(tournament.season, "2025/2026")
+        self.assertEqual(tournament.season_ref.name, "2025/2026")

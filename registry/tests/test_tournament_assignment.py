@@ -6,7 +6,6 @@ from registry.models import (
     ActivityLeague,
     ActivityLeagueSeason,
     ActivitySeasonRegion,
-    JudgeActivityTournament,
     Season,
     Tournament,
 )
@@ -114,18 +113,10 @@ class SuggestAssignmentTests(TestCase):
         existing = Tournament.objects.create(
             source_system="tabbycat", tabbycat_id=7, slug="x", name="X"
         )
-        activity = JudgeActivityTournament.objects.create(
-            source_system="tabbycat",
-            source_season_id="s",
-            source_break_tournament_id="b",
-            source_tournament_id=7,
-            season_slug="s",
-            season_name="2025/2026",
-            tournament_slug="x",
-            tournament_name="X",
+        tournament, created = tournament_for_activity(
+            "tabbycat",
+            {"source_tournament_id": 7, "tournament_slug": "y", "tournament_name": "Y"},
         )
-        tournament, created = tournament_for_activity(activity)
         self.assertEqual(tournament.pk, existing.pk)
         self.assertFalse(created)
-        activity.refresh_from_db()
-        self.assertEqual(activity.tournament_id, existing.pk)
+        self.assertEqual(tournament.name, "X")

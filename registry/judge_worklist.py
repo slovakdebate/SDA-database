@@ -140,7 +140,7 @@ def worklist_queryset(*, now, season=""):
         ),
         season_debates=activity_stat_sum_subquery(
             Case(
-                When(activity_tournament__season=season, then=F("total_count")),
+                When(activity_tournament__tournament__season=season, then=F("total_count")),
                 default=Value(0),
             )
         )

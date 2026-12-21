@@ -15,6 +15,7 @@ from registry.models import (
     JudgeActivityStat,
     JudgeActivityTournament,
     JudgeProfile,
+    Tournament,
 )
 
 
@@ -30,8 +31,14 @@ class AccreditationDateImportTests(TestCase):
             tournament_slug=f"tournament-{identifier}",
             tournament_name=f"Tournament {identifier}",
             tournament_short_name=f"T{identifier}",
-            season="2025/2026",
-            is_fsdl=is_fsdl,
+            tournament=Tournament.objects.create(
+                source_system="test",
+                tabbycat_id=identifier,
+                slug=f"tournament-{identifier}",
+                name=f"Tournament {identifier}",
+                season="2025/2026",
+                is_fsdl=is_fsdl,
+            ),
             frozen_at=timezone.now() - timedelta(days=days_ago),
         )
 

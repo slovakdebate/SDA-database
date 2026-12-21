@@ -664,7 +664,7 @@ class TabbycatAdjudicatorStatsApiTests(TestCase):
         self.assertEqual(anna_stat.total_count, 5)
         self.assertEqual(peter_stat.trainee_count, 2)
         self.assertEqual(peter_stat.total_count, 0)
-        self.assertEqual(JudgeActivityTournament.objects.get().season, "2026/2027")
+        self.assertEqual(JudgeActivityTournament.objects.get().tournament.season, "2026/2027")
 
     def test_activity_import_links_tournament_and_fills_league(self):
         sdl = ActivityLeague.objects.get(slug="sdl")
@@ -720,8 +720,8 @@ class TabbycatAdjudicatorStatsApiTests(TestCase):
         activity_tournament = JudgeActivityTournament.objects.get()
         self.assertEqual(activity_tournament.source_season_id, "tournament")
         self.assertEqual(activity_tournament.source_break_tournament_id, "tournament:262")
-        self.assertIsNone(activity_tournament.activity_season)
-        self.assertIsNone(activity_tournament.activity_region)
+        self.assertIsNone(activity_tournament.tournament.league_season)
+        self.assertIsNone(activity_tournament.tournament.region)
         self.assertEqual(JudgeActivityStat.objects.count(), 2)
 
     def test_v2_reimport_replaces_same_tournament_even_if_break_metadata_changes(self):
@@ -758,6 +758,9 @@ class TabbycatAdjudicatorStatsApiTests(TestCase):
             source_season_id="1",
             source_break_tournament_id="12",
             source_tournament_id=262,
+            tournament=Tournament.objects.create(
+                source_system="tabbycat-sda", tabbycat_id=262, slug="sdl", name="Slovenská debatná liga"
+            ),
             tournament_name="Slovenská debatná liga",
         )
         JudgeActivityStat.objects.create(
@@ -805,8 +808,8 @@ class TabbycatAdjudicatorStatsApiTests(TestCase):
 
         self.assertEqual(response.status_code, 201)
         activity_tournament = JudgeActivityTournament.objects.get()
-        self.assertEqual(activity_tournament.activity_season, season)
-        self.assertEqual(activity_tournament.activity_region, region)
+        self.assertEqual(activity_tournament.tournament.league_season, season)
+        self.assertEqual(activity_tournament.tournament.region, region)
 
     def test_activity_import_still_attaches_season_when_region_is_missing(self):
         sdl = ActivityLeague.objects.get(slug="sdl")
@@ -822,8 +825,8 @@ class TabbycatAdjudicatorStatsApiTests(TestCase):
 
         self.assertEqual(response.status_code, 201)
         activity_tournament = JudgeActivityTournament.objects.get()
-        self.assertEqual(activity_tournament.activity_season, season)
-        self.assertIsNone(activity_tournament.activity_region)
+        self.assertEqual(activity_tournament.tournament.league_season, season)
+        self.assertIsNone(activity_tournament.tournament.region)
 
     def test_activity_import_matches_managed_league_by_slug_before_name(self):
         sdl = ActivityLeague.objects.get(slug="sdl")
@@ -841,7 +844,7 @@ class TabbycatAdjudicatorStatsApiTests(TestCase):
         response = self.post_payload(payload)
 
         self.assertEqual(response.status_code, 201)
-        self.assertEqual(JudgeActivityTournament.objects.get().activity_season, season)
+        self.assertEqual(JudgeActivityTournament.objects.get().tournament.league_season, season)
 
     def test_activity_import_uses_legacy_jdl_alias(self):
         jdl2 = ActivityLeague.objects.get(slug="jdl-2-kat")
@@ -859,7 +862,7 @@ class TabbycatAdjudicatorStatsApiTests(TestCase):
         response = self.post_payload(payload)
 
         self.assertEqual(response.status_code, 201)
-        self.assertEqual(JudgeActivityTournament.objects.get().activity_season, season)
+        self.assertEqual(JudgeActivityTournament.objects.get().tournament.league_season, season)
 
     def test_activity_import_uses_merge_alias_instead_of_creating_duplicate(self):
         target = JudgeProfile.objects.create(
@@ -885,18 +888,18 @@ class TabbycatAdjudicatorStatsApiTests(TestCase):
 
     def test_reimport_does_not_overwrite_manual_activity_season(self):
         self.assertEqual(self.post_payload().status_code, 201)
-        activity_tournament = JudgeActivityTournament.objects.get()
-        activity_tournament.season = "Ručná sezóna"
-        activity_tournament.save(update_fields=["season", "updated_at"])
+        tournament = JudgeActivityTournament.objects.get().tournament
+        tournament.season_ref = Season.objects.for_name("2020/2021")
+        tournament.save()
 
         payload = copy.deepcopy(sample_activity_payload())
         payload["idempotency_key"] = "tabbycat-sda:adjudicator-stats:1:12:manual-season:v1"
-        payload["tournament"]["season"] = "Importovaná zmena"
+        payload["tournament"]["season"] = "2021/2022"
         response = self.post_payload(payload)
 
         self.assertEqual(response.status_code, 201)
-        activity_tournament.refresh_from_db()
-        self.assertEqual(activity_tournament.season, "Ručná sezóna")
+        tournament.refresh_from_db()
+        self.assertEqual(tournament.season, "2020/2021")
 
     def test_repeated_payload_does_not_create_duplicate_activity_stats(self):
         first = self.post_payload()

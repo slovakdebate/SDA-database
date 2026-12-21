@@ -1164,30 +1164,12 @@ class JudgeActivityTournament(TimeStampedModel):
     tournament = models.ForeignKey(
         Tournament,
         on_delete=models.PROTECT,
-        null=True,
-        blank=True,
         related_name="activity_records",
-    )
-    activity_season = models.ForeignKey(
-        ActivityLeagueSeason,
-        on_delete=models.PROTECT,
-        null=True,
-        blank=True,
-        related_name="tournaments",
-    )
-    activity_region = models.ForeignKey(
-        ActivitySeasonRegion,
-        on_delete=models.PROTECT,
-        null=True,
-        blank=True,
-        related_name="tournaments",
     )
     tournament_slug = models.SlugField(max_length=120)
     tournament_name = models.CharField(max_length=255)
     tournament_short_name = models.CharField(max_length=80, blank=True)
     tournament_season = models.CharField(max_length=40, blank=True)
-    season = models.CharField(max_length=40, blank=True, db_index=True)
-    is_fsdl = models.BooleanField(default=False)
     counts_for_break = models.BooleanField(default=True)
     frozen_at = models.DateTimeField(null=True, blank=True)
 
@@ -1206,17 +1188,6 @@ class JudgeActivityTournament(TimeStampedModel):
 
     def __str__(self):
         return f"{self.season_name} / {self.tournament_short_name or self.tournament_name}"
-
-    def clean(self):
-        super().clean()
-        if (
-            self.activity_region_id
-            and self.activity_season_id
-            and self.activity_region.season_id != self.activity_season_id
-        ):
-            raise ValidationError(
-                {"activity_region": _("Región musí patriť vybranej ligovej sezóne.")}
-            )
 
 
 class JudgeActivityStat(TimeStampedModel):

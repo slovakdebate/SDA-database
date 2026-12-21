@@ -35,7 +35,6 @@ from .referee_activity_import import (
 from .seasons import season_name_for_date
 from .tournament_catalog import suggest_assignment, tournament_for_activity
 from .services import (
-    assign_activity_catalog_if_known,
     assign_milestone_seasons,
     normalize_person_name,
     resolve_merged_judge_profile,
@@ -950,31 +949,26 @@ def import_referee_officials_workbook(path, *, calendar_ics_path=None, commit=Fa
                 "tournament_name": tournament_data.tournament_name,
                 "tournament_short_name": tournament_data.tournament_short_name,
                 "tournament_season": tournament_data.season[:40],
-                "season": tournament_data.season[:40],
-                "is_fsdl": tournament_data.code.upper().startswith("FSDL"),
                 "counts_for_break": True,
                 "frozen_at": _date_to_datetime(tournament_data.starts_on)
                 or _date_to_datetime(_season_fallback_date(tournament_data.season)),
             }
+            tournament, tournament_created = tournament_for_activity(
+                LEGACY_ACTIVITY_SOURCE_SYSTEM, defaults
+            )
             activity_tournament = JudgeActivityTournament.objects.create(
+                tournament=tournament,
                 source_system=LEGACY_ACTIVITY_SOURCE_SYSTEM,
                 source_season_id=_source_season_id(tournament_data.season),
                 source_break_tournament_id=_source_break_tournament_id(tournament_data.code),
                 **defaults,
             )
-            assign_activity_catalog_if_known(
-                activity_tournament,
-                league_name="SDL",
-                season_name=tournament_data.season,
-                region_name=tournament_data.league,
-            )
-            tournament, tournament_created = tournament_for_activity(activity_tournament)
             suggest_assignment(
                 tournament,
                 season_name=tournament_data.season,
                 league_name="SDL",
                 region_name=tournament_data.league,
-                is_fsdl=activity_tournament.is_fsdl,
+                is_fsdl=tournament_data.code.upper().startswith("FSDL"),
                 created=tournament_created,
             )
             summary.created_tournament_count += 1
