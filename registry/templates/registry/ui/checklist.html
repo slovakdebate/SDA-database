@@ -1,0 +1,19 @@
+{% load i18n %}{# with checklist=accreditation_checklist(...) you=True on Môj profil #}
+<table class="data-table checklist">
+  <thead>
+    <tr>
+      <th scope="col">{% translate "Podmienka" %}</th>
+      <th scope="col" class="num">{% if you %}{% translate "Máš" %}{% else %}{% translate "Má" %}{% endif %}</th>
+      <th scope="col" class="num">{% translate "Treba" %}</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for row in checklist.rows %}
+      <tr>
+        <td><span class="tick{% if row.met %} is-met{% endif %}" aria-hidden="true"></span><span class="sr-only">{% if row.met %}{% translate "splnené" %}{% else %}{% translate "nesplnené" %}{% endif %}</span> {{ row.label }}</td>
+        <td class="num">{{ row.value }}</td>
+        <td class="num">{{ row.needed }}</td>
+      </tr>
+    {% endfor %}
+  </tbody>
+</table>

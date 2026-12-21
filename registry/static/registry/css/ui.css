@@ -1387,3 +1387,331 @@ body.ui .sort-links {
     content: none;
   }
 }
+
+/* ---- Judge profiles ---- */
+/* Shared by the committee judge page and Môj profil. Each track edits only its own sub-block. */
+
+/* shared */
+body.ui .checklist .tick {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  vertical-align: baseline;
+}
+
+body.ui .checklist .tick.is-met {
+  width: auto;
+  height: auto;
+  border: 0;
+  border-radius: 0;
+  color: var(--text-strong);
+  font-weight: 700;
+}
+
+body.ui .checklist .tick.is-met::before {
+  content: "\2713";
+}
+
+body.ui .record-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+body.ui .record-list > li {
+  margin: 0;
+  border-bottom: 1px solid var(--line);
+}
+
+body.ui .record-list > li:last-child {
+  border-bottom: 0;
+}
+
+body.ui .record-line {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1.4fr) minmax(0, 1fr) 9rem 9.5rem 18px;
+  align-items: center;
+  gap: 4px 12px;
+  min-height: 44px;
+  padding: 8px 12px;
+}
+
+body.ui .record-list--no-expiry .record-line {
+  grid-template-columns: 7.5rem minmax(0, 1.4fr) minmax(0, 1fr) 9rem 18px;
+}
+
+body.ui .record-list > .record-head {
+  min-height: 0;
+  border-bottom-color: var(--line-strong);
+  color: var(--text-soft);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+body.ui .record-line .sub {
+  font-size: 12.5px;
+}
+
+body.ui .record > summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+body.ui .record > summary::-webkit-details-marker {
+  display: none;
+}
+
+body.ui .record > summary:hover {
+  background: var(--hover);
+}
+
+body.ui .record-chev .icon {
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+}
+
+body.ui .record[open] .record-chev .icon {
+  transform: rotate(90deg);
+}
+
+body.ui .record-preview {
+  grid-column: 2 / -1;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 13.5px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+body.ui .record-body {
+  padding: 4px 12px 16px calc(7.5rem + 24px);
+  color: var(--text);
+}
+
+body.ui .record-body h4 {
+  margin: 0 0 4px;
+  color: var(--text-soft);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+body.ui .record-body p {
+  margin: 0 0 12px;
+}
+
+body.ui .record-body dl {
+  display: grid;
+  grid-template-columns: minmax(0, 14rem) minmax(0, 1fr);
+  gap: 6px 16px;
+  margin: 0 0 12px;
+}
+
+body.ui .record-body dt {
+  color: var(--text-soft);
+}
+
+body.ui .record-body dd {
+  margin: 0;
+}
+
+body.ui .is-past,
+body.ui .is-past .record-who {
+  color: var(--muted);
+}
+
+body.ui .record-who a,
+body.ui .page .record-who a,
+body.ui .page .record-who a:hover {
+  color: var(--text-strong);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+body.ui .is-past .record-who a {
+  color: inherit;
+}
+
+body.ui .record-empty {
+  margin: 0;
+  padding: 12px;
+}
+
+body.ui .season-group > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line-strong);
+  color: var(--text-strong);
+  font-weight: 700;
+  list-style: none;
+  cursor: pointer;
+}
+
+body.ui .season-group > summary::-webkit-details-marker {
+  display: none;
+}
+
+body.ui .season-group > summary .muted {
+  font-weight: 400;
+  font-size: 13.5px;
+}
+
+@media (max-width: 640px) {
+  body.ui .record-list > .record-head {
+    display: none;
+  }
+
+  body.ui .record-line,
+  body.ui .record-list--no-expiry .record-line {
+    grid-template-columns: minmax(0, 1fr) 18px;
+  }
+
+  body.ui .record-line > :not(.record-chev) {
+    grid-column: 1;
+  }
+
+  body.ui .record-chev {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  body.ui .record-preview {
+    grid-column: 1 / -1;
+  }
+
+  body.ui .record-body {
+    padding-left: 12px;
+  }
+
+  body.ui .record-body dl {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  body.ui .judge-layout :is(input, select, textarea),
+  body.ui .record-body :is(input, select, textarea) {
+    font-size: 16px;
+  }
+}
+
+/* Správa judge page */
+body.ui .action-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+
+body.ui .action-panel {
+  margin: 0 0 16px;
+  padding: 16px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+body.ui .action-panel:not(:target) {
+  display: none;
+}
+
+body.ui .menu-divider {
+  height: 1px;
+  margin: 4px 0;
+  background: var(--line);
+}
+
+body.ui .menu-items .is-danger {
+  color: var(--danger);
+}
+
+body.ui .judge-layout {
+  display: grid;
+  gap: 16px;
+}
+
+@media (min-width: 821px) {
+  body.ui .judge-layout {
+    grid-template-columns: 240px minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
+body.ui .category-group h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 8px;
+  color: var(--text-soft);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+body.ui .category-group h3 .icon {
+  width: 16px;
+  height: 16px;
+}
+
+body.ui .category-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  margin: 0 0 6px;
+  padding: 0 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--text);
+  font-size: 14.5px;
+  text-decoration: none;
+}
+
+body.ui .page .category-card,
+body.ui .page .category-card:hover {
+  text-decoration: none;
+}
+
+body.ui .category-card:hover {
+  background: var(--hover);
+}
+
+body.ui .category-card .num {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+body.ui .category-card[aria-current] {
+  border-color: var(--text-strong);
+  color: var(--text-strong);
+  font-weight: 600;
+}
+
+body.ui .category-select {
+  display: none;
+}
+
+@media (max-width: 820px) {
+  body.ui .category-select {
+    display: block;
+    width: 100%;
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  body.ui .category-group,
+  body.ui .category-card {
+    display: none;
+  }
+}
+
+/* Môj profil */

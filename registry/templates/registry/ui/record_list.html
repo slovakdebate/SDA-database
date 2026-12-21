@@ -1,0 +1,76 @@
+{% load i18n registry_extras %}{% comment %}
+Posudky / spätná väzba as a list. rows come from judge_profile_parts.mark_validity.
+who: "assessor" (Hodnotiteľ), "judged" (Posudzovaný), "source" (Zdroj).
+expandable=False renders no comment, answer or body: use it for anything a judge
+sees about themselves. Keep assessment_comment_display and display_answers inside
+the expandable branches only.
+{% endcomment %}
+{% if rows %}
+<ol class="record-list{% if not show_expiry %} record-list--no-expiry{% endif %}">
+  <li class="record-head record-line">
+    <span>{% translate "Dátum" %}</span>
+    <span>{% translate "Turnaj a kolo" %}</span>
+    <span>{% if who == "judged" %}{% translate "Posudzovaný" %}{% elif who == "source" %}{% translate "Zdroj" %}{% else %}{% translate "Hodnotiteľ" %}{% endif %}</span>
+    <span>{% translate "Výsledok" %}</span>
+    {% if show_expiry %}<span>{% translate "Platný do" %}</span>{% endif %}
+    <span></span>
+  </li>
+  {% for row in rows %}
+    <li>
+      {% if expandable %}<details class="record{% if row.is_past %} is-past{% endif %}"><summary class="record-line">{% else %}<div class="record-line{% if row.is_past %} is-past{% endif %}">{% endif %}
+        <span>{{ row.source_created_at|default:row.confirmed_at|date:"j. n. Y"|default:"—" }}</span>
+        <span>{{ row.tournament.name }}{% if row.round_abbreviation or row.round_name %} <span class="muted sub">{{ row.round_abbreviation|default:row.round_name }}</span>{% endif %}</span>
+        <span class="record-who">
+          {% if who == "judged" %}
+            {% if link_people %}<a href="{% url 'judge_detail' row.judge_profile.public_id %}">{{ row.judge_profile.name }}</a>{% else %}{{ row.judge_profile.name }}{% endif %}
+          {% elif who == "source" %}
+            {{ row.source_display_name|default:row.source_type|source_type_label }}
+          {% elif row.source_judge_profile %}
+            {% if link_people %}<a href="{% url 'judge_detail' row.source_judge_profile.public_id %}">{{ row.source_judge_profile.name }}</a>{% else %}{{ row.source_judge_profile.name }}{% endif %}
+          {% else %}
+            {{ row.source_display_name|default:_("Neznámy profil") }}
+          {% endif %}
+        </span>
+        <span>
+          {% if row.adjudicator_assessment %}<span{% if row.adjudicator_assessment == "negative" %} class="state--bad"{% endif %}>{{ row.get_adjudicator_assessment_display }}</span>{% else %}<span class="muted">—</span>{% endif %}
+          {% if row.ignored %}<span class="muted sub">{% translate "ignorované" %}</span>{% elif not row.is_past and not row.counts_now and row.source_type == "adjudicator" %}<span class="muted sub">{% translate "neráta sa" %}</span>{% endif %}
+        </span>
+        {% if show_expiry %}
+          <span>
+            {% if row.is_archived %}<span class="muted">{% translate "Archivovaný cyklus" %}</span>
+            {% elif row.is_expired %}{% blocktranslate with date=row.assessment_expires_at|date:"j. n. Y" %}Vypršal {{ date }}{% endblocktranslate %}
+            {% elif row.assessment_expires_at %}<span{% if row.expires_soon %} class="is-soon"{% endif %}>{{ row.assessment_expires_at|date:"j. n. Y" }}</span>
+            {% else %}<span class="muted">—</span>{% endif %}
+          </span>
+        {% endif %}
+      {% if expandable %}
+        <span class="record-chev">{% include "registry/includes/icon.html" with name="chevron-right" %}</span>
+        {% if row.assessment_comment_display or row.display_answers %}
+          <span class="record-preview">{{ row.assessment_comment_display|default:row.display_answers.0.value|truncatechars:200 }}</span>
+        {% endif %}
+        </summary>
+        <div class="record-body">
+          {% if row.assessment_comment_display %}
+            <h4>{% translate "Odôvodnenie" %}</h4>
+            <p>{{ row.assessment_comment_display|linebreaksbr }}</p>
+          {% endif %}
+          {% if row.display_answers %}
+            <dl>
+              {% for answer in row.display_answers %}<dt>{{ answer.label }}</dt><dd>{{ answer.value|linebreaksbr }}</dd>{% endfor %}
+            </dl>
+          {% endif %}
+          {% if not row.assessment_comment_display and not row.display_answers %}<p class="muted">{% translate "Bez odôvodnenia." %}</p>{% endif %}
+          {% if not row.counts_now and row.counting_status_label %}<p class="muted">{{ row.counting_status_label|counting_status_label }}</p>{% endif %}
+          {% if can_edit %}<a class="btn" href="{% url 'feedback_edit' row.id %}">{% include "registry/includes/icon.html" with name="pencil" %}{% translate "Upraviť" %}</a>{% endif %}
+        </div>
+        </details>
+      {% else %}
+        <span class="record-chev"></span>
+        </div>
+      {% endif %}
+    </li>
+  {% endfor %}
+</ol>
+{% else %}
+<p class="muted record-empty">{{ empty }}</p>
+{% endif %}
