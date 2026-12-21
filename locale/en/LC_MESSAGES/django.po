@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-21 02:58+0100\n"
+"POT-Creation-Date: 2026-12-21 11:48+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -123,7 +123,7 @@ msgstr "Adjudicators in debates"
 msgid "Mená rozhodcov pri jednotlivých debatách."
 msgstr "Adjudicator names for each debate."
 
-#: registry/domain/publication.py:100 registry/views.py:4687
+#: registry/domain/publication.py:100 registry/views.py:4686
 msgid "Postupy sezóny"
 msgstr "Season breaks"
 
@@ -234,9 +234,9 @@ msgstr "Username"
 #: registry/templates/registry/debate_activity_list.html:142
 #: registry/templates/registry/judge_activity_management.html:69
 #: registry/templates/registry/judge_activity_management.html:79
-#: registry/templates/registry/judge_list.html:65
+#: registry/templates/registry/judge_list.html:66
 #: registry/templates/registry/public/person_list.html:60
-#: registry/views.py:1871
+#: registry/views.py:1870
 msgid "Meno"
 msgstr "First name"
 
@@ -418,7 +418,7 @@ msgstr "Why are you proposing a level increase?"
 #: registry/templates/registry/accreditation_review_detail.html:220
 #: registry/templates/registry/includes/judge_section.html:54
 #: registry/templates/registry/includes/judge_section.html:60
-#: registry/views.py:630
+#: registry/views.py:629
 msgid "Komentár"
 msgstr "Comment"
 
@@ -561,7 +561,7 @@ msgstr "E.g. Gymnázium 1"
 #: registry/templates/registry/feedback_filters.html:46
 #: registry/templates/registry/feedback_table.html:9
 #: registry/templates/registry/feedback_table.html:28
-#: registry/templatetags/registry_extras.py:56 registry/views.py:170
+#: registry/templatetags/registry_extras.py:56 registry/views.py:169
 msgid "Posudok"
 msgstr "Assessment"
 
@@ -794,7 +794,7 @@ msgstr "Suspension review"
 #: registry/models.py:442
 #: registry/templates/registry/accreditation_review_list.html:59
 #: registry/templates/registry/accreditation_review_list.html:82
-#: registry/views.py:2358
+#: registry/views.py:2357
 msgid "Otvorené"
 msgstr "Open"
 
@@ -809,7 +809,7 @@ msgstr "Level increase rejected"
 #: registry/models.py:445
 #: registry/templates/registry/bulk_accreditation.html:105
 #: registry/templates/registry/judge_activity_management.html:86
-#: registry/templatetags/registry_extras.py:66 registry/views.py:177
+#: registry/templatetags/registry_extras.py:66 registry/views.py:176
 msgid "Akreditácia pozastavená"
 msgstr "Accreditation suspended"
 
@@ -921,7 +921,7 @@ msgstr "Team"
 
 #: registry/models.py:815 registry/public_people.py:52
 #: registry/templates/registry/public/tournament.html:139
-#: registry/views.py:4233
+#: registry/views.py:4232
 msgid "Rozhodca"
 msgstr "Judge"
 
@@ -950,13 +950,13 @@ msgstr "Negative"
 #: registry/templates/registry/debate_activity_list.html:195
 #: registry/templates/registry/debate_activity_list.html:201
 #: registry/templates/registry/feedback_list.html:18
-#: registry/templates/registry/judge_list.html:71 registry/views.py:1874
-#: registry/views.py:4675
+#: registry/templates/registry/judge_list.html:73 registry/views.py:1873
+#: registry/views.py:4674
 msgid "Posudky"
 msgstr "Assessments"
 
 #: registry/models.py:918 registry/templatetags/registry_extras.py:55
-#: registry/views.py:169
+#: registry/views.py:168
 msgid "Spätná väzba"
 msgstr "Team feedback"
 
@@ -964,8 +964,8 @@ msgstr "Team feedback"
 #: registry/templates/registry/debate_activity_list.html:195
 #: registry/templates/registry/debate_activity_list.html:202
 #: registry/templates/registry/feedback_list.html:15
-#: registry/templates/registry/judge_list.html:74 registry/views.py:1877
-#: registry/views.py:4143 registry/views.py:4145 registry/views.py:4675
+#: registry/templates/registry/judge_list.html:76 registry/views.py:1876
+#: registry/views.py:4142 registry/views.py:4144 registry/views.py:4674
 msgid "Spätné väzby"
 msgstr "Team feedback"
 
@@ -1088,7 +1088,7 @@ msgstr "Preliminary rounds"
 msgid "Vyraďovacie kolá"
 msgstr "Elimination rounds"
 
-#: registry/public_people.py:52 registry/views.py:4235
+#: registry/public_people.py:52 registry/views.py:4234
 msgid "Debatér"
 msgstr "Debater"
 
@@ -1474,7 +1474,7 @@ msgid "Databáza SDA"
 msgstr "SDA Database"
 
 #: registry/templates/registration/account_profile.html:16
-#: registry/templates/registry/judge_detail.html:41 registry/views.py:4572
+#: registry/templates/registry/judge_detail.html:41 registry/views.py:4571
 msgid "Upraviť profil"
 msgstr "Edit profile"
 
@@ -1518,7 +1518,7 @@ msgid "Účet"
 msgstr "Account"
 
 #: registry/templates/registration/account_settings.html:56
-#: registry/views.py:4573
+#: registry/views.py:4572
 msgid "Uložiť profil"
 msgstr "Save profile"
 
@@ -1594,7 +1594,7 @@ msgstr "Assessment sections"
 #: registry/templates/registry/accreditation_candidate_list.html:75
 #: registry/templates/registry/accreditation_proposal_list.html:47
 #: registry/templates/registry/accreditation_proposal_list.html:58
-#: registry/views.py:4135
+#: registry/views.py:4134
 msgid "Aktuálne"
 msgstr "Current"
 
@@ -1627,7 +1627,7 @@ msgstr "Current"
 #: registry/templates/registry/public/tournament_list.html:31
 #: registry/templates/registry/publication_tournaments.html:29
 #: registry/templates/registry/publication_tournaments.html:38
-#: registry/views.py:333 registry/views.py:4138
+#: registry/views.py:332 registry/views.py:4137
 msgid "Všetky"
 msgstr "All"
 
@@ -1643,13 +1643,13 @@ msgstr "More"
 #: registry/templates/registration/includes/self_assessments.html:20
 #: registry/templates/registration/includes/self_assessments.html:50
 #: registry/templatetags/registry_extras.py:33
-#: registry/templatetags/registry_extras.py:47 registry/views.py:4136
+#: registry/templatetags/registry_extras.py:47 registry/views.py:4135
 msgid "Expirované"
 msgstr "Expired"
 
 #: registry/templates/registration/includes/self_assessments.html:24
 #: registry/templates/registration/includes/self_assessments.html:54
-#: registry/views.py:4137
+#: registry/views.py:4136
 msgid "Archivované"
 msgstr "Archived"
 
@@ -1662,14 +1662,14 @@ msgid "Vyber kategóriu"
 msgstr "Select a category"
 
 #: registry/templates/registration/includes/self_assessments.html:43
-#: registry/views.py:4133
+#: registry/views.py:4132
 msgid "Posudky o profile"
 msgstr "Assessments of the profile"
 
 #: registry/templates/registration/includes/self_assessments.html:68
 #: registry/templates/registry/assessor_authorization_list.html:39
 #: registry/templates/registry/assessor_authorization_list.html:52
-#: registry/views.py:998 registry/views.py:4124 registry/views.py:4146
+#: registry/views.py:997 registry/views.py:4123 registry/views.py:4145
 msgid "Udelené posudky"
 msgstr "Given assessments"
 
@@ -1743,7 +1743,7 @@ msgstr "Judged debates"
 #: registry/templates/registry/statistics_dashboard.html:63
 #: registry/templates/registry/statistics_dashboard.html:109
 #: registry/templates/registry/statistics_dashboard.html:119
-#: registry/views.py:334
+#: registry/views.py:333
 msgid "S akreditáciou"
 msgstr "Accredited"
 
@@ -1789,7 +1789,7 @@ msgstr "Season"
 #: registry/templates/registry/judge_activity_detail.html:149
 #: registry/templates/registry/judge_activity_detail.html:152
 #: registry/templates/registry/judge_activity_tournament_management.html:256
-#: registry/views.py:3832
+#: registry/views.py:3831
 msgid "Nezaradené"
 msgstr "Uncategorized"
 
@@ -1946,7 +1946,7 @@ msgstr "Not counted"
 
 #: registry/templates/registration/self_feedback_record_list.html:41
 #: registry/templates/registry/feedback_record_list.html:53
-#: registry/templates/registry/feedback_table.html:34 registry/views.py:629
+#: registry/templates/registry/feedback_table.html:34 registry/views.py:628
 msgid "Odôvodnenie"
 msgstr "Justification"
 
@@ -2057,7 +2057,7 @@ msgstr "Name, email, external ID"
 #: registry/templates/registry/feedback_record_filters.html:16
 #: registry/templates/registry/public/person_list.html:44
 #: registry/templates/registry/statistics_dashboard.html:28
-#: registry/views.py:282 registry/views.py:438 registry/views.py:2080
+#: registry/views.py:281 registry/views.py:437 registry/views.py:2079
 msgid "Všetky sezóny"
 msgstr "All seasons"
 
@@ -2385,7 +2385,7 @@ msgid "Odmietnuť návrh"
 msgstr "Reject proposal"
 
 #: registry/templates/registry/accreditation_proposal_detail.html:85
-#: registry/views.py:4119
+#: registry/views.py:4118
 msgid "Aktuálne posudky"
 msgstr "Current assessments"
 
@@ -2400,7 +2400,7 @@ msgid "Bez aktuálnych posudkov na cieľový stupeň."
 msgstr "No current assessments for the target level."
 
 #: registry/templates/registry/accreditation_proposal_detail.html:93
-#: registry/views.py:4120
+#: registry/views.py:4119
 msgid "Expirované posudky"
 msgstr "Expired assessments"
 
@@ -2694,7 +2694,7 @@ msgstr "Decided by"
 #: registry/templates/registry/accreditation_review_detail.html:219
 #: registry/templates/registry/accreditation_review_list.html:63
 #: registry/templates/registry/accreditation_review_list.html:86
-#: registry/views.py:2359
+#: registry/views.py:2358
 msgid "Rozhodnuté"
 msgstr "Decided"
 
@@ -2791,7 +2791,7 @@ msgstr "Results"
 
 #: registry/templates/registry/base.html:28
 #: registry/templates/registry/management_hub.html:4
-#: registry/templates/registry/management_hub.html:9 registry/views.py:4151
+#: registry/templates/registry/management_hub.html:9 registry/views.py:4150
 msgid "Správa"
 msgstr "Administration"
 
@@ -2839,12 +2839,12 @@ msgstr "Inactive"
 #: registry/templates/registry/judge_list.html:33
 #: registry/templates/registry/judge_list.html:34
 #: registry/templates/registry/judge_list.html:35
-#: registry/templates/registry/judge_list.html:69
+#: registry/templates/registry/judge_list.html:70
 #: registry/templates/registry/statistics_dashboard.html:86
 #: registry/templates/registry/statistics_dashboard.html:91
 #: registry/templates/registry/statistics_dashboard.html:140
 #: registry/templates/registry/statistics_dashboard.html:148
-#: registry/views.py:1872
+#: registry/views.py:1871
 msgid "Stupeň"
 msgstr "Level"
 
@@ -2873,13 +2873,13 @@ msgid "Vybrať %(name)s"
 msgstr "Select %(name)s"
 
 #: registry/templates/registry/bulk_accreditation.html:107
-#: registry/templatetags/registry_extras.py:65 registry/views.py:176
+#: registry/templatetags/registry_extras.py:65 registry/views.py:175
 msgid "Akreditácia aktívna"
 msgstr "Accreditation active"
 
 #: registry/templates/registry/bulk_accreditation.html:112
 #: registry/templates/registry/judge_activity_management.html:108
-#: registry/templates/registry/judge_list.html:81
+#: registry/templates/registry/judge_list.html:83
 msgid "Nenašli sa žiadne profily."
 msgstr "No profiles found."
 
@@ -2899,17 +2899,17 @@ msgid "Zobrazenie debát"
 msgstr "Debate view"
 
 #: registry/templates/registry/debate_activity_list.html:15
-#: registry/views.py:1619
+#: registry/views.py:1618
 msgid "Rebríček"
 msgstr "Leaderboard"
 
 #: registry/templates/registry/debate_activity_list.html:18
-#: registry/views.py:1620
+#: registry/views.py:1619
 msgid "Turnaje v sezóne"
 msgstr "Tournaments in season"
 
 #: registry/templates/registry/debate_activity_list.html:21
-#: registry/views.py:1621
+#: registry/views.py:1620
 msgid "Akreditačný progres"
 msgstr "Accreditation progress"
 
@@ -3318,7 +3318,7 @@ msgid "Profil, zdroj, ID"
 msgstr "Profile, source, ID"
 
 #: registry/templates/registry/feedback_record_filters.html:37
-#: registry/views.py:628
+#: registry/views.py:627
 msgid "Výsledok posudku"
 msgstr "Assessment result"
 
@@ -3639,7 +3639,7 @@ msgid "Negatívne posudky"
 msgstr "Negative assessments"
 
 #: registry/templates/registry/includes/judge_staff_flags.html:19
-#: registry/views.py:4125 registry/views.py:4154
+#: registry/views.py:4124 registry/views.py:4153
 msgid "Sťažnosti"
 msgstr "Complaints"
 
@@ -4045,12 +4045,12 @@ msgid "Akcie"
 msgstr "Actions"
 
 #: registry/templates/registry/judge_detail.html:44
-#: registry/templates/registry/judge_detail.html:156 registry/views.py:4025
+#: registry/templates/registry/judge_detail.html:156 registry/views.py:4024
 msgid "Pridať posudok"
 msgstr "Add assessment"
 
 #: registry/templates/registry/judge_detail.html:45
-#: registry/templates/registry/judge_detail.html:156 registry/views.py:4027
+#: registry/templates/registry/judge_detail.html:156 registry/views.py:4026
 msgid "Pridať spätnú väzbu"
 msgstr "Add feedback"
 
@@ -4302,7 +4302,7 @@ msgid "Žiadne zvyšné profily po spojení."
 msgstr "No leftover profiles after merge."
 
 #: registry/templates/registry/judge_list.html:13
-#: registry/templates/registry/management_hub.html:22 registry/views.py:4532
+#: registry/templates/registry/management_hub.html:22 registry/views.py:4531
 msgid "Nový profil"
 msgstr "New profile"
 
@@ -4328,19 +4328,24 @@ msgstr "all"
 msgid "Spolu: %(counter)s"
 msgstr "Total: %(counter)s"
 
-#: registry/templates/registry/judge_list.html:70 registry/views.py:1873
+#: registry/templates/registry/judge_list.html:71 registry/views.py:1872
 msgid "Na riešenie"
 msgstr "To resolve"
 
-#: registry/templates/registry/judge_list.html:72 registry/views.py:1875
+#: registry/templates/registry/judge_list.html:72
+#, python-format
+msgid "pozitívne %(pos)s, neutrálne %(neu)s, negatívne %(neg)s"
+msgstr "positive %(pos)s, neutral %(neu)s, negative %(neg)s"
+
+#: registry/templates/registry/judge_list.html:74 registry/views.py:1874
 msgid "Najbližšie vypršanie"
 msgstr "Nearest expiry"
 
-#: registry/templates/registry/judge_list.html:73 registry/views.py:1876
+#: registry/templates/registry/judge_list.html:75 registry/views.py:1875
 msgid "Debaty v sezóne"
 msgstr "Debates in season"
 
-#: registry/templates/registry/judge_list.html:75 registry/views.py:1878
+#: registry/templates/registry/judge_list.html:77 registry/views.py:1877
 msgid "Posledný turnaj"
 msgstr "Last tournament"
 
@@ -4752,7 +4757,7 @@ msgid "Hľadať tím"
 msgstr "Search team"
 
 #: registry/templates/registry/public/person_list.html:26
-#: registry/templates/registry/public/tournament.html:74 registry/views.py:1860
+#: registry/templates/registry/public/tournament.html:74 registry/views.py:1859
 msgid "Všetci"
 msgstr "Everyone"
 
@@ -5104,7 +5109,7 @@ msgstr "Save this page"
 
 #: registry/templates/registry/statistics_dashboard.html:4
 #: registry/templates/registry/statistics_dashboard.html:9
-#: registry/views.py:4127 registry/views.py:4156
+#: registry/views.py:4126 registry/views.py:4155
 msgid "Štatistiky"
 msgstr "Statistics"
 
@@ -5131,11 +5136,11 @@ msgstr "Previous page"
 msgid "Nasledujúca strana"
 msgstr "Next page"
 
-#: registry/templatetags/registry_extras.py:21 registry/views.py:618
+#: registry/templatetags/registry_extras.py:21 registry/views.py:617
 msgid "Áno"
 msgstr "Yes"
 
-#: registry/templatetags/registry_extras.py:21 registry/views.py:618
+#: registry/templatetags/registry_extras.py:21 registry/views.py:617
 msgid "Nie"
 msgstr "No"
 
@@ -5182,7 +5187,7 @@ msgstr "Not counted from older import"
 msgid "Najvyšší stupeň"
 msgstr "Highest level"
 
-#: registry/templatetags/registry_extras.py:57 registry/views.py:171
+#: registry/templatetags/registry_extras.py:57 registry/views.py:170
 msgid "Neznámy zdroj"
 msgstr "Unknown source"
 
@@ -5204,349 +5209,349 @@ msgstr "Sort %(label)s ascending"
 msgid "Zoradiť %(label)s zostupne"
 msgstr "Sort %(label)s descending"
 
-#: registry/views.py:632
+#: registry/views.py:631
 msgid "Odpoveď"
 msgstr "Answer"
 
-#: registry/views.py:668 registry/views.py:674
+#: registry/views.py:667 registry/views.py:673
 #, python-format
 msgid "Na %(level)s. stupeň akreditácie"
 msgstr "To accreditation level %(level)s"
 
-#: registry/views.py:670
+#: registry/views.py:669
 msgid "Bez cieľového stupňa"
 msgstr "No target level"
 
-#: registry/views.py:994
+#: registry/views.py:993
 msgid "Aktuálne posudky o profile"
 msgstr "Current assessments of the profile"
 
-#: registry/views.py:995
+#: registry/views.py:994
 msgid "Expirované posudky o profile"
 msgstr "Expired assessments of the profile"
 
-#: registry/views.py:996 registry/views.py:4121
+#: registry/views.py:995 registry/views.py:4120
 msgid "Archivované posudky z minulých cyklov"
 msgstr "Archived assessments from past cycles"
 
-#: registry/views.py:997 registry/views.py:4122
+#: registry/views.py:996 registry/views.py:4121
 msgid "Všetky posudky o profile"
 msgstr "All assessments of the profile"
 
-#: registry/views.py:1114
+#: registry/views.py:1113
 msgid "Profil účtu bol uložený."
 msgstr "Account profile was saved."
 
-#: registry/views.py:1121
+#: registry/views.py:1120
 msgid "Heslo bolo zmenené."
 msgstr "Password was changed."
 
-#: registry/views.py:1135
+#: registry/views.py:1134
 msgid "Na nový email sme poslali odkaz na potvrdenie zmeny."
 msgstr "We sent a link to confirm the change to the new email."
 
-#: registry/views.py:1147 registry/views.py:1272 registry/views.py:1299
+#: registry/views.py:1146 registry/views.py:1271 registry/views.py:1298
 msgid "Overovanie je dočasne uzamknuté. Skús to neskôr."
 msgstr "Verification is temporarily locked. Try again later."
 
-#: registry/views.py:1151
+#: registry/views.py:1150
 msgid "Kód nesedí. Skús nový kód z aplikácie."
 msgstr "The code doesn't match. Try a new code from the app."
 
-#: registry/views.py:1159
+#: registry/views.py:1158
 msgid "Dvojfaktorové overenie bolo zapnuté."
 msgstr "Two-factor authentication was enabled."
 
-#: registry/views.py:1162
+#: registry/views.py:1161
 msgid "Neznáma akcia profilu."
 msgstr "Unknown profile action."
 
-#: registry/views.py:1238
+#: registry/views.py:1237
 msgid "Registrácia bola dokončená."
 msgstr "Registration was completed."
 
-#: registry/views.py:1254
+#: registry/views.py:1253
 msgid "Nový email účtu bol overený."
 msgstr "The new account email was verified."
 
-#: registry/views.py:1274
+#: registry/views.py:1273
 msgid "Kód nesedí alebo už bol použitý."
 msgstr "The code doesn't match or has already been used."
 
-#: registry/views.py:1292
+#: registry/views.py:1291
 msgid "Tvoja rola vyžaduje dvojfaktorové overenie, preto ho nemožno vypnúť."
 msgstr ""
 "Your role requires two-factor authentication, so it cannot be turned off."
 
-#: registry/views.py:1316
+#: registry/views.py:1315
 msgid "Dvojfaktorové overenie bolo vypnuté."
 msgstr "Two-factor authentication was disabled."
 
-#: registry/views.py:1318
+#: registry/views.py:1317
 msgid "2FA sa nepodarilo vypnúť. Skontroluj aktuálny kód."
 msgstr "Could not disable 2FA. Check the current code."
 
-#: registry/views.py:1784
+#: registry/views.py:1783
 msgid "Bez sezóny"
 msgstr "No season"
 
-#: registry/views.py:1861
+#: registry/views.py:1860
 msgid "Na návrh zvýšenia"
 msgstr "Ready for promotion"
 
-#: registry/views.py:1862
+#: registry/views.py:1861
 msgid "Čakajú na rozhodnutie"
 msgstr "Awaiting decision"
 
-#: registry/views.py:1863 registry/views.py:2403
+#: registry/views.py:1862 registry/views.py:2402
 msgid "Otvorené kontroly"
 msgstr "Open reviews"
 
-#: registry/views.py:1864
+#: registry/views.py:1863
 msgid "Posudky vypršia do 60 dní"
 msgstr "Assessments expiring within 60 days"
 
-#: registry/views.py:1865
+#: registry/views.py:1864
 msgid "Bez posudku"
 msgstr "No assessments"
 
-#: registry/views.py:1866
+#: registry/views.py:1865
 msgid "Neaktívni"
 msgstr "Inactive"
 
-#: registry/views.py:2006
+#: registry/views.py:2005
 msgid "Neplatný výber príjemcov."
 msgstr "Invalid recipient selection."
 
-#: registry/views.py:2405
+#: registry/views.py:2404
 msgid ""
 "Kontrolné prípady, pri ktorých sa čaká na ďalšie dva posudky alebo finálne "
 "rozhodnutie."
 msgstr "Review cases awaiting two more assessments or a final decision."
 
-#: registry/views.py:2409
+#: registry/views.py:2408
 msgid "Rozhodnuté kontroly"
 msgstr "Decided reviews"
 
-#: registry/views.py:2410 registry/views.py:2413
+#: registry/views.py:2409 registry/views.py:2412
 msgid "Uzavreté kontrolné prípady s rozhodnutím komisie."
 msgstr "Closed review cases with a committee decision."
 
-#: registry/views.py:2412
+#: registry/views.py:2411
 #, python-format
 msgid "Kontroly so stavom: %(status)s"
 msgstr "Reviews with status: %(status)s"
 
-#: registry/views.py:2484
+#: registry/views.py:2483
 msgid "Akreditácia bola zvýšená."
 msgstr "Accreditation was increased."
 
-#: registry/views.py:2501
+#: registry/views.py:2500
 msgid "Návrh bol odmietnutý."
 msgstr "Proposal was rejected."
 
-#: registry/views.py:2526
+#: registry/views.py:2525
 #, python-format
 msgid "Akreditácia pre %(name)s bola zvýšená na %(level)s."
 msgstr "Accreditation for %(name)s was increased to %(level)s."
 
-#: registry/views.py:2537 registry/views.py:2563 registry/views.py:2589
-#: registry/views.py:2615
+#: registry/views.py:2536 registry/views.py:2562 registry/views.py:2588
+#: registry/views.py:2614
 msgid "Formulár rozhodnutia je neplatný."
 msgstr "The decision form is invalid."
 
-#: registry/views.py:2553
+#: registry/views.py:2552
 #, python-format
 msgid "Kontrola pre %(name)s bola uzavretá bez zvýšenia."
 msgstr "Review for %(name)s was closed without an increase."
 
-#: registry/views.py:2579
+#: registry/views.py:2578
 #, python-format
 msgid "Akreditácia pre %(name)s bola pozastavená."
 msgstr "Accreditation for %(name)s was suspended."
 
-#: registry/views.py:2605
+#: registry/views.py:2604
 #, python-format
 msgid "Návrh na pozastavenie pre %(name)s bol zrušený."
 msgstr "Suspension proposal for %(name)s was cancelled."
 
-#: registry/views.py:2671
+#: registry/views.py:2670
 #, python-format
 msgid "%(name)s: návrh už čaká na rozhodnutie"
 msgstr "%(name)s: a proposal is already awaiting a decision"
 
-#: registry/views.py:2686
+#: registry/views.py:2685
 #, python-format
 msgid "%(name)s: akreditácia už pozastavená"
 msgstr "%(name)s: accreditation already suspended"
 
-#: registry/views.py:2699
+#: registry/views.py:2698
 #, python-format
 msgid "%(name)s: akreditácia už aktívna"
 msgstr "%(name)s: accreditation already active"
 
-#: registry/views.py:2709
+#: registry/views.py:2708
 #, python-format
 msgid "%(action)s: upravené profily (%(count)s)."
 msgstr "%(action)s: updated profiles (%(count)s)."
 
-#: registry/views.py:2718
+#: registry/views.py:2717
 #, python-format
 msgid "Preskočené (%(count)s): %(items)s%(suffix)s"
 msgstr "Skipped (%(count)s): %(items)s%(suffix)s"
 
-#: registry/views.py:2806
+#: registry/views.py:2805
 #, python-format
 msgid "Zverejnenie turnajov bolo uložené (%(count)s)."
 msgstr "Tournament publication was saved (%(count)s)."
 
-#: registry/views.py:2809
+#: registry/views.py:2808
 msgid "Žiadna zmena."
 msgstr "No change."
 
-#: registry/views.py:2915
+#: registry/views.py:2914
 msgid "Nastavenia zverejnenia boli uložené."
 msgstr "Publication settings were saved."
 
-#: registry/views.py:3077
+#: registry/views.py:3076
 #, python-format
 msgid "Oprávnenia posudzovania boli uložené. Zmenené položky: %(count)s."
 msgstr "Assessor authorizations were saved. Changed items: %(count)s."
 
-#: registry/views.py:3139
+#: registry/views.py:3138
 msgid "Aktivitu profilov sa nepodarilo spracovať."
 msgstr "Could not process profile activity."
 
-#: registry/views.py:3167
+#: registry/views.py:3166
 #, python-format
 msgid "Aktivita profilov bola uložená. Zmenené profily: %(count)s."
 msgstr "Profile activity was saved. Changed profiles: %(count)s."
 
-#: registry/views.py:3186
+#: registry/views.py:3185
 #, python-format
 msgid "Automatická deaktivácia dokončená. Deaktivované profily: %(count)s."
 msgstr "Automatic deactivation completed. Deactivated profiles: %(count)s."
 
-#: registry/views.py:3335
+#: registry/views.py:3334
 msgid "Neznáma akcia správy ligových dát."
 msgstr "Unknown league data management action."
 
-#: registry/views.py:3354 registry/views.py:3371
+#: registry/views.py:3353 registry/views.py:3370
 msgid "Liga potrebuje názov."
 msgstr "The league needs a name."
 
-#: registry/views.py:3362 registry/views.py:3377
+#: registry/views.py:3361 registry/views.py:3376
 msgid "Liga s týmto názvom už existuje."
 msgstr "A league with this name already exists."
 
-#: registry/views.py:3364
+#: registry/views.py:3363
 #, python-format
 msgid "Liga %(name)s bola pridaná."
 msgstr "League %(name)s was added."
 
-#: registry/views.py:3379
+#: registry/views.py:3378
 msgid "Názov ligy bol uložený."
 msgstr "League name was saved."
 
-#: registry/views.py:3388
+#: registry/views.py:3387
 msgid "Ligu najprv vyprázdni: stále má sezóny alebo turnaje."
 msgstr "Empty the league first: it still has seasons or tournaments."
 
-#: registry/views.py:3390
+#: registry/views.py:3389
 #, python-format
 msgid "Liga %(name)s bola odstránená."
 msgstr "League %(name)s was removed."
 
-#: registry/views.py:3397 registry/views.py:3419
+#: registry/views.py:3396 registry/views.py:3418
 msgid "Sezóna potrebuje názov."
 msgstr "The season needs a name."
 
-#: registry/views.py:3406
+#: registry/views.py:3405
 msgid "Táto liga už má sezónu s rovnakým názvom."
 msgstr "This league already has a season with the same name."
 
-#: registry/views.py:3410
+#: registry/views.py:3409
 #, python-format
 msgid "Sezóna %(season)s bola pridaná do ligy %(league)s."
 msgstr "Season %(season)s was added to league %(league)s."
 
-#: registry/views.py:3425
+#: registry/views.py:3424
 msgid "Liga už má sezónu s rovnakým názvom."
 msgstr "The league already has a season with the same name."
 
-#: registry/views.py:3427
+#: registry/views.py:3426
 msgid "Názov sezóny bol uložený."
 msgstr "Season name was saved."
 
-#: registry/views.py:3436
+#: registry/views.py:3435
 msgid "Sezónu najprv vyprázdni: stále má regióny alebo turnaje."
 msgstr "Empty the season first: it still has regions or tournaments."
 
-#: registry/views.py:3438
+#: registry/views.py:3437
 #, python-format
 msgid "Sezóna %(name)s bola odstránená."
 msgstr "Season %(name)s was removed."
 
-#: registry/views.py:3445 registry/views.py:3463
+#: registry/views.py:3444 registry/views.py:3462
 msgid "Región potrebuje názov."
 msgstr "The region needs a name."
 
-#: registry/views.py:3454
+#: registry/views.py:3453
 msgid "Táto sezóna už má región s rovnakým názvom."
 msgstr "This season already has a region with the same name."
 
-#: registry/views.py:3456
+#: registry/views.py:3455
 #, python-format
 msgid "Región %(name)s bol pridaný."
 msgstr "Region %(name)s was added."
 
-#: registry/views.py:3469
+#: registry/views.py:3468
 msgid "Sezóna už má región s rovnakým názvom."
 msgstr "The season already has a region with the same name."
 
-#: registry/views.py:3471
+#: registry/views.py:3470
 msgid "Názov regiónu bol uložený."
 msgstr "Region name was saved."
 
-#: registry/views.py:3480
+#: registry/views.py:3479
 msgid "Región najprv vyprázdni: stále má priradené turnaje."
 msgstr "Empty the region first: it still has assigned tournaments."
 
-#: registry/views.py:3482
+#: registry/views.py:3481
 #, python-format
 msgid "Región %(name)s bol odstránený."
 msgstr "Region %(name)s was removed."
 
-#: registry/views.py:3538
+#: registry/views.py:3537
 #, python-format
 msgid "Preskočené turnaje s regiónom mimo vybranej sezóny: %(count)s."
 msgstr ""
 "Skipped tournaments with a region outside the selected season: %(count)s."
 
-#: registry/views.py:3543
+#: registry/views.py:3542
 #, python-format
 msgid "Zaradenie turnajov bolo uložené. Zmenené turnaje: %(count)s."
 msgstr "Tournament categorization was saved. Changed tournaments: %(count)s."
 
-#: registry/views.py:3638
+#: registry/views.py:3637
 msgid "Vyber aspoň jeden návrh na spojenie."
 msgstr "Select at least one merge suggestion."
 
-#: registry/views.py:3655
+#: registry/views.py:3654
 msgid "Jeden pár bol preskočený: profil už bol spojený s iným."
 msgstr "One pair was skipped: a profile had already been merged into another."
 
-#: registry/views.py:3670
+#: registry/views.py:3669
 #, python-format
 msgid "Spojené návrhy: %(merged)s. Zmazané prázdne profily: %(deleted)s."
 msgstr "Merged suggestions: %(merged)s. Deleted empty profiles: %(deleted)s."
 
-#: registry/views.py:3673
+#: registry/views.py:3672
 #, python-format
 msgid "Zvyšné profily po spojení na kontrolu: %(count)s."
 msgstr "Leftover profiles after merge to review: %(count)s."
 
-#: registry/views.py:3689
+#: registry/views.py:3688
 #, python-format
 msgid ""
 "Spojené duplikáty z importu: %(merged)s. Prepočítané posudky: "
@@ -5555,118 +5560,118 @@ msgstr ""
 "Merged import duplicates: %(merged)s. Recalculated assessments: "
 "%(recalculated)s."
 
-#: registry/views.py:3693
+#: registry/views.py:3692
 #, python-format
 msgid "Na ručnú kontrolu: %(count)s (duplikát má ručne nastavené údaje)."
 msgstr "For manual review: %(count)s (the duplicate has manually set data)."
 
-#: registry/views.py:3720
+#: registry/views.py:3719
 msgid "Návrh bol skrytý ako falošná zhoda."
 msgstr "Suggestion was hidden as a false match."
 
-#: registry/views.py:3734
+#: registry/views.py:3733
 msgid "Zvyšný profil po spojení bol zmazaný."
 msgstr "Leftover profile after merge was deleted."
 
-#: registry/views.py:3736
+#: registry/views.py:3735
 #, python-format
 msgid "Profil sa nedá zmazať: %(reason)s"
 msgstr "Profile cannot be deleted: %(reason)s"
 
-#: registry/views.py:4014
+#: registry/views.py:4013
 msgid "Záznam bol uložený."
 msgstr "Record was saved."
 
-#: registry/views.py:4067
+#: registry/views.py:4066
 msgid "Záznam bol upravený."
 msgstr "Record was updated."
 
-#: registry/views.py:4082
+#: registry/views.py:4081
 msgid "Upraviť záznam"
 msgstr "Edit record"
 
-#: registry/views.py:4111
+#: registry/views.py:4110
 msgid "Posudok bol vymazaný."
 msgstr "Assessment was deleted."
 
-#: registry/views.py:4113
+#: registry/views.py:4112
 msgid "Spätná väzba bola vymazaná."
 msgstr "Team feedback was deleted."
 
-#: registry/views.py:4118 registry/views.py:4153
+#: registry/views.py:4117 registry/views.py:4152
 msgid "Údaje profilu"
 msgstr "Profile details"
 
-#: registry/views.py:4123
+#: registry/views.py:4122
 msgid "Spätné väzby od tímov"
 msgstr "Team feedback"
 
-#: registry/views.py:4126
+#: registry/views.py:4125
 msgid "História akreditácie"
 msgstr "Accreditation history"
 
-#: registry/views.py:4155
+#: registry/views.py:4154
 msgid "História"
 msgstr "History"
 
-#: registry/views.py:4403
+#: registry/views.py:4402
 msgid "Návrh na zvýšenie bol odoslaný."
 msgstr "Increase proposal was submitted."
 
-#: registry/views.py:4405
+#: registry/views.py:4404
 msgid "Tento návrh už čaká na rozhodnutie."
 msgstr "This proposal is already awaiting a decision."
 
-#: registry/views.py:4424
+#: registry/views.py:4423
 #, python-format
 msgid "Akreditácia znížená na %(level)s."
 msgstr "Accreditation decreased to %(level)s."
 
-#: registry/views.py:4446
+#: registry/views.py:4445
 msgid "Kontrola pozastavenia bola otvorená."
 msgstr "Suspension review was opened."
 
-#: registry/views.py:4448
+#: registry/views.py:4447
 msgid "Tento návrh na pozastavenie už je v kontrole."
 msgstr "This suspension proposal is already under review."
 
-#: registry/views.py:4470
+#: registry/views.py:4469
 msgid "Akreditácia bola obnovená."
 msgstr "Accreditation was restored."
 
-#: registry/views.py:4487
+#: registry/views.py:4486
 msgid "Profil bol deaktivovaný."
 msgstr "Profile was deactivated."
 
-#: registry/views.py:4499
+#: registry/views.py:4498
 msgid "Profil bol aktivovaný."
 msgstr "Profile was activated."
 
-#: registry/views.py:4522
+#: registry/views.py:4521
 msgid "Profil bol vytvorený."
 msgstr "Profile was created."
 
-#: registry/views.py:4533
+#: registry/views.py:4532
 msgid "Vytvoriť profil"
 msgstr "Create profile"
 
-#: registry/views.py:4562
+#: registry/views.py:4561
 msgid "Profil bol uložený."
 msgstr "Profile was saved."
 
-#: registry/views.py:4600
+#: registry/views.py:4599
 msgid "Sťažnosť bola uložená a kontrola pozastavenia bola otvorená."
 msgstr "Complaint was saved and a suspension review was opened."
 
-#: registry/views.py:4603
+#: registry/views.py:4602
 msgid "Sťažnosť bola uložená."
 msgstr "Complaint was saved."
 
-#: registry/views.py:4605
+#: registry/views.py:4604
 msgid "Sťažnosť sa nepodarilo uložiť. Skontroluj formulár."
 msgstr "Could not save the complaint. Check the form."
 
-#: registry/views.py:4633
+#: registry/views.py:4632
 #, python-format
 msgid ""
 "Do profilu %(name)s bolo presunutých %(received)s prijatých a %(given)s "
@@ -5674,15 +5679,15 @@ msgid ""
 msgstr ""
 "Moved %(received)s received and %(given)s given records to profile %(name)s."
 
-#: registry/views.py:4684
+#: registry/views.py:4683
 msgid "Spätné väzby a posudky"
 msgstr "Feedback and assessments"
 
-#: registry/views.py:4685
+#: registry/views.py:4684
 msgid "Aktivita rozhodcov"
 msgstr "Judge activity"
 
-#: registry/views.py:4686
+#: registry/views.py:4685
 msgid "Výsledky turnajov"
 msgstr "Tournament results"
 

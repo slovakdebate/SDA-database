@@ -115,6 +115,11 @@ def worklist_queryset(*, now, season="", league=""):
             ),
             distinct=True,
         ),
+        valid_total=Count(
+            "feedbacks",
+            filter=active_filter & Q(feedbacks__assessment_expires_at__gt=now),
+            distinct=True,
+        ),
         assessor_count=Count(
             "feedbacks__source_judge_profile",
             filter=counting_filter & positive & Q(feedbacks__source_judge_profile__isnull=False),
@@ -187,7 +192,7 @@ def in_view(judge, key, now):
     if key == "no_posudok":
         return (
             judge.accreditation_level < policy.MAX_ACCREDITATION_LEVEL
-            and judge.valid_positive + judge.valid_neutral + judge.valid_negative == 0
+            and judge.valid_total == 0
         )
     return key == "all"
 

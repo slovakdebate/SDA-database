@@ -4050,13 +4050,6 @@ pre {
 }
 
 /* "Dve dvere": the area switch (Výsledky | Správa) and the Správa header. */
-/* Správa has six items; the header wraps instead of overlapping, and the
-   signed-in address (also on Môj profil) gives way first. */
-.nav {
-  flex-wrap: wrap;
-  row-gap: var(--space-1);
-}
-
 /* Staff-only notes: one quiet bar per page, and plain small text on rows. */
 .hidden-marker {
   margin: 0 0 var(--space-6);

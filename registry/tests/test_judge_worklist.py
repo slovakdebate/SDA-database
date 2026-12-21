@@ -158,6 +158,22 @@ class WorklistQuerysetTests(TestCase):
         self.assertEqual(judge.valid_neutral, 0)
         self.assertTrue(in_view(judge, "no_posudok", self.now))
 
+    def test_valid_posudok_that_does_not_count_is_not_bez_posudku(self):
+        j = JudgeProfile.objects.create(name="Len neutrálny platný", accreditation_level=1)
+        self.posudok(j, self.assessors[0], "neutral")
+        judge = worklist_queryset(now=self.now).get(pk=j.pk)
+        self.assertEqual(judge.valid_total, 1)
+        self.assertFalse(in_view(judge, "no_posudok", self.now))
+        # A positive posudok that does not count toward accreditation is still a valid posudok.
+        k = JudgeProfile.objects.create(name="Nezapočítaný", accreditation_level=1)
+        self.posudok(k, self.assessors[0], "positive")
+        Feedback.objects.filter(judge_profile=k).update(
+            assessment_counts_toward_accreditation=False
+        )
+        judge = worklist_queryset(now=self.now).get(pk=k.pk)
+        self.assertEqual(judge.valid_positive, 0)
+        self.assertFalse(in_view(judge, "no_posudok", self.now))
+
     def test_empty_judge_has_zeros_and_no_expiry(self):
         empty = JudgeProfile.objects.create(name="Prázdny")
         judge = worklist_queryset(now=self.now).get(pk=empty.pk)

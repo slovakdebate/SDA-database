@@ -17,7 +17,7 @@
 <body class="{% block body_class %}{% endblock %}">
   <a class="skip-link" href="#obsah">{% translate "Preskočiť na obsah" %}</a>
   <header class="topbar{% if nav.in_admin %} topbar--admin{% endif %}">
-    <a class="brand" href="{% if nav.in_admin %}{{ nav.admin_menu.0.url }}{% else %}{% url 'public_home' %}?vysledky{% endif %}">
+    <a class="brand" href="{% if nav.in_admin and nav.admin_menu %}{{ nav.admin_menu.0.url }}{% else %}{% url 'public_home' %}?vysledky{% endif %}">
       {% include "registry/includes/brand_logo.html" with logo_class="brand-logo" %}
     </a>
     <div class="topbar-tools">

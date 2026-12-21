@@ -1,6 +1,10 @@
 """The site shell ("Dve dvere"): areas, header menus and the public Domov."""
 
+from types import SimpleNamespace
+
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import AnonymousUser
+from django.template.loader import render_to_string
 from django.contrib.auth.models import Group, Permission
 from django.test import RequestFactory, TestCase
 from django.urls import resolve, reverse
@@ -80,6 +84,13 @@ class HeaderTests(TestCase):
         response = self.client.get("/")
         self.assertNotContains(response, 'area-switch')
         self.assertEqual(response.context["nav"].admin_menu, [])
+
+    def test_brand_falls_back_to_public_home_when_admin_menu_is_empty(self):
+        nav = SimpleNamespace(in_admin=True, admin_menu=[], can_switch=False, menu=[])
+        request = RequestFactory().get("/judges/")
+        request.user = AnonymousUser()
+        html = render_to_string("registry/base.html", {"nav": nav}, request=request)
+        self.assertIn('class="brand" href="/?vysledky"', html)
 
     def test_viewer_menu_respects_permissions(self):
         viewer = get_user_model().objects.create_user("viewer", password="pw-123456789")

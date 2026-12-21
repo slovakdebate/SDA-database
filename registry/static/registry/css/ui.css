@@ -3,13 +3,6 @@
    a template opts in with {% block body_class %}ui{% endblock %}. */
 
 :root {
-  --bg: #F7F8F6;
-  --text: #101411;
-  --text-soft: #3E4B43;
-  --muted: #6B776F;
-  --line: #E3E8E4;
-  --line-strong: #CDD5CF;
-
   --ui-green: #21D46E;
   --ui-on-green: #101411;
   --dot-ok: #21D46E;
@@ -18,25 +11,32 @@
   --dot-info: #1480C2;
   --dot-suspended: #FF1FA9;
   --dot-off: #C9D1CB;
-  --due: #A96B00;
+  --due: #8F5B00;
   --hover: #EFF2EE;
   --count-neg: #C4111F;
 }
 
 /* Dark mode: theme.js sets data-theme on <html>, same as app.css. */
 :root[data-theme="dark"] {
-  --bg: #181818;
-  --text: #C6C6C6;
-  --text-soft: #ACACAC;
-  --muted: #989898;
-  --line: #3B3B3B;
-  --line-strong: #707070;
-
-  --ui-on-green: #101411;
   --dot-off: #5A5A5A;
   --due: #F2A922;
   --hover: #262626;
   --count-neg: #FF7885;
+}
+
+/* Shared tokens change only on pages that opt in, so the others look as before.
+   Muted text stays app.css's #647068: the spec's #6B776F fails 4.5:1 on this bg.
+   The dark rule has the specificity to beat the light one on body.ui. */
+body.ui {
+  --bg: #F7F8F6;
+  --line: #E3E8E4;
+  --line-strong: #CDD5CF;
+}
+
+:root[data-theme="dark"] body.ui {
+  --bg: #181818;
+  --line: #3B3B3B;
+  --line-strong: #707070;
 }
 
 .topbar {
@@ -188,6 +188,7 @@
   grid-row: 1;
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: var(--space-1);
   min-width: 0;
 }
@@ -969,6 +970,57 @@ body.ui .is-soon {
   font-weight: 600;
 }
 
+/* app.css turns every table into cards at 820px; here the table stays a table
+   down to 641px and scrolls sideways if its columns do not fit. */
+@media (min-width: 641px) and (max-width: 820px) {
+  body.ui .table-scroll {
+    overflow-x: auto;
+  }
+
+  body.ui .data-table {
+    display: table;
+  }
+
+  body.ui .data-table thead {
+    display: table-header-group;
+    width: auto;
+  }
+
+  body.ui .data-table tbody {
+    display: table-row-group;
+    width: auto;
+  }
+
+  body.ui .data-table tr {
+    display: table-row;
+    width: auto;
+    padding: 0;
+    background: none;
+    border: 0;
+    border-radius: 0;
+  }
+
+  body.ui .data-table :is(th, td) {
+    display: table-cell;
+    width: auto;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--line);
+    overflow-wrap: normal;
+  }
+
+  body.ui .data-table thead th {
+    border-bottom-color: var(--line-strong);
+  }
+
+  body.ui .data-table td::before {
+    content: none;
+  }
+
+  body.ui .data-table td a {
+    min-height: 0;
+  }
+}
+
 /* Phones: 44px targets, 16px fields, tables become labelled rows. */
 @media (max-width: 640px) {
   body.ui .page-head h1 {
@@ -1013,9 +1065,19 @@ body.ui .is-soon {
     clip: rect(0 0 0 0);
   }
 
-  body.ui .data-table tr {
+  /* Plain rows split by a 1px rule: no box, radius, background or grid gap. */
+  body.ui .data-table tbody {
+    display: block;
+    gap: 0;
+  }
+
+  body.ui .data-table tr,
+  body.ui .data-table tbody tr:hover {
     padding: 8px 0;
+    background: none;
+    border: 0;
     border-bottom: 1px solid var(--line-strong);
+    border-radius: 0;
   }
 
   body.ui .data-table td {
@@ -1053,6 +1115,12 @@ body.ui .is-soon {
   body.ui .toolbar-search,
   body.ui .toolbar-search input {
     width: 100%;
+  }
+
+  body.ui .toolbar select {
+    flex: 1 1 auto;
+    max-width: 100%;
+    min-width: 0;
   }
 
   body.ui .view-links {

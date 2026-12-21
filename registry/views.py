@@ -38,7 +38,6 @@ from django.views.decorators.http import require_GET, require_POST
 
 from .activity_counts import (
     accredited_activity_count_expr,
-    activity_stat_sum_subquery,
     aggregate_activity_stats,
     fsdl_activity_count_expr,
     normalize_activity_row,
