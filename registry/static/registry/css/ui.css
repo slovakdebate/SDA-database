@@ -1718,3 +1718,9 @@ body.ui .category-select {
 }
 
 /* Môj profil */
+body.ui .history-head {
+  margin: 24px 0 8px;
+  color: var(--text-strong);
+  font-size: 16px;
+  font-weight: 700;
+}

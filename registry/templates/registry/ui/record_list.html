@@ -47,7 +47,7 @@ the expandable branches only.
       {% if expandable %}
         <span class="record-chev">{% include "registry/includes/icon.html" with name="chevron-right" %}</span>
         {% if row.assessment_comment_display or row.display_answers %}
-          <span class="record-preview">{{ row.assessment_comment_display|default:row.display_answers.0.value|truncatechars:200 }}</span>
+          <span class="record-preview">{% if row.assessment_comment_display %}{{ row.assessment_comment_display|truncatechars:200 }}{% else %}{{ row.display_answers.0.value|truncatechars:200 }}{% endif %}</span>
         {% endif %}
         </summary>
         <div class="record-body">

@@ -1,6 +1,6 @@
 from django.urls import include, path
 
-from . import public_motions, public_people, public_tournaments, public_views, views
+from . import public_motions, public_people, public_tournaments, public_views, self_profile, views
 
 urlpatterns = [
     path("", public_views.public_home, name="public_home"),
@@ -27,7 +27,7 @@ urlpatterns = [
         views.registration_complete,
         name="registration_complete",
     ),
-    path("accounts/profile/", views.account_profile, name="account_profile"),
+    path("accounts/profile/", self_profile.account_profile, name="account_profile"),
     path("accounts/settings/", views.account_settings, name="account_settings"),
     path(
         "accounts/email/change/<str:token>/",
