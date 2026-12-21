@@ -567,7 +567,7 @@ body.ui .facts {
 }
 
 body.ui .facts > * {
-  padding: 0 14px;
+  padding: 0 18px;
   border-left: 1px solid var(--line-strong);
 }
 
@@ -655,8 +655,8 @@ body.ui .toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 12px;
-  margin: 0 0 16px;
+  gap: 12px;
+  margin: 0 0 20px;
 }
 
 body.ui .toolbar input,
@@ -682,7 +682,7 @@ body.ui .view-links {
 body.ui .view-links a {
   display: inline-flex;
   align-items: baseline;
-  gap: 6px;
+  gap: 8px;
   padding: 8px 0;
   margin-bottom: -1px;
   border-bottom: 2px solid transparent;
@@ -757,7 +757,7 @@ body.ui .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 10px;
   min-height: 36px;
   padding: 0 14px;
   border: 1px solid var(--line-strong);
@@ -851,7 +851,7 @@ body.ui .menu-items a,
 body.ui .menu-items button {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   min-height: 36px;
   padding: 0 10px;
   border: 0;
@@ -1613,7 +1613,7 @@ body.ui .action-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 12px;
   margin: 0 0 16px;
 }
 
@@ -1631,7 +1631,11 @@ body.ui .action-panel:not(:target) {
 
 body.ui .page-head > .facts {
   flex-basis: 100%;
-  margin: 0;
+  margin: 6px 0 12px;
+}
+
+body.ui .facts .level {
+  gap: 10px;
 }
 
 body.ui .menu-divider {
@@ -1647,7 +1651,7 @@ body.ui .menu-items .is-danger {
 
 body.ui .judge-layout {
   display: grid;
-  gap: 16px;
+  gap: 16px 40px;
   margin-top: 32px;
 }
 
@@ -1661,11 +1665,15 @@ body.ui .judge-layout {
 body.ui .category-group h3 {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin: 0 0 8px;
+  gap: 10px;
+  margin: 0 0 12px;
   color: var(--text-soft);
   font-size: 13px;
   font-weight: 500;
+}
+
+body.ui .category-group + .category-group {
+  margin-top: 28px;
 }
 
 body.ui .category-group h3 .icon {
@@ -1679,7 +1687,7 @@ body.ui .category-card {
   justify-content: space-between;
   gap: 8px;
   min-height: 44px;
-  margin: 0 0 6px;
+  margin: 0 0 8px;
   padding: 0 12px;
   background: var(--panel);
   border: 1px solid var(--line);
@@ -1741,7 +1749,7 @@ body.ui .judge-records {
 }
 
 body.ui .judge-records > .section-head h2 {
-  margin: 0 0 8px;
+  margin: 0 0 16px;
 }
 
 body.ui .judge-records .list-panel > :is(h3, p, .profile-milestone-list) {
