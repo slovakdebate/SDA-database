@@ -220,7 +220,7 @@ class DataViewAccessTests(TestCase):
         response = self.client.get(reverse("account_profile"))
         self.assertEqual(response.status_code, 200)
         self.assertEqual(self.client.get(reverse("account_settings")).status_code, 200)
-        self.assertNotContains(response, 'class="area-switch"')
+        self.assertNotContains(response, 'area-switch')
         self.assertNotContains(response, reverse("dashboard"))
         self.assertNotContains(response, reverse("judge_list"))
         self.assertNotContains(response, reverse("debate_activity_list"))
@@ -3027,7 +3027,7 @@ class DataViewAccessTests(TestCase):
         self.assertEqual(result.activity_fsdl_count, 2)
         self.assertEqual(result.activity_trainee_count, 1)
         self.assertEqual(result.activity_total_count, 8)
-        self.assertContains(response, "S akreditáciou 5 · FSDL 2 · Shadow 1")
+        self.assertContains(response, "S akreditáciou 5, FSDL 2, Shadow 1")
 
     def test_judge_landing_page_does_not_render_feedback_records(self):
         user = get_user_model().objects.create_user("landing-viewer", password="secret")

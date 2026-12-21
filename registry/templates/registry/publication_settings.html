@@ -7,7 +7,6 @@
 <section class="page-header">
   <div>
     <h1>{% translate "Zverejňovanie" %}</h1>
-    <p>{% translate "Rozhodni, čo z Databázy SDA uvidí verejnosť. Posudky, spätná väzba, sťažnosti a akreditačné rozhodnutia nie sú verejné nikdy." %}</p>
   </div>
   <div class="header-actions">
     <a class="secondary-button" href="{% url 'management_hub' %}">{% translate "Späť do Správy" %}</a>
@@ -46,7 +45,7 @@
     </ul>
     <p class="publication-summary">
       {% blocktranslate trimmed with public=public_count signed_in=signed_in_count %}
-        Kategórie pre verejnosť: {{ public }} · len pre prihlásených: {{ signed_in }} · ostatné vidia len správcovia.
+        Kategórie pre verejnosť: {{ public }}, len pre prihlásených: {{ signed_in }}, ostatné vidia len správcovia.
       {% endblocktranslate %}
       {% if not settings_row.site_public and public_count %}{% translate "Kým web nie je verejný, aj kategórie pre verejnosť vidia iba prihlásení." %}{% endif %}
     </p>

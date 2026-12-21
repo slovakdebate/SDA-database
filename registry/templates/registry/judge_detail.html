@@ -4,26 +4,20 @@
 {% block title %}{{ judge.name }} | {% translate "Databáza SDA" %}{% endblock %}
 
 {% block content %}
-{% include "registry/includes/sda_shapes.html" %}
 <nav class="breadcrumbs" aria-label="{% translate 'Omrvinky' %}">
   <a href="{% url 'judge_list' %}">{% translate "Rozhodcovia" %}</a>
   <span aria-hidden="true">›</span>
   <span aria-current="page">{{ judge.name }}</span>
 </nav>
 
-<section class="brand-band person-band" aria-labelledby="person-heading">
-  <p class="person-band-kicker">{% translate "Profil v Správe" %}</p>
-  <h1 id="person-heading" class="brand-band-title person-band-title">
-    {{ judge.name }}<svg class="sda-shape sda-shape--pill" viewBox="0 0 1136.21 489.19" aria-hidden="true" focusable="false"><use href="#sda-shape-pill"/></svg>
-  </h1>
-  <p class="brand-band-lead">{{ judge.primary_email|default:_("Bez primárneho emailu") }}</p>
-  {% if not judge.active %}<p class="hidden-marker">{% translate "Neaktívny profil" %}</p>{% endif %}
-  {% if person_url %}
-    <div class="person-band-actions">
-      <a class="person-band-button" href="{{ person_url }}">{% translate "Stránka osoby v Ľuďoch" %}</a>
-    </div>
-  {% endif %}
+<section class="page-header person-header" aria-labelledby="person-heading">
+  <div>
+    <h1 id="person-heading">{{ judge.name }}</h1>
+    <p class="person-facts">{{ judge.primary_email|default:_("Bez primárneho emailu") }}</p>
+    {% if person_url %}<p class="person-links"><a href="{{ person_url }}">{% translate "Stránka osoby v Ľuďoch" %}</a></p>{% endif %}
+  </div>
 </section>
+{% if not judge.active %}<p class="hidden-marker">{% translate "Neaktívny profil" %}</p>{% endif %}
 
 {% if tabs %}
   <nav class="page-tabs" aria-label="{% translate 'Roly' %}">

@@ -2,7 +2,6 @@
 <section class="panel accreditation-status" aria-labelledby="accreditation-heading">
   <div class="breaks-region-head">
     <h2 id="accreditation-heading">{% translate "Stav akreditácie" %}</h2>
-    <p>{% if staff_view %}{% translate "Vidia správcovia a rozhodca sám." %}{% else %}{% translate "Vidíš len ty a správcovia." %}{% endif %}</p>
   </div>
   <div class="accreditation-status-body">
     <p class="accreditation-level">
@@ -28,12 +27,8 @@
           <span class="progress-track" aria-hidden="true"><span class="progress-fill" style="width: {{ self_progress.ratio.width }}%"></span></span>
         </li>
       </ul>
-      <p class="muted">
-        {% if self_progress.met %}{% if staff_view %}{% translate "Spĺňa podmienky na návrh vyššieho stupňa." %}{% else %}{% translate "Spĺňaš podmienky, aby ťa komisia mohla navrhnúť na vyšší stupeň." %}{% endif %}{% endif %}
-        {% if self_progress.next_expiry %}{% blocktranslate with date=self_progress.next_expiry|date:"j. n. Y" %}Najbližší pozitívny posudok vyprší {{ date }}.{% endblocktranslate %}{% endif %}
-      </p>
     {% else %}
-      <p class="muted">{% if staff_view %}{% translate "Má najvyšší akreditačný stupeň." %}{% else %}{% translate "Máš najvyšší akreditačný stupeň." %}{% endif %}</p>
+      <p class="muted">{% translate "Najvyšší stupeň." %}</p>
     {% endif %}
     {% if staff_view %}{% include "registry/includes/judge_staff_flags.html" %}{% endif %}
   </div>
@@ -76,7 +71,7 @@
         </table>
       </div>
     {% else %}
-      <p class="muted">{% translate "Zatiaľ nemáme importované odrozhodované debaty." %}</p>
+      <p class="muted">{% translate "Žiadne debaty." %}</p>
     {% endif %}
   </section>
 

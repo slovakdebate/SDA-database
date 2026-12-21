@@ -13,20 +13,14 @@
     <p>{% translate "Keď Tabbycat zverejní sezónne postupy, nájdeš ich tu." %}</p>
   </section>
 {% else %}
-{% include "registry/includes/sda_shapes.html" %}
-
-<section class="brand-band" aria-labelledby="season-heading">
-  <h1 id="season-heading" class="brand-band-title">
-    {% translate "Sezóna" %}
-    <svg class="sda-shape sda-shape--star" viewBox="0 0 625.3 625.3" aria-hidden="true" focusable="false"><use href="#sda-shape-star"/></svg>
-    <br>{{ season }}
-    <svg class="sda-shape sda-shape--pill" viewBox="0 0 1136.21 489.19" aria-hidden="true" focusable="false"><use href="#sda-shape-pill"/></svg>
-  </h1>
-  <p class="brand-band-lead">{% translate "Postupy na celoslovenské finále podľa regiónov" %}</p>
-  {% if hidden_from_public %}
-    <p class="hidden-marker">{% translate "Skryté verejne: postupy sezóny nie sú zverejnené." %}</p>
-  {% endif %}
+<section class="page-header" aria-labelledby="season-heading">
+  <div>
+    <h1 id="season-heading">{% translate "Sezóna" %} {{ season }}</h1>
+  </div>
 </section>
+{% if hidden_from_public %}
+  <p class="hidden-marker">{% translate "Skryté verejne: postupy sezóny nie sú zverejnené." %}</p>
+{% endif %}
 
 <div class="season-toolbar">
   {% if snapshots|length > 1 %}
@@ -63,7 +57,7 @@
       <section class="panel breaks-region" aria-labelledby="region-{{ region.id }}">
         <div class="breaks-region-head">
           <h2 id="region-{{ region.id }}"><a href="{% url 'season_region' snapshot.pk region.id %}">{{ region.name }}</a></h2>
-          <p>{% blocktranslate trimmed with slots=region.slots participations=region.participations %}{{ slots }} postupových miest · {{ participations }} účastí{% endblocktranslate %}</p>
+          <p>{% blocktranslate trimmed with slots=region.slots participations=region.participations %}{{ slots }} postupových miest, {{ participations }} účastí{% endblocktranslate %}</p>
         </div>
         {% include "registry/public/includes/breaks_table.html" with rows=region.rows show_region_column=False %}
         <a class="breaks-more" href="{% url 'season_region' snapshot.pk region.id %}">

@@ -8,7 +8,7 @@
   <div>
     <h1>{{ judge.name }}</h1>
     <p>
-      {{ review_case.get_kind_display }} · {{ judge.accreditation_level|accreditation_level_label }}
+      {{ review_case.get_kind_display }}, {{ judge.accreditation_level|accreditation_level_label }}
       {% if review_case.kind == "rejected_increase" %}
         → {{ review_case.target_level|accreditation_level_label }}
       {% endif %}
@@ -41,7 +41,7 @@
         <h3>{% translate "Mini profil" %}</h3>
         <dl class="details">
           <dt>{% translate "Email" %}</dt><dd>{{ judge.primary_email|default:"–" }}</dd>
-          <dt>{% translate "Akreditácia" %}</dt><dd>{% accreditation_level_badge judge.accreditation_level judge.accreditation_status %} · {{ judge.accreditation_status|accreditation_status_label }}</dd>
+          <dt>{% translate "Akreditácia" %}</dt><dd>{% accreditation_level_badge judge.accreditation_level judge.accreditation_status %}, {{ judge.accreditation_status|accreditation_status_label }}</dd>
           {% if not is_suspension %}<dt>{% translate "Cieľ kontroly" %}</dt><dd>{{ review_case.target_level|accreditation_level_label }}</dd>{% endif %}
         </dl>
       </div>
@@ -59,7 +59,7 @@
     <section class="case-origin">
       <h3>{% translate "Dôvod otvorenia" %}</h3>
       <p class="case-origin-note">{{ review_case.opening_note|linebreaksbr|default:"–" }}</p>
-      <p class="case-origin-meta">{% blocktranslate with opened_by=review_case.opened_by|default:"–" %}Otvoril {{ opened_by }}{% endblocktranslate %} · {{ review_case.opened_at|date:"Y-m-d H:i" }}</p>
+      <p class="case-origin-meta">{% blocktranslate with opened_by=review_case.opened_by|default:"–" %}Otvoril {{ opened_by }}{% endblocktranslate %}, {{ review_case.opened_at|date:"Y-m-d H:i" }}</p>
     </section>
 
     {% if review_case.status == "open" %}

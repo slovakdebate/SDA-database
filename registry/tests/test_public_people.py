@@ -58,7 +58,7 @@ class PublicPeopleTests(TestCase):
         configure(**PEOPLE)
         home = self.client.get(reverse("public_home"))
         self.assertContains(home, f'href="{self.list_url}"')
-        self.assertContains(home, "Debatéri a rozhodcovia")
+        self.assertContains(home, "Hľadať osobu")
 
     # The list
 
@@ -312,7 +312,7 @@ class SpeakerAverageTests(TestCase):
 
     def average(self):
         html = self.client.get(self.url).content.decode()
-        return html.split("Priemer rečníckych bodov</span> <strong>")[1].split("<")[0] if "Priemer rečníckych bodov" in html else None
+        return html.split("class=\"person-average\">")[1].split("<")[0] if "Priemer rečníckych bodov" in html else None
 
     def test_uses_the_speaker_tab_average(self):
         from registry.models import SpeakerStanding

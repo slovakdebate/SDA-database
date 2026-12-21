@@ -7,7 +7,6 @@
 <section class="page-header">
   <div>
     <h1>{% translate "Profily" %}</h1>
-    <p>{% translate "Rozhodcovské profily, posudky, feedbacky a odrozhodované debaty." %}</p>
   </div>
   <div class="header-actions">
     <button type="button" class="secondary-button" data-email-export-open aria-haspopup="dialog" aria-controls="email-export-dialog" hidden>{% translate "Exportovať emaily" %}</button>
@@ -153,7 +152,7 @@
           <td data-label="{% translate 'Spätné väzby' %}">{{ judge.team_feedback_count }}</td>
           <td data-label="{% translate 'Debaty' %}">
             <strong class="judge-count">{{ judge.activity_total_count }}</strong>
-            <span class="muted">{% blocktranslate with accredited=judge.activity_accredited_count fsdl=judge.activity_fsdl_count trainee=judge.activity_trainee_count %}S akreditáciou {{ accredited }} · FSDL {{ fsdl }} · Shadow {{ trainee }}{% endblocktranslate %}</span>
+            <span class="muted">{% blocktranslate with accredited=judge.activity_accredited_count fsdl=judge.activity_fsdl_count trainee=judge.activity_trainee_count %}S akreditáciou {{ accredited }}, FSDL {{ fsdl }}, Shadow {{ trainee }}{% endblocktranslate %}</span>
           </td>
           <td data-label="{% translate 'Stav' %}">{% if judge.active %}<span class="status status-imported">{% translate "Aktívne" %}</span>{% else %}<span class="status status-replayed">{% translate "Neaktívne" %}</span>{% endif %}</td>
         </tr>

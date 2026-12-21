@@ -1,10 +1,9 @@
 {% extends "registry/base.html" %}
 {% load i18n %}
 
-{% block title %}{% if account_page %}{% translate "Môj profil" %}{% else %}{{ person.name }}{% endif %}{% if current %} · {{ current.label }}{% endif %} | {% translate "Databáza SDA" %}{% endblock %}
+{% block title %}{% if account_page %}{% translate "Môj profil" %}{% else %}{{ person.name }}{% endif %}{% if current %}, {{ current.label }}{% endif %} | {% translate "Databáza SDA" %}{% endblock %}
 
 {% block content %}
-{% include "registry/includes/sda_shapes.html" %}
 {% if not account_page %}
   <nav class="breadcrumbs" aria-label="{% translate 'Omrvinky' %}">
     <a href="{% url 'person_list' %}">{% translate "Ľudia" %}</a>
@@ -13,30 +12,29 @@
   </nav>
 {% endif %}
 
-<section class="brand-band person-band" aria-labelledby="person-heading">
-  {% if account_page %}<p class="person-band-kicker">{% translate "Môj profil" %}</p>{% endif %}
-  <h1 id="person-heading" class="brand-band-title person-band-title">
-    {{ person.name }}<svg class="sda-shape sda-shape--pill" viewBox="0 0 1136.21 489.19" aria-hidden="true" focusable="false"><use href="#sda-shape-pill"/></svg>
-  </h1>
-  {% if since %}
-    <p class="brand-band-lead">
-      {% for role, season in since %}{% if not forloop.first %} · {% endif %}{% if role == "debater" %}{% blocktranslate %}debatér od sezóny {{ season }}{% endblocktranslate %}{% else %}{% blocktranslate %}rozhodca od sezóny {{ season }}{% endblocktranslate %}{% endif %}{% endfor %}
-    </p>
-  {% endif %}
-  {% if marker %}<p class="hidden-marker">{% blocktranslate with who=marker|lower %}Skryté verejne: stránky osôb vidia {{ who }}.{% endblocktranslate %}</p>{% endif %}
-  {% if anonymous_only %}<p class="hidden-marker">{% translate "Skryté verejne: Tabbycat túto osobu označil ako anonymnú." %}</p>{% endif %}
-  {% if staff and person.hide_name_publicly %}<p class="hidden-marker">{% translate "Skryté verejne: táto osoba požiadala o skrytie mena." %}</p>{% endif %}
-  {% if account_page or own or judge_admin_url %}
-    <div class="person-band-actions">
-      {% if account_page %}
-        <a class="person-band-button" href="{% url 'account_settings' %}">{% translate "Nastavenia účtu" %}</a>
-      {% elif own %}
-        <a class="person-band-button" href="{% url 'account_profile' %}">{% translate "Toto si ty: Môj profil" %}</a>
-      {% endif %}
-      {% if judge_admin_url %}<a class="person-band-button" href="{{ judge_admin_url }}">{% translate "Profil v Správe" %}</a>{% endif %}
-    </div>
-  {% endif %}
+<section class="page-header person-header" aria-labelledby="person-heading">
+  <div>
+    <h1 id="person-heading">{{ person.name }}</h1>
+    {% if since %}
+      <p class="person-facts">{% for role, season in since %}{% if role == "debater" %}<span>{% blocktranslate %}debatér od sezóny {{ season }}{% endblocktranslate %}</span>{% else %}<span>{% blocktranslate %}rozhodca od sezóny {{ season }}{% endblocktranslate %}</span>{% endif %}{% endfor %}</p>
+    {% endif %}
+    {% if judging.accreditation and not self_profile %}
+      <p class="person-facts">{% blocktranslate trimmed with level=judging.accreditation.level|lower status=judging.accreditation.status|lower %}
+          Akreditácia: {{ level }}, {{ status }}
+        {% endblocktranslate %}</p>
+    {% endif %}
+    {% if account_page or own or judge_admin_url %}
+      <p class="person-links">
+        {% if account_page %}<a href="{% url 'account_settings' %}">{% translate "Nastavenia účtu" %}</a>{% elif own %}<a href="{% url 'account_profile' %}">{% translate "Toto si ty: Môj profil" %}</a>{% endif %}
+        {% if judge_admin_url %}<a href="{{ judge_admin_url }}">{% translate "Profil v Správe" %}</a>{% endif %}
+      </p>
+    {% endif %}
+  </div>
 </section>
+{% if marker %}<p class="hidden-marker">{% blocktranslate with who=marker|lower %}Skryté verejne: stránky osôb vidia {{ who }}.{% endblocktranslate %}</p>{% endif %}
+{% if anonymous_only %}<p class="hidden-marker">{% translate "Skryté verejne: Tabbycat túto osobu označil ako anonymnú." %}</p>{% endif %}
+{% if staff and person.hide_name_publicly %}<p class="hidden-marker">{% translate "Skryté verejne: táto osoba požiadala o skrytie mena." %}</p>{% endif %}
+{% if judging.accreditation.marker and not self_profile %}<p class="hidden-marker">{% blocktranslate with who=judging.accreditation.marker|lower %}Akreditáciu vidia {{ who }}.{% endblocktranslate %}</p>{% endif %}
 
 {% if tabs %}
   <nav class="page-tabs" aria-label="{% translate 'Roly' %}">
@@ -56,54 +54,55 @@
 {% elif current.slug == "rozhodca" %}
   {% if self_profile %}{% include "registration/includes/self_judge_status.html" %}{% endif %}
   {% with summary=judging.summary %}
-    {% if judging.accreditation and not self_profile %}
-      <p class="person-accreditation">
-        {% blocktranslate trimmed with level=judging.accreditation.level|lower status=judging.accreditation.status|lower %}
-          Akreditácia: {{ level }}, {{ status }}
-        {% endblocktranslate %}
-        {% if judging.accreditation.marker %}<span class="hidden-chip">{{ judging.accreditation.marker }}</span>{% endif %}
-      </p>
-    {% endif %}
     {% if summary.tournaments %}
-      <p class="person-figures">
-        <span><span class="person-figure-label">{% translate "Rozhodované debaty" %}</span> <strong>{{ summary.debates }}</strong></span>
-        <span><span class="person-figure-label">{% translate "Ako predseda" %}</span> <strong>{{ summary.chair }}</strong></span>
-        <span><span class="person-figure-label">{% translate "Turnaje" %}</span> <strong>{{ summary.tournaments }}</strong></span>
-      </p>
+      <table class="person-summary">
+        <tr>
+          <th scope="col">{% translate "Rozhodované debaty" %}</th>
+          <th scope="col">{% translate "Ako predseda" %}</th>
+          <th scope="col">{% translate "Turnaje" %}</th>
+        </tr>
+        <tr><td>{{ summary.debates }}</td><td>{{ summary.chair }}</td><td>{{ summary.tournaments }}</td></tr>
+      </table>
     {% endif %}
   {% endwith %}
 
   {% if judging.seasons %}
-    <ol class="person-timeline" aria-label="{% translate 'Rozhodované turnaje po sezónach' %}">
+    <table class="breaks-table person-timeline" aria-label="{% translate 'Rozhodované turnaje po sezónach' %}">
+      <thead>
+        <tr>
+          <th scope="col">{% translate "Dátum" %}</th>
+          <th scope="col">{% translate "Turnaj" %}</th>
+          <th scope="col" class="num">{% translate "Debaty" %}</th>
+          <th scope="col" class="num col-secondary">{% translate "Ako predseda" %}</th>
+          <th scope="col" class="num col-secondary">{% translate "Vyraďovacie kolá" %}</th>
+        </tr>
+      </thead>
       {% for season in judging.seasons %}
-        <li class="timeline-season">
-          <div class="timeline-head">
-            <h2>{{ season.season }}</h2>
-            <p class="timeline-meta">
-              {% if season.league %}<span>{{ season.league }}</span>{% endif %}
-              <span>{% blocktranslate with debates=season.debates chair=season.chair %}debaty: {{ debates }} · ako predseda: {{ chair }}{% endblocktranslate %}</span>
-            </p>
-          </div>
-          <ul class="timeline-rows">
-            {% for row in season.tournaments %}
-              <li class="timeline-row">
-                <span class="timeline-date">{% if row.tournament.starts_on %}{{ row.tournament.starts_on|date:"j. n." }}{% endif %}</span>
-                <span class="timeline-main">
-                  <a class="timeline-name" href="{% url 'tournament_detail' row.tournament.pk %}">{{ row.tournament.name }}</a>
-                  {% if row.trainee %}<span class="hidden-chip">{% translate "shadow" %}</span>{% endif %}
-                  {% if row.marker %}<span class="hidden-chip">{{ row.marker }}</span>{% endif %}
-                  {% if row.anonymous %}<span class="hidden-chip">{% translate "anonymný v Tabbycate" %}</span>{% endif %}
-                  <span class="timeline-detail">{% blocktranslate with chair=row.chair elimination=row.elimination %}ako predseda: {{ chair }} · vyraďovacie kolá: {{ elimination }}{% endblocktranslate %}</span>
-                </span>
-                <span class="timeline-record" title="{% translate 'Rozhodované debaty' %}">{{ row.debates }}</span>
-              </li>
-            {% endfor %}
-          </ul>
-        </li>
+        <tbody>
+          <tr class="season-row">
+            <th scope="rowgroup" colspan="5">
+              {{ season.season }}
+              <span class="season-row-meta">{% if season.league %}<span>{{ season.league }}</span>{% endif %}<span>{% blocktranslate with debates=season.debates %}debaty: {{ debates }}{% endblocktranslate %}</span><span>{% blocktranslate with chair=season.chair %}ako predseda: {{ chair }}{% endblocktranslate %}</span></span>
+            </th>
+          </tr>
+          {% for row in season.tournaments %}
+            <tr>
+              <td class="num-left">{% if row.tournament.starts_on %}{{ row.tournament.starts_on|date:"j. n." }}{% endif %}</td>
+              <td>
+                <a href="{% url 'tournament_detail' row.tournament.pk %}">{{ row.tournament.name }}</a>
+                {% if row.trainee %}<span class="hidden-chip">{% translate "shadow" %}</span>{% endif %}
+                {% if row.marker %}<span class="hidden-chip">{{ row.marker }}</span>{% endif %}
+                {% if row.anonymous %}<span class="hidden-chip">{% translate "anonymný v Tabbycate" %}</span>{% endif %}
+              </td>
+              <td class="num timeline-record">{{ row.debates }}</td>
+              <td class="num col-secondary">{{ row.chair }}</td>
+              <td class="num col-secondary">{{ row.elimination }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
       {% endfor %}
-    </ol>
+    </table>
   {% endif %}
-  {% if not self_profile %}<p class="muted people-note">{% translate "Posudky, spätná väzba a sťažnosti sa verejne nezobrazujú." %}</p>{% endif %}
 
 {% elif current.slug == "posudky" %}
   {% include "registration/includes/self_assessments.html" %}

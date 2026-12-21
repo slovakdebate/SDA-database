@@ -46,7 +46,7 @@ class HeaderTests(TestCase):
     def test_anonymous_sees_results_menu_and_sign_in(self):
         response = self.client.get("/")
         self.assertEqual(response.status_code, 200)
-        self.assertNotContains(response, 'class="area-switch"')
+        self.assertNotContains(response, 'area-switch')
         self.assertContains(response, "Prihlásiť sa")
         self.assertNotContains(response, "topbar--admin")
 
@@ -57,7 +57,7 @@ class HeaderTests(TestCase):
     def test_staff_can_switch_areas(self):
         self.client.force_login(self.admin)
         home = self.client.get("/?vysledky")
-        self.assertContains(home, 'class="area-switch"')
+        self.assertContains(home, 'class="area-switch" href="/sprava/"')
         self.assertContains(home, 'href="/?vysledky"')
         self.assertNotContains(home, "topbar--admin")
         self.assertEqual(home.context["nav"].area, navigation.AREA_RESULTS)
@@ -65,6 +65,7 @@ class HeaderTests(TestCase):
         dashboard = self.client.get("/sprava/")
         self.assertEqual(dashboard.status_code, 200)
         self.assertContains(dashboard, "topbar--admin")
+        self.assertContains(dashboard, 'class="area-switch" href="/?vysledky"')
         labels = [str(item["label"]) for item in dashboard.context["nav"].menu]
         self.assertIn("Prehľad", labels)
         self.assertIn("Nástroje", labels)
@@ -73,7 +74,7 @@ class HeaderTests(TestCase):
         member = get_user_model().objects.create_user("member", password="pw-123456789")
         self.client.force_login(member)
         response = self.client.get("/")
-        self.assertNotContains(response, 'class="area-switch"')
+        self.assertNotContains(response, 'area-switch')
         self.assertEqual(response.context["nav"].admin_menu, [])
 
     def test_viewer_menu_respects_permissions(self):

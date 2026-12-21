@@ -8,7 +8,7 @@
   <div>
     <h1>{{ title }}</h1>
     {% if judge %}
-      <p><a href="{% url 'judge_detail' judge.public_id %}">{{ judge.name }}</a> · {% translate "profil" %}</p>
+      <p><a href="{% url 'judge_detail' judge.public_id %}">{{ judge.name }}</a>, {% translate "profil" %}</p>
     {% else %}
       <p>{% translate "Nový rozhodcovský profil v registri." %}</p>
     {% endif %}

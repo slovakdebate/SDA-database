@@ -7,7 +7,6 @@
 <section class="page-header">
   <div>
     <h1>{% translate "Prehľad" %}</h1>
-    <p>{% translate "Rýchly pohľad na rozhodnutia komisie, importy, sezóny a najnovšie záznamy z Tabbycatu." %}</p>
   </div>
 </section>
 
@@ -105,7 +104,7 @@
           <tr>
             <td data-label="{% translate 'Sezóna' %}">
               {% if row.activity_tournament__activity_season__slug %}
-                <a href="{% url 'debate_activity_list' %}?league={{ row.activity_tournament__activity_season__league__slug|urlencode }}&amp;season={{ row.activity_tournament__activity_season__slug|urlencode }}">{{ row.activity_tournament__activity_season__league__name }} · {{ row.activity_tournament__activity_season__name }}</a>
+                <a href="{% url 'debate_activity_list' %}?league={{ row.activity_tournament__activity_season__league__slug|urlencode }}&amp;season={{ row.activity_tournament__activity_season__slug|urlencode }}">{{ row.activity_tournament__activity_season__league__name }}, {{ row.activity_tournament__activity_season__name }}</a>
               {% elif row.activity_tournament__season %}
                 <a href="{% url 'debate_activity_list' %}?season={{ row.activity_tournament__season|urlencode }}">{{ row.activity_tournament__season }}</a>
               {% else %}

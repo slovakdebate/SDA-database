@@ -9,7 +9,7 @@
     <h1>{{ title }}</h1>
     <p>
       <a href="{% url 'judge_detail' judge.public_id %}">{{ judge.name }}</a>
-      {% if source_type == "adjudicator" %} · {% translate "posudok medzi profilmi" %}{% else %} · {% translate "debatérska spätná väzba" %}{% endif %}
+      {% if source_type == "adjudicator" %}, {% translate "posudok medzi profilmi" %}{% else %}, {% translate "debatérska spätná väzba" %}{% endif %}
     </p>
   </div>
 </section>

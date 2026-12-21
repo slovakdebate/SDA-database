@@ -7,7 +7,6 @@
 <section class="page-header">
   <div>
     <h1>{% translate "Tézy" %}</h1>
-    <p>{% translate "Tézy z turnajov a ako často na nich vyhral Súhlas a Nesúhlas. Kontumácie a voľné kolá sa nepočítajú." %}</p>
   </div>
 </section>
 {% if marker %}
@@ -84,13 +83,13 @@
                 {% endif %}
                 {% if row.marker %}<span class="hidden-chip">{{ row.marker }}</span>{% endif %}
                 <span class="breaks-sub">
-                  <a href="{% url 'tournament_detail' row.tournament.pk %}">{{ row.tournament.name }}</a> · {{ row.round.name }}{% if row.date %} · {{ row.date|date:"j. n. Y" }}{% endif %}{% if row.league or row.tournament.season %} · {{ row.league }} {{ row.tournament.season }}{% endif %}
+                  <a href="{% url 'tournament_detail' row.tournament.pk %}">{{ row.tournament.name }}</a>, {{ row.round.name }}{% if row.date %}, {{ row.date|date:"j. n. Y" }}{% endif %}{% if row.league or row.tournament.season %}, {{ row.league }} {{ row.tournament.season }}{% endif %}
                   <br>{% if row.counts %}{% blocktranslate with yes=row.counts.for no=row.counts.against %}Súhlas {{ yes }} – Nesúhlas {{ no }}{% endblocktranslate %}{% else %}{% translate "bez výsledkov debát" %}{% endif %}
                 </span>
               </td>
               <td class="col-secondary">
                 <a class="breaks-team" href="{% url 'tournament_detail' row.tournament.pk %}">{{ row.tournament.name }}</a>
-                <span class="motion-table-meta">{{ row.league|default:"–" }}{% if row.tournament.season %} · {{ row.tournament.season }}{% endif %}</span>
+                <span class="motion-table-meta">{{ row.league|default:"–" }}{% if row.tournament.season %}, {{ row.tournament.season }}{% endif %}</span>
               </td>
               <td class="col-secondary">{{ row.round.name }}</td>
               <td class="col-secondary num-left">{% if row.date %}{{ row.date|date:"j. n. Y" }}{% else %}–{% endif %}</td>

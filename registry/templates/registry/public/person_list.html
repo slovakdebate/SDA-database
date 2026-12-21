@@ -7,10 +7,6 @@
 <section class="page-header">
   <div>
     <h1>{% translate "Ľudia" %}</h1>
-    <p>
-      {% if season_label %}{% blocktranslate with season=season_label %}Debatéri a rozhodcovia z turnajov SDA v sezóne {{ season }}.{% endblocktranslate %}
-      {% else %}{% translate "Debatéri a rozhodcovia z turnajov SDA." %}{% endif %}
-    </p>
   </div>
 </section>
 {% if marker %}<p class="hidden-marker">{% blocktranslate with who=marker|lower %}Skryté verejne: stránky osôb vidia {{ who }}.{% endblocktranslate %}</p>{% endif %}
@@ -74,7 +70,7 @@
               <td>
                 <a class="breaks-team" href="{{ entry.url }}">{{ entry.name }}</a>
                 {% if entry.hidden %}<span class="hidden-chip">{% translate "skryté verejne" %}</span>{% endif %}
-                <span class="breaks-sub">{{ entry.roles|join:", " }}{% if entry.teams %} · {{ entry.teams|join:", " }}{% endif %}</span>
+                <span class="breaks-sub">{{ entry.roles|join:", " }}{% if entry.teams %}, {{ entry.teams|join:", " }}{% endif %}</span>
               </td>
               <td class="col-secondary">{{ entry.teams|join:", "|default:"–" }}</td>
               <td class="col-secondary"><span class="role-tags">{% for label in entry.roles %}<span class="role-tag">{{ label }}</span>{% endfor %}</span></td>

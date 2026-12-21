@@ -76,6 +76,15 @@ def _login_or_404(request, settings):
     raise Http404
 
 
+def listed_tournaments():
+    """Tournaments with results, newest first, with their team count."""
+    return (
+        Tournament.objects.filter(results_imported_at__isnull=False)
+        .annotate(team_count=Count("team_standings", distinct=True))
+        .order_by(F("starts_on").desc(nulls_last=True), "-season", "name")
+    )
+
+
 @login_not_required
 def tournament_list(request):
     """Turnaje: every tournament with results the viewer may see."""
@@ -84,11 +93,7 @@ def tournament_list(request):
     if not settings.site_public and not user.is_authenticated:
         return redirect(f"{reverse('login')}?next={request.get_full_path()}")
 
-    queryset = (
-        Tournament.objects.filter(results_imported_at__isnull=False)
-        .annotate(team_count=Count("team_standings", distinct=True))
-        .order_by(F("starts_on").desc(nulls_last=True), "-season", "name")
-    )
+    queryset = listed_tournaments()
     seasons = list(
         queryset.exclude(season="").order_by("-season").values_list("season", flat=True).distinct()
     )

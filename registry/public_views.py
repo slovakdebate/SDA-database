@@ -18,11 +18,15 @@ from django.utils.translation import gettext as _
 from .domain import publication
 from .navigation import admin_home_url
 from .models import PublicationSettings, SeasonBreakSnapshot, Tournament
+from .public_tournaments import listed_tournaments
 
 
 # Rows shown under each region on the overview: everyone above the line and
 # this many below it. The region page shows the full ranking.
 ROWS_BELOW_CUT = 2
+
+# Tournaments listed on Domov.
+LATEST_TOURNAMENTS = 8
 
 
 def _sections(user):
@@ -32,28 +36,24 @@ def _sections(user):
         latest = SeasonBreakSnapshot.objects.order_by("-season").values_list("season", flat=True).first()
         sections.append({
             "title": _("Prehľad sezóny %(season)s") % {"season": latest},
-            "text": _("Postupy na celoslovenské finále podľa regiónov."),
             "url": reverse("season_overview"),
             "hidden": publication.hidden_from_public("league_standings"),
         })
     if publication.any_tournament_visible(user):
         sections.append({
             "title": _("Turnaje"),
-            "text": _("Výsledky kôl, poradie tímov a rečníkov, postup a tézy jednotlivých turnajov."),
             "url": reverse("tournament_list"),
             "hidden": not publication.any_tournament_visible(None),
         })
     if publication.can_show(user, "motion_statistics"):
         sections.append({
             "title": _("Tézy"),
-            "text": _("Archív téz z turnajov a ako často vyhral Súhlas a Nesúhlas."),
             "url": reverse("motion_archive"),
             "hidden": publication.hidden_from_public("motion_statistics"),
         })
     if publication.can_show(user, "person_pages"):
         sections.append({
             "title": _("Ľudia"),
-            "text": _("Debatéri a rozhodcovia, ich tímy a turnaje, na ktorých sa zúčastnili."),
             "url": reverse("person_list"),
             "hidden": publication.hidden_from_public("person_pages"),
         })
@@ -70,13 +70,30 @@ def public_home(request):
     admin_url = None if "vysledky" in request.GET else admin_home_url(user)
     if admin_url:
         return redirect(admin_url)
+    sections = _sections(user)
+    staff = publication.is_staff_viewer(user)
+    latest = []
+    if publication.any_tournament_visible(user):
+        # shortcut: filters visibility in Python over all tournaments; fine for SDA's few hundred.
+        latest = publication.visible_tournaments(user, listed_tournaments(), settings)[:LATEST_TOURNAMENTS]
+        if staff:
+            for tournament in latest:
+                tournament.staff_marker = publication.staff_marker("tournaments", tournament, settings)
+    if publication.can_show(user, "person_pages"):
+        search = {"url": reverse("person_list"), "label": _("Hľadať osobu")}
+    elif latest:
+        search = {"url": reverse("tournament_list"), "label": _("Hľadať turnaj")}
+    else:
+        search = None
     return render(
         request,
         "registry/public/home.html",
         {
-            "sections": _sections(user),
+            "sections": sections,
+            "latest": latest,
+            "search": search,
             "site_public": settings.site_public,
-            "is_staff_viewer": publication.is_staff_viewer(user),
+            "is_staff_viewer": staff,
         },
     )
 

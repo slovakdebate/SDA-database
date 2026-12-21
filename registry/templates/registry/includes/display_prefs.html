@@ -1,0 +1,20 @@
+{% load i18n %}{% get_current_language as LANGUAGE_CODE %}
+      <form class="language-switcher" method="post" action="{% url 'set_language' %}" aria-label="{% translate 'Jazyk' %}">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        {% get_available_languages as available_languages %}
+        {% for code, name in available_languages %}
+          <button type="submit" name="language" value="{{ code }}" lang="{{ code }}" title="{{ name }}" aria-label="{{ name }}" aria-pressed="{% if code == LANGUAGE_CODE %}true{% else %}false{% endif %}">{{ code|upper }}</button>
+        {% endfor %}
+      </form>
+    <div class="theme-switcher" hidden>
+      <button class="theme-toggle" id="theme-toggle" type="button" aria-label="{% translate 'Zapnúť tmavý režim' %}" title="{% translate 'Zapnúť tmavý režim' %}">
+        <svg class="theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M20.9 13.1A9 9 0 0 1 10.9 3.1 9 9 0 1 0 20.9 13.1Z"/>
+        </svg>
+        <svg class="theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <circle cx="12" cy="12" r="4"/>
+          <path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/>
+        </svg>
+      </button>
+    </div>

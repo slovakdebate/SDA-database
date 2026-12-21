@@ -34,8 +34,6 @@ class StaffJudgePageTests(TestCase):
         self.assertContains(response, "0 / 4")
         self.assertContains(response, "Zatiaľ nespĺňa pravidlá")
         self.assertContains(response, "Aktuálny cyklus")
-        self.assertContains(response, "Vidia správcovia a rozhodca sám.")
-        self.assertNotContains(response, "Vidíš len ty")
         self.assertLess(content.index("Stav akreditácie"), content.index("Údaje profilu"))
         # Sections are on the page, closed, and need no JavaScript to load.
         self.assertContains(response, 'id="sekcia-complaints" data-judge-section="complaints">')

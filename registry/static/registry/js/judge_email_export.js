@@ -48,8 +48,8 @@
   function updateSummary() {
     const scope = status.selectedOptions[0].textContent;
     const addresses = additional.checked ? gettext("vrátane ďalších emailov") : gettext("iba primárne emaily");
-    const search = useQuery?.checked ? ` · ${interpolate(gettext("vyhľadávanie „%(query)s“"), {query: useQuery.value}, true)}` : "";
-    find("summary").textContent = `${scope} · ${addresses}${search}`;
+    const search = useQuery?.checked ? `, ${interpolate(gettext("vyhľadávanie „%(query)s“"), {query: useQuery.value}, true)}` : "";
+    find("summary").textContent = `${scope}, ${addresses}${search}`;
   }
 
   function showIssues(data) {
@@ -58,7 +58,7 @@
     list.replaceChildren();
     details.open = false;
     details.hidden = data.issues.length === 0;
-    find("issues-summary").textContent = interpolate(gettext("Vynechané položky · bez použiteľnej adresy: %(missing)s · neplatné adresy: %(invalid)s · duplicity: %(duplicates)s"), {
+    find("issues-summary").textContent = interpolate(gettext("Vynechané: bez použiteľnej adresy %(missing)s, neplatné adresy %(invalid)s, duplicity %(duplicates)s"), {
       missing: data.missing_profile_count,
       invalid: data.invalid_email_count,
       duplicates: data.duplicate_email_count,
@@ -76,7 +76,7 @@
       if (issue.missing_email) reasons.push(gettext("bez použiteľnej adresy"));
       if (issue.invalid_emails.length) reasons.push(interpolate(gettext("neplatné adresy: %(emails)s"), {emails: issue.invalid_emails.join(", ")}, true));
       if (issue.duplicate_count) reasons.push(interpolate(gettext("odstránené duplicity: %(count)s"), {count: issue.duplicate_count}, true));
-      row.append(document.createTextNode(` — ${reasons.join(" · ")}`));
+      row.append(document.createTextNode(` — ${reasons.join(", ")}`));
       list.append(row);
     }
   }

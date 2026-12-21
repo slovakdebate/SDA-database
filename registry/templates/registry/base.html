@@ -20,25 +20,37 @@
       {% include "registry/includes/brand_logo.html" with logo_class="brand-logo" %}
     </a>
     <div class="topbar-tools">
-      <form class="language-switcher" method="post" action="{% url 'set_language' %}" aria-label="{% translate 'Jazyk' %}">
-        {% csrf_token %}
-        <input type="hidden" name="next" value="{{ request.get_full_path }}">
-        {% get_available_languages as available_languages %}
-        {% for code, name in available_languages %}
-          <button type="submit" name="language" value="{{ code }}" lang="{{ code }}" title="{{ name }}" aria-label="{{ name }}" aria-pressed="{% if code == LANGUAGE_CODE %}true{% else %}false{% endif %}">{{ code|upper }}</button>
-        {% endfor %}
-      </form>
-    <div class="theme-switcher" hidden>
-      <button class="theme-toggle" id="theme-toggle" type="button" aria-label="{% translate 'Zapnúť tmavý režim' %}" title="{% translate 'Zapnúť tmavý režim' %}">
-        <svg class="theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-          <path d="M20.9 13.1A9 9 0 0 1 10.9 3.1 9 9 0 1 0 20.9 13.1Z"/>
-        </svg>
-        <svg class="theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-          <circle cx="12" cy="12" r="4"/>
-          <path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/>
-        </svg>
-      </button>
-    </div>
+      {% if nav.can_switch %}
+        {% if nav.in_admin %}
+          <a class="area-switch" href="{% url 'public_home' %}?vysledky">{% translate "Výsledky" %} <span aria-hidden="true">→</span></a>
+        {% else %}
+          <a class="area-switch" href="{{ nav.admin_menu.0.url }}">{% translate "Správa" %} <span aria-hidden="true">→</span></a>
+        {% endif %}
+      {% endif %}
+      {% if request.user.is_authenticated %}
+        <details class="account-menu">
+          <summary class="account-trigger" aria-label="{% translate 'Účet' %}">
+            <svg class="account-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>
+            <span class="account-name">{{ request.user.email|default:request.user.get_username }}</span>
+            <span aria-hidden="true">▾</span>
+          </summary>
+          <div class="menu-list">
+            <a href="{% url 'account_profile' %}">{% translate "Môj profil" %}</a>
+            <div class="menu-prefs">
+              {% include "registry/includes/display_prefs.html" %}
+            </div>
+            <form class="menu-form" method="post" action="{% url 'logout' %}">
+              {% csrf_token %}
+              <button type="submit" class="menu-action">{% translate "Odhlásiť" %}</button>
+            </form>
+          </div>
+        </details>
+      {% else %}
+        {% include "registry/includes/display_prefs.html" %}
+        {% if request.resolver_match.url_name != "login" %}
+          <a class="sign-in-link" href="{% url 'login' %}?next={{ request.get_full_path|urlencode }}">{% translate "Prihlásiť sa" %}</a>
+        {% endif %}
+      {% endif %}
     </div>
     <button class="mobile-nav-toggle" type="button" aria-label="{% translate 'Otvoriť menu' %}" aria-expanded="false" aria-controls="topbar-panel">
       <span aria-hidden="true"></span>
@@ -47,28 +59,10 @@
     </button>
     <div class="topbar-panel" id="topbar-panel">
       <nav class="nav" aria-label="{% translate 'Hlavná navigácia' %}">
-        {% if nav.can_switch %}
-          <span class="area-switch" role="group" aria-label="{% translate 'Časť webu' %}">
-            <a href="{% url 'public_home' %}?vysledky" {% if not nav.in_admin %}aria-current="true"{% endif %}>{% translate "Výsledky" %}</a>
-            <a href="{{ nav.admin_menu.0.url }}" {% if nav.in_admin %}aria-current="true"{% endif %}>{% translate "Správa" %}</a>
-          </span>
-        {% endif %}
         {% for item in nav.menu %}
           <a href="{{ item.url }}" {% if item.current %}aria-current="page"{% endif %}>{{ item.label }}</a>
         {% endfor %}
       </nav>
-      {% if request.user.is_authenticated %}
-        <form class="logout" method="post" action="{% url 'logout' %}">
-          {% csrf_token %}
-          <a href="{% url 'account_profile' %}">{% translate "Môj profil" %}</a>
-          <span class="logout-identity">{{ request.user.email|default:request.user.get_username }}</span>
-          <button type="submit">{% translate "Odhlásiť" %}</button>
-        </form>
-      {% elif request.resolver_match.url_name != "login" %}
-        <div class="logout">
-          <a href="{% url 'login' %}?next={{ request.get_full_path|urlencode }}">{% translate "Prihlásiť sa" %}</a>
-        </div>
-      {% endif %}
     </div>
   </header>
 

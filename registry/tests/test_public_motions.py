@@ -171,4 +171,4 @@ class PublicMotionTests(TestCase):
         configure(tournaments=True, motions=True, motion_statistics=True)
         home = self.client.get("/")
         self.assertContains(home, f'href="{self.url}"')
-        self.assertContains(home, "Archív téz z turnajov")
+        self.assertContains(home, ">Tézy</a>")

@@ -25,8 +25,8 @@
             <span class="breaks-team">{{ row.team }}</span>
             {% if row.advancing %}<span class="advancing-badge">{% translate "postupuje" %}</span>{% endif %}
             <span class="breaks-sub">
-              {% if show_region_column %}{{ row.region }} · {% endif %}{% blocktranslate trimmed with ballots=row.ballots|floatformat:"-1" points=row.speaker_score|floatformat:"-1g" participations=row.participations %}
-                balloty {{ ballots }} · body {{ points }} · účasti {{ participations }}
+              {% if show_region_column %}{{ row.region }}, {% endif %}{% blocktranslate trimmed with ballots=row.ballots|floatformat:"-1" points=row.speaker_score|floatformat:"-1g" participations=row.participations %}
+                balloty {{ ballots }}, body {{ points }}, účasti {{ participations }}
               {% endblocktranslate %}
             </span>
           </td>

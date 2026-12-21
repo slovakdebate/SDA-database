@@ -11,7 +11,7 @@
       {% else %}
         <span class="status status-replayed">{% translate "Zatiaľ nespĺňa pravidlá" %}</span>
       {% endif %}
-      {% if pending_proposal %}<span class="muted">· {% translate "návrh čaká na rozhodnutie" %}</span>{% endif %}
+      {% if pending_proposal %}<span class="muted">{% translate "návrh čaká na rozhodnutie" %}</span>{% endif %}
     </dd>
   {% endif %}
   <dt>{% translate "Pozitívne posudky" %}</dt><dd>{{ summary.positive_count }}</dd>

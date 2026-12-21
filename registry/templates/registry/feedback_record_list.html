@@ -5,8 +5,8 @@
       <header>
         <div>
           <div class="record-kicker">
-            {{ feedback.tournament }} · {{ feedback.round_abbreviation|default:feedback.round_name|default:_("Bez kola") }}
-            {% if feedback.confirmed_at %} · {{ feedback.confirmed_at|date:"Y-m-d H:i" }}{% endif %}
+            {{ feedback.tournament }}, {{ feedback.round_abbreviation|default:feedback.round_name|default:_("Bez kola") }}
+            {% if feedback.confirmed_at %}, {{ feedback.confirmed_at|date:"Y-m-d H:i" }}{% endif %}
           </div>
           <div class="record-title">
             {% if feedback.source_type == "adjudicator" %}

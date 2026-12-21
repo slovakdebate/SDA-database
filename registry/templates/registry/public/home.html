@@ -7,7 +7,6 @@
 <section class="page-header">
   <div>
     <h1>{% translate "Databáza SDA" %}</h1>
-    <p>{% translate "Výsledky, postupy a ľudia z turnajov Slovenskej debatnej asociácie." %}</p>
   </div>
 </section>
 {% if is_staff_viewer and not site_public %}
@@ -15,19 +14,32 @@
 {% endif %}
 
 {% if sections %}
-  <nav class="section-list" aria-label="{% translate 'Sekcie' %}">
+  {% if search %}
+    <form class="home-search" method="get" action="{{ search.url }}" role="search">
+      <label class="sr-only" for="home-search-q">{{ search.label }}</label>
+      <input id="home-search-q" type="search" name="q" placeholder="{{ search.label }}">
+      <button type="submit" class="secondary-button">{% translate "Hľadať" %}</button>
+    </form>
+  {% endif %}
+
+  <nav class="home-links" aria-label="{% translate 'Sekcie' %}">
     {% for section in sections %}
-      <a class="section-link" href="{{ section.url }}">
-        <span class="section-link-title">{{ section.title }} <span aria-hidden="true">→</span></span>
-        <span class="section-link-text">{{ section.text }}</span>
-        {% if section.hidden %}<span class="hidden-chip">{% translate "skryté verejne" %}</span>{% endif %}
-      </a>
+      <a href="{{ section.url }}">{{ section.title }}</a>{% if section.hidden %} <span class="hidden-chip">{% translate "skryté verejne" %}</span>{% endif %}
     {% endfor %}
   </nav>
+
+  {% if latest %}
+    <section class="home-latest" aria-labelledby="latest-heading">
+      <h2 id="latest-heading">{% translate "Najnovšie turnaje" %}</h2>
+      <div class="table-scroll">
+        {% include "registry/public/includes/tournament_table.html" with tournaments=latest %}
+      </div>
+      <p><a href="{% url 'tournament_list' %}">{% translate "Všetky turnaje" %}</a></p>
+    </section>
+  {% endif %}
 {% else %}
   <section class="panel public-empty">
     <h2>{% translate "Výsledky zatiaľ nie sú zverejnené" %}</h2>
-    <p>{% translate "Keď Slovenská debatná asociácia zverejní výsledky turnajov, nájdeš ich tu." %}</p>
     {% if is_staff_viewer %}
       <p class="muted">{% translate "Čo sa zobrazuje verejnosti, nastavíš v Správe → Nástroje → Zverejňovanie." %}</p>
     {% endif %}

@@ -954,13 +954,6 @@ def accreditation_progress(judge, summary):
     if next_level is None:
         return None
     threshold = policy.CAN_RECOMMEND
-    next_expiry = (
-        summary["active_assessments"]
-        .filter(adjudicator_assessment=Feedback.ASSESSMENT_POSITIVE)
-        .order_by("assessment_expires_at")
-        .values_list("assessment_expires_at", flat=True)
-        .first()
-    )
     ratio = _progress_item(summary["ratio"], threshold.ratio)
     ratio.update(percent=round(summary["ratio"] * 100), needed_percent=round(threshold.ratio * 100))
     return {
@@ -969,7 +962,6 @@ def accreditation_progress(judge, summary):
         "assessors": _progress_item(summary["assessor_count"], threshold.assessor_count),
         "ratio": ratio,
         "met": summary["can_recommend"],
-        "next_expiry": next_expiry,
     }
 
 

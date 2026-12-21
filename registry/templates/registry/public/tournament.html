@@ -1,7 +1,7 @@
 {% extends "registry/base.html" %}
 {% load i18n %}
 
-{% block title %}{{ tournament.name }}{% if current %} · {{ current.label }}{% endif %} | {% translate "Databáza SDA" %}{% endblock %}
+{% block title %}{{ tournament.name }}{% if current %}, {{ current.label }}{% endif %} | {% translate "Databáza SDA" %}{% endblock %}
 
 {% block content %}
 <nav class="breadcrumbs" aria-label="{% translate 'Omrvinky' %}">
@@ -14,9 +14,9 @@
   <div>
     <h1>{{ tournament.name }}</h1>
     <p>
-      {% if tournament.starts_on %}{{ tournament.starts_on|date:"j. n. Y" }}{% if tournament.ends_on and tournament.ends_on != tournament.starts_on %} – {{ tournament.ends_on|date:"j. n. Y" }}{% endif %} · {% endif %}
-      {% if tournament.league_format or tournament.league_slug %}{{ tournament.league_format|default:tournament.league_slug|upper }} · {% endif %}
-      {% if tournament.season %}{% blocktranslate with season=tournament.season %}sezóna {{ season }}{% endblocktranslate %} · {% endif %}
+      {% if tournament.starts_on %}{{ tournament.starts_on|date:"j. n. Y" }}{% if tournament.ends_on and tournament.ends_on != tournament.starts_on %} – {{ tournament.ends_on|date:"j. n. Y" }}{% endif %}, {% endif %}
+      {% if tournament.league_format or tournament.league_slug %}{{ tournament.league_format|default:tournament.league_slug|upper }}, {% endif %}
+      {% if tournament.season %}{% blocktranslate with season=tournament.season %}sezóna {{ season }}{% endblocktranslate %}, {% endif %}
       {% blocktranslate with teams=team_count %}počet tímov: {{ teams }}{% endblocktranslate %}
     </p>
   </div>
@@ -26,7 +26,7 @@
 {% if tabs %}
   <nav class="page-tabs" aria-label="{% translate 'Časti turnaja' %}">
     {% for tab in tabs %}
-      <a href="?tab={{ tab.slug }}"{% if tab == current %} aria-current="page"{% endif %}>{{ tab.label }}{% if tab.marker %} <span class="pill-marker">· {{ tab.marker|lower }}</span>{% endif %}</a>
+      <a href="?tab={{ tab.slug }}"{% if tab == current %} aria-current="page"{% endif %}>{{ tab.label }}{% if tab.marker %} <span class="pill-marker">{{ tab.marker|lower }}</span>{% endif %}</a>
     {% endfor %}
   </nav>
 {% else %}

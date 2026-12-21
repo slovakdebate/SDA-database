@@ -145,7 +145,7 @@ class PublicTournamentTests(TestCase):
         self.client.force_login(self.staff())
         response = self.client.get(self.detail_url)
         self.assertContains(response, "Skryté verejne: turnaj vidia len správcovia.")
-        self.assertContains(response, "· len správcovia")
+        self.assertContains(response, "len správcovia")
         self.assertContains(response, "Speaker A2")
         listing = self.client.get(self.list_url)
         self.assertContains(listing, "Len správcovia")
@@ -154,7 +154,7 @@ class PublicTournamentTests(TestCase):
         configure(tournaments=True)
         home = self.client.get("/")
         self.assertContains(home, f'href="{self.list_url}"')
-        self.assertContains(home, "Výsledky kôl, poradie tímov a rečníkov")
+        self.assertContains(home, "Najnovšie turnaje")
 
         configure()
         self.assertNotContains(self.client.get("/"), f'href="{self.list_url}"')

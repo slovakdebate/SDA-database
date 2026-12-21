@@ -1,0 +1,27 @@
+{% load i18n %}
+      <table class="breaks-table">
+        <thead>
+          <tr>
+            <th scope="col">{% translate "Dátum" %}</th>
+            <th scope="col">{% translate "Turnaj" %}</th>
+            <th scope="col" class="col-secondary">{% translate "Liga" %}</th>
+            <th scope="col" class="col-secondary">{% translate "Sezóna" %}</th>
+            <th scope="col" class="num col-secondary">{% translate "Tímy" %}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for tournament in tournaments %}
+            <tr>
+              <td class="num-left">{% if tournament.starts_on %}{{ tournament.starts_on|date:"j. n. Y" }}{% else %}–{% endif %}</td>
+              <td>
+                <a class="breaks-team" href="{% url 'tournament_detail' tournament.pk %}">{{ tournament.name }}</a>
+                {% if tournament.staff_marker %}<span class="hidden-chip">{{ tournament.staff_marker }}</span>{% endif %}
+                <span class="breaks-sub">{{ tournament.league_format|default:tournament.league_slug|upper }}{% if tournament.season %}, {{ tournament.season }}{% endif %}</span>
+              </td>
+              <td class="col-secondary">{{ tournament.league_format|default:tournament.league_slug|upper|default:"–" }}</td>
+              <td class="col-secondary">{{ tournament.season|default:"–" }}</td>
+              <td class="num col-secondary">{{ tournament.team_count }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>

@@ -7,7 +7,6 @@
 <section class="page-header">
   <div>
     <h1>{% translate "Ligy, sezóny a turnaje" %}</h1>
-    <p>{% translate "Spravuj ligové sezóny, regióny sezón a zaradenie importovaných turnajov." %}</p>
   </div>
 </section>
 
@@ -181,7 +180,7 @@
           <option value="">{% translate "Najprv vyber ligu" %}</option>
         {% endif %}
         {% for option in filter_seasons %}
-          <option value="{{ option.slug }}" {% if filter_season == option %}selected{% endif %}>{{ option.league.name }} · {{ option.name }}</option>
+          <option value="{{ option.slug }}" {% if filter_season == option %}selected{% endif %}>{{ option.league.name }}, {{ option.name }}</option>
         {% endfor %}
       </select>
     </label>
@@ -194,7 +193,7 @@
           <option value="">{% translate "Najprv vyber sezónu" %}</option>
         {% endif %}
         {% for option in filter_regions %}
-          <option value="{{ option.slug }}" {% if filter_region == option %}selected{% endif %}>{{ option.season.name }} · {{ option.name }}</option>
+          <option value="{{ option.slug }}" {% if filter_region == option %}selected{% endif %}>{{ option.season.name }}, {{ option.name }}</option>
         {% endfor %}
       </select>
     </label>
@@ -256,7 +255,7 @@
               <select name="activity_season_{{ tournament.pk }}" data-activity-season-select aria-label="{% blocktranslate with tournament=tournament.tournament_short_name|default:tournament.tournament_name %}Liga a sezóna pre {{ tournament }}{% endblocktranslate %}">
                 <option value="">{% translate "Nezaradené" %}</option>
                 {% for season in activity_season_choices %}
-                  <option value="{{ season.pk }}" {% if tournament.activity_season_id == season.pk %}selected{% endif %}>{{ season.league.name }} · {{ season.name }}</option>
+                  <option value="{{ season.pk }}" {% if tournament.activity_season_id == season.pk %}selected{% endif %}>{{ season.league.name }}, {{ season.name }}</option>
                 {% endfor %}
               </select>
             </td>

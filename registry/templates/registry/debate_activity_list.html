@@ -7,7 +7,6 @@
 <section class="page-header">
   <div>
     <h1>{% translate "Debaty" %}</h1>
-    <p>{% translate "Odrozhodované debaty podľa profilov, turnajov a sezón." %}</p>
   </div>
 </section>
 
@@ -27,7 +26,7 @@
   <summary>
     <span>{% translate "Filtre" %}</span>
     <span class="mobile-disclosure-meta">
-      {{ selected_view_label }}{% if selected_activity_league %} · {{ selected_activity_league.name }}{% endif %} · {{ selected_season_label }}{% if selected_region_label %} · {{ selected_region_label }}{% endif %}{% if selected_tournament_label %} · {{ selected_tournament_label }}{% endif %}{% if not include_shadow %} · {% translate "bez shadow" %}{% endif %}{% if query %} · {{ query }}{% endif %}
+      {{ selected_view_label }}{% if selected_activity_league %}, {{ selected_activity_league.name }}{% endif %}, {{ selected_season_label }}{% if selected_region_label %}, {{ selected_region_label }}{% endif %}{% if selected_tournament_label %}, {{ selected_tournament_label }}{% endif %}{% if not include_shadow %}, {% translate "bez shadow" %}{% endif %}{% if query %}, {{ query }}{% endif %}
     </span>
   </summary>
   <form method="get" class="filters debate-season-filter" data-activity-filter-form{% if view_mode == "stats" %} data-activity-filter-global-seasons{% endif %}>
@@ -102,8 +101,8 @@
 {{ activity_filter_catalog|json_script:"activity-filter-catalog" }}
 
 <p class="debate-subtle-summary">
-  {% blocktranslate with count_value=page_obj.paginator.count %}{{ count_value }} profilov{% endblocktranslate %} · {% blocktranslate with count_value=activity_summary.tournament_count %}{{ count_value }} turnajov{% endblocktranslate %} ·
-  <span title="{% blocktranslate with count_value=activity_summary.accredited_count %}S akreditáciou {{ count_value }}{% endblocktranslate %} · FSDL {{ activity_summary.fsdl_count }}{% if include_shadow %} · Shadow {{ activity_summary.trainee_count }}{% endif %}">
+  {% blocktranslate with count_value=page_obj.paginator.count %}{{ count_value }} profilov{% endblocktranslate %}, {% blocktranslate with count_value=activity_summary.tournament_count %}{{ count_value }} turnajov{% endblocktranslate %},
+  <span title="{% blocktranslate with count_value=activity_summary.accredited_count %}S akreditáciou {{ count_value }}{% endblocktranslate %}, FSDL {{ activity_summary.fsdl_count }}{% if include_shadow %}, Shadow {{ activity_summary.trainee_count }}{% endif %}">
     {% blocktranslate with count_value=activity_summary.total_count %}{{ count_value }} rozhodovaní{% endblocktranslate %}{% if not include_shadow %} {% translate "bez shadow" %}{% endif %}
   </span>
 </p>

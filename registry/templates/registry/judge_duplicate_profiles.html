@@ -7,7 +7,6 @@
 <section class="page-header">
   <div>
     <h1>{% translate "Duplicitné profily" %}</h1>
-    <p>{% translate "Možné duplicity rozhodcovských profilov pred spojením." %}</p>
   </div>
 </section>
 
@@ -59,7 +58,7 @@
     </form>
   </div>
   <p>
-    {% translate "Duplikáty z importu:" %} <strong>{{ import_pairs|length }}</strong> {% blocktranslate trimmed %}·
+    {% translate "Duplikáty z importu:" %} <strong>{{ import_pairs|length }}</strong> {% blocktranslate trimmed %}
     Posudky „Profil nemá oprávnenie“ v otvorených cykloch:{% endblocktranslate %} <strong>{{ unauthorized_assessment_count }}</strong>
   </p>
   {% if import_pairs %}
@@ -155,8 +154,8 @@
             {{ suggestion.reasons|join:", " }}
           </td>
           <td data-label="{% translate 'Dáta' %}">
-            <span class="block">{% blocktranslate with received=suggestion.source.merge_received_count given=suggestion.source.merge_given_count debates=suggestion.source.merge_activity_total %}Zdroj: {{ received }} feedbackov · {{ given }} daných · {{ debates }} debát{% endblocktranslate %}</span>
-            <span class="muted block">{% blocktranslate with received=suggestion.target.merge_received_count given=suggestion.target.merge_given_count debates=suggestion.target.merge_activity_total %}Cieľ: {{ received }} feedbackov · {{ given }} daných · {{ debates }} debát{% endblocktranslate %}</span>
+            <span class="block">{% blocktranslate with received=suggestion.source.merge_received_count given=suggestion.source.merge_given_count debates=suggestion.source.merge_activity_total %}Zdroj: {{ received }} feedbackov, {{ given }} daných, {{ debates }} debát{% endblocktranslate %}</span>
+            <span class="muted block">{% blocktranslate with received=suggestion.target.merge_received_count given=suggestion.target.merge_given_count debates=suggestion.target.merge_activity_total %}Cieľ: {{ received }} feedbackov, {{ given }} daných, {{ debates }} debát{% endblocktranslate %}</span>
           </td>
           <td data-label="{% translate 'Akcie' %}" class="row-actions">
             <form method="post" action="{% url 'judge_duplicate_profiles_merge' %}">
