@@ -970,6 +970,12 @@ body.ui .is-soon {
   font-weight: 600;
 }
 
+/* app.css makes .table-scroll an overflow container, which would pin the sticky
+   head to it instead of the topbar; scroll only where the table needs it. */
+body.ui .table-scroll {
+  overflow-x: visible;
+}
+
 /* app.css turns every table into cards at 820px; here the table stays a table
    down to 641px and scrolls sideways if its columns do not fit. */
 @media (min-width: 641px) and (max-width: 820px) {
