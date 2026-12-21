@@ -1,0 +1,70 @@
+{% extends "registry/base.html" %}
+{% load i18n registry_extras %}
+
+{% block title %}{% translate "Môj profil" %} | {% translate "Databáza SDA" %}{% endblock %}
+{% block body_class %}ui{% endblock %}
+
+{% block content %}
+{% comment %}
+  Môj profil for an account with a judge claim (self_profile.account_profile).
+  Never shows comments or answers on posudky about the judge, nor spätná väzba.
+{% endcomment %}
+<header class="page-head">
+  <h1>{{ judge.name }}</h1>
+</header>
+<p class="facts">
+  <span>{% accreditation_level_badge judge.accreditation_level judge.accreditation_status %}</span>
+  <span{% if judge.accreditation_status == "suspended" %} class="state--bad"{% endif %}>{{ status_label }}</span>
+  {% if judge_since %}<span>{% blocktranslate with season=judge_since %}Rozhodca od {{ season }}{% endblocktranslate %}</span>{% endif %}
+</p>
+
+<section>
+  <div class="section-head">
+    <h2>{% translate "Akreditácia" %}</h2>
+    {% if checklist %}<span class="muted">{% blocktranslate with met=checklist.met_count total=checklist.total %}Splnené {{ met }} z {{ total }}{% endblocktranslate %}</span>{% endif %}
+  </div>
+  {% if checklist %}
+    <div class="list-panel">{% include "registry/ui/checklist.html" with checklist=checklist you=True %}</div>
+  {% else %}
+    <p class="muted">{% translate "Najvyšší stupeň." %}</p>
+  {% endif %}
+
+  <h3 class="history-head">{% translate "História" %}</h3>
+  <div class="list-panel">
+  <table class="data-table">
+    <thead>
+      <tr><th scope="col">{% translate "Dátum" %}</th><th scope="col">{% translate "Udalosť" %}</th></tr>
+    </thead>
+    <tbody>
+      {% for milestone in historical_milestones %}
+        <tr>
+          <td class="muted" data-label="{% translate 'Dátum' %}">{{ milestone.achieved_on|date:"j. n. Y" }}</td>
+          <td data-label="{% translate 'Udalosť' %}">{% blocktranslate with level=milestone.level %}Získaný {{ level }}. stupeň{% endblocktranslate %}</td>
+        </tr>
+      {% endfor %}
+      {% for level in missing_historical_levels %}
+        <tr>
+          <td class="muted" data-label="{% translate 'Dátum' %}">{% translate "Neznáme dáta" %}</td>
+          <td data-label="{% translate 'Udalosť' %}">{% blocktranslate %}Získaný {{ level }}. stupeň{% endblocktranslate %}</td>
+        </tr>
+      {% endfor %}
+      {% if not historical_milestones and not missing_historical_levels %}
+        <tr><td colspan="2" class="muted">{% translate "Zatiaľ bez stupňa." %}</td></tr>
+      {% endif %}
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section>
+  <div class="section-head">
+    <h2>{% translate "Posudky" %}</h2>
+    <span class="muted num">{{ posudky_count }}</span>
+  </div>
+  <div class="list-panel">
+    {% translate "Zatiaľ bez posudkov." as empty %}
+    {% include "registry/ui/record_list.html" with rows=posudky_page.object_list who="assessor" expandable=False show_expiry=True link_people=False empty=empty %}
+  </div>
+  {% include "registry/ui/pager.html" with page_obj=posudky_page page_param="posudky_strana" %}
+</section>
+{% endblock %}

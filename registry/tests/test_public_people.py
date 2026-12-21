@@ -284,21 +284,16 @@ class OwnProfileTests(TestCase):
         response = self.client.get(reverse("account_profile"))
         self.assertNotContains(response, "Results Open")
 
-    def test_judge_who_debated_sees_career_accreditation_and_assessments(self):
+    def test_judge_who_debated_gets_the_judge_page(self):
         configure(tournaments=True)
         member = TeamMember.objects.get(tournament=self.tournament, name="Speaker B1")
         TeamMember.objects.filter(pk=member.pk).update(person=self.chair)
         self.login_as(self.chair, judge=True)
         response = self.client.get(reverse("account_profile"))
-        self.assertContains(response, 'href="?tab=debater"')
-        self.assertContains(response, 'href="?tab=rozhodca"')
-        self.assertContains(response, 'href="?tab=posudky"')
-        judge_tab = self.client.get(reverse("account_profile"), {"tab": "rozhodca"})
-        self.assertContains(judge_tab, "Stav akreditácie")
-        self.assertContains(judge_tab, "Platné pozitívne posudky")
-        self.assertContains(judge_tab, "0 / 4")
-        assessments = self.client.get(reverse("account_profile"), {"tab": "posudky"})
-        self.assertContains(assessments, "Aktuálne posudky o profile")
+        self.assertTemplateUsed(response, "registration/account_profile_judge.html")
+        self.assertNotContains(response, "?tab=debater")
+        self.assertContains(response, "Platné pozitívne posudky")
+        self.assertEqual(response.context["checklist"]["rows"][0]["needed"], "4")
 
 
 class SpeakerAverageTests(TestCase):
