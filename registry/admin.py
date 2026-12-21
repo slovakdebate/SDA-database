@@ -241,6 +241,11 @@ class TournamentAdmin(admin.ModelAdmin):
     search_fields = ["name", "short_name", "slug"]
     readonly_fields = ["season", "source_season", "created_at", "updated_at"]
 
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == "season_ref":
+            kwargs["help_text"] = "Pri vybranej ligovej sezóne sa sezóna nastaví podľa nej."
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
+
 
 @admin.register(Feedback)
 class FeedbackAdmin(admin.ModelAdmin):
@@ -407,6 +412,9 @@ class JudgeActivityTournamentAdmin(admin.ModelAdmin):
     ]
     raw_id_fields = ["tournament"]
     inlines = [JudgeActivityStatInline]
+
+    def has_add_permission(self, request):
+        return False  # rows come from imports only
 
 
 @admin.register(ActivityLeague)

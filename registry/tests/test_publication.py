@@ -1,5 +1,7 @@
 """Zverejňovanie: what the public part of the site may show."""
 
+from unittest.mock import patch
+
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser, Group, Permission
 from django.http import HttpResponse
@@ -8,7 +10,15 @@ from django.test import RequestFactory, TestCase
 from django.urls import reverse
 
 from registry.domain import publication
-from registry.models import AuditLog, Person, PublicationSettings, Tournament
+from registry.models import (
+    ActivityLeague,
+    ActivityLeagueSeason,
+    AuditLog,
+    Person,
+    PublicationSettings,
+    RegistrySiteSettings,
+    Tournament,
+)
 
 
 def perm(codename):
@@ -253,6 +263,36 @@ class SettingsPageTests(TestCase):
 
         self.tournament.refresh_from_db()
         self.assertEqual(self.tournament.publication, Tournament.PUBLICATION_INHERIT)
+
+    def test_saving_an_exception_keeps_a_season_changed_meanwhile(self):
+        league = ActivityLeague.objects.create(name="Liga", slug="liga")
+        old, new = (
+            ActivityLeagueSeason.objects.create(league=league, name=name, slug=name[:4])
+            for name in ("2024/2025", "2025/2026")
+        )
+        self.tournament.publication = Tournament.PUBLICATION_HIDDEN
+        self.tournament.league_season = old
+        self.tournament.save()
+        self.client.force_login(self.admin)
+        load = RegistrySiteSettings.load
+
+        def staff_save_then_load():
+            tournament = Tournament.objects.get(pk=self.tournament.pk)
+            tournament.league_season = new
+            tournament.save()
+            return load()
+
+        # Runs while the view is still preparing, before it saves anything.
+        with patch("registry.views.RegistrySiteSettings.load", side_effect=staff_save_then_load):
+            self.client.post(
+                reverse("publication_settings"),
+                {f"tournament_{self.tournament.pk}": Tournament.PUBLICATION_INHERIT},
+            )
+
+        self.tournament.refresh_from_db()
+        self.assertEqual(self.tournament.publication, Tournament.PUBLICATION_INHERIT)
+        self.assertEqual(self.tournament.league_season, new)
+        self.assertEqual((self.tournament.season_ref, self.tournament.season), (new.season, "2025/2026"))
 
     def test_management_hub_links_to_the_page(self):
         self.client.force_login(self.admin)

@@ -192,9 +192,14 @@ def search_feedback_queryset(queryset, query):
     return queryset
 
 
+def _tournaments_with_feedback():
+    return Tournament.objects.filter(pk__in=Feedback.objects.values("tournament"))
+
+
 def feedback_season_options():
     return (
-        Tournament.objects.exclude(season="")
+        _tournaments_with_feedback()
+        .exclude(season="")
         .order_by("-season")
         .values_list("season", flat=True)
         .distinct()
@@ -204,7 +209,7 @@ def feedback_season_options():
 def feedback_tournament_options(season):
     if not season or season == "all":
         return Tournament.objects.none()
-    return Tournament.objects.filter(season=season).order_by("name", "short_name")
+    return _tournaments_with_feedback().filter(season=season).order_by("name", "short_name")
 
 
 def feedback_record_filter_state(request):
@@ -2450,11 +2455,9 @@ def publication_settings(request):
     settings_row = PublicationSettings.load()
     # Only the exceptions are listed here; the full, searchable list of
     # tournaments is on its own page (tournaments_admin).
-    tournaments = list(
-        Tournament.objects.exclude(publication=Tournament.PUBLICATION_INHERIT).order_by(
-            "-season", "name"
-        )
-    )
+    exceptions = Tournament.objects.exclude(
+        publication=Tournament.PUBLICATION_INHERIT
+    ).order_by("-season", "name")
     hidden_people = Person.objects.filter(hide_name_publicly=True, merged_into__isnull=True)
     registration_row = RegistrySiteSettings.load()
 
@@ -2484,7 +2487,11 @@ def publication_settings(request):
             registration_row.debater_registration_enabled = request.POST.get("debater_registration") == "1"
             registration_row.save()
 
-            changed_tournaments = _apply_tournament_publication(request, tournaments)
+            # Lock first, then load: Tournament.save() also writes the season.
+            locked = list(exceptions.select_for_update().values_list("pk", flat=True))
+            changed_tournaments = _apply_tournament_publication(
+                request, exceptions.filter(pk__in=locked)
+            )
 
             unhide_ids = request.POST.getlist("unhide_person")
             unhidden = list(
@@ -2559,7 +2566,7 @@ def publication_settings(request):
         groups.append({"key": group_key, "label": group_label, "rows": rows})
     effective_audiences = [row["effective"] for group in groups for row in group["rows"]]
 
-    _mark_public(tournaments, settings_row)
+    tournaments = _mark_public(list(exceptions), settings_row)
 
     return render(
         request,

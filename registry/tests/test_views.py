@@ -457,6 +457,24 @@ class DataViewAccessTests(TestCase):
         self.assertContains(response, "Same Season Team")
         self.assertNotContains(response, "Old Season Team")
 
+    def test_record_filters_offer_only_tournaments_with_feedback(self):
+        user = get_user_model().objects.create_user("records-options", password="secret")
+        self.grant_registry_permissions(user, "view_feedback")
+        self.client.force_login(user)
+        with_feedback = self.feedback.tournament
+        with_feedback.season_ref = Season.objects.for_name("2026/2027")
+        with_feedback.save()
+        for number, season in ((7101, "2026/2027"), (7102, "2018/2019")):
+            Tournament.objects.create(
+                source_system="test", tabbycat_id=number, slug=f"t{number}", name="Bez záznamov",
+                season_ref=Season.objects.for_name(season),
+            )
+
+        response = self.client.get(reverse("feedback_list") + "?season=2026/2027")
+
+        self.assertEqual(response.context["seasons"], ["2026/2027"])
+        self.assertEqual(response.context["tournament_options"], [with_feedback])
+
     def test_records_assessment_filters_result_and_ignored_state(self):
         user = get_user_model().objects.create_user("records-assessment-filter", password="secret")
         self.grant_registry_permissions(user, "view_feedback")
@@ -4164,6 +4182,15 @@ class TournamentDjangoAdminTests(TestCase):
         for name in ("season_slug", "season_name", "tournament_season", "league"):
             self.assertNotContains(page, f'name="{name}"')
         self.assertContains(page, 'name="tournament"')
+
+    def test_admin_says_the_season_follows_the_league_season(self):
+        page = self.client.get(self.change_url(self.tournament))
+        self.assertContains(page, "Pri vybranej ligovej sezóne sa sezóna nastaví podľa nej.")
+
+    def test_admin_cannot_add_activity_rows(self):
+        url = reverse("admin:registry_judgeactivitytournament_add")
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.assertEqual(self.client.post(url, {}).status_code, 403)
 
     def test_admin_save_with_new_season_ref_derives_season_text(self):
         season = Season.objects.for_name("2025/2026")

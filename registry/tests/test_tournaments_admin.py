@@ -496,6 +496,10 @@ class LeagueCatalogTests(TournamentsAdminTestCase):
         self.assertContains(response, 'aria-label="Názov ligy JDL 1. kat"')
         self.assertNotContains(response, "Stred")  # a region of another league
 
+    def test_delete_region_button_names_the_season(self):
+        response = self.client.get(reverse("league_catalog") + "?league=sdl")
+        self.assertContains(response, 'aria-label="Odobrať Stred, 2025/2026"')
+
     def test_add_and_delete_keep_the_selected_league(self):
         url = reverse("league_catalog") + "?league=jdl-1-kat"
         response = self.client.post(

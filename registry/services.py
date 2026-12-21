@@ -109,17 +109,6 @@ ASSESSMENT_VALUE_MAP = {
 }
 
 
-def derive_season(created_at):
-    """Season label for a tournament that arrived without one."""
-    if not created_at:
-        return ""
-    return season_name_for_date(created_at)
-
-
-
-
-
-
 def judge_email_values(judge):
     emails = []
     if judge.primary_email:

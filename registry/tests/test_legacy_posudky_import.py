@@ -136,6 +136,8 @@ class LegacyPosudkyImportTests(TestCase):
             defaults={"slug": "2019-2020", "starts_on": date(2019, 9, 1), "ends_on": date(2020, 8, 31)},
         )
         tournament = Tournament.objects.get()
+        source_season = tournament.season
+        self.assertNotIn(source_season, ("", "2019/2020"))
         tournament.season_ref = staff_season
         tournament.save()
 
@@ -144,6 +146,7 @@ class LegacyPosudkyImportTests(TestCase):
         tournament.refresh_from_db()
         self.assertEqual(tournament.season_ref, staff_season)
         self.assertEqual(tournament.season, "2019/2020")
+        self.assertEqual(tournament.source_season, source_season)
 
     def test_closed_cycle_assessment_is_visible_but_not_counted(self):
         self.make_judge("Anna Nováková", level=1)
