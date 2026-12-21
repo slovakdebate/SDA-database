@@ -162,3 +162,100 @@ class SelfProfileTests(TestCase):
         self.assertTemplateUsed(self.client.get(reverse("account_profile")), "registry/public/person.html")
         self.client.force_login(get_user_model().objects.create_user("unlinked", password="secret"))
         self.assertTemplateUsed(self.client.get(reverse("account_profile")), "registration/account_profile.html")
+
+    def given(self, target, answer="", reference="comment"):
+        self.index += 1
+        feedback = Feedback.objects.create(
+            source_system="manual",
+            source_feedback_id=f"given-{self.index}",
+            idempotency_key=f"manual:given:{self.index}",
+            judge_profile=target,
+            source_judge_profile=self.judge,
+            tournament=self.tournament,
+            source_type=Feedback.SOURCE_ADJUDICATOR,
+            adjudicator_assessment=Feedback.ASSESSMENT_POSITIVE,
+            assessment_cycle=get_or_create_current_cycle(target),
+            assessment_expires_at=self.now + timedelta(days=200),
+            source_created_at=self.now - timedelta(days=5),
+            raw_payload_hash=f"given-hash-{self.index}",
+        )
+        if answer:
+            FeedbackAnswer.objects.create(
+                feedback=feedback, question_reference=reference, question_text="Komentár",
+                answer_type="text", raw_value=answer, normalized_value=answer,
+            )
+        return feedback
+
+    def test_given_section_only_when_judge_gave_posudky(self):
+        self.posudok()
+        r = self.client.get(reverse("account_profile"))
+        self.assertNotContains(r, "Udelené posudky")
+        self.assertIsNone(r.context["udelene_page"])
+
+    def test_given_rows_expand_to_own_comment_only(self):
+        target = JudgeProfile.objects.create(name="Target Judge", accreditation_level=1)
+        self.given(target, "Udelený komentár")
+        self.index += 1
+        foreign = Feedback.objects.create(
+            source_system="manual", source_feedback_id="foreign", idempotency_key="manual:foreign",
+            judge_profile=target, source_judge_profile=self.assessor, tournament=self.tournament,
+            source_type=Feedback.SOURCE_ADJUDICATOR, adjudicator_assessment=Feedback.ASSESSMENT_POSITIVE,
+            raw_payload_hash="foreign-hash",
+        )
+        FeedbackAnswer.objects.create(
+            feedback=foreign, question_reference="comment", question_text="Komentár",
+            answer_type="text", raw_value="Cudzí komentár", normalized_value="Cudzí komentár",
+        )
+        self.posudok(answer="Tajný prijatý komentár")
+        r = self.client.get(reverse("account_profile"))
+        self.assertContains(r, "Udelené posudky")
+        self.assertContains(r, "Target Judge")
+        self.assertContains(r, "Udelený komentár")
+        self.assertNotContains(r, "Cudzí komentár")
+        self.assertNotContains(r, "Tajný prijatý komentár")
+        self.assertEqual(r.context["udelene_count"], 1)
+
+    def test_debaty_grouped_by_season_current_and_previous_open(self):
+        start = self.now.year if self.now.month >= 9 else self.now.year - 1
+        for i, year in enumerate((start, start - 1, start - 2)):
+            JudgeActivityStat.objects.create(
+                judge_profile=self.judge,
+                activity_tournament=create_activity_tournament(
+                    200 + i, name=f"Season Tournament {i}", season=f"{year}/{year + 1}"
+                ),
+                total_count=2, trainee_count=1,
+            )
+        JudgeActivityStat.objects.create(
+            judge_profile=self.judge,
+            activity_tournament=create_activity_tournament(210, name="FSDL Tournament", season="", is_fsdl=True),
+            total_count=3,
+        )
+        r = self.client.get(reverse("account_profile"))
+        seasons = r.context["debate_seasons"]
+        self.assertEqual(
+            [s["season"] for s in seasons],
+            [f"{start}/{start + 1}", f"{start - 1}/{start}", f"{start - 2}/{start - 1}", "Nezaradené"],
+        )
+        self.assertEqual([s["open"] for s in seasons], [True, True, False, False])
+        self.assertEqual(
+            {k: seasons[0][k] for k in ("accredited", "fsdl", "shadow", "total")},
+            {"accredited": 2, "fsdl": 0, "shadow": 1, "total": 3},
+        )
+        self.assertEqual(seasons[3]["fsdl"], 3)
+        self.assertEqual(r.context["debates_total"], 12)
+        c = r.content.decode()
+        self.assertEqual(c.count('class="season-group" open'), 2)
+        self.assertEqual(c.count('class="season-group">'), 2)
+        self.assertContains(r, "Season Tournament 2")
+
+    def test_posudky_and_given_page_at_50(self):
+        target = JudgeProfile.objects.create(name="Target Judge", accreditation_level=1)
+        for _ in range(51):
+            self.posudok()
+            self.given(target)
+        r = self.client.get(reverse("account_profile"))
+        self.assertEqual(len(r.context["posudky_page"]), 50)
+        self.assertEqual(len(r.context["udelene_page"]), 50)
+        self.assertContains(r, "posudky_strana=2")
+        self.assertContains(r, "udelene_strana=2")
+        self.assertEqual(len(self.client.get(reverse("account_profile"), {"udelene_strana": "2"}).context["udelene_page"]), 1)
