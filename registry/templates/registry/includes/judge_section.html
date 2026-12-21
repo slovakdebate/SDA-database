@@ -1,41 +1,24 @@
 {% load i18n registry_extras %}
-{% if section.slug == "profile" %}
-  <dl class="details">
-    <dt>{% translate "Primárny email" %}</dt><dd>{{ judge.primary_email|default:"–" }}</dd>
-    <dt>{% translate "Ďalšie emaily" %}</dt><dd>{{ judge.additional_emails|compact_json|default:"–" }}</dd>
-    <dt>{% translate "Stav profilu" %}</dt><dd>{% if judge.active %}{% translate "Aktívne" %}{% else %}{% translate "Neaktívne" %}{% endif %}</dd>
-    {% if judge.external_id %}<dt>{% translate "Zdrojové ID" %}</dt><dd class="mono">{{ judge.external_id }}</dd>{% endif %}
-    <dt>{% translate "Interné ID" %}</dt><dd class="mono">{{ judge.public_id }}</dd>
-    <dt>{% translate "Poznámky" %}</dt><dd>{{ judge.notes|linebreaksbr|default:"–" }}</dd>
-  </dl>
+{% if section == "profile" %}
+  <table class="data-table">
+    <tbody>
+      <tr><th scope="row">{% translate "Primárny email" %}</th><td>{{ judge.primary_email|default:"–" }}</td></tr>
+      <tr><th scope="row">{% translate "Ďalšie emaily" %}</th><td>{{ judge.additional_emails|compact_json|default:"–" }}</td></tr>
+      <tr><th scope="row">{% translate "Stav profilu" %}</th><td>{% if judge.active %}{% translate "Aktívne" %}{% else %}{% translate "Neaktívne" %}{% endif %}</td></tr>
+      {% if judge.external_id %}<tr><th scope="row">{% translate "Zdrojové ID" %}</th><td class="mono">{{ judge.external_id }}</td></tr>{% endif %}
+      <tr><th scope="row">{% translate "Interné ID" %}</th><td class="mono">{{ judge.public_id }}</td></tr>
+      <tr><th scope="row">{% translate "Poznámky" %}</th><td>{{ judge.notes|linebreaksbr|default:"–" }}</td></tr>
+    </tbody>
+  </table>
 
-{% elif section.is_records %}
-  {% if section.groups %}
-    <div class="assessment-groups">
-      {% for group in section.groups %}
-        <section class="assessment-group">
-          <div class="assessment-group-title">
-            <h3>{{ group.label }}</h3>
-            <span class="muted">{{ group.rows|length }}</span>
-          </div>
-          {% include "registry/feedback_record_list.html" with feedback_rows=group.rows empty_message=_("V tejto kategórii nie sú žiadne záznamy.") %}
-        </section>
-      {% endfor %}
-    </div>
-  {% elif section.is_assessment %}
-    <p class="muted">{% translate "V tejto kategórii nie sú žiadne záznamy." %}</p>
-  {% else %}
-    {% include "registry/feedback_record_list.html" with feedback_rows=section.rows empty_message=_("V tejto kategórii nie sú žiadne záznamy.") %}
-  {% endif %}
-
-{% elif section.slug == "complaints" %}
+{% elif section == "complaints" %}
   {% if complaints %}
-    <table>
+    <table class="data-table">
       <thead><tr><th>{% translate "Dátum" %}</th><th>{% translate "Klub" %}</th><th>{% translate "Stav" %}</th><th>{% translate "Popis" %}</th></tr></thead>
       <tbody>
         {% for complaint in complaints %}
           <tr>
-            <td data-label="{% translate 'Dátum' %}" class="person-date">{{ complaint.complaint_date|date:"Y-m-d" }}</td>
+            <td data-label="{% translate 'Dátum' %}">{{ complaint.complaint_date|date:"Y-m-d" }}</td>
             <td data-label="{% translate 'Klub' %}">{{ complaint.club }}</td>
             <td data-label="{% translate 'Stav' %}">{{ complaint.get_status_display }}</td>
             <td data-label="{% translate 'Popis' %}">{{ complaint.description|default:"–" }}</td>
@@ -47,10 +30,10 @@
     <p class="muted">{% translate "Zatiaľ bez sťažností." %}</p>
   {% endif %}
 
-{% elif section.slug == "history" %}
+{% elif section == "history" %}
   <h3>{% translate "Návrhy a rozhodnutia" %}</h3>
   {% if visible_proposals %}
-    <table>
+    <table class="data-table">
       <thead><tr><th>{% translate "Stav" %}</th><th>{% translate "Cieľ" %}</th><th>{% translate "Komentár" %}</th><th>{% translate "Dátum" %}</th></tr></thead>
       <tbody>
         {% for proposal in visible_proposals %}
@@ -64,7 +47,7 @@
                 {{ proposal.proposal_note|linebreaksbr|default:"–" }}
               {% endif %}
             </td>
-            <td data-label="{% translate 'Dátum' %}" class="person-date">{{ proposal.proposed_at|date:"Y-m-d H:i" }}</td>
+            <td data-label="{% translate 'Dátum' %}">{{ proposal.proposed_at|date:"Y-m-d H:i" }}</td>
           </tr>
         {% endfor %}
       </tbody>
@@ -75,7 +58,7 @@
 
   <h3>{% translate "Udalosti" %}</h3>
   {% if events %}
-    <table>
+    <table class="data-table">
       <thead><tr><th>{% translate "Akcia" %}</th><th>{% translate "Zmena" %}</th><th>{% translate "Poznámka" %}</th><th>{% translate "Čas" %}</th></tr></thead>
       <tbody>
         {% for event in events %}
@@ -86,7 +69,7 @@
               {% if event.to_level != None %} → {{ event.to_level|accreditation_level_label }}{% endif %}
             </td>
             <td data-label="{% translate 'Poznámka' %}">{{ event.note|default:"–" }}</td>
-            <td data-label="{% translate 'Čas' %}" class="person-date">{{ event.created_at|date:"Y-m-d H:i" }}</td>
+            <td data-label="{% translate 'Čas' %}">{{ event.created_at|date:"Y-m-d H:i" }}</td>
           </tr>
         {% endfor %}
       </tbody>
@@ -95,9 +78,52 @@
     <p class="muted">{% translate "Zatiaľ bez udalostí." %}</p>
   {% endif %}
 
-{% elif section.slug == "statistics" %}
+{% elif section == "statistics" %}
+  <table class="data-table">
+    <tbody>
+      {% if judge.accreditation_level < 3 %}
+        <tr><th scope="row">{% translate "Aktuálny cyklus" %}</th><td>{{ cycle.start_level|accreditation_level_label }} → {{ cycle.target_level|accreditation_level_label }}</td></tr>
+      {% endif %}
+      <tr><th scope="row">{% translate "Negatívne posudky" %}</th><td class="num">{{ summary.negative_count }}</td></tr>
+      <tr><th scope="row">{% translate "Sťažnosti za posledný rok" %}</th><td>{% if summary.complaint_count %}{{ summary.complaint_count }}{% else %}{% translate "žiadne za posledný rok" %}{% endif %}</td></tr>
+      <tr><th scope="row">{% translate "Stav profilu" %}</th><td>{% if judge.active %}{% translate "Aktívny" %}{% else %}{% translate "Neaktívny" %}{% endif %}</td></tr>
+    </tbody>
+  </table>
+
+  <h3>{% translate "Odrozhodované debaty" %}</h3>
+  {% if self_activity_by_season %}
+    <div class="table-scroll">
+      <table class="data-table">
+        <thead><tr><th scope="col">{% translate "Sezóna" %}</th><th scope="col" class="num">{% translate "S akreditáciou" %}</th><th scope="col" class="num">FSDL</th><th scope="col" class="num">Shadow</th><th scope="col" class="num">{% translate "Súčet" %}</th></tr></thead>
+        <tbody>
+          {% for row in self_activity_by_season %}
+            <tr>
+              <td>{{ row.activity_tournament__season|default:_("Nezaradené") }}</td>
+              <td class="num">{{ row.accredited_count }}</td>
+              <td class="num">{{ row.fsdl_count }}</td>
+              <td class="num">{{ row.trainee_count }}</td>
+              <td class="num">{{ row.total_count }}</td>
+            </tr>
+          {% endfor %}
+          <tr class="group-row">
+            <th scope="row">{% translate "Spolu" %}</th>
+            <td class="num">{{ self_activity_totals.accredited_count }}</td>
+            <td class="num">{{ self_activity_totals.fsdl_count }}</td>
+            <td class="num">{{ self_activity_totals.trainee_count }}</td>
+            <td class="num">{{ self_activity_totals.total_count }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="muted">{% translate "Žiadne debaty." %}</p>
+  {% endif %}
+
+  <h3>{% translate "Získanie akreditácie" %}</h3>
+  {% include "registry/profile_accreditation_milestones.html" %}
+
   {% if missing_historical_levels %}
-    <p class="status status-replayed">{% translate "Neznáme dáta pre:" %}
+    <p class="muted">{% translate "Neznáme dáta pre:" %}
       {% for level in missing_historical_levels %}
         {{ level|accreditation_level_label }}{% if not forloop.last %}, {% endif %}
       {% endfor %}
@@ -106,7 +132,7 @@
 
   <h3>{% translate "Akreditačné míľniky" %}</h3>
   <div class="table-scroll">
-    <table class="breaks-table">
+    <table class="data-table">
       <thead>
         <tr><th scope="col">{% translate "Stupeň" %}</th><th scope="col">{% translate "Dátum" %}</th><th scope="col" class="num">{% translate "Trvalo debát" %}</th><th scope="col" class="num">{% translate "Shadow" %}</th><th scope="col" class="num">{% translate "Debaty celkom pred míľnikom" %}</th></tr>
       </thead>
@@ -114,7 +140,7 @@
         {% for milestone in historical_milestones %}
           <tr>
             <td>{% accreditation_level_badge milestone.level %}</td>
-            <td class="person-date">{{ milestone.achieved_on|date:"Y-m-d" }}</td>
+            <td>{{ milestone.achieved_on|date:"Y-m-d" }}</td>
             <td class="num">
               {% if milestone.debates_since_previous_level_pending %}
                 {% translate "Neznáme dáta" %}
@@ -134,12 +160,12 @@
 
   <h3>{% translate "Sezóny" %}</h3>
   <div class="table-scroll">
-    <table class="breaks-table">
+    <table class="data-table">
       <thead><tr><th scope="col">{% translate "Sezóna" %}</th><th scope="col" class="num">{% translate "Shadow" %}</th><th scope="col" class="num">{% translate "1. stupeň" %}</th><th scope="col" class="num">{% translate "2. stupeň" %}</th><th scope="col" class="num">{% translate "3. stupeň" %}</th><th scope="col" class="num">{% translate "Spolu" %}</th></tr></thead>
       <tbody>
         {% for row in historical_season_rows %}
           <tr>
-            <td class="person-date">{{ row.season }}</td>
+            <td>{{ row.season }}</td>
             <td class="num">{{ row.shadow }}</td>
             <td class="num">{{ row.level_one }}</td>
             <td class="num">{{ row.level_two }}</td>
@@ -155,14 +181,14 @@
 
   <h3>{% translate "Turnaje" %}</h3>
   <div class="table-scroll">
-    <table class="breaks-table">
+    <table class="data-table">
       <thead><tr><th scope="col">{% translate "Turnaj" %}</th><th scope="col">{% translate "Sezóna" %}</th><th scope="col">{% translate "Dátum" %}</th><th scope="col" class="num">{% translate "Shadow" %}</th><th scope="col" class="num">1.</th><th scope="col" class="num">2.</th><th scope="col" class="num">3.</th><th scope="col" class="num">{% translate "Spolu" %}</th></tr></thead>
       <tbody>
         {% for row in historical_tournament_rows %}
           <tr>
             <td>{{ row.label }}</td>
-            <td class="person-date">{{ row.season }}</td>
-            <td class="person-date">{% if row.date %}{{ row.date|date:"Y-m-d" }}{% else %}–{% endif %}</td>
+            <td>{{ row.season }}</td>
+            <td>{% if row.date %}{{ row.date|date:"Y-m-d" }}{% else %}–{% endif %}</td>
             <td class="num">{{ row.shadow }}</td>
             <td class="num">{{ row.level_one }}</td>
             <td class="num">{{ row.level_two }}</td>

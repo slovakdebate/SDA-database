@@ -1256,20 +1256,21 @@ class DataViewAccessTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Štatistiky")
-        self.assertContains(response, 'id="sekcia-statistics" data-judge-section="statistics" open')
+        self.assertContains(response, 'class="category-card" data-section="statistics" href=')
+        self.assertContains(response, 'aria-current="page"><span>Štatistiky</span>', html=False)
         self.assertContains(response, "SZ252 · 3. západ")
         self.assertContains(response, "Neznáme dáta")
         self.assertContains(response, "2. stupeň")
         self.assertContains(response, "3. stupeň")
         self.assertContains(response, timezone.now().date().isoformat())
 
-        # Without ?section= every section is closed, but rendered on the server.
+        # Without ?section= the card is there, not current; the page opens on posudky.
         response = self.client.get(reverse("judge_detail", args=[judge.public_id]))
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'id="sekcia-statistics" data-judge-section="statistics">')
-        self.assertContains(response, "Neznáme dáta")
-        self.assertContains(response, "3. stupeň")
+        self.assertContains(response, 'class="category-card" data-section="statistics" href=')
+        self.assertNotContains(response, 'aria-current="page"><span>Štatistiky</span>', html=False)
+        self.assertNotContains(response, "Akreditačné míľniky")
 
     def test_enabled_2fa_requires_code_after_login(self):
         user = get_user_model().objects.create_user("twofactor", password="secret")
@@ -3151,7 +3152,7 @@ class DataViewAccessTests(TestCase):
         self.assertNotContains(response, 'name="season"')
         self.assertNotContains(response, 'name="liga"')
 
-    def test_judge_landing_page_does_not_render_feedback_records(self):
+    def test_judge_landing_page_opens_current_posudky(self):
         user = get_user_model().objects.create_user("landing-viewer", password="secret")
         permissions = Permission.objects.filter(
             content_type__app_label="registry",
@@ -3166,8 +3167,9 @@ class DataViewAccessTests(TestCase):
 
         content = response.content.decode()
         self.assertContains(response, "Splnené 0 z 3")
-        self.assertLess(content.index("Splnené 0 z 3"), content.index('id="sekcia-'))
-        self.assertNotIn(" open>", content[content.index('id="sekcia-'):].split("</summary>")[0])
+        self.assertLess(content.index("Splnené 0 z 3"), content.index('id="sekcia-received-current"'))
+        self.assertEqual(response.context["section"], "received-current")
+        self.assertContains(response, 'class="list-panel"')
         self.assertNotContains(response, "data-section-url")
 
     def test_judge_profile_sections_show_ignored_imported_feedback_by_default(self):

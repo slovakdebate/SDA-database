@@ -1718,6 +1718,40 @@ body.ui .category-select {
   body.ui .category-card {
     display: none;
   }
+
+  body.ui form.category-select {
+    display: flex;
+  }
+
+  body.ui .category-select select {
+    flex: 1;
+  }
+}
+
+body.ui .judge-records > .section-head h2 {
+  margin: 0 0 8px;
+}
+
+body.ui .judge-records .list-panel > :is(h3, p, .profile-milestone-list) {
+  margin: 0;
+  padding: 14px 12px 8px;
+}
+
+body.ui .judge-records .list-panel > .record-group {
+  display: flex;
+  gap: 8px;
+  border-bottom: 1px solid var(--line-strong);
+  color: var(--text-strong);
+  font-size: 14.5px;
+}
+
+body.ui .judge-records .list-panel > .record-group .muted {
+  font-weight: 400;
+}
+
+body.ui .judge-records .data-table tbody th {
+  color: var(--text-soft);
+  font-weight: 500;
 }
 
 /* Môj profil */

@@ -1,5 +1,7 @@
 """Správa: the staff judge page, built as the staff version of the person page."""
 
+from datetime import timedelta
+
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
 from django.test import TestCase
@@ -11,10 +13,15 @@ from registry.models import (
     AccreditationProposal,
     AccreditationReviewCase,
     Complaint,
+    Feedback,
+    FeedbackAnswer,
+    JudgeAccreditationMilestone,
     JudgeActivityStat,
     JudgeProfile,
     TeamMember,
+    Tournament,
 )
+from registry.services import get_or_create_current_cycle
 from registry.tests.test_api_results import example_payload
 from registry.tests.test_views import create_activity_tournament
 
@@ -44,8 +51,6 @@ class StaffJudgePageTests(TestCase):
         self.assertContains(response, '<td class="num">0</td>', html=False)
         self.assertContains(response, '<td class="num">3</td>', html=False)
         self.assertLess(content.index("Splnené 0 z 3"), content.index("Údaje profilu"))
-        # Sections are on the page, closed, and need no JavaScript to load.
-        self.assertContains(response, 'id="sekcia-complaints" data-judge-section="complaints">')
         self.assertNotContains(response, "data-section-url")
 
     def test_header_facts_and_attention(self):
@@ -75,30 +80,204 @@ class StaffJudgePageTests(TestCase):
         self.assertContains(response, 'id="akcia-obnovit"')
         self.assertNotContains(response, "Pozastaviť akreditáciu")
 
-    def test_section_parameter_opens_that_section(self):
+    def add_posudok(self, i, *, days=100, comment="", answer="", assessor=None, tournament=None, **extra):
+        cycle = get_or_create_current_cycle(self.judge)
+        feedback = Feedback.objects.create(
+            source_system="manual", source_feedback_id=f"p-{i}", idempotency_key=f"manual:p:{i}",
+            judge_profile=self.judge, source_judge_profile=assessor or self.assessor,
+            tournament=tournament or self.tournament, source_type=Feedback.SOURCE_ADJUDICATOR,
+            adjudicator_assessment="positive", assessment_cycle=cycle, assessment_target_level=2,
+            assessment_expires_at=timezone.now() + timedelta(days=days),
+            assessment_counts_toward_accreditation=True, confirmed=True, confirmed_at=timezone.now(),
+            raw_payload_hash=f"p-{i}", **extra,
+        )
+        if comment:
+            FeedbackAnswer.objects.create(
+                feedback=feedback, question_reference="assessment_comment", question_text="Odôvodnenie",
+                answer_type="text", normalized_value=comment,
+            )
+        if answer:
+            FeedbackAnswer.objects.create(
+                feedback=feedback, question_reference="q1", question_text="Otázka",
+                answer_type="text", normalized_value=answer,
+            )
+        return feedback
+
+    @property
+    def tournament(self):
+        if not hasattr(self, "_tournament"):
+            self._tournament = Tournament.objects.create(
+                source_system="test", tabbycat_id=9100, slug="open-a2", name="Open A2",
+                short_name="OA2", season="2026/2027",
+            )
+        return self._tournament
+
+    @property
+    def assessor(self):
+        if not hasattr(self, "_assessor"):
+            self._assessor = JudgeProfile.objects.create(name="Peter Hodnotiteľ", accreditation_level=2)
+        return self._assessor
+
+    def test_default_section_is_current_posudky(self):
         self.login("view_judgeprofile")
+        response = self.client.get(self.url)
+        self.assertEqual(response.context["section"], "received-current")
+        self.assertEqual(response.context["active_section"], "received-current")
+        self.assertEqual(response.context["record_kind"], "received")
+        self.assertContains(response, 'class="category-card" data-section="received-current" href=')
+        self.assertContains(response, 'aria-current="page"><span>Aktuálne</span>', html=False)
+        self.assertContains(response, 'class="judge-layout" id="sekcia-received-current"')
+        self.assertNotContains(response, "judge_profile.js")
+        for key in ("sections", "rail_groups", "filters_active", "ignored_default", "current_ignored"):
+            self.assertNotIn(key, response.context)
+
+    def test_cards_list_every_category_with_counts(self):
+        self.login("view_judgeprofile", "add_complaint")
         Complaint.objects.create(
             judge_profile=self.judge, club="Klub Gama", complaint_date="2026-11-01", description="Meškal"
         )
         response = self.client.get(self.url, {"section": "complaints"})
-        self.assertContains(response, 'id="sekcia-complaints" data-judge-section="complaints" open')
+        for slug in ("received-current", "received-expired", "received-archived", "received-all",
+                     "team", "given", "profile", "complaints", "history", "statistics"):
+            self.assertContains(response, f'data-section="{slug}"')
+        self.assertContains(response, '<nav class="category-cards" aria-label="Kategórie profilu">', html=False)
         self.assertContains(response, "Klub Gama")
+        self.assertContains(response, 'class="data-table"')
         self.assertContains(response, 'name="section" value="complaints"')
+        complaints = [link for group in response.context["categories"] for link in group["links"]
+                      if link["slug"] == "complaints"][0]
+        self.assertEqual(complaints["count"], 1)
+        self.assertTrue(complaints["active"])
+        self.assertEqual([g["icon"] for g in response.context["categories"]],
+                         ["clipboard-check", "message-square", "settings"])
 
-    def test_pc_rail_lists_every_section_and_marks_the_open_one(self):
+    def test_records_page_at_50_without_per_row_queries(self):
         self.login("view_judgeprofile")
+        for i in range(51):
+            self.add_posudok(i, comment=f"Komentár {i}")
+        self.client.get(self.url)  # warm caches (sessions, permissions)
+        with self.assertNumQueriesLessThan(45):
+            response = self.client.get(self.url)
+        self.assertEqual(len(response.context["page_obj"]), 50)
+        self.assertContains(response, "page=2")
+        response = self.client.get(self.url, {"page": "2"})
+        self.assertEqual(len(response.context["page_obj"]), 1)
+
+    def assertNumQueriesLessThan(self, limit):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        test = self
+
+        class _Ctx(CaptureQueriesContext):
+            def __exit__(self, *args):
+                super().__exit__(*args)
+                test.assertLess(len(self.captured_queries), limit, f"{len(self.captured_queries)} queries")
+
+        return _Ctx(connection)
+
+    def test_rows_expand_to_comment_and_answers(self):
+        self.login("view_judgeprofile")
+        self.add_posudok(1, comment="Jasné a vecné rozhodnutie.", answer="Dobrá štruktúra")
         response = self.client.get(self.url)
-        self.assertContains(response, 'class="category-rail judge-records-rail"')
-        self.assertContains(response, "Vyber kategóriu profilu")
-        self.assertContains(response, 'data-judge-rail="received-current"')
-        self.assertContains(response, 'data-judge-rail="statistics"')
-        self.assertNotContains(response, 'class="category-link active"')
-        self.assertNotContains(response, "Pridať posudok")  # needs add_feedback
-        response = self.client.get(self.url, {"section": "team"})
-        self.assertContains(
-            response, 'class="category-link active" href="/judges/'
-            f'{self.judge.public_id}/?section=team#sekcia-team" data-judge-rail="team"'
+        self.assertContains(response, '<details class="record')
+        self.assertContains(response, 'class="record-preview"')
+        self.assertContains(response, "Jasné a vecné rozhodnutie.")
+        self.assertContains(response, "Dobrá štruktúra")
+        self.assertContains(response, "Na 2. stupeň akreditácie")
+        self.assertContains(response, reverse("judge_detail", args=[self.assessor.public_id]))
+
+    def test_platny_do_and_expired(self):
+        self.login("view_judgeprofile")
+        self.add_posudok(1, days=-3)
+        self.add_posudok(2, days=200)
+        response = self.client.get(self.url, {"section": "received-all"})
+        self.assertContains(response, "Platný do")
+        self.assertContains(response, "Vypršal")
+
+    def test_filters_and_sort(self):
+        self.login("view_judgeprofile")
+        other = Tournament.objects.create(
+            source_system="test", tabbycat_id=9101, slug="old-a2", name="Old A2", short_name="OLD",
+            season="2025/2026",
         )
+        self.add_posudok(1, days=10)
+        self.add_posudok(2, days=300, tournament=other)
+        self.add_posudok(3, days=50, ignored=True)
+        response = self.client.get(self.url, {"season": "2025/2026"})
+        self.assertEqual([f.source_feedback_id for f in response.context["page_obj"]], ["p-2"])
+        self.assertEqual(response.context["filters"]["season"], "2025/2026")
+        response = self.client.get(self.url, {"sort": "expiry"})
+        self.assertEqual([f.source_feedback_id for f in response.context["page_obj"]], ["p-1", "p-3", "p-2"])
+        response = self.client.get(self.url, {"ignored": "included"})
+        self.assertEqual(len(response.context["page_obj"]), 2)
+        response = self.client.get(self.url, {"q": "Old A2"})
+        self.assertEqual(len(response.context["page_obj"]), 1)
+        self.assertContains(response, 'class="toolbar-count"')
+
+    def test_junk_params_fall_back_to_defaults(self):
+        self.login("view_judgeprofile")
+        for params in ({"section": "nope"}, {"page": "999"}, {"sort": "bad"}, {"ignored": "bad"},
+                       {"assessment": "x"}, {"season": "1999/2000"}):
+            with self.subTest(params=params):
+                self.assertEqual(self.client.get(self.url, params).status_code, 200)
+        self.assertEqual(self.client.get(self.url, {"section": "nope"}).context["section"], "received-current")
+        filters = self.client.get(
+            self.url, {"sort": "bad", "ignored": "bad", "assessment": "x", "season": "1999/2000"}
+        ).context["filters"]
+        self.assertEqual(filters, {"query": "", "season": "", "assessment": "", "ignored": "all", "sort": "new"})
+
+    def test_phone_category_select_lists_sections(self):
+        self.login("view_judgeprofile")
+        response = self.client.get(self.url, {"q": "x"})
+        self.assertContains(response, '<form method="get" class="toolbar category-select">', html=False)
+        self.assertContains(response, '<select name="section"')
+        self.assertContains(response, "<optgroup")
+        self.assertContains(response, '<input type="hidden" name="q" value="x">', html=False)
+
+    def test_team_section_has_no_result_filter_or_expiry(self):
+        self.login("view_judgeprofile")
+        response = self.client.get(self.url, {"section": "team"})
+        self.assertEqual(response.context["record_kind"], "team")
+        self.assertNotContains(response, 'name="assessment"')
+        self.assertNotContains(response, "Platný do")
+
+    def test_statistics_restores_debates_milestones_and_status(self):
+        self.login("view_judgeprofile")
+        JudgeActivityStat.objects.create(
+            judge_profile=self.judge,
+            activity_tournament=create_activity_tournament(1, name="Open", season="2025/2026"),
+            total_count=4, trainee_count=1,
+        )
+        JudgeAccreditationMilestone.objects.create(
+            judge_profile=self.judge, level=1, achieved_on=timezone.localdate(),
+            debates_since_previous_level=6, cumulative_debates=6,
+        )
+        response = self.client.get(self.url, {"section": "statistics"})
+        for text in ("Odrozhodované debaty", "S akreditáciou", "FSDL", "Súčet", "2025/2026",
+                     "Získanie akreditácie", "Trvalo 6 debát.", "Negatívne posudky", "Aktuálny cyklus",
+                     "žiadne za posledný rok", "Stav profilu"):
+            with self.subTest(text=text):
+                self.assertContains(response, text)
+        self.assertNotContains(response, "Žiadne debaty.")
+        JudgeActivityStat.objects.all().delete()
+        self.assertContains(self.client.get(self.url, {"section": "statistics"}), "Žiadne debaty.")
+
+    def test_suspend_panel_has_hint(self):
+        self.login("view_judgeprofile", "manage_accreditation")
+        self.assertContains(
+            self.client.get(self.url),
+            '<p class="muted">Otvorí kontrolu pozastavenia; o pozastavení rozhodne komisia.</p>',
+            html=False,
+        )
+
+    def test_pending_proposal_notice_for_viewer_without_decide(self):
+        self.login("view_judgeprofile", "manage_accreditation")
+        proposal = AccreditationProposal.objects.create(judge_profile=self.judge, target_level=2)
+        response = self.client.get(self.url)
+        self.assertContains(response, "Návrh na zvýšenie čaká na rozhodnutie")
+        self.assertNotContains(response, reverse("accreditation_proposal_detail", args=[proposal.id]))
+        self.assertNotContains(response, 'href="#akcia-navrh"')
 
     def test_old_section_urls_redirect_to_the_page(self):
         self.login("view_judgeprofile")
@@ -217,7 +396,7 @@ class StaffJudgeDebaterTabTests(TestCase):
 
     def test_debater_tab_shows_the_career(self):
         response = self.client.get(self.url)
-        self.assertContains(response, 'class="page-tabs"')
+        self.assertContains(response, 'class="view-links"')
         self.assertContains(response, "?tab=debater")
         self.assertContains(response, reverse("person_detail", args=[self.person.public_id]))
         response = self.client.get(self.url, {"tab": "debater"})
@@ -229,5 +408,5 @@ class StaffJudgeDebaterTabTests(TestCase):
         self.judge.person = None
         self.judge.save(update_fields=["person"])
         response = self.client.get(self.url, {"tab": "debater"})
-        self.assertNotContains(response, 'class="page-tabs"')
+        self.assertNotContains(response, 'class="view-links"')
         self.assertContains(response, "Splnené 0 z 3")

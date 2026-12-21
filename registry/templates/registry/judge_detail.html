@@ -24,11 +24,8 @@
 </header>
 
 {% if tabs %}
-  <nav class="page-tabs" aria-label="{% translate 'Roly' %}">
-    {% for tab in tabs %}
-      <a href="?tab={{ tab.slug }}"{% if tab.slug == current_tab %} aria-current="page"{% endif %}>{{ tab.label }}</a>
-    {% endfor %}
-  </nav>
+  {% translate "Roly" as roles_label %}
+  {% include "registry/ui/view_links.html" with views=tabs label=roles_label %}
 {% endif %}
 
 {% if current_tab == "debater" %}
@@ -135,12 +132,16 @@
           {% csrf_token %}
           <input type="hidden" name="section" value="{{ active_section }}">
           {{ action_form.note }}
+          <p class="muted">{% translate "Otvorí kontrolu pozastavenia; o pozastavení rozhodne komisia." %}</p>
           <button type="submit" class="btn btn--danger">{% translate "Otvoriť kontrolu" %}</button>
         </form>
       </section>
     {% endif %}
   {% endif %}
 
+  {% if pending_proposal and can_manage and not can_decide %}
+    <p class="notice">{% translate "Návrh na zvýšenie čaká na rozhodnutie" %}</p>
+  {% endif %}
   {% for notice in notices %}
     <p class="notice{% if notice.warn %} is-warn{% endif %}"><a href="{{ notice.url }}">{{ notice.text }}</a></p>
   {% endfor %}
@@ -155,57 +156,84 @@
     <p class="muted">{% translate "Najvyšší stupeň." %}</p>
   {% endif %}
 
-  <div class="judge-page">
-    <div class="judge-main">
-      <div class="judge-records-head">
-        <h2>{% translate "Záznamy" %}</h2>
-        {% include "registry/feedback_filters.html" with filters_collapsed=filters_active|yesno:",1" %}
-      </div>
-
-      <div class="judge-records">
-        {# PC: the original category rail; phones keep the collapsible blocks. #}
-        <nav class="category-rail judge-records-rail" aria-label="{% translate 'Kategórie profilu' %}">
-          {% for group in rail_groups %}
-            <div class="rail-group">
-              <h3>{{ group.label }}</h3>
-              <div class="rail-links">
-                {% for link in group.links %}
-                  <a class="category-link{% if link.open %} active{% endif %}" href="{{ link.url }}" data-judge-rail="{{ link.slug }}"{% if link.open %} aria-current="true"{% endif %}>
-                    <span>{{ link.short_label }}</span>
-                    {% if link.count is not None %}<strong>{{ link.count }}</strong>{% endif %}
-                  </a>
-                {% endfor %}
-                {% if group.add_type and perms.registry.add_feedback %}
-                  <a class="rail-action" href="{% url 'judge_feedback_create' judge.public_id group.add_type %}">{% if group.add_type == "team" %}{% translate "Pridať spätnú väzbu" %}{% else %}{% translate "Pridať posudok" %}{% endif %}</a>
-                {% endif %}
-              </div>
-            </div>
-          {% endfor %}
-        </nav>
-
-        <div class="judge-records-content" data-judge-records>
-          <div class="panel empty-panel judge-records-empty">
-            <h2>{% translate "Vyber kategóriu profilu" %}</h2>
-            <p class="muted">{% translate "Vyber kategóriu vľavo." %}</p>
-          </div>
-          {% for section in sections %}
-            <details class="panel breaks-region round-details judge-section" id="sekcia-{{ section.slug }}" data-judge-section="{{ section.slug }}"{% if section.open %} open{% endif %}>
-              <summary>
-                <h2>{{ section.label }}</h2>
-                {% if section.count is not None %}<span class="judge-section-count">{{ section.count }}</span>{% endif %}
-              </summary>
-              <div class="judge-section-body">
-                {% include "registry/includes/judge_section.html" %}
-              </div>
-            </details>
+  <div class="judge-layout" id="sekcia-{{ section }}">
+    <nav class="category-cards" aria-label="{% translate 'Kategórie profilu' %}">
+      {% for group in categories %}
+        <div class="category-group">
+          <h3>{% include "registry/includes/icon.html" with name=group.icon %}{{ group.label }}</h3>
+          {% for link in group.links %}
+            <a class="category-card" data-section="{{ link.slug }}" href="{{ link.url }}"{% if link.active %} aria-current="page"{% endif %}><span>{{ link.label }}</span>{% if link.count is not None %}<span class="num">{{ link.count }}</span>{% endif %}</a>
           {% endfor %}
         </div>
+      {% endfor %}
+    </nav>
+
+    <div class="judge-records">
+      <form method="get" class="toolbar category-select">
+        {% if filters.query %}<input type="hidden" name="q" value="{{ filters.query }}">{% endif %}
+        {% if filters.season %}<input type="hidden" name="season" value="{{ filters.season }}">{% endif %}
+        {% if filters.assessment %}<input type="hidden" name="assessment" value="{{ filters.assessment }}">{% endif %}
+        {% if filters.ignored != "all" %}<input type="hidden" name="ignored" value="{{ filters.ignored }}">{% endif %}
+        {% if filters.sort != "new" %}<input type="hidden" name="sort" value="{{ filters.sort }}">{% endif %}
+        <select name="section" aria-label="{% translate 'Kategória' %}">
+          {% for group in categories %}
+            <optgroup label="{{ group.label }}">
+              {% for link in group.links %}<option value="{{ link.slug }}"{% if link.active %} selected{% endif %}>{{ link.label }}{% if link.count is not None %} ({{ link.count }}){% endif %}</option>{% endfor %}
+            </optgroup>
+          {% endfor %}
+        </select>
+        <button type="submit" class="btn">{% translate "Zobraziť" %}</button>
+      </form>
+
+      <div class="section-head"><h2>{{ section_label }}</h2></div>
+      <div class="list-panel">
+        {% if record_kind %}
+          <form method="get" class="toolbar">
+            <input type="hidden" name="section" value="{{ section }}">
+            <label class="toolbar-search">
+              {% include "registry/includes/icon.html" with name="search" %}
+              <input type="search" name="q" value="{{ filters.query }}" placeholder="{% translate 'Hľadať turnaj alebo meno' %}" aria-label="{% translate 'Hľadať' %}">
+            </label>
+            <select name="season" aria-label="{% translate 'Sezóna' %}">
+              <option value="">{% translate "Sezóna" %}: {% translate "všetky" %}</option>
+              {% for season in seasons %}<option value="{{ season }}"{% if filters.season == season %} selected{% endif %}>{% translate "Sezóna" %}: {{ season }}</option>{% endfor %}
+            </select>
+            {% if record_kind != "team" %}
+              <select name="assessment" aria-label="{% translate 'Výsledok' %}">
+                <option value="">{% translate "Výsledok" %}: {% translate "všetky" %}</option>
+                {% for value, label in assessment_choices %}<option value="{{ value }}"{% if filters.assessment == value %} selected{% endif %}>{% translate "Výsledok" %}: {{ label }}</option>{% endfor %}
+              </select>
+            {% endif %}
+            <select name="ignored" aria-label="{% translate 'Ignorované' %}">
+              <option value="all"{% if filters.ignored == "all" %} selected{% endif %}>{% translate "Aj ignorované" %}</option>
+              <option value="included"{% if filters.ignored == "included" %} selected{% endif %}>{% translate "Bez ignorovaných" %}</option>
+              <option value="ignored"{% if filters.ignored == "ignored" %} selected{% endif %}>{% translate "Iba ignorované" %}</option>
+            </select>
+            <select name="sort" aria-label="{% translate 'Zoradiť' %}">
+              <option value="new"{% if filters.sort == "new" %} selected{% endif %}>{% translate "Zoradiť" %}: {% translate "najnovšie" %}</option>
+              <option value="old"{% if filters.sort == "old" %} selected{% endif %}>{% translate "Zoradiť" %}: {% translate "najstaršie" %}</option>
+              <option value="expiry"{% if filters.sort == "expiry" %} selected{% endif %}>{% translate "Zoradiť" %}: {% translate "platnosť" %}</option>
+            </select>
+            <button type="submit" class="btn">{% translate "Filtrovať" %}</button>
+            <span class="toolbar-count">{% blocktranslate with counter=page_obj.paginator.count %}Spolu: {{ counter }}{% endblocktranslate %}</span>
+          </form>
+          {% translate "V tejto kategórii nie sú žiadne záznamy." as empty_text %}
+          {% if record_kind == "team" %}
+            {% include "registry/ui/record_list.html" with rows=page_obj.object_list who=record_who expandable=True show_expiry=False can_edit=perms.registry.change_feedback link_people=True empty=empty_text %}
+          {% else %}
+            {% for group in record_groups %}
+              <h3 class="record-group">{{ group.label }} <span class="muted">{{ group.rows|length }}</span></h3>
+              {% include "registry/ui/record_list.html" with rows=group.rows who=record_who expandable=True show_expiry=True can_edit=perms.registry.change_feedback link_people=True empty=empty_text %}
+            {% empty %}
+              <p class="muted record-empty">{{ empty_text }}</p>
+            {% endfor %}
+          {% endif %}
+        {% else %}
+          {% include "registry/includes/judge_section.html" %}
+        {% endif %}
       </div>
+      {% if page_obj %}{% include "registry/ui/pager.html" with page_obj=page_obj %}{% endif %}
     </div>
   </div>
 {% endif %}
-{% endblock %}
-
-{% block extra_scripts %}
-  <script defer src="{% static 'registry/js/judge_profile.js' %}"></script>
 {% endblock %}
