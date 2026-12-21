@@ -1533,7 +1533,9 @@ body.ui .page .record-who a:hover {
   text-decoration: none;
 }
 
-body.ui .is-past .record-who a {
+body.ui .is-past .record-who a,
+body.ui .page .is-past .record-who a,
+body.ui .page .is-past .record-who a:hover {
   color: inherit;
 }
 
@@ -1584,7 +1586,7 @@ body.ui .season-group > summary .muted {
     grid-row: 1;
   }
 
-  body.ui .record-preview {
+  body.ui .record-line > .record-preview {
     grid-column: 1 / -1;
   }
 
@@ -1630,7 +1632,7 @@ body.ui .menu-divider {
 }
 
 body.ui .menu-items .is-danger {
-  color: var(--danger);
+  color: var(--bad);
 }
 
 body.ui .judge-layout {

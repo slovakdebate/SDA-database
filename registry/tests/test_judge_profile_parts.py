@@ -36,6 +36,15 @@ class ChecklistTests(TestCase):
         self.assertEqual((own["needed"], own["met"]), ("4", False))
         self.assertEqual(JUDGE_POSITIVE_TARGET, 4)
 
+    def test_ratio_is_floored_so_unmet_never_reads_as_needed(self):
+        judge = JudgeProfile.objects.create(name="A", accreditation_level=1)
+        ratio_row = lambda r: accreditation_checklist(
+            judge, {"positive_count": 0, "assessor_count": 0, "ratio": r})["rows"][2]
+        row = ratio_row(0.595)
+        self.assertEqual((row["value"], row["met"]), ("59 %", False))
+        self.assertEqual(ratio_row(0.58)["value"], "58 %")
+        self.assertEqual(ratio_row(0.6)["value"], "60 %")
+
     def test_no_checklist_at_level_three(self):
         self.assertIsNone(accreditation_checklist(JudgeProfile(accreditation_level=3), {}))
 
@@ -129,6 +138,14 @@ class RecordListTests(TestCase):
         self.assertIn("neráta sa", self.render([valid], expandable=False))
         self.assertIn("is-soon", self.render([soon], expandable=False))
         self.assertNotIn("is-soon", self.render([valid], expandable=False))
+
+    def test_mark_validity_adds_no_queries_with_select_related(self):
+        for _ in range(3):
+            self.posudok()
+        rows = list(Feedback.objects.select_related("assessment_cycle").filter(judge_profile=self.judge))
+        self.assertTrue(all(row.assessment_cycle_id for row in rows))
+        with self.assertNumQueries(0):
+            mark_validity(rows, self.now)
 
     def test_negative_result_and_links(self):
         row = mark_validity([self.posudok(assessment="negative")], self.now)[0]

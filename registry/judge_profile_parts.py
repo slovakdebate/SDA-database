@@ -1,5 +1,6 @@
 """Pieces the committee's judge page and Môj profil share."""
 
+import math
 from datetime import timedelta
 
 from django.utils.translation import gettext as _
@@ -15,7 +16,8 @@ EXPIRY_SOON_DAYS = 30
 
 
 def _percent(ratio):
-    return f"{round(ratio * 100)} %"
+    # Floor, so 59.5 % never shows as "60 %" beside an unmet 60 % row; the epsilon undoes float noise (0.58 * 100).
+    return f"{math.floor(ratio * 100 + 1e-9)} %"
 
 
 def accreditation_checklist(judge, summary, *, positive_target=policy.CAN_RECOMMEND.positive_count):
@@ -54,7 +56,8 @@ def judge_since_season(judge):
 
 def mark_validity(rows, now):
     """Mark each Feedback's validity for record_list.html. Never reads answers,
-    so rows built without them (what a judge sees about themselves) stay comment-free."""
+    so rows built without them (what a judge sees about themselves) stay comment-free.
+    Callers must select_related('assessment_cycle')."""
     soon = now + timedelta(days=EXPIRY_SOON_DAYS)
     for feedback in rows:
         feedback.counts_now, feedback.counting_status_label = feedback_counting_status(feedback, now)

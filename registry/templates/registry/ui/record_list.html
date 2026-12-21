@@ -4,6 +4,7 @@ who: "assessor" (Hodnotiteľ), "judged" (Posudzovaný), "source" (Zdroj).
 expandable=False renders no comment, answer or body: use it for anything a judge
 sees about themselves. Keep assessment_comment_display and display_answers inside
 the expandable branches only.
+"neráta sa" shows only on adjudicator posudky (team feedback never counts, so it would be noise).
 {% endcomment %}
 {% if rows %}
 <ol class="record-list{% if not show_expiry %} record-list--no-expiry{% endif %}">
