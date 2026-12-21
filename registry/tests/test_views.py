@@ -2927,107 +2927,103 @@ class DataViewAccessTests(TestCase):
         self.assertNotContains(response, "Old Open")
         self.assertEqual(response.context["activity_totals"]["total_count"], 14)
 
-    def test_judge_list_sorting_toggles_expected_columns(self):
-        user = get_user_model().objects.create_user("sorting-viewer", password="secret")
-        permissions = Permission.objects.filter(
-            content_type__app_label="registry",
-            codename="view_judgeprofile",
-        )
-        user.user_permissions.set(permissions)
-        self.client.login(username="sorting-viewer", password="secret")
+    def login_judge_list_viewer(self, *extra):
+        user = get_user_model().objects.create_user("list-viewer", password="secret")
+        self.grant_registry_permissions(user, "view_judgeprofile", *extra)
+        self.client.login(username="list-viewer", password="secret")
+        return user
 
-        beata = JudgeProfile.objects.create(name="Beata", accreditation_level=3)
-        cyril = JudgeProfile.objects.create(name="Cyril", accreditation_level=2)
-        zuzana = JudgeProfile.objects.create(name="Zuzana", accreditation_level=1)
-        tournament = Tournament.objects.get()
-        expires_at = timezone.now() + timedelta(days=30)
-        for index, judge in enumerate([beata, beata, zuzana], start=1):
-            Feedback.objects.create(
-                source_system="manual",
-                source_feedback_id=f"sort-{index}",
-                idempotency_key=f"manual:sort:{index}",
-                judge_profile=judge,
-                tournament=tournament,
-                source_type=Feedback.SOURCE_ADJUDICATOR,
-                assessment_expires_at=expires_at,
-                raw_payload_hash=f"hash-{index}",
-            )
+    def test_judge_list_shows_views_columns_and_paging(self):
+        self.login_judge_list_viewer("decide_accreditationproposal")
+        response = self.client.get(reverse("judge_list"))
+        self.assertContains(response, '<body class="ui"')
+        for text in ["Všetci", "Na návrh zvýšenia", "Posudky vypršia do 60 dní", "Bez posudku",
+                     "Neaktívni", "Na riešenie", "Najbližšie vypršanie", "Debaty v sezóne",
+                     "Posledný turnaj"]:
+            self.assertContains(response, text)
+        self.assertEqual(response.context["page_obj"].paginator.per_page, 50)
 
-        response = self.client.get(reverse("judge_list"), {"sort": "accreditation"})
-        levels = [judge.accreditation_level for judge in response.context["page_obj"]]
-        self.assertEqual(levels, [3, 2, 1, 0])
-
-        response = self.client.get(
-            reverse("judge_list"), {"sort": "accreditation", "dir": "asc"}
-        )
-        levels = [judge.accreditation_level for judge in response.context["page_obj"]]
-        self.assertEqual(levels, [0, 1, 2, 3])
-
-        response = self.client.get(reverse("judge_list"), {"sort": "name"})
-        names = [judge.name for judge in response.context["page_obj"]]
-        self.assertEqual(names, sorted(names))
-
-        response = self.client.get(reverse("judge_list"), {"sort": "name", "dir": "desc"})
-        names = [judge.name for judge in response.context["page_obj"]]
-        self.assertEqual(names, sorted(names, reverse=True))
-
-        response = self.client.get(reverse("judge_list"), {"sort": "assessments"})
-        self.assertEqual(response.context["page_obj"][0].name, "Beata")
-
-    def test_judge_list_activity_counts_are_not_multiplied_by_feedback_rows(self):
-        user = get_user_model().objects.create_user("profile-activity", password="secret")
-        self.grant_registry_permissions(user, "view_judgeprofile")
-        self.client.login(username="profile-activity", password="secret")
-        judge = JudgeProfile.objects.create(name="Activity Join Judge")
-        tournament = Tournament.objects.get()
-        expires_at = timezone.now() + timedelta(days=30)
-        for index in range(3):
-            Feedback.objects.create(
-                source_system="manual",
-                source_feedback_id=f"activity-join-{index}",
-                idempotency_key=f"manual:activity-join:{index}",
-                judge_profile=judge,
-                tournament=tournament,
-                source_type=Feedback.SOURCE_ADJUDICATOR,
-                assessment_expires_at=expires_at,
-                raw_payload_hash=f"activity-join-hash-{index}",
-            )
-        activity_tournament = create_activity_tournament(
-            21,
-            name="Activity Join Open",
-            short_name="SZ262 · 3. západ",
-            season="2025/2026",
-        )
-        fsdl_tournament = create_activity_tournament(
-            22,
-            name="Activity Join Final",
-            short_name="FSDL26 · finále",
-            season="2025/2026",
-            is_fsdl=True,
-        )
-        JudgeActivityStat.objects.create(
-            activity_tournament=activity_tournament,
-            judge_profile=judge,
-            unknown_count=5,
-            trainee_count=1,
-            total_count=5,
-        )
-        JudgeActivityStat.objects.create(
-            activity_tournament=fsdl_tournament,
-            judge_profile=judge,
-            fsdl_count=2,
-            total_count=0,
-        )
-
-        response = self.client.get(reverse("judge_list"), {"q": "Activity Join Judge"})
-
+    def test_junk_parameters_fall_back(self):
+        self.login_judge_list_viewer()
+        response = self.client.get(reverse("judge_list"), {
+            "view": "xyz", "sort": "bad", "dir": "up", "page": "999",
+            "season": "1900/1901", "liga": "nope", "level": "9",
+        })
         self.assertEqual(response.status_code, 200)
-        result = response.context["page_obj"][0]
-        self.assertEqual(result.activity_accredited_count, 5)
-        self.assertEqual(result.activity_fsdl_count, 2)
-        self.assertEqual(result.activity_trainee_count, 1)
-        self.assertEqual(result.activity_total_count, 8)
-        self.assertContains(response, "S akreditáciou 5, FSDL 2, Shadow 1")
+        self.assertEqual(response.context["view"], "all")
+        self.assertEqual(response.context["sort"], "name")
+        self.assertEqual(response.context["liga"], "")
+        self.assertEqual(response.context["level"], "")
+
+    def test_decider_views_hidden_without_permission(self):
+        self.login_judge_list_viewer()
+        response = self.client.get(reverse("judge_list"), {"view": "pending"})
+        self.assertEqual(response.context["view"], "all")
+        self.assertNotContains(response, "Čakajú na rozhodnutie")
+        self.assertNotContains(response, "Otvorené kontroly")
+        self.assertNotContains(response, "Na návrh zvýšenia")
+
+    def test_failed_imports_notice_for_import_viewers(self):
+        ImportEvent.objects.create(
+            idempotency_key="failed-one", status=ImportEvent.STATUS_FAILED, payload_hash="x"
+        )
+        user = self.login_judge_list_viewer()
+        self.assertNotContains(self.client.get(reverse("judge_list")), "Neúspešné importy")
+        self.grant_registry_permissions(user, "view_importevent")
+        response = self.client.get(reverse("judge_list"))
+        self.assertContains(response, "Neúspešné importy")
+        self.assertContains(response, f'{reverse("import_log_list")}?status=failed')
+
+    def test_judge_list_views_filter_and_sort(self):
+        self.login_judge_list_viewer()
+        beata = JudgeProfile.objects.create(name="Beata", accreditation_level=3)
+        JudgeProfile.objects.create(name="Cyril", accreditation_level=2)
+        JudgeProfile.objects.create(name="Zuzana", accreditation_level=1, active=False)
+
+        def names(**params):
+            response = self.client.get(reverse("judge_list"), params)
+            return [judge.name for judge in response.context["page_obj"]]
+
+        self.assertNotIn("Zuzana", names())
+        self.assertEqual(names(view="inactive"), ["Zuzana"])
+        self.assertEqual(names(sort="name", dir="desc")[:2], ["Cyril", "Beata"])
+        self.assertEqual(names(sort="level")[:2], ["Beata", "Cyril"])
+        response = self.client.get(reverse("judge_list"), {"sort": "level", "view": "all"})
+        self.assertEqual(response.context["columns"][1]["url"], "?sort=level&view=all&dir=asc")
+        self.assertEqual(names(level="2"), ["Cyril"])
+        self.assertEqual(names(q="Beat"), ["Beata"])
+        expiry = timezone.now() + timedelta(days=30)
+        Feedback.objects.create(
+            source_system="manual", source_feedback_id="exp-1", idempotency_key="manual:exp:1",
+            judge_profile=beata, tournament=Tournament.objects.get(),
+            source_type=Feedback.SOURCE_ADJUDICATOR, adjudicator_assessment="positive",
+            assessment_expires_at=expiry, assessment_cycle=get_or_create_current_cycle(beata),
+            assessment_counts_toward_accreditation=True, raw_payload_hash="exp-1",
+        )
+        for direction in ["asc", "desc"]:
+            # Judges without an expiry sort last in both directions.
+            self.assertEqual(names(sort="expiry", dir=direction)[0], "Beata")
+        self.assertEqual(names(view="expiring"), ["Beata"])
+
+    def test_season_picks_debates_without_hiding_judges(self):
+        self.login_judge_list_viewer()
+        judge = JudgeProfile.objects.create(name="Activity Join Judge")
+        idle = JudgeProfile.objects.create(name="Idle Judge")
+        current = create_activity_tournament(21, name="Current Open", season="2026/2027")
+        old = create_activity_tournament(22, name="Old Open", season="2025/2026", league="ZDL")
+        JudgeActivityStat.objects.create(activity_tournament=current, judge_profile=judge, total_count=5)
+        JudgeActivityStat.objects.create(activity_tournament=old, judge_profile=judge, total_count=3)
+
+        response = self.client.get(reverse("judge_list"), {"season": "2025/2026"})
+        rows = {j.name: j for j in response.context["page_obj"]}
+        self.assertEqual(rows["Activity Join Judge"].season_debates, 3)
+        self.assertIn(idle.name, rows)
+        self.assertEqual(response.context["seasons"], ["2026/2027", "2025/2026"])
+        self.assertEqual(response.context["leagues"], ["SDL", "ZDL"])
+
+        response = self.client.get(reverse("judge_list"), {"season": "2025/2026", "liga": "ZDL"})
+        self.assertEqual([j.name for j in response.context["page_obj"]], ["Activity Join Judge"])
+        self.assertContains(response, "Old Open")
 
     def test_judge_landing_page_does_not_render_feedback_records(self):
         user = get_user_model().objects.create_user("landing-viewer", password="secret")

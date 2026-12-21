@@ -364,6 +364,14 @@
     button.disabled = true;
   });
 
+  // Toolbar filters apply on change; their button stays for browsers without JS.
+  document.addEventListener("change", (event) => {
+    const select = event.target;
+    if (select instanceof HTMLSelectElement && select.form?.classList.contains("toolbar")) {
+      select.form.requestSubmit();
+    }
+  });
+
   // The account dropdown closes on a click elsewhere or on Escape.
   const accountMenu = document.querySelector(".account-menu");
   if (accountMenu) {

@@ -102,7 +102,16 @@ from .models import (
     Tournament,
     UserTwoFactorConfig,
 )
-from .seasons import normalize_season_name
+from .judge_worklist import (
+    DECIDER_VIEWS,
+    EXPIRY_WINDOW,
+    VIEW_KEYS,
+    in_view,
+    view_counts,
+    with_attention,
+    worklist_queryset,
+)
+from .seasons import normalize_season_name, season_name_for_date
 from .services import (
     accreditation_summary,
     automatic_deactivation_candidates,
@@ -1382,18 +1391,7 @@ def dashboard(request):
         ),
         "can_view_imports": request.user.has_perm("registry.view_importevent"),
         "failed_import_count": (
-            ImportEvent.objects.filter(status=ImportEvent.STATUS_FAILED).count()
-            + JudgeActivityImportEvent.objects.filter(
-                status=JudgeActivityImportEvent.STATUS_FAILED
-            ).count()
-            + ResultsImportEvent.objects.filter(
-                status=ResultsImportEvent.STATUS_FAILED
-            ).count()
-            + SeasonBreaksImportEvent.objects.filter(
-                status=SeasonBreaksImportEvent.STATUS_FAILED
-            ).count()
-            if request.user.has_perm("registry.view_importevent")
-            else 0
+            failed_import_count() if request.user.has_perm("registry.view_importevent") else 0
         ),
         "by_season": (
             active_feedback.values("tournament__season")
@@ -1914,104 +1912,140 @@ def statistics_dashboard(request):
     return redirect(target)
 
 
+JUDGE_LIST_VIEW_LABELS = {
+    "all": gettext_lazy("Všetci"),
+    "propose": gettext_lazy("Na návrh zvýšenia"),
+    "pending": gettext_lazy("Čakajú na rozhodnutie"),
+    "review": gettext_lazy("Otvorené kontroly"),
+    "expiring": gettext_lazy("Posudky vypršia do 60 dní"),
+    "no_posudok": gettext_lazy("Bez posudku"),
+    "inactive": gettext_lazy("Neaktívni"),
+}
+JUDGE_LIST_DUE_VIEWS = {"propose", "pending", "review", "expiring"}
+# key: (label, value of a judge, default direction, right-aligned)
+JUDGE_LIST_COLUMNS = {
+    "name": (gettext_lazy("Meno"), None, "asc", False),
+    "level": (gettext_lazy("Stupeň"), lambda j: j.accreditation_level, "desc", False),
+    "attention": (gettext_lazy("Na riešenie"), lambda j: j.attention.rank, "asc", False),
+    "posudky": (gettext_lazy("Posudky"), lambda j: j.valid_positive, "desc", True),
+    "expiry": (gettext_lazy("Najbližšie vypršanie"), lambda j: j.nearest_expiry, "asc", False),
+    "debates": (gettext_lazy("Debaty v sezóne"), lambda j: j.season_debates, "desc", True),
+    "feedback": (gettext_lazy("Spätné väzby"), lambda j: j.team_feedback_count, "desc", True),
+    "last": (gettext_lazy("Posledný turnaj"), lambda j: j.last_activity_at, "desc", False),
+}
+
+
+def failed_import_count():
+    return sum(
+        model.objects.filter(status=model.STATUS_FAILED).count()
+        for model in (
+            ImportEvent,
+            JudgeActivityImportEvent,
+            ResultsImportEvent,
+            SeasonBreaksImportEvent,
+        )
+    )
+
+
+def sort_judges(judges, key, direction):
+    judges = sorted(judges, key=lambda j: (j.name.casefold(), j.pk))
+    value = JUDGE_LIST_COLUMNS[key][1]
+    if value is None:
+        return judges[::-1] if direction == "desc" else judges
+    # Missing values (no expiry, no activity) go last in both directions.
+    present = [j for j in judges if value(j) is not None]
+    missing = [j for j in judges if value(j) is None]
+    return sorted(present, key=value, reverse=direction == "desc") + missing
+
+
 @permission_required("registry.view_judgeprofile", raise_exception=True)
 def judge_list(request):
     now = timezone.now()
-    queryset = JudgeProfile.objects.annotate(
-        feedback_count=Count("feedbacks", distinct=True),
-        team_feedback_count=Count(
-            "feedbacks",
-            filter=Q(feedbacks__ignored=False, feedbacks__source_type=Feedback.SOURCE_TEAM),
-            distinct=True,
-        ),
-        adjudicator_feedback_count=Count(
-            "feedbacks",
-            filter=Q(
-                feedbacks__ignored=False,
-                feedbacks__source_type=Feedback.SOURCE_ADJUDICATOR,
-                feedbacks__assessment_cycle__ended_at__isnull=True,
-                feedbacks__assessment_expires_at__gt=now,
-            ),
-            distinct=True,
-        ),
-        positive_assessment_count=Count(
-            "feedbacks",
-            filter=Q(
-                feedbacks__ignored=False,
-                feedbacks__source_type=Feedback.SOURCE_ADJUDICATOR,
-                feedbacks__adjudicator_assessment=Feedback.ASSESSMENT_POSITIVE,
-                feedbacks__assessment_cycle__ended_at__isnull=True,
-                feedbacks__assessment_expires_at__gt=now,
-                feedbacks__assessment_counts_toward_accreditation=True,
-            ),
-            distinct=True,
-        ),
-        negative_assessment_count=Count(
-            "feedbacks",
-            filter=Q(
-                feedbacks__ignored=False,
-                feedbacks__source_type=Feedback.SOURCE_ADJUDICATOR,
-                feedbacks__adjudicator_assessment=Feedback.ASSESSMENT_NEGATIVE,
-                feedbacks__assessment_cycle__ended_at__isnull=True,
-                feedbacks__assessment_expires_at__gt=now,
-                feedbacks__assessment_counts_toward_accreditation=True,
-            ),
-            distinct=True,
-        ),
-        activity_total_count=activity_stat_sum_subquery(overall_activity_count_expr()),
-        activity_accredited_count=activity_stat_sum_subquery(accredited_activity_count_expr()),
-        activity_fsdl_count=activity_stat_sum_subquery(fsdl_activity_count_expr()),
-        activity_trainee_count=activity_stat_sum_subquery("trainee_count"),
-    ).order_by("name", "primary_email")
-    query = request.GET.get("q", "").strip()
-    active = request.GET.get("active", "active")
-    queryset = filter_judge_profiles(queryset, query=query, active=active)
-    sort_key = request.GET.get("sort", "name")
-    sort_direction = request.GET.get("dir", "")
-    sort_defaults = {
-        "name": "asc",
-        "email": "asc",
-        "accreditation": "desc",
-        "assessments": "desc",
-        "feedbacks": "desc",
-        "activity": "desc",
-        "status": "desc",
-    }
-    if sort_key not in sort_defaults:
-        sort_key = "name"
-    if sort_direction not in {"asc", "desc"}:
-        sort_direction = sort_defaults[sort_key]
+    params = request.GET
+    can_decide = request.user.has_perm("registry.decide_accreditationproposal")
+    tournaments = JudgeActivityTournament.objects.order_by()
+    seasons = sorted(
+        set(tournaments.exclude(season="").values_list("season", flat=True)), reverse=True
+    )
+    leagues = sorted(set(tournaments.exclude(league="").values_list("league", flat=True)))
+    season = params.get("season", "")
+    if season not in seasons:
+        current = season_name_for_date(timezone.localdate())
+        season = current if current in seasons else (seasons[0] if seasons else "")
+    liga = params.get("liga", "")
+    if liga not in leagues:
+        liga = ""
+    level = params.get("level", "")
+    if level not in {"0", "1", "2", "3"}:
+        level = ""
+    view = params.get("view", "all")
+    if view not in VIEW_KEYS or (view in DECIDER_VIEWS and not can_decide):
+        view = "all"
+    sort = params.get("sort", "name")
+    if sort not in JUDGE_LIST_COLUMNS:
+        sort = "name"
+    direction = params.get("dir", "")
+    if direction not in {"asc", "desc"}:
+        direction = JUDGE_LIST_COLUMNS[sort][2]
+    query = params.get("q", "").strip()
 
-    if sort_key == "name":
-        order_fields = ["name", "primary_email"]
-        if sort_direction == "desc":
-            order_fields = ["-name", "-primary_email"]
-    elif sort_key == "email":
-        order_fields = ["primary_email", "name"]
-        if sort_direction == "desc":
-            order_fields = ["-primary_email", "-name"]
-    else:
-        sort_fields = {
-            "accreditation": "accreditation_level",
-            "assessments": "adjudicator_feedback_count",
-            "feedbacks": "team_feedback_count",
-            "activity": "activity_total_count",
-            "status": "active",
+    queryset = filter_judge_profiles(
+        worklist_queryset(now=now, season=season, league=liga), query=query, active="all"
+    )
+    if level:
+        queryset = queryset.filter(accreditation_level=int(level))
+    judges = with_attention(queryset)
+    counts = view_counts(judges, now, can_decide=can_decide)
+    judges = sort_judges([j for j in judges if in_view(j, view, now)], sort, direction)
+
+    def url(**updates):
+        query_params = params.copy()
+        query_params.pop("page", None)
+        for key, value in updates.items():
+            query_params[key] = value
+        return f"?{query_params.urlencode()}"
+
+    views = [
+        {
+            "key": key,
+            "label": JUDGE_LIST_VIEW_LABELS[key],
+            "count": count,
+            "url": url(view=key),
+            "active": key == view,
+            "due": key in JUDGE_LIST_DUE_VIEWS and count > 0,
         }
-        primary = sort_fields[sort_key]
-        order_fields = [
-            primary if sort_direction == "asc" else f"-{primary}",
-            "name",
-            "primary_email",
-        ]
-    queryset = queryset.order_by(*order_fields)
-
+        for key, count in counts.items()
+    ]
+    columns = []
+    for key, (label, _value, default_dir, num) in JUDGE_LIST_COLUMNS.items():
+        sorted_here = key == sort
+        next_dir = ("desc" if direction == "asc" else "asc") if sorted_here else default_dir
+        columns.append({
+            "key": key,
+            "label": label,
+            "num": num,
+            "url": url(sort=key, dir=next_dir),
+            "dir": direction if sorted_here else "",
+        })
     context = {
-        "page_obj": paginate(request, queryset, 30),
+        "views": views,
+        "columns": columns,
+        "page_obj": paginate(request, judges, 50),
+        "view": view,
         "query": query,
-        "active": active if active in PROFILE_STATUSES else "active",
-        "sort": sort_key,
-        "sort_direction": sort_direction,
+        "level": level,
+        "season": season,
+        "seasons": seasons,
+        "liga": liga,
+        "leagues": leagues,
+        "sort": sort,
+        "sort_direction": direction,
+        "expiry_soon": now + EXPIRY_WINDOW,
+        # The export dialog starts from the judges the list shows.
+        "active": "inactive" if view == "inactive" else "active",
+        "failed_import_count": (
+            failed_import_count() if request.user.has_perm("registry.view_importevent") else 0
+        ),
     }
     return render(request, "registry/judge_list.html", context)
 

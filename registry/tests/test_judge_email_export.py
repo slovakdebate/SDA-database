@@ -85,9 +85,8 @@ class JudgeEmailExportTests(TestCase):
         self.profile("Boris", "two@example.com", additional_emails=["only-extra@example.com"])
         for query in [" Anna ", "ONE@", "external-42", "Boris", "missing", "only-extra"]:
             with self.subTest(query=query):
-                params = {"q": query, "active": "all"}
-                data = self.client.get(self.url, params).json()
-                directory = self.client.get(reverse("judge_list"), params)
+                data = self.client.get(self.url, {"q": query}).json()
+                directory = self.client.get(reverse("judge_list"), {"q": query})
                 self.assertEqual(data["profile_count"], directory.context["page_obj"].paginator.count)
                 expected = [profile.primary_email for profile in directory.context["page_obj"]]
                 self.assertEqual(data["emails"], expected)
@@ -96,11 +95,11 @@ class JudgeEmailExportTests(TestCase):
     def test_filtering_is_shared_with_directory_for_all_statuses(self):
         self.profile("Anna", "anna@example.com")
         self.profile("Anna inactive", "other@example.com", active=False)
-        for active in ["active", "inactive", "all"]:
+        # The list's "Všetci" view holds active judges; "Neaktívni" the rest.
+        for active, view in [("active", "all"), ("inactive", "inactive")]:
             with self.subTest(active=active):
-                params = {"active": active, "q": "Anna"}
-                directory = self.client.get(reverse("judge_list"), params)
-                data = self.client.get(self.url, params).json()
+                directory = self.client.get(reverse("judge_list"), {"view": view, "q": "Anna"})
+                data = self.client.get(self.url, {"active": active, "q": "Anna"}).json()
                 self.assertEqual(data["profile_count"], directory.context["page_obj"].paginator.count)
                 self.assertEqual(directory.context["active"], active)
 
@@ -189,7 +188,7 @@ class JudgeEmailExportTests(TestCase):
 
     def test_dialog_keeps_applied_search_and_status_and_escapes_search_text(self):
         response = self.client.get(reverse("judge_list"), {
-            "active": "inactive", "q": '<script>alert("x")</script>',
+            "view": "inactive", "q": '<script>alert("x")</script>',
         })
         self.assertContains(response, '<option value="inactive" selected>Neaktívni rozhodcovia')
         self.assertContains(response, 'name="use_query"')

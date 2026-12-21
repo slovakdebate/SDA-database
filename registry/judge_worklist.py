@@ -109,7 +109,10 @@ def worklist_queryset(*, now, season="", league=""):
         valid_neutral=Count(
             "feedbacks",
             filter=active_filter
-            & Q(feedbacks__adjudicator_assessment=Feedback.ASSESSMENT_NEUTRAL),
+            & Q(
+                feedbacks__adjudicator_assessment=Feedback.ASSESSMENT_NEUTRAL,
+                feedbacks__assessment_expires_at__gt=now,
+            ),
             distinct=True,
         ),
         assessor_count=Count(
@@ -143,12 +146,11 @@ def worklist_queryset(*, now, season="", league=""):
         else Value(0),
         last_tournament_name=Subquery(last_tournament),
     )
-    if season or league:
-        matching = judge_stats
+    # The season only picks which debates count; a league keeps judges who judged in it that season.
+    if league:
+        matching = judge_stats.filter(activity_tournament__league=league)
         if season:
             matching = matching.filter(activity_tournament__season=season)
-        if league:
-            matching = matching.filter(activity_tournament__league=league)
         queryset = queryset.filter(Exists(matching))
     return queryset
 

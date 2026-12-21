@@ -1,4 +1,5 @@
 from django.test import SimpleTestCase
+from django.utils import translation
 
 from registry.judge_worklist import attention_state
 
@@ -33,10 +34,11 @@ class AttentionStateTests(SimpleTestCase):
         self.assertEqual(state(level=2, positive=5, assessors=3).target_level, 3)
 
     def test_labels(self):
-        self.assertEqual(state(positive=5, assessors=3).label, "Treba navrhnúť na 2. stupeň")
-        self.assertEqual(state(positive=2).label, "Chýba 1 posudok")
-        self.assertEqual(state(active=False).label, "Neaktívny")
-        self.assertEqual(state(level=3).label, "")
+        with translation.override("sk"):
+            self.assertEqual(state(positive=5, assessors=3).label, "Treba navrhnúť na 2. stupeň")
+            self.assertEqual(state(positive=2).label, "Chýba 1 posudok")
+            self.assertEqual(state(active=False).label, "Neaktívny")
+            self.assertEqual(state(level=3).label, "")
 
 
 from datetime import timedelta
@@ -149,6 +151,13 @@ class WorklistQuerysetTests(TestCase):
         self.stat(j, create_activity_tournament(4, name="Bez sezóny", season=""), 6)
         self.assertEqual(worklist_queryset(now=self.now).get(pk=j.pk).season_debates, 0)
 
+    def test_expired_neutral_is_not_valid(self):
+        j = JudgeProfile.objects.create(name="Len neutrálny", accreditation_level=1)
+        self.posudok(j, self.assessors[0], "neutral", expires_in=-1)
+        judge = worklist_queryset(now=self.now).get(pk=j.pk)
+        self.assertEqual(judge.valid_neutral, 0)
+        self.assertTrue(in_view(judge, "no_posudok", self.now))
+
     def test_empty_judge_has_zeros_and_no_expiry(self):
         empty = JudgeProfile.objects.create(name="Prázdny")
         judge = worklist_queryset(now=self.now).get(pk=empty.pk)
@@ -175,6 +184,10 @@ class WorklistQuerysetTests(TestCase):
             )
         )
         self.assertEqual(names, {"Aktívna v SDL"})
+        # A season alone only picks the debates; it hides nobody.
+        self.assertIn("Stará", set(
+            worklist_queryset(now=self.now, season="2026/2027").values_list("name", flat=True)
+        ))
 
     def test_views_and_counts(self):
         expiring = JudgeProfile.objects.create(name="Vyprší", accreditation_level=1)
@@ -223,8 +236,8 @@ class WorklistQuerysetTests(TestCase):
             return len(judges), len(ctx.captured_queries)
 
         rows, baseline = run()
-        self.assertEqual(rows, 3)
+        self.assertEqual(rows, 3 + len(self.assessors))
         for i in range(3, 30):
             self.full_judge(f"Judge {i}")
         rows, queries = run()
-        self.assertEqual((rows, queries), (30, baseline))
+        self.assertEqual((rows, queries), (30 + len(self.assessors), baseline))

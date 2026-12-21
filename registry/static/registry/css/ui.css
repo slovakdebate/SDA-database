@@ -20,6 +20,8 @@
   --dot-off: #C9D1CB;
   --due: #A96B00;
   --hover: #EFF2EE;
+  --count-pos: #14803F;
+  --count-neg: #C4111F;
 }
 
 /* Dark mode: theme.js sets data-theme on <html>, same as app.css. */
@@ -35,6 +37,8 @@
   --dot-off: #5A5A5A;
   --due: #F2A922;
   --hover: #262626;
+  --count-pos: #4ADE80;
+  --count-neg: #FF7885;
 }
 
 .topbar {
@@ -693,7 +697,8 @@ body.ui .view-links .count {
   font-variant-numeric: tabular-nums;
 }
 
-body.ui .view-links .count.is-due {
+body.ui .view-links .count.is-due,
+body.ui .view-links a.is-due .count {
   color: var(--due);
   font-weight: 650;
 }
@@ -880,6 +885,73 @@ body.ui .dot--info { background: var(--dot-info); }
 body.ui .dot--suspended { background: var(--dot-suspended); }
 body.ui .dot--off { background: var(--dot-off); }
 
+/* Rozhodcovia list. */
+body.ui .toolbar-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+body.ui .toolbar-search .icon {
+  position: absolute;
+  left: 10px;
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+body.ui .toolbar-search input {
+  width: 280px;
+  padding-left: 34px;
+}
+
+body.ui .toolbar-count {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+
+body.ui .data-table thead th a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: inherit;
+  font-weight: inherit;
+}
+
+body.ui .data-table thead th a.is-sorted {
+  color: var(--text-strong);
+}
+
+body.ui .data-table thead th .icon {
+  width: 14px;
+  height: 14px;
+}
+
+body.ui .data-table .sub {
+  font-size: 12.5px;
+}
+
+body.ui .count-pos {
+  color: var(--count-pos);
+  font-weight: 600;
+}
+
+body.ui .count-neg {
+  color: var(--count-neg);
+  font-weight: 600;
+}
+
+body.ui .is-soon {
+  color: var(--due);
+  font-weight: 600;
+}
+
+body.ui .data-table .dot {
+  margin-right: 4px;
+}
+
 /* Phones: 44px targets, 16px fields, tables become labelled rows. */
 @media (max-width: 640px) {
   body.ui .page-head h1 {
@@ -959,6 +1031,11 @@ body.ui .dot--off { background: var(--dot-off); }
     display: block;
     padding-top: 16px;
     text-align: left;
+  }
+
+  body.ui .toolbar-search,
+  body.ui .toolbar-search input {
+    width: 100%;
   }
 
   body.ui .pager {
