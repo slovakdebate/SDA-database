@@ -84,7 +84,6 @@ from .models import (
     Complaint,
     AccountVerificationChallenge,
     Feedback,
-    FeedbackAnswer,
     ImportEvent,
     JudgeAccreditationMilestone,
     JudgeActivityImportEvent,
@@ -102,9 +101,11 @@ from .models import (
     UserTwoFactorConfig,
 )
 from .navigation import admin_home_url
+from .judge_profile_parts import accreditation_checklist, judge_since_season, mark_validity
 from .judge_worklist import (
     DECIDER_VIEWS,
     VIEW_KEYS,
+    attention_state,
     in_view,
     view_counts,
     with_attention,
@@ -163,13 +164,6 @@ from .two_factor import (
 )
 
 
-FEEDBACK_SOURCE_TYPE_LABELS = {
-    Feedback.SOURCE_TEAM: gettext_lazy("Spätná väzba"),
-    Feedback.SOURCE_ADJUDICATOR: gettext_lazy("Posudok"),
-    Feedback.SOURCE_UNKNOWN: gettext_lazy("Neznámy zdroj"),
-}
-
-
 ACCREDITATION_STATUS_LABELS = {
     JudgeProfile.ACCREDITATION_ACTIVE: gettext_lazy("Akreditácia aktívna"),
     JudgeProfile.ACCREDITATION_SUSPENDED: gettext_lazy("Akreditácia pozastavená"),
@@ -195,35 +189,6 @@ def search_feedback_queryset(queryset, query):
             | Q(tournament__short_name__icontains=query)
             | Q(answers__question_text__icontains=query)
         ).distinct()
-    return queryset
-
-
-def filter_feedback_queryset(request, queryset, default_ignored="included"):
-    query = request.GET.get("q", "").strip()
-    tournament_id = request.GET.get("tournament")
-    season = request.GET.get("season")
-    source_type = request.GET.get("source_type")
-    assessment = request.GET.get("assessment")
-    ignored = request.GET.get("ignored", default_ignored)
-    question = request.GET.get("question")
-
-    queryset = search_feedback_queryset(queryset, query)
-    if tournament_id:
-        queryset = queryset.filter(tournament_id=tournament_id)
-    if season:
-        queryset = queryset.filter(tournament__season=season)
-    if source_type:
-        queryset = queryset.filter(source_type=source_type)
-    if assessment:
-        queryset = queryset.filter(adjudicator_assessment=assessment)
-    if ignored == "ignored":
-        queryset = queryset.filter(ignored=True)
-    elif ignored == "all":
-        pass
-    else:
-        queryset = queryset.filter(ignored=False)
-    if question:
-        queryset = queryset.filter(answers__question_reference=question).distinct()
     return queryset
 
 
@@ -302,29 +267,6 @@ def filter_feedback_record_queryset(queryset, filter_state, include_assessment=F
     if filter_state["current_ignored"] == "all":
         return queryset
     return queryset.filter(ignored=False)
-
-
-def filter_context():
-    return {
-        "tournaments": Tournament.objects.order_by("-season", "name"),
-        "seasons": (
-            Tournament.objects.exclude(season="")
-            .order_by("-season")
-            .values_list("season", flat=True)
-            .distinct()
-        ),
-        "source_types": [
-            (value, FEEDBACK_SOURCE_TYPE_LABELS.get(value, label))
-            for value, label in Feedback.SOURCE_CHOICES
-        ],
-        "assessment_choices": Feedback.ASSESSMENT_CHOICES,
-        "questions": (
-            FeedbackAnswer.objects.exclude(question_reference="")
-            .order_by("question_reference")
-            .values_list("question_reference", flat=True)
-            .distinct()
-        ),
-    }
 
 
 ACTIVITY_ROLE_LABELS = {
@@ -4059,6 +4001,14 @@ JUDGE_ASSESSMENT_SECTIONS = {
     "received-all",
     "given",
 }
+JUDGE_DEFAULT_SECTION = "received-current"
+# One per JUDGE_RAIL_GROUPS entry, in that order.
+JUDGE_CATEGORY_ICONS = ("clipboard-check", "message-square", "settings")
+JUDGE_RECORD_SORTS = {
+    "new": ("-confirmed_at", "-created_at"),
+    "old": ("confirmed_at", "created_at"),
+    "expiry": ("assessment_expires_at", "-confirmed_at"),
+}
 JUDGE_TAB_JUDGE = "rozhodca"
 JUDGE_TAB_DEBATER = "debater"
 
@@ -4077,6 +4027,34 @@ def judge_section_url(judge, section=None, params=None):
     if section in JUDGE_SECTION_SLUGS:
         url = f"{url}#sekcia-{section}"
     return url
+
+
+def judge_record_filters(request):
+    """The judge page's record toolbar, with unknown values dropped to defaults."""
+    season = request.GET.get("season", "")
+    assessment = request.GET.get("assessment", "")
+    ignored = request.GET.get("ignored", "all")
+    sort = request.GET.get("sort", "new")
+    return {
+        "query": request.GET.get("q", "").strip(),
+        "season": season if season and season in set(feedback_season_options()) else "",
+        "assessment": assessment if assessment in dict(Feedback.ASSESSMENT_CHOICES) else "",
+        "ignored": ignored if ignored in {"included", "ignored", "all"} else "all",
+        "sort": sort if sort in JUDGE_RECORD_SORTS else "new",
+    }
+
+
+def _filter_judge_records(queryset, filters, *, assessment=True):
+    queryset = search_feedback_queryset(queryset, filters["query"])
+    if filters["season"]:
+        queryset = queryset.filter(tournament__season=filters["season"])
+    if assessment and filters["assessment"]:
+        queryset = queryset.filter(adjudicator_assessment=filters["assessment"])
+    if filters["ignored"] == "ignored":
+        return queryset.filter(ignored=True)
+    if filters["ignored"] == "included":
+        return queryset.filter(ignored=False)
+    return queryset
 
 
 def feedback_section(feedback):
@@ -4122,68 +4100,53 @@ def build_judge_detail_context(request, judge):
     cycle = summary["cycle"]
 
     debater_tab = _judge_debater_tab(request, judge)
-    tabs = [{"slug": JUDGE_TAB_JUDGE, "label": _("Rozhodca")}]
-    if debater_tab:
-        tabs.append({"slug": JUDGE_TAB_DEBATER, "label": _("Debatér")})
     current_tab = JUDGE_TAB_JUDGE
     if request.GET.get("tab") == JUDGE_TAB_DEBATER and debater_tab:
         current_tab = JUDGE_TAB_DEBATER
+    tabs = [{"slug": JUDGE_TAB_JUDGE, "label": _("Rozhodca")}]
+    if debater_tab:
+        tabs.append({"slug": JUDGE_TAB_DEBATER, "label": _("Debatér")})
+    for tab in tabs:
+        tab.update(url=f"?tab={tab['slug']}", active=tab["slug"] == current_tab)
 
     section = request.GET.get("section", "")
     section = LEGACY_JUDGE_SECTIONS.get(section, section)
     if section not in JUDGE_SECTION_SLUGS:
-        section = ""
+        section = JUDGE_DEFAULT_SECTION
 
-    profile_default_ignored = "all"
-    received_feedbacks = filter_feedback_queryset(
-        request,
-        judge.feedbacks.select_related(
-            "tournament", "source_judge_profile", "assessment_cycle"
-        ).prefetch_related("answers"),
-        default_ignored=profile_default_ignored,
+    filters = judge_record_filters(request)
+    received = _filter_judge_records(
+        judge.feedbacks.filter(source_type=Feedback.SOURCE_ADJUDICATOR), filters
     )
-    given_feedbacks_queryset = filter_feedback_queryset(
-        request,
-        judge.feedbacks_given.select_related(
-            "judge_profile", "tournament", "assessment_cycle"
-        ).prefetch_related("answers"),
-        default_ignored=profile_default_ignored,
-    )
-
-    all_received_assessments = received_feedbacks.filter(
-        source_type=Feedback.SOURCE_ADJUDICATOR
-    )
-    current_assessments = list(
-        all_received_assessments.filter(
-            assessment_cycle=cycle,
-            assessment_expires_at__gt=now,
+    record_querysets = {
+        "received-current": received.filter(assessment_cycle=cycle, assessment_expires_at__gt=now),
+        "received-expired": received.filter(assessment_cycle=cycle, assessment_expires_at__lte=now),
+        "received-archived": received.filter(assessment_cycle__ended_at__isnull=False),
+        "received-all": received,
+        "team": _filter_judge_records(
+            judge.feedbacks.filter(source_type=Feedback.SOURCE_TEAM), filters, assessment=False
+        ),
+        "given": _filter_judge_records(
+            judge.feedbacks_given.filter(ignored=False, source_type=Feedback.SOURCE_ADJUDICATOR), filters
+        ),
+    }
+    record_kind = None
+    page_obj = None
+    record_groups = []
+    if section in record_querysets:
+        record_kind = "given" if section == "given" else "team" if section == "team" else "received"
+        rows_queryset = (
+            record_querysets[section]
+            .select_related("tournament", "judge_profile", "source_judge_profile", "assessment_cycle")
+            .prefetch_related("answers")
+            .order_by(*JUDGE_RECORD_SORTS[filters["sort"]])
         )
-    )
-    expired_assessments = list(
-        all_received_assessments.filter(
-            assessment_cycle=cycle,
-            assessment_expires_at__lte=now,
-        )
-    )
-    archived_assessments = list(
-        all_received_assessments.filter(assessment_cycle__ended_at__isnull=False)
-    )
-    all_assessments = list(all_received_assessments)
-    team_feedbacks = list(received_feedbacks.filter(source_type=Feedback.SOURCE_TEAM))
-    given_assessments = list(
-        given_feedbacks_queryset.filter(
-            ignored=False, source_type=Feedback.SOURCE_ADJUDICATOR
-        )
-    )
-    for rows in [
-        current_assessments,
-        expired_assessments,
-        archived_assessments,
-        all_assessments,
-        team_feedbacks,
-        given_assessments,
-    ]:
+        page_obj = Paginator(rows_queryset, 50).get_page(request.GET.get("page"))
+        rows = list(page_obj)
         decorate_feedback_records(rows, now)
+        mark_validity(rows, now)
+        if record_kind != "team":
+            record_groups = group_assessments_by_target(rows)
 
     events = list(judge.accreditation_events.select_related("created_by")[:100])
     complaints = list(judge.complaints.all()[:100])
@@ -4203,63 +4166,97 @@ def build_judge_detail_context(request, judge):
     )
     historical = judge_historical_statistics(judge)
 
-    record_rows = {
-        "received-current": current_assessments,
-        "received-expired": expired_assessments,
-        "received-archived": archived_assessments,
-        "received-all": all_assessments,
-        "team": team_feedbacks,
-        "given": given_assessments,
-    }
     counts = {
-        **{slug: len(rows) for slug, rows in record_rows.items()},
+        **{slug: queryset.count() for slug, queryset in record_querysets.items()},
         "complaints": len(complaints),
         "history": len(events) + len(visible_proposals),
         "statistics": len(historical["historical_milestones"]),
     }
-    sections = []
-    for slug, label in JUDGE_SECTIONS:
-        rows = record_rows.get(slug)
-        sections.append({
-            "slug": slug,
-            "label": label,
-            "count": counts.get(slug),
-            "open": slug == section,
-            "is_records": rows is not None,
-            "is_assessment": slug in JUDGE_ASSESSMENT_SECTIONS,
-            "rows": rows or [],
-            "groups": group_assessments_by_target(rows)
-            if rows and slug in JUDGE_ASSESSMENT_SECTIONS else [],
-            "url": judge_section_url(judge, slug, request.GET),
-        })
-
-    by_slug = {item["slug"]: item for item in sections}
-    rail_groups = [
+    link_params = request.GET.copy()
+    link_params.pop("page", None)
+    categories = [
         {
             "label": label,
-            "links": [{**by_slug[slug], "short_label": short} for slug, short in links],
-            "add_type": add_type,
+            "icon": icon,
+            "links": [
+                {
+                    "slug": slug,
+                    "label": short,
+                    "count": counts.get(slug),
+                    "url": judge_section_url(judge, slug, link_params),
+                    "active": slug == section,
+                }
+                for slug, short in links
+            ],
         }
-        for label, links, add_type in JUDGE_RAIL_GROUPS
+        for (label, links, _add_type), icon in zip(JUDGE_RAIL_GROUPS, JUDGE_CATEGORY_ICONS)
     ]
 
     user = request.user
     can_manage = user.has_perm("registry.manage_accreditation")
+    can_decide = user.has_perm("registry.decide_accreditationproposal")
+    open_review = (
+        judge.accreditation_review_cases.filter(status=AccreditationReviewCase.STATUS_OPEN)
+        .order_by("-created_at")
+        .first()
+    )
+    attention = attention_state(
+        active=judge.active,
+        level=judge.accreditation_level,
+        suspended=judge.accreditation_status == JudgeProfile.ACCREDITATION_SUSPENDED,
+        pending_proposal=pending_proposal is not None,
+        open_review=open_review is not None,
+        positive=summary["positive_count"],
+        negative=summary["negative_count"],
+        assessors=summary["assessor_count"],
+    )
+    notices = []
+    if can_decide and pending_proposal:
+        notices.append({
+            "text": _("Návrh na %(level)s. stupeň čaká na rozhodnutie") % {"level": pending_proposal.target_level},
+            "url": reverse("accreditation_proposal_detail", args=[pending_proposal.id]),
+        })
+    if can_decide and open_review:
+        notices.append({
+            "text": _("Kontrola otvorená"),
+            "url": reverse("accreditation_review_detail", args=[open_review.id]),
+        })
+    if summary["complaint_must_review"] or summary["complaint_should_review"]:
+        notices.append({
+            "text": _("Sťažnosti: povinné posúdenie") if summary["complaint_must_review"]
+            else _("Sťažnosti: možné posúdenie"),
+            "url": judge_section_url(judge, "complaints"),
+            "warn": True,
+        })
     return {
         "judge": judge,
         "summary": summary,
+        "attention": attention,
+        "status_label": ACCREDITATION_STATUS_LABELS.get(
+            judge.accreditation_status, judge.get_accreditation_status_display()
+        ),
+        "judge_since": judge_since_season(judge),
+        "checklist": accreditation_checklist(judge, summary),
+        "open_review": open_review,
+        "can_decide": can_decide,
+        "notices": notices,
+        "can_propose": can_manage
+        and judge.accreditation_level < policy.MAX_ACCREDITATION_LEVEL
+        and pending_proposal is None,
         "cycle": cycle,
         "tabs": tabs if len(tabs) > 1 else [],
         "current_tab": current_tab,
+        "section": section,
+        "section_label": dict(JUDGE_SECTIONS)[section],
         "active_section": section,
-        "sections": sections,
-        "rail_groups": rail_groups,
-        "current_ignored": request.GET.get("ignored", profile_default_ignored),
-        "ignored_default": profile_default_ignored,
-        "filters_active": any(
-            request.GET.get(key) for key in ("q", "tournament", "season", "source_type", "assessment", "question")
-        )
-        or request.GET.get("ignored", profile_default_ignored) != profile_default_ignored,
+        "categories": categories,
+        "record_kind": record_kind,
+        "record_who": {"received": "assessor", "given": "judged", "team": "source"}.get(record_kind),
+        "page_obj": page_obj,
+        "record_groups": record_groups,
+        "filters": filters,
+        "seasons": list(feedback_season_options()),
+        "assessment_choices": Feedback.ASSESSMENT_CHOICES,
         "events": events,
         "complaints": complaints,
         "visible_proposals": visible_proposals,
@@ -4268,16 +4265,17 @@ def build_judge_detail_context(request, judge):
         "proposal_form": AccreditationProposalForm(),
         "complaint_form": ComplaintForm(),
         "can_manage": can_manage,
-        "has_actions": can_manage
-        or user.has_perm("registry.merge_judgeprofile")
-        or user.has_perm("registry.add_feedback")
-        or user.has_perm("registry.add_complaint"),
         "person_url": reverse("person_detail", args=[judge.person.public_id])
         if judge.person_id and judge.person.merged_into_id is None else None,
-        **judge_status_context(judge, summary),
+        **(
+            {
+                "self_activity_totals": aggregate_activity_stats(judge.activity_stats.all()),
+                "self_activity_by_season": self_activity_by_season(judge),
+            }
+            if section == "statistics" else {}
+        ),
         **(debater_tab or {}),
         **historical,
-        **filter_context(),
     }
 
 

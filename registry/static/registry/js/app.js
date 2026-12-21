@@ -385,4 +385,19 @@
       }
     });
   }
+
+  // details.menu (Ďalšie) closes on a choice inside, a click elsewhere, or Escape.
+  document.addEventListener("click", (event) => {
+    document.querySelectorAll("details.menu[open]").forEach((menu) => {
+      const inside = menu.contains(event.target);
+      if (!inside || event.target.closest(".menu-items a, .menu-items button")) menu.open = false;
+    });
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    document.querySelectorAll("details.menu[open]").forEach((menu) => {
+      menu.open = false;
+      menu.querySelector("summary").focus();
+    });
+  });
 })();
