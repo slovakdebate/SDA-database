@@ -22,6 +22,8 @@ services:
         generateValue: true
       - key: API_TOKENS_TABBYCAT
         generateValue: true
+      - key: API_TOKENS_COMPASS
+        generateValue: true
       - key: DJANGO_ADMINS
         sync: false
       - key: DJANGO_DEBUG

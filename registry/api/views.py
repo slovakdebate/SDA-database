@@ -20,10 +20,15 @@ from django.conf import settings
 from django.contrib.auth.decorators import login_not_required
 from django.db import DataError, IntegrityError, OperationalError
 from django.http import JsonResponse
+from django.template.loader import render_to_string
+from django.utils import translation
+from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
 
+from ..self_profile import judge_profile_context
 from .auth import authenticate
 from .errors import ApiError, PayloadValidationError
+from .identity import judge_for_emails
 from .ingest import activity, feedback, results, season_breaks
 
 
@@ -44,6 +49,15 @@ class Endpoint:
     allow_gzip: bool = False
 
 
+@dataclass(frozen=True)
+class ReadEndpoint:
+    name: str
+    scope: str
+    max_body_bytes: Optional[int] = None
+    allow_gzip: bool = False
+
+
+JUDGE_PROFILE = ReadEndpoint(name="judge-profile", scope="profile:read", max_body_bytes=16 * 1024)
 FEEDBACK = Endpoint(
     name="feedback",
     scope="feedback:write",
@@ -257,3 +271,45 @@ feedback_api = ingest_view(FEEDBACK)
 activity_api = ingest_view(ACTIVITY)
 results_api = ingest_view(RESULTS)
 season_breaks_api = ingest_view(SEASON_BREAKS)
+
+
+def _judge_profile_html(request):
+    if request.method != "POST":
+        raise ApiError(
+            "Only POST is allowed.", code="method_not_allowed", status=405, headers={"Allow": "POST"}
+        )
+    client = authenticate(request)
+    if JUDGE_PROFILE.scope not in client.scopes:
+        raise ApiError(
+            f"This token lacks the '{JUDGE_PROFILE.scope}' scope.", code="forbidden_scope", status=403
+        )
+    payload = _parse_json_object(request, JUDGE_PROFILE)
+    emails = payload.get("emails")
+    if not isinstance(emails, list) or not emails or not all(isinstance(e, str) for e in emails):
+        raise PayloadValidationError("Expected a list of emails.", field="emails")
+    judge = judge_for_emails(emails)
+    if judge is None:
+        raise ApiError("No single judge has these emails.", code="judge_not_found", status=404)
+    language = payload.get("language")
+    with translation.override(language if language in dict(settings.LANGUAGES) else settings.LANGUAGE_CODE):
+        return render_to_string(
+            "registration/judge_profile_body.html", judge_profile_context(request, judge), request
+        )
+
+
+@login_not_required
+@csrf_exempt
+@never_cache
+def judge_profile_api(request):
+    """Môj profil as HTML, for Compass to show a judge matched by email.
+
+    Page numbers come in the query string, as on Môj profil; emails only in the
+    body, so they stay out of access logs.
+    """
+    try:
+        html = _judge_profile_html(request)
+    except ApiError as exc:
+        _log(JUDGE_PROFILE, None, "", exc.status, exc.code)
+        return exc.response()
+    _log(JUDGE_PROFILE, None, "", 200)
+    return JsonResponse({"html": html})

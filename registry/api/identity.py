@@ -18,6 +18,7 @@ none or still carries a placeholder.
 
 from ..models import JudgeProfile, JudgeProfileMergeAlias
 from ..services import (
+    find_profiles_by_emails,
     normalize_email,
     normalize_person_name,
     resolve_merged_judge_profile,
@@ -41,6 +42,18 @@ def find_judge_by_email(email):
         if key in {normalize_email(value) for value in candidate.additional_emails or []}:
             return candidate
     return None
+
+
+def judge_for_emails(emails):
+    """The one judge all these emails lead to, or None if there is none or more than one.
+
+    Stricter than find_judge_by_email: the caller shows this person's data, so
+    a shared email must match nobody.
+    """
+    found = [judge for judge, _ in find_profiles_by_emails(emails)]
+    found += [find_merge_alias_target(email=email) for email in emails]
+    judges = {judge.pk for judge in map(resolve_merged_judge_profile, found) if judge}
+    return JudgeProfile.objects.get(pk=judges.pop()) if len(judges) == 1 else None
 
 
 def find_unique_judge_by_normalized_name(name):
