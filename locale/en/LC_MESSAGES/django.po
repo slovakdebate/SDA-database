@@ -5679,3 +5679,15 @@ msgstr "Name of region %(name)s, %(season)s"
 #, python-format
 msgid "Nový región, %(name)s"
 msgstr "New region, %(name)s"
+
+#: registry/self_profile.py
+msgid "Získané"
+msgstr "Received"
+
+#: registry/self_profile.py
+msgid "Udelené"
+msgstr "Given"
+
+#: registry/templates/registration/judge_profile_body.html
+msgid "Akred."
+msgstr "Accred."

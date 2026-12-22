@@ -235,8 +235,20 @@ Compass sends the emails of its signed-in user and shows the HTML it gets back:
 
 The answer is `{"html": "…"}`, the body of *Môj profil* (`registration/judge_profile_body.html`).
 Emails match primary and additional addresses and follow merged profiles. If they lead to no judge
-or to more than one, the answer is 404 `judge_not_found`. `posudky_strana` and `udelene_strana` in
-the query string pick a page. No `Idempotency-Key` is needed.
+or to more than one, the answer is 404 `judge_not_found`. No `Idempotency-Key` is needed.
+
+Forward these query parameters from the Compass profile page to the API. Keep emails in the POST body.
+
+| Parameter | Meaning |
+| --- | --- |
+| `posudky` | `ziskane` (default), `udelene`, `archivovane` or `expirovane` |
+| `posudky_strana` | Page of received assessments in the selected category |
+| `udelene_strana` | Page of given assessments. Without `posudky`, selects `udelene` for older links |
+
+The response includes counts for all four categories and up to 50 records for the selected one.
+A received assessment in a closed cycle is archived even if it has expired. Given assessments stay
+together. Category links start on page one. The `#posudky` fragment keeps the browser at the
+assessment section. Season and comment disclosures use native HTML `details` elements.
 
 Compass has its own copy of the styles for this page (`.judge-profile` in its `app.css`): when you
 add or rename a class in the body or its partials, update that too.

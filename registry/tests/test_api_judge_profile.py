@@ -38,8 +38,18 @@ class JudgeProfileApiTests(SelfProfileCase):
     def test_pages(self):
         for _ in range(51):
             self.posudok()
-        self.assertIn('href="?posudky_strana=2"', self.fetch("self@example.com").json()["html"])
-        self.assertIn('href="?posudky_strana=1"', self.fetch("self@example.com", query="?posudky_strana=2").json()["html"])
+        self.assertIn('href="?posudky_strana=2#posudky"', self.fetch("self@example.com").json()["html"])
+        self.assertIn('href="?posudky_strana=1#posudky"', self.fetch("self@example.com", query="?posudky_strana=2").json()["html"])
+
+    def test_profile_categories_in_compass(self):
+        self.posudok(expires_in=-1, answer="Hidden comment")
+        for key, label in (("ziskane", "Received"), ("udelene", "Given"),
+                           ("archivovane", "Archived"), ("expirovane", "Expired")):
+            with self.subTest(key=key):
+                html = self.fetch("self@example.com", language="en", query=f"?posudky={key}").json()["html"]
+                self.assertIn(f'href="?posudky={key}#posudky" aria-current="page">{label}', html)
+                self.assertEqual("Self Assessor" in html, key == "expirovane")
+                self.assertNotIn("Hidden comment", html)
 
     def test_only_one_judge_ever_matches(self):
         self.assertEqual(self.fetch("nobody@example.com").status_code, 404)

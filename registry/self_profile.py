@@ -12,7 +12,7 @@ from .judge_profile_parts import JUDGE_POSITIVE_TARGET, accreditation_checklist,
 from .models import Feedback
 from .people import person_for_user
 from .public_people import own_person_page
-from .seasons import season_name_for_date, season_start_year
+from .seasons import season_start_year
 from .services import accreditation_summary
 from .views import ACCREDITATION_STATUS_LABELS, decorate_feedback_records, judge_historical_statistics
 
@@ -28,27 +28,64 @@ def received_posudky(judge, now):
     return mark_validity(list(rows), now)
 
 
-def given_posudky(judge, now):
+def given_posudky(judge):
     # The judge's own posudky on others: the only comments Môj profil may show.
-    rows = list(
+    return (
         judge.feedbacks_given.filter(source_type=Feedback.SOURCE_ADJUDICATOR, ignored=False)
         .exclude(judge_profile=judge)
         .select_related("judge_profile", "tournament", "assessment_cycle")
         .prefetch_related("answers")
         .order_by(Coalesce("source_created_at", "confirmed_at").desc(nulls_last=True), "-pk")
     )
-    decorate_feedback_records(rows, now)
-    return mark_validity(rows, now)
+
+
+POSUDKY_PAGE_SIZE = 50
+
+
+def posudky_context(request, judge, now):
+    current, archived, expired = [], [], []
+    for row in received_posudky(judge, now):
+        # A closed cycle takes precedence over expiry, as in feedback_counting_status.
+        if row.is_archived:
+            archived.append(row)
+        elif row.is_expired:
+            expired.append(row)
+        else:
+            current.append(row)
+
+    groups = {
+        "ziskane": (_("Získané"), Paginator(current, POSUDKY_PAGE_SIZE)),
+        "udelene": (_("Udelené"), Paginator(given_posudky(judge), POSUDKY_PAGE_SIZE)),
+        "archivovane": (_("Archivované"), Paginator(archived, POSUDKY_PAGE_SIZE)),
+        "expirovane": (_("Expirované"), Paginator(expired, POSUDKY_PAGE_SIZE)),
+    }
+    # Keep old links to a page of given assessments working.
+    active = request.GET.get("posudky", "udelene" if "udelene_strana" in request.GET else "ziskane")
+    if active not in groups:
+        active = "ziskane"
+
+    page_param = "udelene_strana" if active == "udelene" else "posudky_strana"
+    page = groups[active][1].get_page(request.GET.get(page_param))
+    if active == "udelene":
+        # Only load answers for the visible page of the judge's own assessments.
+        decorate_feedback_records(page.object_list, now)
+        mark_validity(page.object_list, now)
+    return {
+        "posudky_categories": [
+            {"key": key, "label": label, "count": pager.count}
+            for key, (label, pager) in groups.items()
+        ],
+        "posudky_active": active,
+        "posudky_page": page,
+        "posudky_page_param": page_param,
+    }
 
 
 COUNT_KEYS = ("accredited", "fsdl", "shadow", "total")
 
 
-def debate_seasons(judge, today):
-    """The judge's debates grouped by season, newest first; current and previous season open."""
-    current = season_name_for_date(today)
-    start = season_start_year(current)
-    open_seasons = {current, f"{start - 1}/{start}"}
+def debate_seasons(judge):
+    """The judge's debates grouped by season, newest first."""
     stats = (
         judge.activity_stats.annotate(
             accredited=accredited_activity_count_expr(),
@@ -63,7 +100,7 @@ def debate_seasons(judge, today):
         tournament = stat.activity_tournament
         season = tournament.tournament.season
         group = groups.setdefault(season, {
-            "season": season or _("Nezaradené"), "open": season in open_seasons,
+            "season": season or _("Nezaradené"),
             "accredited": 0, "fsdl": 0, "shadow": 0, "total": 0, "tournaments": [],
         })
         row = {"name": tournament.tournament_name, "accredited": stat.accredited, "fsdl": stat.fsdl,
@@ -80,9 +117,7 @@ def judge_profile_context(request, judge):
     now = timezone.now()
     summary = accreditation_summary(judge, now)
     historical = judge_historical_statistics(judge)
-    rows = received_posudky(judge, now)
-    given = given_posudky(judge, now)
-    seasons = debate_seasons(judge, timezone.localdate())
+    seasons = debate_seasons(judge)
     return {
         "judge": judge,
         "status_label": ACCREDITATION_STATUS_LABELS.get(
@@ -92,10 +127,7 @@ def judge_profile_context(request, judge):
         "checklist": accreditation_checklist(judge, summary, positive_target=JUDGE_POSITIVE_TARGET),
         "historical_milestones": historical["historical_milestones"],
         "missing_historical_levels": historical["missing_historical_levels"],
-        "posudky_page": Paginator(rows, 50).get_page(request.GET.get("posudky_strana")),
-        "posudky_count": len(rows),
-        "udelene_page": Paginator(given, 50).get_page(request.GET.get("udelene_strana")) if given else None,
-        "udelene_count": len(given),
+        **posudky_context(request, judge, now),
         "debate_seasons": seasons,
         "debates_total": sum(s["total"] for s in seasons),
     }

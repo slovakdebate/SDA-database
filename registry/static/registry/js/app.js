@@ -326,7 +326,7 @@
   // Without JS the original navigation stays available.
   document.querySelectorAll(".view-links, .page-tabs").forEach((nav) => {
     const links = nav.querySelectorAll("a");
-    if (links.length < 4) return;
+    if (links.length < 4 || nav.hasAttribute("data-keep-links")) return;
     const select = document.createElement("select");
     select.className = "view-picker";
     select.setAttribute("aria-label", nav.getAttribute("aria-label"));

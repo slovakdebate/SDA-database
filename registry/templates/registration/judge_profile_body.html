@@ -50,74 +50,62 @@
   </div>
 </section>
 
-<section>
+<section id="posudky" class="profile-records">
   <div class="section-head">
     <h2>{% translate "Posudky" %}</h2>
-    <span class="muted num">{{ posudky_count }}</span>
   </div>
+  <nav class="view-links" data-keep-links aria-label="{% translate 'Posudky' %}">
+    {% for category in posudky_categories %}
+      <a href="?posudky={{ category.key }}#posudky"{% if category.key == posudky_active %} aria-current="page"{% endif %}>{{ category.label }} <span class="count">{{ category.count }}</span></a>
+    {% endfor %}
+  </nav>
   <div class="list-panel">
-    {% translate "Zatiaľ bez posudkov." as empty %}
-    {% if posudky_page.object_list %}
-      {# regroup keeps runs of the newest-first list, so the latest stupeň comes first. #}
+    {% if posudky_active == "udelene" %}
+      {% translate "Zatiaľ bez posudkov." as empty %}
+      {% include "registry/ui/record_list.html" with rows=posudky_page.object_list who="judged" expandable=True show_expiry=True link_people=False can_edit=False compact=True empty=empty %}
+    {% else %}
       {% regroup posudky_page.object_list by assessment_target_level as level_groups %}
       {% for group in level_groups %}
         <h3 class="record-group">{% if group.grouper %}{% blocktranslate with level=group.grouper %}Na {{ level }}. stupeň akreditácie{% endblocktranslate %}{% else %}{% translate "Bez cieľového stupňa" %}{% endif %}</h3>
-        {% include "registry/ui/record_list.html" with rows=group.list who="assessor" expandable=False show_expiry=True link_people=False %}
+        {% include "registry/ui/record_list.html" with rows=group.list who="assessor" expandable=False show_expiry=True link_people=False compact=True %}
+      {% empty %}
+        <p class="muted record-empty">{% translate "Zatiaľ bez posudkov." %}</p>
       {% endfor %}
-    {% else %}
-      {% include "registry/ui/record_list.html" with rows=posudky_page.object_list who="assessor" expandable=False show_expiry=True link_people=False empty=empty %}
     {% endif %}
   </div>
-  {% include "registry/ui/pager.html" with page_obj=posudky_page page_param="posudky_strana" %}
+  {% include "registry/ui/pager.html" with page_obj=posudky_page page_param=posudky_page_param page_anchor="#posudky" %}
 </section>
 
-{% if udelene_page %}
-<section>
-  <div class="section-head">
-    <h2>{% translate "Udelené posudky" %}</h2>
-    <span class="muted num">{{ udelene_count }}</span>
-  </div>
-  <div class="list-panel">
-    {% include "registry/ui/record_list.html" with rows=udelene_page.object_list who="judged" expandable=True show_expiry=True link_people=False can_edit=False %}
-  </div>
-  {% include "registry/ui/pager.html" with page_obj=udelene_page page_param="udelene_strana" %}
-</section>
-{% endif %}
-
-<section>
+<section class="profile-debates">
   <div class="section-head">
     <h2>{% translate "Debaty" %}</h2>
-    <span class="muted num">{{ debates_total }}</span>
+    <span class="num">{% translate "Spolu" %} <strong>{{ debates_total }}</strong></span>
   </div>
   <div class="list-panel">
+    {% if debate_seasons %}
+      <div class="debate-row debate-head" aria-hidden="true">
+        <span>{% translate "Sezóna" %}</span>
+        <span class="debate-accredited">{% translate "S akreditáciou" %}</span>
+        <abbr title="{% translate 'S akreditáciou' %}">{% translate "Akred." %}</abbr>
+        <span>{% translate "FSDL" %}</span>
+        <span>{% translate "Shadow" %}</span>
+        <span>{% translate "Spolu" %}</span>
+      </div>
+    {% endif %}
     {% for group in debate_seasons %}
-      <details class="season-group"{% if group.open %} open{% endif %}>
-        <summary>
-          <span>{{ group.season }}</span>
-          <span class="muted num">{% blocktranslate with accredited=group.accredited fsdl=group.fsdl shadow=group.shadow total=group.total %}S akreditáciou {{ accredited }}, FSDL {{ fsdl }}, Shadow {{ shadow }}, Spolu {{ total }}{% endblocktranslate %}</span>
+      <details class="season-group">
+        <summary class="debate-row">
+          <span>{% include "registry/includes/icon.html" with name="chevron-right" %}{{ group.season }}</span>
+          {% include "registration/debate_counts.html" with row=group %}
         </summary>
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th scope="col">{% translate "Turnaj" %}</th>
-              <th scope="col" class="num">{% translate "S akreditáciou" %}</th>
-              <th scope="col" class="num">{% translate "FSDL" %}</th>
-              <th scope="col" class="num">{% translate "Shadow" %}</th>
-              <th scope="col" class="num">{% translate "Spolu" %}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for row in group.tournaments %}
-              <tr>
-                <td data-label="{% translate 'Turnaj' %}">{{ row.name }}</td>
-                <td class="num" data-label="{% translate 'S akreditáciou' %}">{{ row.accredited }}</td>
-                <td class="num" data-label="{% translate 'FSDL' %}">{{ row.fsdl }}</td>
-                <td class="num" data-label="{% translate 'Shadow' %}">{{ row.shadow }}</td>
-                <td class="num" data-label="{% translate 'Spolu' %}">{{ row.total }}</td>
-              </tr>
-            {% endfor %}
-          </tbody>
-        </table>
+        <ul aria-label="{% translate 'Turnaje' %}">
+          {% for row in group.tournaments %}
+            <li class="debate-row">
+              <span>{{ row.name }}</span>
+              {% include "registration/debate_counts.html" %}
+            </li>
+          {% endfor %}
+        </ul>
       </details>
     {% empty %}
       <p class="muted record-empty">{% translate "Zatiaľ bez debát." %}</p>

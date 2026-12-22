@@ -19,8 +19,8 @@ the expandable branches only.
   {% for row in rows %}
     <li>
       {% if expandable %}<details class="record{% if row.is_past %} is-past{% endif %}"><summary class="record-line">{% else %}<div class="record-line{% if row.is_past %} is-past{% endif %}">{% endif %}
-        <span>{{ row.source_created_at|default:row.confirmed_at|date:"j. n. Y"|default:"—" }}</span>
-        <span>{{ row.tournament.name }}{% if row.round_abbreviation or row.round_name %} <span class="muted sub">{{ row.round_abbreviation|default:row.round_name }}</span>{% endif %}</span>
+        <span class="record-date">{{ row.source_created_at|default:row.confirmed_at|date:"j. n. Y"|default:"—" }}</span>
+        <span class="record-event">{{ row.tournament.name }}{% if row.round_abbreviation or row.round_name %} <span class="muted sub">{{ row.round_abbreviation|default:row.round_name }}</span>{% endif %}</span>
         <span class="record-who">
           {% if who == "judged" %}
             {% if link_people %}<a href="{% url 'judge_detail' row.judge_profile.public_id %}">{{ row.judge_profile.name }}</a>{% else %}{{ row.judge_profile.name }}{% endif %}
@@ -32,15 +32,17 @@ the expandable branches only.
             {{ row.source_display_name|default:_("Neznámy profil") }}
           {% endif %}
         </span>
-        <span>
+        <span class="record-result">
           {% if row.adjudicator_assessment %}<span{% if row.adjudicator_assessment == "negative" %} class="state--bad"{% elif row.adjudicator_assessment == "positive" %} class="state--good"{% endif %}>{{ row.get_adjudicator_assessment_display }}</span>{% else %}<span class="muted">—</span>{% endif %}
           {% if row.ignored %}<span class="muted sub">{% translate "ignorované" %}</span>{% elif not row.is_past and not row.counts_now and row.source_type == "adjudicator" %}<span class="muted sub">{% translate "neráta sa" %}</span>{% endif %}
         </span>
         {% if show_expiry %}
-          <span>
+          <span class="record-expiry">
             {% if row.is_archived %}<span class="muted">{% translate "Archivovaný cyklus" %}</span>
             {% elif row.is_expired %}{% blocktranslate with date=row.assessment_expires_at|date:"j. n. Y" %}Vypršal {{ date }}{% endblocktranslate %}
-            {% elif row.assessment_expires_at %}<span{% if row.expires_soon %} class="is-soon"{% endif %}>{{ row.assessment_expires_at|date:"j. n. Y" }}</span>
+            {% elif row.assessment_expires_at %}
+              {% if compact %}<span class="record-expiry-label">{% translate "Platný do" %}</span> {% endif %}
+              <span{% if row.expires_soon %} class="is-soon"{% endif %}>{{ row.assessment_expires_at|date:"j. n. Y" }}</span>
             {% else %}<span class="muted">—</span>{% endif %}
           </span>
         {% endif %}

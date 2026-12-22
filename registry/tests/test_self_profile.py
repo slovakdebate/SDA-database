@@ -72,7 +72,7 @@ class SelfProfileCase(TestCase):
 class SelfProfileTests(SelfProfileCase):
     """Môj profil for a judge: one page, never a comment about the judge."""
 
-    def test_judge_gets_one_page_without_tabs(self):
+    def test_judge_gets_one_page_with_received_selected(self):
         JudgeAccreditationMilestone.objects.create(
             judge_profile=self.judge, level=1, achieved_on=timezone.localdate(),
             debates_since_previous_level=1, cumulative_debates=1,
@@ -89,7 +89,8 @@ class SelfProfileTests(SelfProfileCase):
                      "Rozhodca od 2023/2024", "Akreditácia aktívna", "Získaný 1. stupeň",
                      "Self Assessor", "Máš"):
             self.assertContains(r, text)
-        self.assertNotContains(r, "?tab=")
+        self.assertContains(r, 'href="?posudky=ziskane#posudky" aria-current="page"')
+        self.assertContains(r, 'Získané <span class="count">1</span>')
         self.assertNotContains(r, "Stav akreditácie")
         self.assertNotContains(r, "Debatér")
 
@@ -120,22 +121,34 @@ class SelfProfileTests(SelfProfileCase):
     def test_posudky_rows_agree_with_checklist(self):
         self.posudok()  # valid, counts
         self.posudok(counts=False)  # valid, does not count
-        self.posudok(expires_in=-5)  # expired
+        expired = self.posudok(expires_in=-5, answer="Tajný expirovaný")
         old_cycle = AccreditationCycle.objects.create(
             judge_profile=self.judge, start_level=0, started_at=self.now - timedelta(days=800),
             ended_at=self.now - timedelta(days=400),
         )
-        self.posudok(cycle=old_cycle)  # archived
+        archived = self.posudok(cycle=old_cycle, answer="Tajný archivovaný")
+        both = self.posudok(cycle=old_cycle, expires_in=-1, answer="Tajný archivovaný")
         ignored_tournament = Tournament.objects.create(
             source_system="tabbycat", tabbycat_id=2, slug="ign", name="Ignorovaný turnaj"
         )
         self.posudok(ignored=True, tournament=ignored_tournament)
         r = self.client.get(reverse("account_profile"))
         self.assertNotContains(r, "Ignorovaný turnaj")
-        self.assertContains(r, "Vypršal")
-        self.assertContains(r, "Archivovaný cyklus")
+        self.assertNotContains(r, "Vypršal")
+        self.assertNotContains(r, "Archivovaný cyklus")
         self.assertContains(r, "neráta sa")
-        self.assertEqual(r.context["posudky_count"], 4)
+        self.assertEqual([c["count"] for c in r.context["posudky_categories"]], [2, 0, 2, 1])
+        self.assertEqual(len(r.context["posudky_page"]), 2)
+        for key, rows, marker in (
+            ("archivovane", [both, archived], "Archivovaný cyklus"),
+            ("expirovane", [expired], "Vypršal"),
+        ):
+            with self.subTest(key=key):
+                history = self.client.get(reverse("account_profile"), {"posudky": key})
+                self.assertEqual(list(history.context["posudky_page"]), rows)
+                self.assertContains(history, marker)
+                self.assertNotContains(history, "Tajný")
+                self.assertNotContains(history, 'class="record-body"')
         positive_row = r.context["checklist"]["rows"][0]
         counted = sum(
             1 for f in r.context["posudky_page"]
@@ -170,7 +183,9 @@ class SelfProfileTests(SelfProfileCase):
     def test_empty_judge_renders(self):
         r = self.client.get(reverse("account_profile"), {"posudky_strana": "999"})
         self.assertEqual(r.status_code, 200)
-        self.assertEqual(r.context["posudky_count"], 0)
+        self.assertEqual([c["count"] for c in r.context["posudky_categories"]], [0, 0, 0, 0])
+        self.assertContains(r, "Zatiaľ bez debát.")
+        self.assertContains(r, "Zatiaľ bez posudkov.")
 
     def test_debater_only_and_unlinked_accounts_keep_todays_page(self):
         debater = get_user_model().objects.create_user("debater-only", password="secret")
@@ -203,11 +218,15 @@ class SelfProfileTests(SelfProfileCase):
             )
         return feedback
 
-    def test_given_section_only_when_judge_gave_posudky(self):
+    def test_empty_categories_remain_selectable_and_unknown_category_defaults_to_received(self):
         self.posudok()
-        r = self.client.get(reverse("account_profile"))
-        self.assertNotContains(r, "Udelené posudky")
-        self.assertIsNone(r.context["udelene_page"])
+        for key in ("udelene", "archivovane", "expirovane"):
+            r = self.client.get(reverse("account_profile"), {"posudky": key})
+            self.assertContains(r, f'href="?posudky={key}#posudky" aria-current="page"')
+            self.assertContains(r, "Zatiaľ bez posudkov.")
+        r = self.client.get(reverse("account_profile"), {"posudky": "unknown"})
+        self.assertEqual(r.context["posudky_active"], "ziskane")
+        self.assertContains(r, "Self Assessor")
 
     def test_given_rows_expand_to_own_comment_only(self):
         target = JudgeProfile.objects.create(name="Target Judge", accreditation_level=1)
@@ -225,14 +244,16 @@ class SelfProfileTests(SelfProfileCase):
         )
         self.posudok(answer="Tajný prijatý komentár")
         r = self.client.get(reverse("account_profile"))
-        self.assertContains(r, "Udelené posudky")
+        self.assertContains(r, 'Udelené <span class="count">1</span>')
+        self.assertNotContains(r, "Udelený komentár")
+        r = self.client.get(reverse("account_profile"), {"posudky": "udelene"})
+        self.assertContains(r, '<details class="record">')
         self.assertContains(r, "Target Judge")
         self.assertContains(r, "Udelený komentár")
         self.assertNotContains(r, "Cudzí komentár")
         self.assertNotContains(r, "Tajný prijatý komentár")
-        self.assertEqual(r.context["udelene_count"], 1)
 
-    def test_debaty_grouped_by_season_current_and_previous_open(self):
+    def test_debaty_grouped_by_season_all_collapsed(self):
         start = self.now.year if self.now.month >= 9 else self.now.year - 1
         for i, year in enumerate((start, start - 1, start - 2)):
             JudgeActivityStat.objects.create(
@@ -253,7 +274,6 @@ class SelfProfileTests(SelfProfileCase):
             [s["season"] for s in seasons],
             [f"{start}/{start + 1}", f"{start - 1}/{start}", f"{start - 2}/{start - 1}", "Nezaradené"],
         )
-        self.assertEqual([s["open"] for s in seasons], [True, True, False, False])
         self.assertEqual(
             {k: seasons[0][k] for k in ("accredited", "fsdl", "shadow", "total")},
             {"accredited": 2, "fsdl": 0, "shadow": 1, "total": 3},
@@ -261,8 +281,8 @@ class SelfProfileTests(SelfProfileCase):
         self.assertEqual(seasons[3]["fsdl"], 3)
         self.assertEqual(r.context["debates_total"], 12)
         c = r.content.decode()
-        self.assertEqual(c.count('class="season-group" open'), 2)
-        self.assertEqual(c.count('class="season-group">'), 2)
+        self.assertEqual(c.count('<details class="season-group">'), 4)
+        self.assertContains(r, "Spolu <strong>12</strong>")
         self.assertContains(r, "Season Tournament 2")
 
     def test_posudky_and_given_page_at_50(self):
@@ -270,26 +290,36 @@ class SelfProfileTests(SelfProfileCase):
         for _ in range(51):
             self.posudok()
             self.given(target)
-        r = self.client.get(reverse("account_profile"))
-        self.assertEqual(len(r.context["posudky_page"]), 50)
-        self.assertEqual(len(r.context["udelene_page"]), 50)
-        self.assertContains(r, "posudky_strana=2")
-        self.assertContains(r, "udelene_strana=2")
-        self.assertEqual(len(self.client.get(reverse("account_profile"), {"udelene_strana": "2"}).context["udelene_page"]), 1)
+            self.posudok(expires_in=-1)
+        for category, param in (
+            ("ziskane", "posudky_strana"), ("udelene", "udelene_strana"), ("expirovane", "posudky_strana"),
+        ):
+            with self.subTest(category=category):
+                r = self.client.get(reverse("account_profile"), {"posudky": category})
+                self.assertEqual(len(r.context["posudky_page"]), 50)
+                self.assertContains(r, f'posudky={category}&amp;{param}=2#posudky')
+                second = self.client.get(reverse("account_profile"), {"posudky": category, param: 2})
+                self.assertEqual(len(second.context["posudky_page"]), 1)
+                self.assertEqual(second.context["posudky_active"], category)
+        legacy = self.client.get(reverse("account_profile"), {"udelene_strana": 2})
+        self.assertEqual(legacy.context["posudky_active"], "udelene")
+        self.assertEqual(len(legacy.context["posudky_page"]), 1)
 
     def test_self_posudok_is_not_a_given_row(self):
         own = self.given(self.judge, "Komentár o sebe")
         self.assertEqual(own.judge_profile, own.source_judge_profile)
         r = self.client.get(reverse("account_profile"))
-        self.assertEqual(r.context["udelene_count"], 0)
+        self.assertContains(r, 'Udelené <span class="count">0</span>')
+        self.assertNotContains(r, "Komentár o sebe")
+        r = self.client.get(reverse("account_profile"), {"posudky": "udelene"})
         self.assertNotContains(r, "Komentár o sebe")
 
     def test_query_count_does_not_grow_with_rows(self):
         target = JudgeProfile.objects.create(name="Target Judge", accreditation_level=1)
 
-        def count():
+        def count(category="ziskane"):
             with CaptureQueriesContext(connection) as queries:
-                self.client.get(reverse("account_profile"))
+                self.client.get(reverse("account_profile"), {"posudky": category})
             return len(queries)
 
         self.given(target, "Prvý")
@@ -300,6 +330,7 @@ class SelfProfileTests(SelfProfileCase):
         )
         count()  # warm-up: first request creates session rows
         one = count()
+        one_given = count("udelene")
         for i in range(2):
             self.given(target, "Ďalší")
             self.posudok()
@@ -309,6 +340,7 @@ class SelfProfileTests(SelfProfileCase):
                 total_count=1,
             )
         self.assertEqual(count(), one)
+        self.assertEqual(count("udelene"), one_given)
 
     def test_checklist_and_list_agree_without_cycle_or_expiry(self):
         no_expiry = self.posudok()

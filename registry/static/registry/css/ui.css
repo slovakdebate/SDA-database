@@ -1667,49 +1667,26 @@ body.ui .record-empty {
   padding: 12px;
 }
 
-body.ui .season-group > summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 44px;
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--line-strong);
-  color: var(--text-strong);
-  font-weight: 700;
-  list-style: none;
-  cursor: pointer;
-}
-
-body.ui .season-group > summary::-webkit-details-marker {
-  display: none;
-}
-
-body.ui .season-group > summary .muted {
-  font-weight: 400;
-  font-size: 13.5px;
-}
-
 @media (max-width: 740px), (min-width: 821px) and (max-width: 1100px) {
-  body.ui .record-list > .record-head {
+  body.ui .judge-records .record-list > .record-head {
     display: none;
   }
 
-  body.ui .record-line,
-  body.ui .record-list--no-expiry .record-line {
+  body.ui .judge-records .record-line,
+  body.ui .judge-records .record-list--no-expiry .record-line {
     grid-template-columns: minmax(0, 1fr) 18px;
   }
 
-  body.ui .record-line > :not(.record-chev) {
+  body.ui .judge-records .record-line > :not(.record-chev) {
     grid-column: 1;
   }
 
-  body.ui .record-chev {
+  body.ui .judge-records .record-chev {
     grid-column: 2;
     grid-row: 1;
   }
 
-  body.ui .record-line > .record-preview {
+  body.ui .judge-records .record-line > .record-preview {
     grid-column: 1 / -1;
   }
 
@@ -1893,6 +1870,125 @@ body.ui .history-head {
   color: var(--text-strong);
   font-size: 16px;
   font-weight: 700;
+}
+
+/* Môj profil: assessments and debate history */
+body.ui .profile-records .section-head {
+  margin-bottom: 0;
+  padding-bottom: 0;
+  border: 0;
+}
+
+@media (min-width: 821px) and (max-width: 980px) {
+  body.ui .profile-records { scroll-margin-top: 56px; }
+}
+
+body.ui .profile-records .view-links { margin: 4px 0 12px; }
+body.ui .profile-records .list-panel,
+body.ui .profile-debates .list-panel { padding: 0; }
+
+body.ui .profile-records .record-group { padding: 10px 12px 6px; }
+body.ui .profile-records .record-line {
+  grid-template-columns: 6rem minmax(0, 1.4fr) minmax(0, 1fr) 9rem 9rem 16px;
+  padding-block: 6px;
+  line-height: 1.4;
+}
+
+body.ui .profile-records .record-who { font-weight: 600; }
+body.ui .profile-records .record-expiry-label,
+body.ui .profile-records .record[open] .record-preview { display: none; }
+body.ui .profile-records .record-body { padding-left: calc(6rem + 24px); overflow-wrap: anywhere; }
+body.ui .profile-records .record > summary { font-weight: 450; }
+
+body.ui .profile-debates .section-head .num { font-size: 14px; }
+body.ui .debate-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 8rem repeat(3, 5rem);
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+body.ui .debate-row > :first-child { text-align: left; overflow-wrap: anywhere; }
+body.ui .debate-head { color: var(--text-soft); font-size: 13px; }
+body.ui .debate-head abbr { display: none; text-decoration: none; }
+body.ui .season-group { border-top: 1px solid var(--line); }
+body.ui .season-group > summary {
+  min-height: 44px;
+  font-weight: 450;
+  list-style: none;
+  cursor: pointer;
+}
+
+body.ui .season-group > summary::-webkit-details-marker { display: none; }
+body.ui .season-group > summary:hover { background: var(--hover); }
+body.ui .season-group > summary > :first-child {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 650;
+}
+
+body.ui .season-group .icon { width: 16px; height: 16px; color: var(--muted); }
+body.ui .season-group[open] .icon { transform: rotate(90deg); }
+body.ui .season-group ul { margin: 0; padding: 0; background: var(--surface-raised); }
+body.ui .season-group li { border-top: 1px solid var(--line); font-size: 13px; }
+body.ui .season-group li > :first-child { padding-left: 22px; }
+
+@media (max-width: 820px) {
+  body.ui .profile-records .record-list > .record-head { display: none; }
+  body.ui .profile-records .record-line {
+    grid-template-columns: 35% 1fr 48% auto;
+    gap: 2px 4px;
+    padding: 9px 12px;
+    font-size: 14px;
+  }
+
+  body.ui .profile-records .record-who { grid-area: 1 / 1 / 2 / 3; }
+  body.ui .profile-records .record-result { grid-area: 1 / 3 / 2 / -1; text-align: right; }
+  body.ui .profile-records .record .record-result { grid-column-end: 4; }
+  body.ui .profile-records .record-chev { grid-area: 1 / 4; }
+  body.ui .profile-records div.record-line .record-chev { display: none; }
+  body.ui .profile-records .record-event { grid-area: 2 / 1 / 3 / -1; }
+  body.ui .profile-records .record-date { grid-area: 3 / 1; }
+  body.ui .profile-records .record-expiry { grid-area: 3 / 2 / 4 / -1; text-align: right; }
+  body.ui .profile-records :is(.record-date, .record-expiry) { font-size: 12.5px; color: var(--muted); }
+  body.ui .profile-records .record-expiry-label { display: inline; }
+  body.ui .profile-records .record-preview { grid-column: 1 / -1; }
+  body.ui .profile-records .record-body { padding-left: 12px; }
+
+  body.ui .debate-row { grid-template-columns: minmax(0, 1fr) 3.5rem 2.75rem 3.75rem 2.75rem; }
+  body.ui .debate-head .debate-accredited { display: none; }
+  body.ui .debate-head abbr { display: block; }
+}
+
+@media (max-width: 560px) {
+  body.ui .profile-records .view-links {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 16px;
+  }
+
+  body.ui .profile-records .view-links a { justify-content: space-between; font-size: 14px; }
+  body.ui .debate-row {
+    grid-template-columns: minmax(0, 1fr) 3rem 2.25rem 3.25rem 2.25rem;
+    gap: 4px;
+    padding-inline: 8px;
+    font-size: 13px;
+  }
+
+  body.ui .debate-head { font-size: 12px; }
+  body.ui .season-group > summary > :first-child { gap: 2px; }
+  body.ui .season-group li > :first-child { padding-left: 0; }
+}
+
+@media (max-width: 360px) {
+  body.ui .season-group li { row-gap: 0; }
+  body.ui .season-group li > :first-child { grid-column: 1 / -1; }
+  body.ui .season-group li > :nth-child(2) { grid-column: 2; }
 }
 
 @media (max-width: 980px) {
