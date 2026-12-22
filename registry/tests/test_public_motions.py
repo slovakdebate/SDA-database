@@ -61,6 +61,25 @@ class PublicMotionTests(TestCase):
         self.assertContains(response, "SDL")
         self.assertContains(response, "2026/2027")
 
+    def test_html_info_slides_show_as_text(self):
+        configure(tournaments=True, motions=True, motion_statistics=True)
+        detail = reverse("tournament_detail", args=[self.tournament.pk])
+        cases = (
+            (
+                '<p>Pr&aacute;vo&nbsp;<b>veta</b></p>\n<ul><li>jeden</li><li>dva</li></ul><p>a &lt;b&gt; c<br>koniec</p>',
+                "<p>Právo veta<br>jeden<br>dva<br>a &lt;b&gt; c<br>koniec</p>",
+            ),
+            ("x < y\nR&amp;D", "<p>x &lt; y<br>R&amp;amp;D</p>"),
+        )
+        for info_slide, expected in cases:
+            Motion.objects.update(info_slide=info_slide)
+            for url in (self.url, f"{detail}?tab=tezy"):
+                with self.subTest(info_slide=info_slide, url=url):
+                    self.assertContains(self.client.get(url), f"<summary>Info slide</summary>{expected}</details>")
+        Motion.objects.update(info_slide="<p><br></p>")
+        for url in (self.url, f"{detail}?tab=tezy"):
+            self.assertNotContains(self.client.get(url), "Info slide")
+
     def test_motion_text_needs_the_motions_category_of_its_tournament(self):
         configure(tournaments=True, motion_statistics=True)
         response = self.client.get(self.url)

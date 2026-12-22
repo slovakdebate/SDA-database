@@ -1,6 +1,9 @@
+import html
 import json
+import re
 
 from django import template
+from django.utils.html import strip_tags
 from django.utils.translation import gettext as _
 
 from registry.judge_profile_parts import accreditation_percent
@@ -14,6 +17,20 @@ def compact_json(value):
     if value in ("", None):
         return ""
     return json.dumps(value, ensure_ascii=False)
+
+
+@register.filter
+def html_to_text(value):
+    """Plain text of a Tabbycat rich-text field; unmarked text stays as it is.
+
+    The result is not marked safe, so templates still escape it.
+    """
+    if not re.search(r"</?[a-z]", value, re.I):
+        return value
+    text = re.sub(r"\s+", " ", value)
+    text = re.sub(r"<br\b[^>]*>|</(?:p|div|li|h[1-6]|tr)>", "\n", text, flags=re.I)
+    lines = html.unescape(strip_tags(text)).replace("\xa0", " ").split("\n")
+    return "\n".join(line.strip() for line in lines if line.strip())
 
 
 @register.filter

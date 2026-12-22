@@ -1,5 +1,5 @@
 {% extends "registry/base.html" %}
-{% load i18n %}
+{% load i18n registry_extras %}
 
 {% block title %}{{ tournament.name }}{% if current %}, {{ current.label }}{% endif %} | {% translate "Databáza SDA" %}{% endblock %}
 
@@ -123,9 +123,9 @@
           <h2>{{ item.round.name }}</h2>
           {% for motion in item.motions %}
             <p class="motion-text">{{ motion.text }}</p>
-            {% if motion.info_slide %}
-              <details class="motion-info"><summary>Info slide</summary><p>{{ motion.info_slide|linebreaksbr }}</p></details>
-            {% endif %}
+            {% with info_slide=motion.info_slide|html_to_text %}{% if info_slide %}
+              <details class="motion-info"><summary>Info slide</summary><p>{{ info_slide|linebreaksbr }}</p></details>
+            {% endif %}{% endwith %}
           {% endfor %}
         </li>
       {% endfor %}
