@@ -172,6 +172,11 @@ API_CLIENTS = {
         "scopes": {"feedback:write", "activity:write", "results:write"},
         "source_system": os.environ.get("API_TABBYCAT_SOURCE_SYSTEM", "tabbycat-sda"),
     },
+    # Shows judges their own Môj profil in Compass, matched by email.
+    "compass": {
+        "tokens": env_list("API_TOKENS_COMPASS"),
+        "scopes": {"profile:read"},
+    },
 }
 API_MIN_TOKEN_LENGTH = 32
 

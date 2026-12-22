@@ -23,8 +23,8 @@ from registry.services import get_or_create_current_cycle
 from registry.tests.test_views import create_activity_tournament
 
 
-class SelfProfileTests(TestCase):
-    """Môj profil for a judge: one page, never a comment about the judge."""
+class SelfProfileCase(TestCase):
+    """A signed-in judge and a way to give them posudky."""
 
     def setUp(self):
         self.now = timezone.now()
@@ -67,6 +67,10 @@ class SelfProfileTests(TestCase):
                 normalized_value=answer,
             )
         return feedback
+
+
+class SelfProfileTests(SelfProfileCase):
+    """Môj profil for a judge: one page, never a comment about the judge."""
 
     def test_judge_gets_one_page_without_tabs(self):
         JudgeAccreditationMilestone.objects.create(

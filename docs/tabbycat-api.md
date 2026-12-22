@@ -10,6 +10,7 @@ JSON API. The client lives in the Tabbycat fork under
 | `POST /api/v1/activity/` | `activity:write` | the complete adjudicator activity snapshot of one tournament |
 | `POST /api/v1/results/` | `results:write` | the complete results of one tournament (teams, speakers, debates, scores, tabs, break); see [results-api.md](results-api.md) |
 | `POST /api/v1/season-breaks/` | `results:write` | the published break standings of one league season (`seasonbreaks`), stored as sent; see *Season breaks payload* |
+| `POST /api/v1/judge-profile/` | `profile:read` | reads, stores nothing: one judge's *Môj profil* for Compass; see *Judge profile for Compass* |
 
 The pre-v1 URLs `/api/tabbycat/feedback/` and `/api/tabbycat/adjudicator-stats/`
 were removed.
@@ -31,6 +32,7 @@ has its own tokens, its scopes, and the one `source_system` it may write:
 | Client | Token variable | Scopes | `source_system` |
 | --- | --- | --- | --- |
 | `tabbycat` | `API_TOKENS_TABBYCAT` | `feedback:write`, `activity:write`, `results:write` | `tabbycat-sda` (override with `API_TABBYCAT_SOURCE_SYSTEM`) |
+| `compass` | `API_TOKENS_COMPASS` | `profile:read` | none, it writes nothing |
 
 Tokens must be at least 32 characters; `manage.py check` reports a shorter
 token as an error in production. Generate one with:
@@ -222,3 +224,19 @@ dropped, and any `http(s)://` value becomes `[redacted-url]`.
 
 Server logs (`registry.api` logger) record client, endpoint, key and status for
 every request, never the token.
+
+## Judge profile for Compass
+
+Compass sends the emails of its signed-in user and shows the HTML it gets back:
+
+```json
+{"emails": ["jana@example.com"], "language": "sk"}
+```
+
+The answer is `{"html": "…"}`, the body of *Môj profil* (`registration/judge_profile_body.html`).
+Emails match primary and additional addresses and follow merged profiles. If they lead to no judge
+or to more than one, the answer is 404 `judge_not_found`. `posudky_strana` and `udelene_strana` in
+the query string pick a page. No `Idempotency-Key` is needed.
+
+Compass has its own copy of the styles for this page (`.judge-profile` in its `app.css`): when you
+add or rename a class in the body or its partials, update that too.
