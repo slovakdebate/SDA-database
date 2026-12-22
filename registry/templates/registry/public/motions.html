@@ -1,5 +1,5 @@
 {% extends "registry/base.html" %}
-{% load i18n %}
+{% load i18n registry_extras %}
 
 {% block title %}{% translate "Tézy" %} | {% translate "Databáza SDA" %}{% endblock %}
 
@@ -81,9 +81,9 @@
             <tr>
               <td>
                 <p class="motion-table-text">{{ row.motion.text }}</p>
-                {% if row.motion.info_slide %}
-                  <details class="motion-info"><summary>Info slide</summary><p>{{ row.motion.info_slide|linebreaksbr }}</p></details>
-                {% endif %}
+                {% with info_slide=row.motion.info_slide|html_to_text %}{% if info_slide %}
+                  <details class="motion-info"><summary>Info slide</summary><p>{{ info_slide|linebreaksbr }}</p></details>
+                {% endif %}{% endwith %}
                 {% if row.marker %}<span class="hidden-chip">{{ row.marker }}</span>{% endif %}
                 <span class="breaks-sub">
                   <a href="{% url 'tournament_detail' row.tournament.pk %}">{{ row.tournament.name }}</a>, {{ row.round.name }}{% if row.date %}, {{ row.date|date:"j. n. Y" }}{% endif %}{% if row.league or row.tournament.season %}, {{ row.league }} {{ row.tournament.season }}{% endif %}
