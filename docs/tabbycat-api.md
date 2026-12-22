@@ -246,6 +246,9 @@ Forward these query parameters from the Compass profile page to the API. Keep em
 | `udelene_strana` | Page of given assessments. Without `posudky`, selects `udelene` for older links |
 
 The response includes counts for all four categories and up to 50 records for the selected one.
+Compass sends `"preload_posudky": true` in the POST body to include the first page of each
+other category in the same response. Each `[data-posudky-panel]` holds its own pager. Only the
+selected panel is visible on load. The category links also work without JavaScript.
 A received assessment in a closed cycle is archived even if it has expired. Given assessments stay
 together. Category links start on page one. The `#posudky` fragment keeps the browser at the
 assessment section. Season and comment disclosures use native HTML `details` elements.

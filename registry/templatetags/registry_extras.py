@@ -74,8 +74,7 @@ def accreditation_status_label(value):
 @register.simple_tag(takes_context=True)
 def paged_url(context, page_param, page_number):
     """Build a URL that moves one paginator without disturbing the others."""
-    request = context["request"]
-    params = request.GET.copy()
+    params = context.get("page_query", context["request"].GET).copy()
     params[page_param] = page_number
     return f"?{params.urlencode()}"
 

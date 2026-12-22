@@ -293,7 +293,9 @@ def _judge_profile_html(request):
     language = payload.get("language")
     with translation.override(language if language in dict(settings.LANGUAGES) else settings.LANGUAGE_CODE):
         return render_to_string(
-            "registration/judge_profile_body.html", judge_profile_context(request, judge), request
+            "registration/judge_profile_body.html",
+            judge_profile_context(request, judge, preload_posudky=payload.get("preload_posudky") is True),
+            request,
         )
 
 

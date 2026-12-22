@@ -51,6 +51,37 @@ class JudgeProfileApiTests(SelfProfileCase):
                 self.assertEqual("Self Assessor" in html, key == "expirovane")
                 self.assertNotIn("Hidden comment", html)
 
+    def test_preloaded_panels_have_independent_pages_and_only_own_comments(self):
+        for i in range(51):
+            self.posudok(expires_in=-1, answer="Hidden received answer")
+            self.posudok()
+        self.posudok(answer="Another hidden answer")
+        # Give one assessment to another judge. Never reveal a self-assessment comment.
+        given = self.posudok(answer="Own given comment")
+        given.judge_profile = self.assessor
+        given.source_judge_profile = self.judge
+        given.save()
+        self_review = self.posudok(answer="Hidden self-review")
+        self_review.source_judge_profile = self.judge
+        self_review.save()
+
+        html = self.fetch(
+            "self@example.com", query="?posudky=expirovane&posudky_strana=2", preload_posudky=True,
+        ).json()["html"]
+        self.assertIn('data-posudky-panel="expirovane">', html)
+        for key in ("ziskane", "udelene", "archivovane"):
+            self.assertIn(f'data-posudky-panel="{key}" hidden>', html)
+        self.assertIn('href="?posudky=expirovane&amp;posudky_strana=1#posudky"', html)
+        self.assertIn('href="?posudky=ziskane&amp;posudky_strana=2#posudky"', html)
+        self.assertIn("Own given comment", html)
+        self.assertNotIn("Hidden received answer", html)
+        self.assertNotIn("Another hidden answer", html)
+        self.assertNotIn("Hidden self-review", html)
+
+        default = self.fetch("self@example.com").json()["html"]
+        self.assertNotIn("Own given comment", default)
+        self.assertNotIn('data-posudky-panel="udelene"', default)
+
     def test_only_one_judge_ever_matches(self):
         self.assertEqual(self.fetch("nobody@example.com").status_code, 404)
         self.assertEqual(self.fetch("").status_code, 404)

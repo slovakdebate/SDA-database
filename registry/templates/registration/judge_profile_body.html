@@ -59,21 +59,25 @@
       <a href="?posudky={{ category.key }}#posudky"{% if category.key == posudky_active %} aria-current="page"{% endif %}>{{ category.label }} <span class="count">{{ category.count }}</span></a>
     {% endfor %}
   </nav>
-  <div class="list-panel">
-    {% if posudky_active == "udelene" %}
-      {% translate "Zatiaľ bez posudkov." as empty %}
-      {% include "registry/ui/record_list.html" with rows=posudky_page.object_list who="judged" expandable=True show_expiry=True link_people=False can_edit=False compact=True empty=empty %}
-    {% else %}
-      {% regroup posudky_page.object_list by assessment_target_level as level_groups %}
-      {% for group in level_groups %}
-        <h3 class="record-group">{% if group.grouper %}{% blocktranslate with level=group.grouper %}Na {{ level }}. stupeň akreditácie{% endblocktranslate %}{% else %}{% translate "Bez cieľového stupňa" %}{% endif %}</h3>
-        {% include "registry/ui/record_list.html" with rows=group.list who="assessor" expandable=False show_expiry=True link_people=False compact=True %}
-      {% empty %}
-        <p class="muted record-empty">{% translate "Zatiaľ bez posudkov." %}</p>
-      {% endfor %}
-    {% endif %}
-  </div>
-  {% include "registry/ui/pager.html" with page_obj=posudky_page page_param=posudky_page_param page_anchor="#posudky" %}
+  {% for key, panel in posudky_panels.items %}
+    <div data-posudky-panel="{{ key }}"{% if key != posudky_active %} hidden{% endif %}>
+      <div class="list-panel">
+        {% if key == "udelene" %}
+          {% translate "Zatiaľ bez posudkov." as empty %}
+          {% include "registry/ui/record_list.html" with rows=panel.page.object_list who="judged" expandable=True show_expiry=True link_people=False can_edit=False compact=True empty=empty %}
+        {% else %}
+          {% regroup panel.page.object_list by assessment_target_level as level_groups %}
+          {% for group in level_groups %}
+            <h3 class="record-group">{% if group.grouper %}{% blocktranslate with level=group.grouper %}Na {{ level }}. stupeň akreditácie{% endblocktranslate %}{% else %}{% translate "Bez cieľového stupňa" %}{% endif %}</h3>
+            {% include "registry/ui/record_list.html" with rows=group.list who="assessor" expandable=False show_expiry=True link_people=False compact=True %}
+          {% empty %}
+            <p class="muted record-empty">{% translate "Zatiaľ bez posudkov." %}</p>
+          {% endfor %}
+        {% endif %}
+      </div>
+      {% include "registry/ui/pager.html" with page_obj=panel.page page_param=panel.page_param page_query=panel.query page_anchor="#posudky" %}
+    </div>
+  {% endfor %}
 </section>
 
 <section class="profile-debates">

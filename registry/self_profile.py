@@ -2,6 +2,7 @@
 
 from django.core.paginator import Paginator
 from django.db.models.functions import Coalesce
+from django.http import QueryDict
 from django.shortcuts import render
 from django.utils import timezone
 from django.utils.translation import gettext as _
@@ -42,7 +43,7 @@ def given_posudky(judge):
 POSUDKY_PAGE_SIZE = 50
 
 
-def posudky_context(request, judge, now):
+def posudky_context(request, judge, now, *, preload=False):
     current, archived, expired = [], [], []
     for row in received_posudky(judge, now):
         # A closed cycle takes precedence over expiry, as in feedback_counting_status.
@@ -64,20 +65,30 @@ def posudky_context(request, judge, now):
     if active not in groups:
         active = "ziskane"
 
-    page_param = "udelene_strana" if active == "udelene" else "posudky_strana"
-    page = groups[active][1].get_page(request.GET.get(page_param))
-    if active == "udelene":
-        # Only load answers for the visible page of the judge's own assessments.
-        decorate_feedback_records(page.object_list, now)
-        mark_validity(page.object_list, now)
+    categories = []
+    panels = {}
+    for key, (label, pager) in groups.items():
+        categories.append({"key": key, "label": label, "count": pager.count})
+        if key != active and not preload:
+            continue
+        page_param = "udelene_strana" if key == "udelene" else "posudky_strana"
+        page = pager.get_page(request.GET.get(page_param) if key == active else 1)
+        if key == "udelene":
+            # Never fetch answers on received assessments, including hidden panels.
+            decorate_feedback_records(page.object_list, now)
+            mark_validity(page.object_list, now)
+        panels[key] = {
+            "page": page,
+            "page_param": page_param,
+            # Each preloaded pager must link to its own category, not the current URL.
+            "query": QueryDict(f"posudky={key}") if preload else request.GET,
+        }
+
     return {
-        "posudky_categories": [
-            {"key": key, "label": label, "count": pager.count}
-            for key, (label, pager) in groups.items()
-        ],
+        "posudky_categories": categories,
         "posudky_active": active,
-        "posudky_page": page,
-        "posudky_page_param": page_param,
+        "posudky_page": panels[active]["page"],
+        "posudky_panels": panels,
     }
 
 
@@ -113,7 +124,7 @@ def debate_seasons(judge):
     return [groups[season] for season in ordered]
 
 
-def judge_profile_context(request, judge):
+def judge_profile_context(request, judge, *, preload_posudky=False):
     now = timezone.now()
     summary = accreditation_summary(judge, now)
     historical = judge_historical_statistics(judge)
@@ -127,7 +138,7 @@ def judge_profile_context(request, judge):
         "checklist": accreditation_checklist(judge, summary, positive_target=JUDGE_POSITIVE_TARGET),
         "historical_milestones": historical["historical_milestones"],
         "missing_historical_levels": historical["missing_historical_levels"],
-        **posudky_context(request, judge, now),
+        **posudky_context(request, judge, now, preload=preload_posudky),
         "debate_seasons": seasons,
         "debates_total": sum(s["total"] for s in seasons),
     }
