@@ -2,6 +2,8 @@
 
 Date: 2026-12-21. Applies to the whole site: Výsledky, Správa, Môj profil, login.
 
+Status: all phases done (December 2026). The rules now live in `DESIGN.md`; this file keeps the reasoning. Where the two differ, `DESIGN.md` is current.
+
 ## Why it looks AI-made today
 
 Looking at Domov, a person page, the Správa judge page, Prehľad and Turnaje, the same habits repeat:
@@ -24,7 +26,7 @@ Reference points: sports-reference sites (basketball-reference), Wikipedia infob
 - **Tables are the design.** Good column headers, right-aligned numbers, quiet row rules, no cards.
 - **Few containers.** Sections are separated by a heading and space, not borders.
 - **Plain facts in one line** under a name: "Rozhodca od 2026/2027, 1. stupeň." Commas and full stops, not dots.
-- **Links look like links.** Coloured, underlined on hover, not buttons.
+- **Links look like links.** Underlined, in the text colour, not buttons.
 
 The SDA brand stays (Epilogue, Federation Green, the logo). What changes is how much of it each screen uses: brand on the header and the season page, plain typography everywhere else.
 
@@ -51,7 +53,7 @@ On "Claude design": the parts worth taking are its restraint — warm neutral gr
 - Tables full-width, 1px row rules, no outer border, no rounded card around them.
 
 **Colour**
-- Green for links, active state and the primary button. The only green fill besides the button is the season page header.
+- Green for active state and the primary button only. Links are the text colour with an underline (changed during phase 2: the dark green read as a leftover accent).
 - Dark mode keeps parity.
 
 **Staff markers**
@@ -59,7 +61,9 @@ On "Claude design": the parts worth taking are its restraint — warm neutral gr
 
 ## Structure
 
-**Header (one row):** logo, Sezóna, Turnaje, Tézy, Ľudia, search field, account menu. "Správa" moves into the account menu for staff, and the Správa area gets its own single-row nav when you're in it. No segmented switch.
+**Header (one row):** logo, the area's nav, then the area switch and the account menu. Account, language and theme share one dropdown.
+
+As built: the switch between Výsledky and Správa stays a visible outlined button ("Správa" / "Výsledky" with a Lucide icon) instead of moving into the account menu, because admins would not find the judge half of the site behind a menu. An earlier green filled button and a dark green "Správa" tag were tried and dropped as too loud. Search sits on Domov, not in the header.
 
 **Domov:** search box at the top, then real content instead of section cards:
 - "Najnovšie turnaje": table of the last 8 (date, name, league, teams).
@@ -73,23 +77,23 @@ On "Claude design": the parts worth taking are its restraint — warm neutral gr
 - Career as one table grouped by season header rows: Dátum, Turnaj, Debaty, Predseda, Vyraďovacie. No timeline dots, no cards.
 - Môj profil: accreditation progress as a 3-row table (Kritérium, Máš, Treba), no progress bars and no sentences.
 
-Decision for you: the green name banner on person pages was your choice on 2026-11-21. This strategy drops it for a plain header. Keep it if you still want it; the rest of the page works either way.
+Decided: the green name banners are removed on every page (person, judge, season), along with the SDA shapes.
 
 **Tournament, season, motions:** already table-heavy. Mostly the copy and dot rules, plus removing ledes and outer panel borders.
 
-**Správa, Prehľad:** a plain worklist. Heading "Na riešenie", then a three-row table: Návrhy na rozhodnutie 0, Odporúčania 15, Otvorené kontroly 3, each name a link. No descriptions, no verbs, no count boxes. Season tables below without panel boxes.
+**Správa, Prehľad:** a plain worklist. Heading "Vyžaduje pozornosť", then a three-row table: Návrhy na rozhodnutie 0, Odporúčania 15, Otvorené kontroly 3, each name a link. No descriptions, no verbs, no count boxes. Season tables below without panel boxes.
 
 **Správa, judge page:** same name header as the person page. Left column data in tables; the right Akcie column stays a panel (it's a real separate tool).
 
 ## Phases
 
-Each phase is one PR, with its tests updated.
+Each phase landed with its tests updated.
 
-0. **Copy cleanup** (done alongside this strategy): page ledes, helper and coaching sentences, and `·` separators removed across templates.
-1. **Foundation:** `app.css` tokens (type weights and sizes, no panel borders or shadows by default, sentence-case labels, link style). Single-row header, Správa into the account menu. Biggest visual change for the smallest diff.
-2. **Public pages:** Domov content, person page table layout, staff marker bar. Then tournament, season and motions passes.
-3. **Správa:** Prehľad worklist, judge page header, lists and filters without boxes.
-4. **Docs:** rewrite `DESIGN.md` to these rules (it currently mandates uppercase labels, keylines everywhere and the brand banner).
+0. **Copy cleanup** (done): page ledes, helper and coaching sentences, and `·` separators removed across templates.
+1. **Foundation** (done): `app.css` tokens (type weights and sizes, no panel borders or shadows by default, sentence-case labels, link style). Single-row header, Správa into the account menu. Biggest visual change for the smallest diff.
+2. **Public pages** (done, plus the account dropdown and link colour): Domov content, person page table layout, staff marker bar. Then tournament, season and motions passes.
+3. **Správa** (done, plus Lucide icons): Prehľad worklist, judge page header, lists and filters without boxes.
+4. **Docs** (done): `DESIGN.md` rewritten to these rules.
 
 ## Not changing
 

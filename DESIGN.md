@@ -1,6 +1,6 @@
 ---
 name: Databáza SDA
-description: The Slovak Debate Association's database of judges, debaters and results — a federation ledger drawn in keylines for the data, with the SDA brand register (colour fields, 1:1 Epilogue Bold, building-brick shapes) for public showcase moments.
+description: The Slovak Debate Association's database of judges, debaters and results, designed as a record book. Plain headings, tables and links; the SDA green only where something is on, active or primary.
 colors:
   federation-green: "#21D46E"
   deep-pitch-green: "#0F4B42"
@@ -24,38 +24,32 @@ typography:
   display:
     fontFamily: "Epilogue, Helvetica, Arial, sans-serif"
     fontSize: "32px"
-    fontWeight: 820
-    lineHeight: 1.08
+    fontWeight: 700
+    lineHeight: 1.2
     letterSpacing: "0"
   headline:
     fontFamily: "Epilogue, Helvetica, Arial, sans-serif"
-    fontSize: "24px"
-    fontWeight: 820
-    lineHeight: 1.08
+    fontSize: "22px"
+    fontWeight: 700
+    lineHeight: 1.2
     letterSpacing: "0"
   title:
     fontFamily: "Epilogue, Helvetica, Arial, sans-serif"
     fontSize: "18px"
-    fontWeight: 820
-    lineHeight: 1.08
+    fontWeight: 650
+    lineHeight: 1.2
     letterSpacing: "0"
   body:
     fontFamily: "Epilogue, Helvetica, Arial, sans-serif"
-    fontSize: "15px"
+    fontSize: "16px"
     fontWeight: 450
     lineHeight: 1.5
     letterSpacing: "0"
   label:
     fontFamily: "Epilogue, Helvetica, Arial, sans-serif"
-    fontSize: "12px"
-    fontWeight: 820
+    fontSize: "14px"
+    fontWeight: 500
     lineHeight: 1.2
-    letterSpacing: "0"
-  micro:
-    fontFamily: "Epilogue, Helvetica, Arial, sans-serif"
-    fontSize: "10px"
-    fontWeight: 820
-    lineHeight: 1.1
     letterSpacing: "0"
   field-mobile:
     fontFamily: "Epilogue, Helvetica, Arial, sans-serif"
@@ -110,10 +104,9 @@ components:
     padding: "8px 12px"
     height: "38px"
   panel:
-    backgroundColor: "{colors.surface}"
+    backgroundColor: "transparent"
     textColor: "{colors.text}"
-    rounded: "{rounded.md}"
-    padding: "24px"
+    padding: "0"
   status-chip:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.text}"
@@ -130,306 +123,215 @@ components:
   nav-link:
     backgroundColor: "transparent"
     textColor: "{colors.text-soft}"
-    rounded: "{rounded.sm}"
-    padding: "7px 12px"
-    height: "36px"
+    padding: "7px 8px"
   nav-link-active:
-    backgroundColor: "{colors.surface-muted}"
+    backgroundColor: "transparent"
+    textColor: "{colors.ink-black}"
+    padding: "7px 8px"
+  area-switch:
+    backgroundColor: "{colors.surface}"
     textColor: "{colors.ink-black}"
     rounded: "{rounded.sm}"
-    padding: "7px 12px"
+    padding: "0 12px"
     height: "36px"
   table-cell:
     backgroundColor: "transparent"
     textColor: "{colors.text}"
-    padding: "12px 16px"
+    padding: "12px 16px, 0 at the table's outer edges"
 ---
 
 # Design System: Databáza SDA
 
 ## Overview
 
-**Creative North Star: "The Officiating Ledger" with a brand register**
+**North star: a record book, not an app.**
 
-The system has **two registers** that share one palette, one typeface, and one logo:
+The site is the Slovak Debate Association's record of judges, debaters, tournaments and motions. It should read like a sports-reference site, a Wikipedia table or a printed tournament booklet: a title, then the data. Tables are the design. Sections are separated by a heading and space, not by boxes.
 
-- **The ledger register** (everything below unless a rule says otherwise): data tables, tabs, forms, and the whole internal Správa. Restrained, keylined, colour as an edge.
-- **The brand register** (see *Brand Register* below): the public showcase moments of the SDA site, such as a tournament or league header, the TOP 3 podium, the season board on Domov, a person header, and empty states. It follows the SDA visual identity manual (Milk Studio, 2021): full colour fields, Epilogue Bold set 1:1, and the five building-brick shapes.
+The SDA brand stays: Epilogue, Federation Green, the logo, dark mode. What changed in the December 2026 redesign is how much of it each screen uses. See `docs/redesign-strategy.md` for why.
 
-A page may hold both, but **never mixed in one block**: a brand block sits above or beside ledger content and hands over to it.
+**Anti-references.** The generic SaaS dashboard (stat tiles, to-do cards with a count box and a verb, feature grids with arrows, gradient or glass), and generated-UI habits: a sentence under every title, coaching sentences inside data, middle dots as glue, uppercase micro-labels, chips on every row.
 
-**The Officiating Ledger**
+**Key characteristics:**
 
-This is a federation's record book, not an admin panel. The structure is ledger structure — ruled rows, uppercase micro-labels above every value, tabular numerals that align down a column, and a hard rule under each row so the eye can travel sideways without losing its place. Everything a committee needs to defend a decision is on the page as a legible record, and the layout's job is to keep that record scannable at density rather than to make it pretty.
+- Content starts at the top: H1, then data. No lede.
+- Tables at 14px, sentence-case column heads, 1px row rules, no outer border.
+- At most one level of container; the default is none.
+- Links in the text colour with a soft underline. Green means on, active or primary, never "this is a link".
+- Tabular numerals wherever numbers are compared.
+- Tables become labelled cards on phones, not horizontal scrollers.
 
-But it is not clerical. The mood is sporting and confident: Epilogue at weight 820 for every heading, a saturated Federation Green that reads as energy rather than as a UI accent, and controls drawn with a hard pure-black keyline that press down a real pixel when you click them. The tension between ledger discipline and federation energy is the identity. A screen that reads as a tax form has lost half of it; a screen that reads as a marketing page has lost the other half.
+## Copy
 
-The surface world is flat and drawn, not lifted. Depth comes from 1px keylines and a three-step tonal ground (chalk page → white surface → muted fill), and the palette is deliberately restrained far below what the brand holds in reserve. Colour is applied as an edge — a 5px stripe, an inset rule, a left border — almost never as a fill. **Confirmed anti-reference: the generic SaaS dashboard.** No gradient hero cards, no glassmorphism, no floating soft-shadow tiles, no purple-blue accents, no big rounded corners.
+Copy is part of the design, and most of the redesign was deleting it.
 
-**Key Characteristics:**
-
-- Ledger-dense tables at 13px with uppercase 12px column heads
-- Colour as an edge, not a fill
-- Hard 1px pure-black keylines on every control
-- Flat surfaces; exactly one real shadow in the whole system
-- Tabular numerals wherever numbers are compared
-- Heavy display weights (820) against a light body weight (450)
-- Tables that become labelled cards on phones, not horizontal scrollers
+- **No sentence under a page title.** Delete, don't rewrite.
+- **No coaching or status sentences** ("Spĺňaš podmienky…", "Najbližší posudok vyprší…"). If the fact matters, show it as data in a table row.
+- **No sentence explaining who can see something.** Visibility is shown once per page by the staff marker (see Components).
+- **Empty states are one short phrase:** "Žiadne debaty.", "Zatiaľ nie sú importované žiadne spätné väzby."
+- **No `·` middle dot.** Use a table column, a comma, a line break, or an en dash for ranges. Counts in tabs are a plain number: "Návrhy 4". Lists of facts are joined with commas (CSS `span + span::before { content: ", " }` where the parts are separate elements).
+- Labels say what the thing is, not what to do: "Vyžaduje pozornosť" lists items; there is no "Otvoriť" / "Prejsť" button beside each.
 
 ## Colors
 
-A restrained working palette on a warm-cool paper ground, where the green carries state and the neutrals carry everything else.
-
-### Dark appearance
-
-The header sun/moon icon toggles between light and dark mode. Before a manual choice, the appearance follows the system. `theme.js` applies the saved browser preference before styles load. Light mode retains the palette and typography documented below.
-
-Dark mode uses neutral charcoal for the page (`#181818`), panels (`#202020`), raised surfaces (`#262626`), and muted/hover fills (`#2C2C2C`). Headings and active controls use `#DEDEDE`, body text and data `#C6C6C6`, secondary text `#ACACAC`, and help text/placeholders `#989898`. Accreditation decision headers follow the same hierarchy rather than using pure white. Dividers use `#3B3B3B`, field borders `#707070`, and button keylines `#777777`. Field borders sit on panel surfaces; button keylines also remain distinguishable on hover fills.
-
-The dark-only `Epilogue Dark` family points to the existing variable font, independently of the static Bold face used in light mode. Headings use weight 740, navigation and emphasis 650, field labels and ordinary numeric values 580, and form values/body text 450. Ranking totals use 650. Font sizes and layout remain unchanged. Inactive tabs use secondary text; active tabs retain brighter text and a green underline. Placeholder color and opacity are explicit, and help text uses the muted token.
-
-SDA green remains on primary actions and status accents, and identifies field focus and keyboard focus. Primary actions keep black text on green. The weakest neutral text contrast is 4.84:1 (`#989898` on `#2C2C2C`); field borders reach 3.29:1 on panels, button keylines 3.12:1 on hover fills, and green focus 7.12:1 on hover fills. Decorative dividers are intentionally quieter than interactive boundaries.
-
-Dark mode uses the supplied white-lettered SDA logo directly, preserving the original green tag and pink artwork without filters or color adjustments. Its SVG viewport trims only the transparent export margins; the PNG is unchanged. The shared logo include selects the appropriate asset for each theme. QR codes always retain a white backing for scanning.
-
 ### Primary
 
-- **Federation Green** (`#21D46E`): The association's own green, and the only colour permitted to signal "on." It marks an active accreditation, a pozitívny posudok, the achieved bars in the stupeň glyph, the current nav item, and the positive share of a ratio bar. It fills exactly one thing — the primary button — and edges everything else.
-- **Deep Pitch Green** (`#0F4B42`): The reading-weight companion. Every inline link and every panel action is set in this, so text-level interactivity stays legible against body copy where the bright green would vibrate. Darkens to pure black on hover.
+- **Federation Green** (`#21D46E`): the only colour that means "on". Active accreditation, pozitívny posudok, the achieved stupeň bars, the active nav underline, the positive share of a ratio bar, field focus. It fills exactly one thing: the primary button.
+- **Deep Pitch Green** (`#0F4B42`): brand colour only. It is no longer the link colour (`--accent-strong` still exists for a few status texts such as positive counts and met criteria).
 
-### Secondary
+### Links
 
-- **Ink Black** (`#000000`): Not a text colour — a drawing colour. It is the keyline around every button, the focus outline, the hover state of every link, and the hamburger's three rules. Body text is never pure black.
-- **Pure White** (`#FFFFFF`): Reserved for panels and input fields, so a field reads as a hole punched in the surface rather than a tinted box.
+`--link` is `--text-strong` (black in light mode, `#DEDEDE` in dark). Links in running content (`.page a:not([class])`) carry a 1px underline in Line Strong that turns to the text colour on hover. Links in tables (names, tournaments) are bold without an underline. Classed link controls (rail actions, panel actions, summaries) use `--link` too.
 
-### Tertiary
+### Status spectrum
 
-The status spectrum. Each appears only as a 5px indicator stripe on a chip, or as a left border on a message — never as a background.
+Each appears as a 5px stripe on a chip or a left border on a message, never as a background.
 
-- **Signal Red** (`#E81525`): Negatívny assessment, failed import, destructive action.
-- **Caution Gold** (`#F2A922`): Neutrálny assessment, replayed import — the "counts as seen, not as evidence" register.
-- **Civic Blue** (`#1480C2`): Informational status with no judgement attached.
-- **Alert Magenta** (`#FF1FA9`): Reserved for the one state that must never be mistaken for anything else — a suspended (`Pozastavená`) accreditation, including the suspended variant of the stupeň glyph.
+- **Signal Red** (`#E81525`): negatívny posudok, failed import, destructive action.
+- **Caution Gold** (`#F2A922`): neutrálny posudok, replayed import, staff-only marker edge.
+- **Civic Blue** (`#1480C2`): informational, open review case.
+- **Alert Magenta** (`#FF1FA9`): suspended accreditation and nothing else. Border only, never text (3.49:1).
+
+The rest of the brand palette (Pink, Yellow, Cyan, Sky, Pea) stays in `:root` and is not used in the UI. Do not reach for one to mark a new state.
 
 ### Neutral
 
-- **Chalk Ground** (`#F4F6F3`): The page. A green-leaning off-white that keeps white panels reading as objects on paper.
-- **Surface** (`#FFFFFF`) / **Surface Raised** (`#FBFCFB`) / **Surface Muted** (`#EEF4F0`): The three-step tonal ladder that replaces elevation. Raised is the row-hover and card-on-mobile tone; muted is the fill for tags, hovered nav, and inset intros.
-- **Text** (`#101411`): Body and table values. Near-black with a green cast, never `#000`.
-- **Text Soft** (`#3E4B43`): Field labels, nav at rest, page-header lead paragraphs.
-- **Muted** (`#647068`): Column heads, secondary counts, mobile data-labels.
-- **Faint** (`#8A958C`): The quietest tier, for text that must exist but must not compete.
-- **Line** (`#D7DED9`) / **Line Strong** (`#AEB9B2`): The system's real structure. Line rules rows and bounds panels; Line Strong bounds inputs so a field is visibly heavier than a divider.
+- **Ground** (`#F4F6F3`), **Surface** (`#FFFFFF`), **Surface Raised** (`#FBFCFB`), **Surface Muted** (`#EEF4F0`).
+- **Text** (`#101411`), **Text Soft** (`#3E4B43`), **Muted** (`#647068`), **Faint** (`#8A958C`).
+- **Line** (`#D7DED9`) rules rows; **Line Strong** (`#AEB9B2`) bounds inputs and underlines links.
 
-### Named Rules
+### Dark appearance
 
-**The Edge Rule (ledger register).** Colour marks an edge; it does not fill a shape. Statuses carry a 5px stripe (`::before`, not a background). Messages and form intros carry a 5px left border. The active nav item carries an inset rule (`inset 0 -2px 0`, `inset 4px 0 0` on mobile). Attention panels carry a 3px top border. Inside the ledger register, the only permitted colour fills are the primary button and the achieved bars of the stupeň glyph. Brand-register blocks are the one exception, with their own rules below.
+The theme toggle lives in the account menu (or the header for signed-out visitors). Before a manual choice the appearance follows the system; `theme.js` applies a saved choice before styles load.
 
-**The Reserve Palette Rule (ledger register).** The full SDA brand palette is declared in `:root` and is binding identity. In the ledger register, Pink (`#FFAFD3`), Yellow (`#FFD900`), Cyan (`#00E0FF`), Sky (`#00C1F2`) and Pea (`#8CC53F`) stay in reserve and never encode a *state*. Do not reach for one to differentiate a new state; extend the existing status spectrum instead. The brand register uses them for shapes and for league (sub-brand) identity, never as status.
-
-**The One Suspension Colour Rule.** Alert Magenta means suspended accreditation and nothing else. Never use it for a generic warning, a highlight, or an unrelated urgent state — its whole value is that it is unambiguous on a judge's record. It appears on the suspended stupeň glyph, the suspended status chip, and the edge of the control that suspends. Never as label text: at `3.49:1` it clears the 3:1 bar for a border and fails the 4.5:1 bar for type.
+Dark mode uses neutral charcoal: page `#181818`, panels `#202020`, raised `#262626`, muted and hover `#2C2C2C`. Headings and links `#DEDEDE`, body `#C6C6C6`, secondary `#ACACAC`, help text `#989898`. Dividers `#3B3B3B`, field borders `#707070`, button keylines `#777777`. The `Epilogue Dark` family maps to the variable font: headings 740, emphasis 650, labels 580, body 450. The white-lettered logo is used as supplied. QR codes keep a white backing.
 
 ## Typography
 
-**Display Font:** Epilogue (with Helvetica, Arial, sans-serif)
-**Body Font:** Epilogue (with Helvetica, Arial, sans-serif)
-**Machine Font:** ui-monospace / SFMono-Regular / Menlo / Consolas / Liberation Mono, at `0.92em` — the system font stack, never a webfont.
+**One family: Epilogue** (Helvetica, Arial fallback). Monospace (`ui-monospace` stack at 0.92em) only for machine strings: UUIDs, external IDs, idempotency keys (`.mono`).
 
-Numeric *alignment* is achieved with `font-variant-numeric: tabular-nums` on Epilogue, not by switching families.
+| Role | Size | Weight | Notes |
+|---|---|---|---|
+| H1 | 32px | 700 | One per page, line-height 1.2 |
+| H2 | 22px | 700 | Section heading |
+| H3 | 18px | 650 | Sub-section |
+| Body | 16px | 450 | Line-height 1.5 |
+| Table, label, column head | 14px | 450–500 | Sentence case, column heads muted |
+| Small | 12px | | Chips, staff notes |
 
-**Character:** One self-hosted variable family doing all the work, pushed hard at both ends of its axis. Headings sit at 820 with line-height 1.08 — tight, heavy, sporting. Body sits at 450 with line-height 1.5 — light, open, readable through a long committee session. The gap between those two weights is the entire hierarchy; there is no decorative second typeface to fall back on.
-
-### Hierarchy
-
-- **Display** (820, 32px, 1.08): Page titles (`h1`). One per screen.
-- **Headline** (820, 24px, 1.08): Panel titles (`h2`).
-- **Title** (820, 18px, 1.08): Sub-panel headings (`h3`), and the lead paragraph size in a page header.
-- **Body** (450, 15px, 1.5): Default page text. (The manual's body weight is Epilogue Regular 400. The ledger keeps 450 for screen legibility at 13–15px; brand-register body text uses 400.) Page-header lead paragraphs are capped at 760px.
-- **Label** (820, 12px, uppercase, no tracking): Table column heads and the mobile `data-label` prefixes. Also the size for chips, tags, and subnotes (at weight 730, sentence case).
-- **Table body** (450, 13px, 1.5): Deliberately one step below body size. Density is the point.
-- **Micro** (820, 10-11px, uppercase, 1.1): Exists only below 820px, for mobile `data-label` prefixes, stat captions, and compact checkbox rows. Do not use it on desktop — if a desktop label needs to be smaller than 12px, the layout is wrong.
-- **Mono** (450, 0.92em): Machine identifiers only — UUID `public_id`, `external_id`, Tabbycat idempotency keys. Applied with `.mono`. It marks a value as a system string the user should copy, never retype.
-
-### Named Rules
-
-**The Untracked Caps Rule.** Uppercase labels take `letter-spacing: 0`. The conventional move is to add tracking to caps; this system explicitly does not. Headings set it to `0` too. Do not introduce letter-spacing anywhere.
-
-**The Tabular Numeral Rule.** Any number a user will compare against another number gets `font-variant-numeric: tabular-nums` — ratios, signed posudok counts, activity totals. A count that sits in a column and does not align is a defect.
-
-**The Machine String Rule.** Monospace is reserved for strings a machine generated and a human only ever copies — UUIDs, external IDs, idempotency keys. It is never used for emphasis, code-styling of ordinary content, or numbers. If a human wrote it or a human compares it, it is Epilogue.
+- **No uppercase** anywhere in the UI, and no `letter-spacing`.
+- **No big-number stats.** A count is the same size as the text around it, in a table or a facts line.
+- **Tabular numerals** (`font-variant-numeric: tabular-nums`) on any number compared with another; numbers right-aligned in tables (`td.num`).
 
 ## Layout
 
-A single centred column: `min(1320px, calc(100vw - 48px))`, with 40px of air above and 64px below. Content is organised into panels; panels are grouped by a small set of grids — an even two-column (`grid-two`), a weighted dashboard split (`0.95fr / 1.05fr`), and an auto-fit management grid (`minmax(280px, 1fr)`). Filter bars and form grids auto-fit at `minmax(170px, 1fr)` and `minmax(210px, 1fr)` respectively, so they reflow without breakpoints.
+- One centred column, `min(1320px, calc(100vw - 48px))`, content left-aligned.
+- A section is a heading, its content, and 40px (`--space-10`) before the next. `.panel` has no border, background, shadow or padding; it only sets `overflow-x: auto` and the gap between panels.
+- Real boxes only for real objects: forms on their own (`.auth-panel`), the dropdown menu, dialogs. The judge page's Akcie column is the one side rail.
+- Tables are full width with 1px row rules and no outer border. The first and last cells have no outer padding, so the table lines up with the heading above it.
+- Filter bars are a plain auto-fit row of fields (`minmax(170px, 1fr)`) with no frame.
+- Breakpoints: **980px** relaxes multi-column grids, **820px** is phone (hamburger, tables become cards, 44px targets), **640px** the narrowest tightening.
 
-Rhythm runs on a 4px base: 4, 8, 12, 16, 20, 24, 32, 40, 48. Panel padding is 24px; table cells are 12px × 16px; the gap between panels is 24px.
+### Header
 
-Three breakpoints, each with a job: **980px** relaxes the multi-column grids, **820px** is the real transition to phone (nav collapses behind a hamburger, tables become cards, touch targets grow to 44px), and **640px** handles the narrowest tightening. The header is sticky at `z-index: 30` with a 4px Federation Green top border and a 14px backdrop blur over 96%-opaque white.
+One row, sticky, solid surface, 1px bottom line, 60px tall: logo, area nav, then on the right the area switch and the account menu.
 
-### Named Rules
+- **Nav links:** 15px, weight 500, no box. Active: weight 650 with a 2px Federation Green underline drawn inside the link (`aria-current="page"`).
+- **Area switch (staff only):** a neutral outlined button with a Lucide icon. In Výsledky it reads "Správa" (layout-dashboard icon); in Správa it reads "Výsledky" (trophy icon). It is always visible, including on phones, so admins can always find the other half of the site. No colour fill and no area tag next to the logo.
+- **Account menu:** a `<details>` dropdown holding Môj profil, language (SK/EN), theme, and Odhlásiť. The trigger shows a person icon and the email (just the icon on phones). It closes on outside click and Escape (`app.js`). Signed-out visitors see language, theme and "Prihlásiť sa" in the header instead.
 
-**The No Horizontal Scroll Rule.** Below 820px, tables stop being tables. `thead` is hidden, each `tr` becomes a bordered card on Surface Raised, and each `td` becomes a two-column row whose label comes from `content: attr(data-label)`. **Every `<td>` in a data table must carry a `data-label` attribute matching its column head** — a cell without one silently loses its label on mobile. Never solve narrow screens by letting a table scroll sideways.
+### Named rules
 
-**The 44px Touch Rule.** Below 820px every interactive target — nav links, logout, buttons — goes to a minimum height of 44px and full width. Judges use this at tournaments on phones.
+**No horizontal scroll.** Below 820px a data table becomes cards: `thead` hidden, each `tr` a card on Surface Raised, each `td` a label/value row with the label from `content: attr(data-label)`. **Every `<td>` in a data table needs a `data-label`.** Exceptions that stay tables on phones: `.breaks-table` (secondary columns hide via `.col-secondary`, details move into `.breaks-sub`), `.person-summary` and `.worklist`. A row whose only cell is a `colspan` message stays a plain sentence, not a card.
 
-**The 16px Field Rule.** Below 820px, `input`, `select`, and `textarea` go to `font-size: 16px` and `min-height: 44px`. The 16px is not a type decision — it is the threshold below which iOS Safari zooms the viewport on focus. Never let a mobile field drop under it.
+**44px touch targets** below 820px. **16px fields** below 820px, so iOS Safari doesn't zoom on focus.
 
-## Elevation & Depth
+## Elevation & shapes
 
-**Flat by keyline.** This system has no elevation ladder. Depth is drawn, not lit: a 1px `Line` border defines every panel, row, and card, and a three-step tonal ground (Chalk Ground → Surface → Surface Raised / Surface Muted) does the work that shadows do elsewhere. Row hover changes tone, not height.
+Flat. The only real shadow is the dropdown menu's (`0 14px 34px rgba(0,0,0,0.12)`), removed on phones where menus render inline. Field focus adds a 3px 14% green ring.
 
-### Shadow Vocabulary
+Corners: 2px for the stupeň bars, 4px for controls (buttons, inputs, chips, area switch), 8px for the few containers (menus, auth panel, mobile row cards). `999px` only for the ratio bar and the spinner.
 
-- **Menu** (`box-shadow: 0 14px 34px rgba(0, 0, 0, 0.12)`): The only real shadow in the system. Reserved exclusively for dropdown menus that genuinely float above the page. On mobile, where menus render inline, it is removed.
-- **Panel** (`box-shadow: 0 1px 0 rgba(0, 0, 0, 0.03)`): A hairline seat, not a lift. It is nearly imperceptible by design and should stay that way.
-- **Focus ring** (`box-shadow: 0 0 0 3px rgba(33, 212, 110, 0.14)` with a black border): Fields only. Buttons and links use a 2px black outline at 2px offset instead.
+## Icons
 
-### Named Rules
+**Lucide** (lucide.dev, ISC licence), inlined through `registry/includes/icon.html`:
 
-**The One Shadow Rule.** If a new component wants a shadow, it is either a floating menu — in which case it uses the Menu shadow verbatim — or it does not get one. Adding a third shadow value breaks the flat world.
+```django
+{% include "registry/includes/icon.html" with name="search" %}
+```
 
-## Shapes
-
-Corners are small and consistent: **2px** for the stupeň glyph's bars alone, **4px** for everything interactive or inline (buttons, inputs, chips, tags, nav links, messages, inset intros) and **8px** for containers (panels, filter bars, menus, mobile row-cards). `999px` exists for exactly two things — the ratio bar and the button's loading spinner. There is no large-radius tier; nothing in this system is soft.
-
-The recurring silhouette is **the ruled rectangle**: a right-angled box bounded by a 1px line, optionally stripped down one edge in a state colour. It appears at every scale — a 24px status chip, a 38px input, a 24px-padded panel, a full-width mobile card. Borders are always 1px except where they carry meaning: 5px for a state stripe, 4px for the header's brand rule, 3px for an attention panel's top edge.
-
-## Brand Register
-
-Source of truth: the SDA visual identity manual (`sda-brand-manual`, Milk Studio, 2021). Where this section and the manual disagree, the manual wins.
-
-### Where it is used
-
-Public showcase blocks only: the header band of a tournament, league, season or person page; the TOP 3 podium; the season board on Domov; and empty states ("no results yet"). Never in Správa, in tables, in forms, or on anything a committee member works in.
-
-### Colour fields
-
-- A brand block is a **full colour field**. The default is **Zelená SDA** (`#21D46E`) with white or black type, whichever passes 4.5:1. Black type on green is the safe default for text smaller than 24px.
-- **League = sub-brand colour.** The manual gives each SDA activity its own colour, used primarily as a background:
-  - Stredoškolská debatná liga (SDL): **Modrá obloha `#00C1F2`**
-  - Základoškolská debatná liga: **Zlatožltá `#F2A922`** (applied to JDL; to be confirmed with SDA)
-  - Absolventský debatný klub: **Hráškovozelená `#8CC53F`**
-  - Verejné debaty: **Červená SDA `#E81525`**
-
-  A tournament or league page takes its league's colour for the header field. Without a known league, use Zelená SDA.
-- In the colour field, the logo uses the white-lettered variant. The manual prefers the logo in the top-right or bottom-right corner, so in brand blocks it may sit bottom-right. The site header keeps it top-left for navigation.
-
-### Type in the brand register
-
-- Headlines are Epilogue **Bold**, with **line-height equal to font size (1:1)**, so that stacked lines "build" on each other.
-- Headlines are left-aligned and **anchored to the bottom edge** of the field ("gravitácia"): never centred, never hugging the top edge.
-- Results are set like the manual's TOP 3 post: a huge rank numeral, the team name at the same weight, the points small and right-aligned on a hairline rule.
-
-### The five shapes ("stavba argumentov")
-
-The sprite is `registry/static/registry/img/sda-shapes.svg`, extracted from `tvary-SDA.ai`. It has symbols `sda-shape-pill`, `-star`, `-triangle`, `-circle` and `-square`, with fill from `currentColor`. The outline variant is `fill: none; stroke: currentColor`.
-
-- Shapes appear **with type, never alone floating**. They sit on the text baseline, as tall as the cap height (about `0.7em`); the circle and the star overhang the baseline slightly for optical alignment. Leave a word-space between a shape and the type.
-- **Gravity:** a shape-and-text composition sits on the bottom edge of its field and is built up like bricks.
-- **At most two shapes side by side, and never two of the same shape in one block.** If a shape must repeat, change its colour. Spread shapes across the composition rather than piling them on one side.
-- Shape colours come from the primary and secondary palette, with clear contrast against the field. A shape that melts into its background gets a different colour.
-- The **pill** may stretch in length. The other shapes keep their proportions, and all shapes in one block keep the same optical height.
-- Outlined shapes suit an adult or formal audience. Filled shapes are the default.
-- Uses: a heading accent, a building brick in a headline, a **highlighter** behind the one key fact (e.g. the winner), and the rank marker on the podium.
-
-### Icons
-
-Outline only, one consistent stroke weight, medium complexity (neither minimal nor intricate), as in the manual's `ikony-SDA.ai`. No filled glyphs and no mixed icon sets.
+Add a new icon by adding its paths as another `{% elif name == "…" %}` branch, copied from Lucide. Icons are 18px, stroke `currentColor` at 1.75, round caps, always `aria-hidden` next to a visible text label. Use them sparingly, where they help find a control: the area switch, the account menu and its items, the theme toggle, the search button. Not in the main nav, table rows or headings. No other icon set.
 
 ## Components
 
 ### Buttons
 
-- **Shape:** 4px corners (`--radius-sm`), 38px minimum height, 8px × 16px padding.
-- **Primary:** Federation Green fill, pure black 1px border, black label at weight 730, 13px. The keyline is not optional — it is what makes the button read as a control rather than a coloured rectangle.
-- **Secondary:** Identical geometry and keyline, Surface background, standard text colour. Used for logout and for any non-committing action.
-- **Danger:** Surface background, `rgba(232, 21, 37, 0.55)` border, Signal Red label. Destructive actions are outlined in red, never filled with it.
-- **Suspend:** Surface background, Alert Magenta border, standard ink label. The one control that produces a suspension carries suspension's colour on its edge — magenta is `3.49:1`, sound for a border and not for text, so the label stays readable.
-- **Hover:** Deliberately near-silent — the border and label hold at black. Buttons do not change colour on hover; they respond on press.
-- **Active:** `transform: translateY(1px)`. A real physical nudge, 140ms, on the standard ease.
-- **Focus:** 2px solid black outline at 2px offset.
-- **Disabled:** `opacity: 0.58`, `cursor: not-allowed`.
-- **Submitting:** Label goes transparent and a 16px black ring with a transparent top spins at 700ms linear, centred. The button keeps its size, so nothing reflows.
-- **Record action:** A button stripped back to a text link (`.record-action`) — Deep Pitch Green, 13px, weight 730, no border or padding — for inline actions inside a panel title or table row.
+- 38px minimum height, 8px × 16px padding, 4px corners, 1px keyline (`--keyline`: black, `#777` in dark).
+- **Primary:** Federation Green fill, black label. The one green fill.
+- **Secondary:** surface background, text colour.
+- **Danger:** surface background, red border and label. **Suspend:** magenta border, ink label.
+- Hover holds still; active nudges 1px down; focus is a 2px outline at 2px offset; disabled is 58% opacity; submitting hides the label behind a 16px spinner without changing size.
 
-### Chips (status and assessment)
+### Person header (person page, judge page, season page)
 
-- **Style:** 24px tall, Surface background, 1px Line border, 4px corners, 12px label at weight 730, with left padding of 13px to clear the stripe.
-- **The stripe:** A 5px absolutely-positioned `::before` filling the full height of the left edge, coloured by the `--indicator-color` custom property. The chip itself never changes background.
-- **State mapping:** `--indicator-color` is set per modifier — Federation Green for imported / received / **pozitívny** / **met**, Caution Gold for replayed / **neutrálny** / **pending**, Signal Red for failed / **negatívny**, Civic Blue for informational and for an **open** review case, Alert Magenta for urgent and for a **suspended** accreditation. Duplicate-confidence chips reuse the same three-colour vocabulary.
-- **Requirement states use the same chip.** `status-met` and `status-pending` express "Splnené" / "Chýba". There is no separate pill: a requirement is a status, and the chip already keeps its label at full contrast while the colour rides the stripe.
+No banner. Breadcrumb, H1 name, then plain lines:
 
-### Tags
+- `p.person-facts`: facts joined by commas ("Rozhodca od 2025/2026, debatér od 2023/2024"), and "Akreditácia: 1. stupeň, aktívna" for staff.
+- `p.person-links`: related links (Môj profil, Profil v Správe, Stránka osoby v Ľuďoch).
 
-- **Style:** Surface Muted fill, no border, 4px corners, 2px × 8px padding, 12px Muted text at weight 730. The quiet counterpart to a status chip — metadata, not state.
+Below the header: `table.person-summary` (a few label/value rows) and the career as `table.breaks-table.person-timeline`, one `<tbody>` per season whose first row is a `th[scope=rowgroup]` season heading with its totals.
 
-### Cards / Containers
+### Prehľad worklist
 
-- **Corner Style:** 8px (`--radius-md`).
-- **Background:** Surface. Mobile row-cards use Surface Raised.
-- **Shadow Strategy:** The hairline Panel shadow only — see Elevation & Depth.
-- **Border:** 1px Line. An attention panel adds a 3px Federation Green top border.
-- **Internal Padding:** 24px. Panels set `overflow-x: auto` so a wide table can scroll inside the panel rather than breaking the page.
-- **Empty state:** `.empty-panel` holds a 170px minimum height with centred content, so an empty panel keeps the grid's shape instead of collapsing.
-- **Loading state:** Skeleton blocks on Surface Muted with a Federation-Green-tinted shimmer sweeping across at 900ms — the one place the green animates.
+`table.worklist`: one row per queue, the name as a link and the count right-aligned. Rows with work (`.is-due`) are bold in the text colour; zeros stay muted. No descriptions, no count boxes, no verb buttons.
 
-### Inputs / Fields
+### Staff markers
 
-- **Style:** Pure White fill (not Surface — the field is a hole, not a tile), 1px Line Strong border, 4px corners, 38px minimum height, 8px × 12px padding, full width.
-- **Label:** A `display: grid` wrapper with an 8px gap, 13px Text Soft at weight 730. Labels sit above fields, always.
-- **Focus:** Border goes pure black and a 3px `accent-muted` ring appears; the native outline is removed. This is the one place the green appears as a soft wash, and it is 14% opacity.
+Something staff can see but the public can't is marked once per page, not on every row:
 
-### Navigation
+- `.hidden-marker`: a quiet bar under the page header (Surface Muted, 3px gold left edge), e.g. "Táto stránka nie je verejná."
+- `.hidden-chip`: plain faint small text where a single row or link differs from the rest of the page (e.g. "skryté verejne" next to a Domov section link).
 
-- **Style:** Sticky header, 64px minimum height, 96%-opaque white with a 14px backdrop blur, a 4px Federation Green top border, and a 1px Line bottom border.
-- **Links:** 36px tall, 7px × 12px, 13px at weight 730, Text Soft, transparent 1px border that becomes visible on hover.
-- **Hover:** Surface Muted fill, Line border, black label.
-- **Active:** The hover treatment plus `box-shadow: inset 0 -2px 0` in Federation Green — an underline drawn inside the element. Marked with `aria-current="page"`.
-- **Mobile (≤820px):** Logo moves right, a hamburger drawn from three CSS gradient rules takes the left, and the panel collapses to a stacked grid of full-width 44px links. The active marker rotates to `inset 4px 0 0` — a left edge instead of a bottom edge.
+### Chips
 
-### The Stupeň Glyph (signature component)
+24px tall, surface background, 1px line, 4px corners, 12px label, with a 5px `::before` stripe coloured by `--indicator-color`: green for imported, pozitívny, met; gold for replayed, neutrálny, pending; red for failed, negatívny; blue for informational, open review; magenta for suspended. The chip background never changes. Requirement states ("Splnené" / "Chýba") use the same chip.
 
-The system's one true piece of iconography, and the fastest read on any screen: `.bricks` renders accreditation level as three ascending bars — 7px, 11px, 15px tall, 8px wide, 2px corners, 2px apart, bottom-aligned in a 22px box. Achieved levels are Federation Green; unachieved are Line Strong. A `.lg` variant scales to 30px (11px wide, 10/18/26px tall, 3px gaps) for detail pages.
+### Inputs
 
-**When the accreditation is suspended, the achieved bars turn Alert Magenta** — the level is still shown, but its colour says the status out loud. Paired with `.level-name` (13px, weight 730, no wrap) inside a `.level` flex wrapper.
+White fill, 1px Line Strong, 4px corners, 38px tall, labels above fields. Focus: border to the keyline colour plus the 3px green ring.
 
-This glyph is the visual argument of the whole product: a stupeň is a height you have climbed, not a badge you hold.
+### Stupeň glyph
 
-### Ratio Bar
+`.bricks`: three ascending bars (7/11/15px tall, 8px wide, 2px corners, 2px gaps) in a 22px box. Achieved bars Federation Green, the rest Line Strong. Suspended: achieved bars turn Alert Magenta. `.lg` scales it up for detail pages. Always paired with `.level-name`.
 
-A 7px pill-radius track on Surface Muted, filled by a Federation Green positive segment and a Signal Red negative segment, laid out beside its numeric value in a `minmax(74px, 96px) auto` grid. Signed counts beside it are colour-coded — positives in Deep Pitch Green, negatives in Signal Red, neutrals in Muted at 12px — and all of them are tabular.
+### Ratio bar
+
+A 7px pill track on Surface Muted with a green positive and red negative segment, next to its tabular value.
 
 ### Messages
 
-Full-width, Surface background, 1px Line border, 4px corners, and a **5px left border** that carries the meaning: Federation Green by default, Signal Red for errors, Caution Gold for warnings. 15px at weight 620, `overflow-wrap: anywhere`.
+Surface background, 1px line, 4px corners, a 5px left border carrying the meaning: green by default, red for errors, gold for warnings.
 
 ## Do's and Don'ts
 
-### Do:
+### Do
 
-- **Do** apply colour as an edge — a 5px stripe, an inset rule, a left border. The Edge Rule is the system's strongest signature.
-- **Do** put a hard 1px pure-black keyline on every button. It is what separates a control from a coloured rectangle.
-- **Do** give every `<td>` in a data table a `data-label` matching its column head, so it survives the 820px card transformation.
-- **Do** use `font-variant-numeric: tabular-nums` on any number a user compares against another number.
-- **Do** reach for the tonal ladder (Surface → Surface Raised → Surface Muted) when you need separation, before you reach for a border, and long before you reach for a shadow.
-- **Do** keep table body text at 13px. The density is deliberate; a committee scans hundreds of rows.
-- **Do** give the stupeň glyph its suspended variant wherever a level is shown — a level without its status is an incomplete record.
-- **Do** hold headings at weight 820 and body at 450. That gap is the hierarchy.
-- **Do** set mobile fields to 16px so iOS Safari does not zoom on focus.
-- **Do** mark machine-generated identifiers with `.mono` so a user knows to copy rather than retype them.
+- Start every page with the H1 and go straight to the data.
+- Put data in tables with sentence-case heads, right-aligned tabular numbers and a `data-label` on every `<td>`.
+- Separate sections with a heading and space.
+- Show a fact as a table row or a comma-joined facts line.
+- Mark staff-only content once per page with `.hidden-marker`.
+- Keep the area switch visible for staff in both halves of the site.
+- Use `--link` for links and Federation Green only for on, active and primary.
 
-### Don't:
+### Don't
 
-- **Don't** add a third shadow value. Menus get `0 14px 34px rgba(0,0,0,0.12)`; everything else gets the hairline or nothing.
-- **Don't** fill a shape with a state colour. Statuses, messages, and intros stripe their edge; in the ledger register only the primary button and the achieved stupeň bars are filled. (Brand-register colour fields are identity, not state; see *Brand Register*.)
-- **Don't** use Alert Magenta (`#FF1FA9`) for anything but a suspended accreditation.
-- **Don't** use Pink, Yellow, Cyan, Sky, or Pea as UI state tokens. In the ledger register they never appear; in the brand register they are shape colours and league colours only.
-- **Don't** use the brand register inside Správa, tables, or forms, and don't mix a colour field and ledger rows in one block.
-- **Don't** let shapes float free, pile up, or repeat in one block: they sit on the text baseline at cap height, at most two side by side.
-- **Don't** add `letter-spacing` — not to uppercase labels, not to headings. The Untracked Caps Rule is explicit in the CSS.
-- **Don't** solve a narrow viewport with horizontal table scrolling. Tables become cards at 820px.
-- **Don't** introduce a second typeface. Epilogue carries the whole hierarchy; the monospace stack is a system fallback for machine strings, not a design choice.
-- **Don't** use the 10-11px Micro tier on desktop. It exists only below 820px.
-- **Don't** use pure black (`#000`) for body text — it is the drawing colour, not the reading colour. Text is `#101411`.
-- **Don't** add a large corner radius to UI chrome. Nothing above 8px exists except the two pill cases (ratio bar, spinner). The brand shapes keep their own drawn corners.
-- **Don't** build gradient hero cards, glass panels, floating soft-shadow tiles, or purple-blue accents. The generic SaaS dashboard is the confirmed anti-reference.
+- Don't write a sentence under a page title, or explain visibility or eligibility in prose.
+- Don't use `·`, uppercase labels, `letter-spacing`, or big-number stat tiles.
+- Don't wrap a table or section in a bordered, shadowed or rounded box. No boxes inside boxes.
+- Don't build to-do cards, feature grids with arrows, or green banners behind names.
+- Don't colour links green, or fill anything green except the primary button.
+- Don't use Alert Magenta for anything but suspension, or the reserve brand colours as states.
+- Don't let a table scroll sideways on a phone.
+- Don't add a second typeface, a second icon set, or a second shadow.
+- Don't use pure black for body text in light mode; text is `#101411`.
