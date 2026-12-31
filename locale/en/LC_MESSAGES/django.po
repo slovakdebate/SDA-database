@@ -5689,5 +5689,33 @@ msgid "Udelené"
 msgstr "Given"
 
 #: registry/templates/registration/judge_profile_body.html
-msgid "Akred."
-msgstr "Accred."
+msgid "Bez stupňa"
+msgstr "No level yet"
+
+#: registry/templates/registration/judge_profile_body.html
+msgid "ďalší"
+msgstr "next"
+
+#: registry/templates/registration/judge_profile_body.html
+msgid "Neznámy dátum"
+msgstr "Unknown date"
+
+#: registry/templates/registration/judge_profile_body.html
+#, python-format
+msgid "%(value)s, treba %(needed)s"
+msgstr "%(value)s, %(needed)s needed"
+
+#: registry/templates/registration/judge_profile_body.html
+#, python-format
+msgid "%(value)s zo %(needed)s"
+msgstr "%(value)s of %(needed)s"
+
+#: registry/templates/registration/judge_profile_body.html
+#, python-format
+msgid "%(value)s z %(needed)s"
+msgstr "%(value)s of %(needed)s"
+
+#: registry/templates/registration/debate_counts.html
+#, python-format
+msgid "%(count)s s akreditáciou"
+msgstr "%(count)s accredited"

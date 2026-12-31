@@ -1,5 +1,2 @@
-{% load i18n %}
-<span><span class="sr-only">{% translate "S akreditáciou" %} </span>{{ row.accredited }}</span>
-<span><span class="sr-only">{% translate "FSDL" %} </span>{{ row.fsdl }}</span>
-<span><span class="sr-only">{% translate "Shadow" %} </span>{{ row.shadow }}</span>
-<strong><span class="sr-only">{% translate "Spolu" %} </span>{{ row.total }}</strong>
+{% load i18n %}{# The parts of a debate total that aren't zero. CSS puts the commas between them. #}
+<p class="counts">{% if row.accredited %}<span>{% blocktranslate with count=row.accredited %}{{ count }} s akreditáciou{% endblocktranslate %}</span>{% endif %}{% if row.fsdl %}<span>{{ row.fsdl }} FSDL</span>{% endif %}{% if row.shadow %}<span>{{ row.shadow }} shadow</span>{% endif %}</p>

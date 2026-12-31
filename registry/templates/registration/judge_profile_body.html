@@ -5,70 +5,60 @@
 {% endcomment %}
 <header class="page-head">
   <h1>{{ judge.name }}</h1>
+  {% if judge.accreditation_level %}{% accreditation_level_badge judge.accreditation_level judge.accreditation_status %}{% endif %}
 </header>
-<p class="facts">
-  <span>{% accreditation_level_badge judge.accreditation_level judge.accreditation_status %}</span>
-  <span{% if judge.accreditation_status == "suspended" %} class="state--bad"{% endif %}>{{ status_label }}</span>
-  {% if judge_since %}<span>{% blocktranslate with season=judge_since %}Rozhodca od {{ season }}{% endblocktranslate %}</span>{% endif %}
-</p>
+{% if judge.accreditation_status == "suspended" %}<p class="quiet state--bad">{{ status_label }}</p>{% endif %}
+{% if judge_since %}<p class="quiet">{% blocktranslate with season=judge_since %}Rozhodca od {{ season }}{% endblocktranslate %}</p>{% endif %}
 
+{% if checklist %}
 <section>
-  <div class="section-head">
-    <h2>{% translate "Akreditácia" %}</h2>
-    {% if checklist %}<span class="muted">{% blocktranslate with met=checklist.met_count total=checklist.total %}Splnené {{ met }} z {{ total }}{% endblocktranslate %}</span>{% endif %}
-  </div>
-  {% if checklist %}
-    <div class="list-panel">{% include "registry/ui/checklist.html" with checklist=checklist you=True %}</div>
-  {% else %}
-    <p class="muted">{% translate "Najvyšší stupeň." %}</p>
-  {% endif %}
-
-  <h3 class="history-head">{% translate "História" %}</h3>
-  <div class="list-panel">
-  <table class="data-table">
-    <thead>
-      <tr><th scope="col">{% translate "Dátum" %}</th><th scope="col">{% translate "Udalosť" %}</th></tr>
-    </thead>
-    <tbody>
-      {% for milestone in historical_milestones %}
-        <tr>
-          <td class="muted" data-label="{% translate 'Dátum' %}">{{ milestone.achieved_on|date:"j. n. Y" }}</td>
-          <td data-label="{% translate 'Udalosť' %}">{% blocktranslate with level=milestone.level %}Získaný {{ level }}. stupeň{% endblocktranslate %}</td>
-        </tr>
-      {% endfor %}
-      {% for level in missing_historical_levels %}
-        <tr>
-          <td class="muted" data-label="{% translate 'Dátum' %}">{% translate "Neznáme dáta" %}</td>
-          <td data-label="{% translate 'Udalosť' %}">{% blocktranslate %}Získaný {{ level }}. stupeň{% endblocktranslate %}</td>
-        </tr>
-      {% endfor %}
-      {% if not historical_milestones and not missing_historical_levels %}
-        <tr><td colspan="2" class="muted">{% translate "Zatiaľ bez stupňa." %}</td></tr>
-      {% endif %}
-    </tbody>
-  </table>
-  </div>
+  <h2 class="step">
+    <span class="sr-only">{% translate "Akreditácia" %}: </span>
+    {% if judge.accreditation_level %}{{ judge.accreditation_level|accreditation_level_label }}{% else %}{% translate "Bez stupňa" %}{% endif %}
+    {% include "registry/includes/icon.html" with name="arrow-right" %}
+    <span class="sr-only">{% translate "ďalší" %}: </span>
+    {{ checklist.next_level|accreditation_level_label }}
+  </h2>
+  <ul class="panel goals">
+    {% for row in checklist.rows %}
+      <li class="{% if row.met %}is-met{% else %}is-open{% endif %}">
+        {% if row.met %}{% include "registry/includes/icon.html" with name="check" %}{% else %}{% include "registry/includes/icon.html" with name="circle" %}{% endif %}
+        <span class="goal">{{ row.label }}<span class="sr-only">, {% if row.met %}{% translate "splnené" %}{% else %}{% translate "nesplnené" %}{% endif %}</span></span>
+        <span>{% if row.met %}{{ row.value }}{% elif row.key == "ratio" %}{% blocktranslate with value=row.value needed=row.needed %}{{ value }}, treba {{ needed }}{% endblocktranslate %}{% elif row.needed == "4" %}{% blocktranslate with value=row.value needed=row.needed %}{{ value }} zo {{ needed }}{% endblocktranslate %}{% else %}{% blocktranslate with value=row.value needed=row.needed %}{{ value }} z {{ needed }}{% endblocktranslate %}{% endif %}</span>
+      </li>
+    {% endfor %}
+  </ul>
 </section>
+{% endif %}
+
+{% if level_history %}
+<section class="history">
+  <h2 class="step">{% translate "História akreditácie" %}</h2>
+  <ul class="panel">
+    {% for level, achieved_on in level_history %}
+      <li><span>{{ level|accreditation_level_label }}</span><span class="muted">{% if achieved_on %}{{ achieved_on|date:"j. n. Y" }}{% else %}{% translate "Neznámy dátum" %}{% endif %}</span></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
 
 <section id="posudky" class="profile-records">
-  <div class="section-head">
-    <h2>{% translate "Posudky" %}</h2>
-  </div>
+  <h2>{% translate "Posudky" %}</h2>
   <nav class="view-links" data-keep-links aria-label="{% translate 'Posudky' %}">
     {% for category in posudky_categories %}
-      <a href="?posudky={{ category.key }}#posudky"{% if category.key == posudky_active %} aria-current="page"{% endif %}>{{ category.label }} <span class="count">{{ category.count }}</span></a>
+      <a href="?posudky={{ category.key }}#posudky"{% if category.key == posudky_active %} aria-current="page"{% endif %}>{{ category.label }}</a>
     {% endfor %}
   </nav>
   {% for key, panel in posudky_panels.items %}
     <div data-posudky-panel="{{ key }}"{% if key != posudky_active %} hidden{% endif %}>
-      <div class="list-panel">
+      <div class="panel">
         {% if key == "udelene" %}
           {% translate "Zatiaľ bez posudkov." as empty %}
           {% include "registry/ui/record_list.html" with rows=panel.page.object_list who="judged" expandable=True show_expiry=True link_people=False can_edit=False compact=True empty=empty %}
         {% else %}
           {% regroup panel.page.object_list by assessment_target_level as level_groups %}
           {% for group in level_groups %}
-            <h3 class="record-group">{% if group.grouper %}{% blocktranslate with level=group.grouper %}Na {{ level }}. stupeň akreditácie{% endblocktranslate %}{% else %}{% translate "Bez cieľového stupňa" %}{% endif %}</h3>
+            {% if level_groups|length > 1 %}<h3 class="record-group">{% if group.grouper %}{% blocktranslate with level=group.grouper %}Na {{ level }}. stupeň akreditácie{% endblocktranslate %}{% else %}{% translate "Bez cieľového stupňa" %}{% endif %}</h3>{% endif %}
             {% include "registry/ui/record_list.html" with rows=group.list who="assessor" expandable=False show_expiry=True link_people=False compact=True %}
           {% empty %}
             <p class="muted record-empty">{% translate "Zatiaľ bez posudkov." %}</p>
@@ -81,33 +71,15 @@
 </section>
 
 <section class="profile-debates">
-  <div class="section-head">
-    <h2>{% translate "Debaty" %}</h2>
-    <span class="num">{% translate "Spolu" %} <strong>{{ debates_total }}</strong></span>
-  </div>
-  <div class="list-panel">
-    {% if debate_seasons %}
-      <div class="debate-row debate-head" aria-hidden="true">
-        <span>{% translate "Sezóna" %}</span>
-        <span class="debate-accredited">{% translate "S akreditáciou" %}</span>
-        <abbr title="{% translate 'S akreditáciou' %}">{% translate "Akred." %}</abbr>
-        <span>{% translate "FSDL" %}</span>
-        <span>{% translate "Shadow" %}</span>
-        <span>{% translate "Spolu" %}</span>
-      </div>
-    {% endif %}
+  <h2>{% translate "Debaty" %}</h2>
+  <div class="panel">
     {% for group in debate_seasons %}
       <details class="season-group">
-        <summary class="debate-row">
-          <span>{% include "registry/includes/icon.html" with name="chevron-right" %}{{ group.season }}</span>
-          {% include "registration/debate_counts.html" with row=group %}
-        </summary>
+        <summary>{% include "registry/includes/icon.html" with name="chevron-right" %}<span>{{ group.season }}</span><strong>{{ group.total }}</strong></summary>
+        {% if group.tournaments|length > 1 %}{% include "registration/debate_counts.html" with row=group %}{% endif %}
         <ul aria-label="{% translate 'Turnaje' %}">
           {% for row in group.tournaments %}
-            <li class="debate-row">
-              <span>{{ row.name }}</span>
-              {% include "registration/debate_counts.html" %}
-            </li>
+            <li><span>{{ row.name }}</span><strong>{{ row.total }}</strong>{% include "registration/debate_counts.html" %}</li>
           {% endfor %}
         </ul>
       </details>

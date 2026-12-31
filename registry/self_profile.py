@@ -128,7 +128,12 @@ def judge_profile_context(request, judge, *, preload_posudky=False):
     now = timezone.now()
     summary = accreditation_summary(judge, now)
     historical = judge_historical_statistics(judge)
-    seasons = debate_seasons(judge)
+    # A level without a milestone has only the one row, so None is never compared with a date.
+    level_history = sorted(
+        [(milestone.level, milestone.achieved_on) for milestone in historical["historical_milestones"]]
+        + [(level, None) for level in historical["missing_historical_levels"]],
+        reverse=True,
+    )
     return {
         "judge": judge,
         "status_label": ACCREDITATION_STATUS_LABELS.get(
@@ -136,11 +141,9 @@ def judge_profile_context(request, judge, *, preload_posudky=False):
         ),
         "judge_since": judge_since_season(judge),
         "checklist": accreditation_checklist(judge, summary, positive_target=JUDGE_POSITIVE_TARGET),
-        "historical_milestones": historical["historical_milestones"],
-        "missing_historical_levels": historical["missing_historical_levels"],
+        "level_history": level_history,
         **posudky_context(request, judge, now, preload=preload_posudky),
-        "debate_seasons": seasons,
-        "debates_total": sum(s["total"] for s in seasons),
+        "debate_seasons": debate_seasons(judge),
     }
 
 
