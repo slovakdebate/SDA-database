@@ -1,4 +1,5 @@
-from datetime import timedelta
+from datetime import date, timedelta
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.db import connection
@@ -85,12 +86,11 @@ class SelfProfileTests(SelfProfileCase):
         self.posudok()
         r = self.client.get(reverse("account_profile"))
         self.assertTemplateUsed(r, "registration/account_profile_judge.html")
-        for text in ("Self Judge", "Akreditácia", "Splnené", "História", "Posudky",
-                     "Rozhodca od 2023/2024", "Akreditácia aktívna", "Získaný 1. stupeň",
-                     "Self Assessor", "Máš"):
+        for text in ("Self Judge", "Akreditácia", "História akreditácie", "Posudky",
+                     "Rozhodca od 2023/2024", "2. stupeň", "Self Assessor"):
             self.assertContains(r, text)
         self.assertContains(r, 'href="?posudky=ziskane#posudky" aria-current="page"')
-        self.assertContains(r, 'Získané <span class="count">1</span>')
+        self.assertEqual(r.context["posudky_categories"][0]["count"], 1)
         self.assertNotContains(r, "Stav akreditácie")
         self.assertNotContains(r, "Debatér")
 
@@ -135,18 +135,17 @@ class SelfProfileTests(SelfProfileCase):
         r = self.client.get(reverse("account_profile"))
         self.assertNotContains(r, "Ignorovaný turnaj")
         self.assertNotContains(r, "Vypršal")
-        self.assertNotContains(r, "Archivovaný cyklus")
         self.assertContains(r, "neráta sa")
         self.assertEqual([c["count"] for c in r.context["posudky_categories"]], [2, 0, 2, 1])
         self.assertEqual(len(r.context["posudky_page"]), 2)
-        for key, rows, marker in (
-            ("archivovane", [both, archived], "Archivovaný cyklus"),
-            ("expirovane", [expired], "Vypršal"),
+        for key, rows, says_expired in (
+            ("archivovane", [both, archived], False),
+            ("expirovane", [expired], True),
         ):
             with self.subTest(key=key):
                 history = self.client.get(reverse("account_profile"), {"posudky": key})
                 self.assertEqual(list(history.context["posudky_page"]), rows)
-                self.assertContains(history, marker)
+                self.assertEqual("Vypršal" in history.content.decode(), says_expired)
                 self.assertNotContains(history, "Tajný")
                 self.assertNotContains(history, 'class="record-body"')
         positive_row = r.context["checklist"]["rows"][0]
@@ -171,14 +170,65 @@ class SelfProfileTests(SelfProfileCase):
     def test_suspended_status_is_coloured(self):
         JudgeProfile.objects.filter(pk=self.judge.pk).update(accreditation_status=JudgeProfile.ACCREDITATION_SUSPENDED)
         r = self.client.get(reverse("account_profile"))
-        self.assertContains(r, '<span class="state--bad">Akreditácia pozastavená</span>', html=True)
+        self.assertContains(r, '<p class="quiet state--bad">Akreditácia pozastavená</p>', html=True)
+        self.assertNotContains(r, "Rozhodca od")
+
+    def test_active_accreditation_is_not_mentioned(self):
+        self.assertNotContains(self.client.get(reverse("account_profile")), "Akreditácia aktívna")
+
+    def test_conditions_read_as_progress(self):
+        summary = {"positive_count": 3, "assessor_count": 1, "ratio": 0.5}
+        with patch("registry.self_profile.accreditation_summary", return_value=summary):
+            r = self.client.get(reverse("account_profile"))
+        for text in ("3 zo 4", "1 z 2", "50 %, treba 60 %"):
+            self.assertContains(r, text)
+        self.assertNotContains(r, "Splnené")
+        summary = {"positive_count": 5, "assessor_count": 3, "ratio": 0.75}
+        with patch("registry.self_profile.accreditation_summary", return_value=summary):
+            r = self.client.get(reverse("account_profile"))
+        self.assertContains(r, "75 %")
+        self.assertContains(r, 'class="is-met"', 3)
+        self.assertNotContains(r, "treba")
+
+    def test_history_is_newest_first_and_keeps_unknown_dates(self):
+        JudgeProfile.objects.filter(pk=self.judge.pk).update(accreditation_level=2)
+        JudgeAccreditationMilestone.objects.create(
+            judge_profile=self.judge, level=2, achieved_on=date(2024, 10, 12),
+            debates_since_previous_level=1, cumulative_debates=1,
+        )
+        r = self.client.get(reverse("account_profile"))
+        self.assertEqual(r.context["level_history"], [(2, date(2024, 10, 12)), (1, None)])
+        self.assertContains(r, "12. 10. 2024")
+        self.assertContains(r, "Neznámy dátum", 1)
+
+    def test_no_level_yet(self):
+        JudgeProfile.objects.filter(pk=self.judge.pk).update(accreditation_level=0)
+        r = self.client.get(reverse("account_profile"))
+        self.assertContains(r, "Bez stupňa")
+        self.assertNotContains(r, "0. stupeň")
+        self.assertNotContains(r, "História akreditácie")
+        self.assertNotContains(r, 'class="bricks')
+
+    def test_validity_shows_only_when_it_matters(self):
+        self.posudok()
+        self.assertNotContains(self.client.get(reverse("account_profile")), "Platný do")
+        self.posudok(expires_in=10)
+        r = self.client.get(reverse("account_profile"))
+        self.assertContains(r, "Platný do", 1)
+        self.assertContains(r, "is-soon", 1)
+
+    def test_target_level_heading_only_for_mixed_levels(self):
+        self.posudok()
+        self.posudok()
+        Feedback.objects.update(assessment_target_level=2)
+        self.assertNotContains(self.client.get(reverse("account_profile")), "Na 2. stupeň akreditácie")
 
     def test_top_level_has_no_checklist(self):
         JudgeProfile.objects.filter(pk=self.judge.pk).update(accreditation_level=3)
         r = self.client.get(reverse("account_profile"))
         self.assertIsNone(r.context["checklist"])
-        self.assertContains(r, "Najvyšší stupeň.")
-        self.assertContains(r, "Neznáme dáta")
+        self.assertNotContains(r, 'class="panel goals"')
+        self.assertContains(r, "Neznámy dátum", 3)
 
     def test_empty_judge_renders(self):
         r = self.client.get(reverse("account_profile"), {"posudky_strana": "999"})
@@ -244,7 +294,7 @@ class SelfProfileTests(SelfProfileCase):
         )
         self.posudok(answer="Tajný prijatý komentár")
         r = self.client.get(reverse("account_profile"))
-        self.assertContains(r, 'Udelené <span class="count">1</span>')
+        self.assertEqual(r.context["posudky_categories"][1]["count"], 1)
         self.assertNotContains(r, "Udelený komentár")
         r = self.client.get(reverse("account_profile"), {"posudky": "udelene"})
         self.assertContains(r, '<details class="record">')
@@ -279,10 +329,11 @@ class SelfProfileTests(SelfProfileCase):
             {"accredited": 2, "fsdl": 0, "shadow": 1, "total": 3},
         )
         self.assertEqual(seasons[3]["fsdl"], 3)
-        self.assertEqual(r.context["debates_total"], 12)
         c = r.content.decode()
         self.assertEqual(c.count('<details class="season-group">'), 4)
-        self.assertContains(r, "Spolu <strong>12</strong>")
+        # The season's own line and its tournament's say only what isn't zero.
+        self.assertContains(r, '<p class="counts"><span>2 s akreditáciou</span><span>1 shadow</span></p>', 6, html=True)
+        self.assertContains(r, '<p class="counts"><span>3 FSDL</span></p>', 2, html=True)
         self.assertContains(r, "Season Tournament 2")
 
     def test_posudky_and_given_page_at_50(self):
@@ -309,7 +360,7 @@ class SelfProfileTests(SelfProfileCase):
         own = self.given(self.judge, "Komentár o sebe")
         self.assertEqual(own.judge_profile, own.source_judge_profile)
         r = self.client.get(reverse("account_profile"))
-        self.assertContains(r, 'Udelené <span class="count">0</span>')
+        self.assertEqual(r.context["posudky_categories"][1]["count"], 0)
         self.assertNotContains(r, "Komentár o sebe")
         r = self.client.get(reverse("account_profile"), {"posudky": "udelene"})
         self.assertNotContains(r, "Komentár o sebe")

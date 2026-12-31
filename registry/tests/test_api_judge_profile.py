@@ -1,9 +1,10 @@
 from django.test import override_settings
 from django.urls import reverse
 
-from registry.models import JudgeProfile
+from registry.models import JudgeActivityStat, JudgeProfile
 from registry.tests.api_helpers import TEST_API_CLIENTS, TEST_API_TOKEN
 from registry.tests.test_self_profile import SelfProfileCase
+from registry.tests.test_views import create_activity_tournament
 
 CLIENTS = {**TEST_API_CLIENTS, "compass": {"tokens": ["compass-token"], "scopes": {"profile:read"}}}
 
@@ -34,6 +35,22 @@ class JudgeProfileApiTests(SelfProfileCase):
             self.assertNotIn("Tajný komentár", html)
             self.assertIn(html.strip(), page)
         self.assertIn("Accreditation", self.fetch("self@example.com", language="en").json()["html"])
+
+    def test_english_profile_has_no_slovak(self):
+        for _ in range(3):
+            self.posudok()
+        JudgeActivityStat.objects.create(
+            judge_profile=self.judge, activity_tournament=create_activity_tournament(1, name="T", season="2025/2026"),
+            total_count=2, trainee_count=1,
+        )
+        html = self.fetch("self@example.com", language="en").json()["html"]
+        for text in ("Accreditation history", "3 of 4", "Unknown date", "2 accredited"):
+            self.assertIn(text, html)
+        for text in ("stupeň", "treba", "Neznámy", "akredit", " zo ", " na "):
+            self.assertNotIn(text, html)
+        self.judge.accreditation_level = 0
+        self.judge.save()
+        self.assertIn("No level yet", self.fetch("self@example.com", language="en").json()["html"])
 
     def test_pages(self):
         for _ in range(51):

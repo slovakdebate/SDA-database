@@ -4,18 +4,19 @@ who: "assessor" (Hodnotiteľ), "judged" (Posudzovaný), "source" (Zdroj).
 expandable=False renders no comment, answer or body: use it for anything a judge
 sees about themselves. Keep assessment_comment_display and display_answers inside
 the expandable branches only.
+compact=True is Môj profil: two lines a record, validity only once it has expired or soon will.
 "neráta sa" shows only on adjudicator posudky (team feedback never counts, so it would be noise).
 {% endcomment %}
 {% if rows %}
 <ol class="record-list{% if not show_expiry %} record-list--no-expiry{% endif %}">
-  <li class="record-head record-line">
+  {% if not compact %}<li class="record-head record-line">
     <span>{% translate "Dátum" %}</span>
     <span>{% translate "Turnaj a kolo" %}</span>
     <span>{% if who == "judged" %}{% translate "Posudzovaný" %}{% elif who == "source" %}{% translate "Zdroj" %}{% else %}{% translate "Hodnotiteľ" %}{% endif %}</span>
     <span>{% translate "Výsledok" %}</span>
     {% if show_expiry %}<span>{% translate "Platný do" %}</span>{% endif %}
     <span></span>
-  </li>
+  </li>{% endif %}
   {% for row in rows %}
     <li>
       {% if expandable %}<details class="record{% if row.is_past %} is-past{% endif %}"><summary class="record-line">{% else %}<div class="record-line{% if row.is_past %} is-past{% endif %}">{% endif %}
@@ -36,19 +37,19 @@ the expandable branches only.
           {% if row.adjudicator_assessment %}<span{% if row.adjudicator_assessment == "negative" %} class="state--bad"{% elif row.adjudicator_assessment == "positive" %} class="state--good"{% endif %}>{{ row.get_adjudicator_assessment_display }}</span>{% else %}<span class="muted">—</span>{% endif %}
           {% if row.ignored %}<span class="muted sub">{% translate "ignorované" %}</span>{% elif not row.is_past and not row.counts_now and row.source_type == "adjudicator" %}<span class="muted sub">{% translate "neráta sa" %}</span>{% endif %}
         </span>
-        {% if show_expiry %}
+        {% if show_expiry and not compact or compact and not row.is_archived and row.is_expired or compact and row.expires_soon %}
           <span class="record-expiry">
             {% if row.is_archived %}<span class="muted">{% translate "Archivovaný cyklus" %}</span>
             {% elif row.is_expired %}{% blocktranslate with date=row.assessment_expires_at|date:"j. n. Y" %}Vypršal {{ date }}{% endblocktranslate %}
             {% elif row.assessment_expires_at %}
-              {% if compact %}<span class="record-expiry-label">{% translate "Platný do" %}</span> {% endif %}
+              {% if compact %}{% translate "Platný do" %} {% endif %}
               <span{% if row.expires_soon %} class="is-soon"{% endif %}>{{ row.assessment_expires_at|date:"j. n. Y" }}</span>
             {% else %}<span class="muted">—</span>{% endif %}
           </span>
         {% endif %}
       {% if expandable %}
         <span class="record-chev">{% include "registry/includes/icon.html" with name="chevron-right" %}</span>
-        {% if row.assessment_comment_display or row.display_answers %}
+        {% if not compact and row.assessment_comment_display or not compact and row.display_answers %}
           <span class="record-preview">{% if row.assessment_comment_display %}{{ row.assessment_comment_display|truncatechars:200 }}{% else %}{{ row.display_answers.0.value|truncatechars:200 }}{% endif %}</span>
         {% endif %}
         </summary>
