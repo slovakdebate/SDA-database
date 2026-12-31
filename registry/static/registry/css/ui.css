@@ -1910,8 +1910,10 @@ body.ui .judge-profile .record-chev { grid-area: chev; align-self: center; }
 body.ui .judge-profile div.record-line .record-chev { display: none; }
 body.ui .judge-profile :is(.record-event, .record-date, .record-expiry, .counts) { color: var(--muted); font-size: 13.5px; }
 body.ui .judge-profile .record-event .sub { font-size: inherit; }
+body.ui .judge-profile .record-result .sub { font-size: 12.5px; }
 body.ui .judge-profile .record-body { padding: 0 18px 16px; font-size: 15px; overflow-wrap: anywhere; }
 body.ui .judge-profile .record-body dl { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+body.ui .judge-profile .record-body dd { margin-bottom: 8px; }
 body.ui .judge-profile .record-empty { margin: 0; padding: 10px 18px; }
 
 body.ui .judge-profile .season-group > summary {
@@ -1932,9 +1934,14 @@ body.ui .judge-profile .counts span + span::before { content: ", "; }
 body.ui .judge-profile summary { font-weight: 450; }
 body.ui .judge-profile summary:hover { background: var(--hover); }
 
-@media (max-width: 380px) {
+@media (max-width: 389px) {
   body.ui .judge-profile .view-links { gap: 0; justify-content: space-between; }
   body.ui .judge-profile .view-links a { font-size: 14px; }
+}
+
+/* The top bar has two rows here and would cover the heading a tab link jumps to. */
+@media (min-width: 821px) and (max-width: 980px) {
+  body.ui .judge-profile #posudky { scroll-margin-top: 56px; }
 }
 
 @media (max-width: 980px) {
