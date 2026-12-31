@@ -304,6 +304,10 @@ White fill, 1px Line Strong, 4px corners, 38px tall, labels above fields. Focus:
 
 `.bricks`: three ascending bars (7/11/15px tall, 8px wide, 2px corners, 2px gaps) in a 22px box. Achieved bars Federation Green, the rest Line Strong. Suspended: achieved bars turn Alert Magenta. `.lg` scales it up for detail pages. Always paired with `.level-name`.
 
+### Môj profil
+
+Calmer than the rest: borderless panels with 14px corners, no lines between rows, 700px wide at most. Met conditions go grey so the missing one stands out. The stupeň bars stay grey here. Compass shows the same HTML with its own copy of the CSS.
+
 ### Ratio bar
 
 A 7px pill track on Surface Muted with a green positive and red negative segment, next to its tabular value.
