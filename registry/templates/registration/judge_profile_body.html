@@ -76,7 +76,7 @@
     {% for group in debate_seasons %}
       <details class="season-group">
         <summary>{% include "registry/includes/icon.html" with name="chevron-right" %}<span>{{ group.season }}</span><strong>{{ group.total }}</strong></summary>
-        {% include "registration/debate_counts.html" with row=group %}
+        {% if group.tournaments|length > 1 %}{% include "registration/debate_counts.html" with row=group %}{% endif %}
         <ul aria-label="{% translate 'Turnaje' %}">
           {% for row in group.tournaments %}
             <li><span>{{ row.name }}</span><strong>{{ row.total }}</strong>{% include "registration/debate_counts.html" %}</li>

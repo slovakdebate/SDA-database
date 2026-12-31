@@ -331,9 +331,9 @@ class SelfProfileTests(SelfProfileCase):
         self.assertEqual(seasons[3]["fsdl"], 3)
         c = r.content.decode()
         self.assertEqual(c.count('<details class="season-group">'), 4)
-        # The season's own line and its tournament's say only what isn't zero.
-        self.assertContains(r, '<p class="counts"><span>2 s akreditáciou</span><span>1 shadow</span></p>', 6, html=True)
-        self.assertContains(r, '<p class="counts"><span>3 FSDL</span></p>', 2, html=True)
+        # Only what isn't zero, and once: a season with one tournament doesn't repeat its parts.
+        self.assertContains(r, '<p class="counts"><span>2 s akreditáciou</span><span>1 shadow</span></p>', 3, html=True)
+        self.assertContains(r, '<p class="counts"><span>3 FSDL</span></p>', 1, html=True)
         self.assertContains(r, "Season Tournament 2")
 
     def test_posudky_and_given_page_at_50(self):
